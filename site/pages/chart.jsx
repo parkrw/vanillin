@@ -2533,13 +2533,13 @@ const fullDay = (value) =>
           </Frame>
         </ComponentPreview>
         <ComponentPreview code={`<PieChart>
-  <Pie data={browserData} dataKey="visitors" nameKey="browser" />
+  <Pie data={browserData} dataKey="visitors" nameKey="browser" label labelLine />
 </PieChart>`}>
           <Frame pg="chart-pattern-pie" square>
             <ChartContainer config={patternBrowserConfig} style={{ aspectRatio: "1" }}>
               <PieChart>
-                <ChartTooltip cursor={false} content={<ChartTooltipContent hideLabel />} />
-                <Pie data={browserData} dataKey="visitors" nameKey="browser" />
+                <ChartTooltip cursor={false} content={<ChartTooltipContent hideLabel indicator="dashed" />} />
+                <Pie data={browserData} dataKey="visitors" nameKey="browser" label labelLine />
                 <ChartLegend content={<ChartLegendContent nameKey="browser" />} />
               </PieChart>
             </ChartContainer>
@@ -2966,7 +2966,7 @@ const activeIndex = chartData.findIndex((row) => row.browser === browser)
       </section>
 
       <ApiReference title="ChartContainer" props={[
-        { name: "config", type: "ChartConfig", description: "Per-series { label, icon, color | theme: { light, dark } }, keyed by dataKey. Emits --color-<key>" },
+        { name: "config", type: "ChartConfig", description: "Per-series { label, icon, color | theme: { light, dark }, pattern }, keyed by dataKey. Emits --color-<key>" },
         { name: "id", type: "string", description: "Overrides the generated data-chart id" },
         { name: "initialDimension", type: "{ width, height }", default: "{ 320, 200 }", description: "Surface size before the first measurement" },
         { name: "className", type: "string", description: "Additional CSS classes" },

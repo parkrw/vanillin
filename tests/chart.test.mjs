@@ -1972,6 +1972,24 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     await page.mouse.move(0, 0)
   })
 
+  await test("pattern: a patterned pie's label and label line keep the slice colour", async () => {
+    const fill = await page.locator(`${pg("chart-pattern-pie")} .chart-sector`).first().getAttribute("fill")
+    eq(fill.startsWith("url(#"), true, "precondition: the first slice is patterned")
+    const label = page.locator(`${pg("chart-pattern-pie")} .chart-pie-label`).first()
+    eq(await label.locator(".chart-label-line").getAttribute("stroke"), "var(--color-chrome)")
+    eq(await label.locator("text").evaluate((el) => getComputedStyle(el).fill.startsWith("url(")), false, "the text is not painted with the pattern")
+  })
+
+  await test("pattern: a dashed tooltip indicator stays a dash on a patterned series", async () => {
+    await hoverSlice("chart-pattern-pie", 0)
+    await tooltip("chart-pattern-pie").waitFor()
+    const indicator = page.locator(`${pg("chart-pattern-pie")} .chart-tooltip-indicator`).first()
+    eq(await indicator.evaluate((el) => el.classList.contains("chart-tooltip-indicator--dashed")), true, "precondition: the dashed indicator")
+    eq(await indicator.evaluate((el) => el.dataset.pattern ?? null), null)
+    eq(await indicator.evaluate((el) => getComputedStyle(el).backgroundImage), "none")
+    await page.mouse.move(0, 0)
+  })
+
   const pickPattern = (group, kind) => page.locator(`${pg("chart-pattern-bar")} [aria-label="${group}"] button`, { hasText: kind }).click()
 
   await test("pattern: changing the prop redraws the fill and the swatch", async () => {

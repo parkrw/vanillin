@@ -2670,7 +2670,8 @@ export function Pie({
         if (!(slice.value > 0)) return null
         const at = place(i, "outside", labelOffset)
         const [ex, ey] = polarToCartesian(cx, cy, entry.outer, slice.mid)
-        const shape = { ...shapeProps(slice, i), stroke: "none", x: at.x, y: at.y, textAnchor: at.anchor, dominantBaseline: at.baseline }
+        // The slice colour, not its pattern: a 1px line or a glyph painted with an 8px tile reads as a broken tint.
+        const shape = { ...shapeProps(slice, i), fill: entry.colors[i], stroke: "none", x: at.x, y: at.y, textAnchor: at.anchor, dominantBaseline: at.baseline }
         return (
           <g key={i} className="chart-pie-label" data-index={i}>
             {labelLine ? renderLabelLine(labelLine, { ...shape, points: [{ x: ex, y: ey }, { x: at.x, y: at.y }] }) : null}
