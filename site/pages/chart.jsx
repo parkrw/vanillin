@@ -258,6 +258,8 @@ const patternBrowserConfig = {
   other: { label: "Other", color: "var(--chart-5)", pattern: "zigzag" },
 }
 
+const radialPatternConfig = { ...browserConfig, visitors: { ...browserConfig.visitors, pattern: "cross" } }
+
 function PatternPicker({ label, value, onChange }) {
   return (
     <ToggleGroup type="single" variant="outline" size="sm" value={value} onValueChange={(kind) => kind && onChange(kind)} aria-label={label}>
@@ -2554,6 +2556,31 @@ const fullDay = (value) =>
               </RadialBarChart>
             </ChartContainer>
           </Frame>
+        </ComponentPreview>
+        <p>
+          A <code>pattern</code> prop on a <code>Pie</code> applies to every slice, over the config; a config entry on
+          a <code>RadialBar</code>'s key patterns every ring.
+        </p>
+        <ComponentPreview code={`<Pie data={browserData} dataKey="visitors" nameKey="browser" pattern="dots" />
+
+const config = { visitors: { label: "Visitors", pattern: "cross" } }
+<RadialBar dataKey="visitors" background />`}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "1rem" }}>
+            <Frame pg="chart-pattern-pie-prop" square>
+              <ChartContainer config={patternBrowserConfig} style={{ aspectRatio: "1" }}>
+                <PieChart>
+                  <Pie data={browserData} dataKey="visitors" nameKey="browser" pattern="dots" />
+                </PieChart>
+              </ChartContainer>
+            </Frame>
+            <Frame pg="chart-pattern-radial-config" square>
+              <ChartContainer config={radialPatternConfig} style={{ aspectRatio: "1" }}>
+                <RadialBarChart data={browserData} innerRadius={30} outerRadius={110}>
+                  <RadialBar dataKey="visitors" background />
+                </RadialBarChart>
+              </ChartContainer>
+            </Frame>
+          </div>
         </ComponentPreview>
       </section>
 

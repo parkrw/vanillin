@@ -1990,6 +1990,19 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     await page.mouse.move(0, 0)
   })
 
+  await test("pattern: a Pie's prop patterns every slice over the config, and a RadialBar takes its config entry's", async () => {
+    const slices = await page.locator(`${pg("chart-pattern-pie-prop")} .chart-sector`).evaluateAll((els) =>
+      els.map((el) => document.getElementById(/#(.+?)["']?\)$/.exec(el.getAttribute("fill") ?? "")?.[1])?.dataset.pattern ?? null),
+    )
+    eq(slices.length, 5, "precondition: five slices")
+    eq(JSON.stringify(slices), JSON.stringify(Array(5).fill("dots")))
+    const rings = await page.locator(`${pg("chart-pattern-radial-config")} .chart-series .chart-sector`).evaluateAll((els) =>
+      els.map((el) => document.getElementById(/#(.+?)["']?\)$/.exec(el.getAttribute("fill") ?? "")?.[1])?.dataset.pattern ?? null),
+    )
+    eq(rings.length > 0, true, "precondition: rings drawn")
+    eq(rings.every((kind) => kind === "cross"), true, JSON.stringify(rings))
+  })
+
   const pickPattern = (group, kind) => page.locator(`${pg("chart-pattern-bar")} [aria-label="${group}"] button`, { hasText: kind }).click()
 
   await test("pattern: changing the prop redraws the fill and the swatch", async () => {
