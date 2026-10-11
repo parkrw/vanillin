@@ -92,15 +92,15 @@ const PATTERNS = ["hatch", "dots", "cross"]
 const patternKind = (v) => (PATTERNS.includes(v) ? v : undefined)
 const PATTERN_TILE = 8
 
+// Escapes rather than drops, so "a b" and "ab", or two non-Latin keys, stay distinct ids.
+const idPart = (tag) => String(tag).replace(/[^A-Za-z0-9-]/g, (c) => `_${c.charCodeAt(0).toString(16)}_`)
+
 /*
  * <pattern> defs for one series: one per kind, tag and colour, tinted with
  * that colour. An id names the chart and the tag names the series' role, so
  * neither two charts nor two series in one chart can collide.
  * `fill` hands back the url() to paint with and remembers the def to emit.
  */
-// Escapes rather than drops, so "a b" and "ab", or two non-Latin keys, stay distinct ids.
-const idPart = (tag) => String(tag).replace(/[^A-Za-z0-9-]/g, (c) => `_${c.charCodeAt(0).toString(16)}_`)
-
 function createPatterns(chartId) {
   const defs = new Map()
   return {

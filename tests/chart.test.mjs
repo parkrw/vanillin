@@ -2074,6 +2074,9 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     eq(await page.locator(`${pg("chart-default")} .chart-tooltip-indicator`).count() > 0, true, "precondition: the tooltip shows its rows")
     eq(await page.locator(`${pg("chart-default")} .chart-tooltip-indicator[data-pattern]`).count(), 0)
     await page.mouse.move(0, 0)
+    const area = page.locator(`${pg("chart-series-stack")} .chart-area`).first()
+    eq(await page.locator(`${pg("chart-series-stack")} pattern`).count(), 0, "precondition: a plain area")
+    eq(await area.getAttribute("fill-opacity"), "0.4", "a plain area keeps its 0.4 default")
   })
 
   // ── Forced colours ──
@@ -2180,6 +2183,12 @@ export default async function run({ page, baseUrl, test, eq, near }) {
       })
       const image = await swatch.evaluate((el) => getComputedStyle(el).backgroundImage)
       eq(image.includes(text), true, `the stripes are CanvasText (${text}), got ${image}`)
+      await hoverBand("chart-pattern-composed", 1)
+      await tooltip("chart-pattern-composed").waitFor()
+      const indicator = page.locator(`${pg("chart-pattern-composed")} .chart-tooltip-indicator[data-pattern]`).first()
+      const row = await indicator.evaluate((el) => getComputedStyle(el).backgroundImage)
+      eq(row.includes(text), true, `the tooltip row's stripes are CanvasText (${text}), got ${row}`)
+      await page.mouse.move(0, 0)
       await page.locator(`${pg("chart-pattern-composed")} button.chart-legend-item`).first().click()
       try {
         eq(await page.locator(`${pg("chart-pattern-composed")} .chart-legend-item[data-inactive]`).count() > 0, true, "precondition: desktop is hidden")
