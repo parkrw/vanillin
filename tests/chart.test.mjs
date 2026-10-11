@@ -2003,6 +2003,21 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     eq(rings.every((kind) => kind === "cross"), true, JSON.stringify(rings))
   })
 
+  await test("pattern: changing a Pie's prop redraws every slice", async () => {
+    const kinds = () =>
+      page.locator(`${pg("chart-pattern-pie-prop")} .chart-sector`).evaluateAll((els) =>
+        els.map((el) => document.getElementById(/#(.+?)["']?\)$/.exec(el.getAttribute("fill") ?? "")?.[1])?.dataset.pattern ?? null),
+      )
+    const pick = (kind) => page.locator(`${pg("chart-pattern-pie-prop")} [aria-label="Pie pattern"] button`, { hasText: kind }).click()
+    eq(JSON.stringify(await kinds()), JSON.stringify(Array(5).fill("dots")), "precondition: dotted")
+    await pick("hatch")
+    try {
+      eq(JSON.stringify(await kinds()), JSON.stringify(Array(5).fill("hatch")))
+    } finally {
+      await pick("dots")
+    }
+  })
+
   const pickPattern = (group, kind) => page.locator(`${pg("chart-pattern-bar")} [aria-label="${group}"] button`, { hasText: kind }).click()
 
   await test("pattern: changing the prop redraws the fill and the swatch", async () => {

@@ -297,6 +297,20 @@ function PatternBar() {
   )
 }
 
+function PatternPie() {
+  const [kind, setKind] = useState("dots")
+  return (
+    <>
+      <PatternPicker label="Pie pattern" value={kind} onChange={setKind} />
+      <ChartContainer config={patternBrowserConfig} style={{ aspectRatio: "1" }}>
+        <PieChart>
+          <Pie data={browserData} dataKey="visitors" nameKey="browser" pattern={kind} />
+        </PieChart>
+      </ChartContainer>
+    </>
+  )
+}
+
 const salesData = [
   { month: "January", "продажи": 186, "прибыль": 80 },
   { month: "February", "продажи": 305, "прибыль": 200 },
@@ -2567,11 +2581,7 @@ const config = { visitors: { label: "Visitors", pattern: "cross" } }
 <RadialBar dataKey="visitors" background />`}>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "1rem" }}>
             <Frame pg="chart-pattern-pie-prop" square>
-              <ChartContainer config={patternBrowserConfig} style={{ aspectRatio: "1" }}>
-                <PieChart>
-                  <Pie data={browserData} dataKey="visitors" nameKey="browser" pattern="dots" />
-                </PieChart>
-              </ChartContainer>
+              <PatternPie />
             </Frame>
             <Frame pg="chart-pattern-radial-config" square>
               <ChartContainer config={radialPatternConfig} style={{ aspectRatio: "1" }}>
