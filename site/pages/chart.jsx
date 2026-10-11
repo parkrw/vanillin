@@ -2586,11 +2586,28 @@ const config = { visitors: { label: "Visitors", pattern: "cross" } }
             <Frame pg="chart-pattern-radial-config" square>
               <ChartContainer config={radialPatternConfig} style={{ aspectRatio: "1" }}>
                 <RadialBarChart data={browserData} innerRadius={30} outerRadius={110}>
+                  <ChartLegend content={<ChartLegendContent />} />
                   <RadialBar dataKey="visitors" background />
                 </RadialBarChart>
               </ChartContainer>
             </Frame>
           </div>
+        </ComponentPreview>
+        <p>
+          A bar coloured per row, by the row's <code>fill</code> or a <code>Cell</code>, keeps each colour under one
+          pattern.
+        </p>
+        <ComponentPreview code={`<BarChart data={browserData}>
+  <Bar dataKey="visitors" pattern="hatch" />
+</BarChart>`}>
+          <Frame pg="chart-pattern-rows">
+            <ChartContainer config={patternBrowserConfig}>
+              <BarChart data={browserData}>
+                <XAxis dataKey="browser" tickLine={false} axisLine={false} tickMargin={8} />
+                <Bar dataKey="visitors" pattern="hatch" />
+              </BarChart>
+            </ChartContainer>
+          </Frame>
         </ComponentPreview>
       </section>
 

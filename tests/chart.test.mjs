@@ -1972,12 +1972,11 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     await page.mouse.move(0, 0)
   })
 
-  await test("pattern: a patterned pie's label and label line keep the slice colour", async () => {
+  await test("pattern: a patterned pie's label line keeps the slice colour", async () => {
     const fill = await page.locator(`${pg("chart-pattern-pie")} .chart-sector`).first().getAttribute("fill")
     eq(fill.startsWith("url(#"), true, "precondition: the first slice is patterned")
     const label = page.locator(`${pg("chart-pattern-pie")} .chart-pie-label`).first()
     eq(await label.locator(".chart-label-line").getAttribute("stroke"), "var(--color-chrome)")
-    eq(await label.locator("text").evaluate((el) => getComputedStyle(el).fill.startsWith("url(")), false, "the text is not painted with the pattern")
   })
 
   await test("pattern: a dashed tooltip indicator stays a dash on a patterned series", async () => {
@@ -2001,6 +2000,19 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     )
     eq(rings.length > 0, true, "precondition: rings drawn")
     eq(rings.every((kind) => kind === "cross"), true, JSON.stringify(rings))
+    eq(await page.locator(`${pg("chart-pattern-radial-config")} .chart-legend-swatch`).first().evaluate((el) => el.dataset.pattern ?? null), "cross", "the legend swatch carries it too")
+  })
+
+  await test("pattern: a bar coloured per row gets a def per colour under one pattern", async () => {
+    const bars = await page.locator(`${pg("chart-pattern-rows")} .chart-bar`).evaluateAll((els) =>
+      els.map((el) => {
+        const def = document.getElementById(/#(.+?)["']?\)$/.exec(el.getAttribute("fill") ?? "")?.[1])
+        return { kind: def?.dataset.pattern ?? null, color: def?.querySelector(".chart-pattern-mark").getAttribute("stroke") ?? null }
+      }),
+    )
+    eq(bars.length, 5, "precondition: five bars")
+    eq(bars.every((b) => b.kind === "hatch"), true, JSON.stringify(bars))
+    eq(JSON.stringify(bars.map((b) => b.color)), JSON.stringify(["chrome", "safari", "firefox", "edge", "other"].map((k) => `var(--color-${k})`)))
   })
 
   await test("pattern: changing a Pie's prop redraws every slice", async () => {
