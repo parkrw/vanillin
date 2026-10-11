@@ -258,18 +258,30 @@ const patternBrowserConfig = {
   other: { label: "Other", color: "var(--chart-5)", pattern: "zigzag" },
 }
 
+function PatternPicker({ label, value, onChange }) {
+  return (
+    <ToggleGroup type="single" variant="outline" size="sm" value={value} onValueChange={(kind) => kind && onChange(kind)} aria-label={label}>
+      {["hatch", "dots", "cross"].map((kind) => (
+        <ToggleGroupItem key={kind} value={kind}>
+          {kind}
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
+  )
+}
+
+// Desktop's pattern comes from the prop and mobile's from the config, so either route can be changed.
 function PatternBar() {
   const [kind, setKind] = useState("hatch")
+  const [mobileKind, setMobileKind] = useState(patternConfig.mobile.pattern)
+  const config = { ...patternConfig, mobile: { ...patternConfig.mobile, pattern: mobileKind } }
   return (
     <>
-      <ToggleGroup type="single" variant="outline" size="sm" value={kind} onValueChange={(value) => value && setKind(value)} aria-label="Desktop pattern">
-        {["hatch", "dots", "cross"].map((value) => (
-          <ToggleGroupItem key={value} value={value}>
-            {value}
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
-      <ChartContainer config={patternConfig}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
+        <PatternPicker label="Desktop pattern" value={kind} onChange={setKind} />
+        <PatternPicker label="Mobile pattern" value={mobileKind} onChange={setMobileKind} />
+      </div>
+      <ChartContainer config={config}>
         <BarChart data={chartData}>
           <CartesianGrid vertical={false} />
           <XAxis dataKey="month" tickLine={false} axisLine={false} tickMargin={8} tickFormatter={monthTick} />
@@ -281,6 +293,17 @@ function PatternBar() {
       </ChartContainer>
     </>
   )
+}
+
+const salesData = [
+  { month: "January", "продажи": 186, "прибыль": 80 },
+  { month: "February", "продажи": 305, "прибыль": 200 },
+  { month: "March", "продажи": 237, "прибыль": 120 },
+]
+
+const salesConfig = {
+  "продажи": { label: "Sales", color: "var(--chart-1)", pattern: "hatch" },
+  "прибыль": { label: "Profit", color: "var(--chart-2)", pattern: "hatch" },
 }
 
 const dailyData = [
@@ -2453,7 +2476,8 @@ const fullDay = (value) =>
           <code>"cross"</code> in its own colour, and the legend and tooltip swatches carry the same pattern. The same key
           works in the <code>config</code> entry, which is how a pie gives each slice its own. In forced colours the
           patterns are drawn in the system text colour on the system background, so they alone tell the series apart.
-          A <code>Line</code> has no fill, so it takes no pattern and its swatch stays solid.
+          A <code>Line</code> has no fill, so it takes no pattern and its swatch stays solid. Series keys need not be
+          Latin: two series hatched alike still get a pattern each, in their own colour.
         </p>
         <ComponentPreview code={`const config = {
   desktop: { label: "Desktop", color: "var(--chart-1)" },
@@ -2492,6 +2516,19 @@ const fullDay = (value) =>
                 <Area dataKey="desktop" type="monotone" fill="var(--color-mobile)" stroke="var(--color-mobile)" pattern="hatch" fillOpacity={0.6} />
                 <Line dataKey="mobile" type="monotone" stroke="var(--color-mobile)" dot={false} />
               </ComposedChart>
+            </ChartContainer>
+          </Frame>
+        </ComponentPreview>
+        <ComponentPreview code={`<Bar dataKey="продажи" fill="var(--chart-1)" />
+<Bar dataKey="прибыль" fill="var(--chart-2)" />`}>
+          <Frame pg="chart-pattern-keys">
+            <ChartContainer config={salesConfig}>
+              <BarChart data={salesData}>
+                <XAxis dataKey="month" tickLine={false} axisLine={false} tickMargin={8} tickFormatter={monthTick} />
+                <ChartLegend content={<ChartLegendContent />} />
+                <Bar dataKey="продажи" fill="var(--chart-1)" />
+                <Bar dataKey="прибыль" fill="var(--chart-2)" />
+              </BarChart>
             </ChartContainer>
           </Frame>
         </ComponentPreview>

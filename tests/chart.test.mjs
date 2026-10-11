@@ -1972,18 +1972,46 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     await page.mouse.move(0, 0)
   })
 
+  const pickPattern = (group, kind) => page.locator(`${pg("chart-pattern-bar")} [aria-label="${group}"] button`, { hasText: kind }).click()
+
   await test("pattern: changing the prop redraws the fill and the swatch", async () => {
     const desktop = `${pg("chart-pattern-bar")} .chart-series[data-key="desktop"] .chart-bar`
     const swatch = page.locator(`${pg("chart-pattern-bar")} .chart-legend-swatch`).first()
     eq((await patternOf(desktop)).kind, "hatch", "precondition: desktop starts hatched")
-    await page.locator(`${pg("chart-pattern-bar")} .toggle-group button`, { hasText: "cross" }).click()
+    await pickPattern("Desktop pattern", "cross")
     try {
       eq((await patternOf(desktop)).kind, "cross")
       eq(await swatch.evaluate((el) => el.dataset.pattern), "cross")
     } finally {
-      await page.locator(`${pg("chart-pattern-bar")} .toggle-group button`, { hasText: "hatch" }).click()
+      await pickPattern("Desktop pattern", "hatch")
     }
     eq((await patternOf(desktop)).kind, "hatch")
+  })
+
+  await test("pattern: changing a config entry's pattern redraws the fill and the swatch", async () => {
+    const mobile = `${pg("chart-pattern-bar")} .chart-series[data-key="mobile"] .chart-bar`
+    const swatch = page.locator(`${pg("chart-pattern-bar")} .chart-legend-swatch`).nth(1)
+    eq((await patternOf(mobile)).kind, "dots", "precondition: mobile starts dotted")
+    await pickPattern("Mobile pattern", "cross")
+    try {
+      eq((await patternOf(mobile)).kind, "cross")
+      eq(await swatch.evaluate((el) => el.dataset.pattern), "cross")
+    } finally {
+      await pickPattern("Mobile pattern", "dots")
+    }
+    eq((await patternOf(mobile)).kind, "dots")
+  })
+
+  await test("pattern: series on non-Latin keys, hatched alike, each get their own def in their own colour", async () => {
+    const defs = await page.locator(`${pg("chart-pattern-keys")} .chart-series`).evaluateAll((series) =>
+      series.map((g) => {
+        const id = /#(.+?)["']?\)$/.exec(g.querySelector(".chart-bar").getAttribute("fill"))?.[1]
+        return { id, color: document.getElementById(id)?.querySelector(".chart-pattern-mark").getAttribute("stroke") }
+      }),
+    )
+    eq(defs.length, 2, "precondition: two series")
+    eq(defs[0].id === defs[1].id, false, `ids differ: ${defs[0].id}, ${defs[1].id}`)
+    eq(JSON.stringify(defs.map((d) => d.color)), JSON.stringify(["var(--chart-1)", "var(--chart-2)"]))
   })
 
   await test("pattern: a hidden series' patterned swatch is hollow", async () => {
@@ -2070,51 +2098,54 @@ export default async function run({ page, baseUrl, test, eq, near }) {
 
   await test("forced-colors: a pattern is drawn in system ink on the canvas, not as a flat fill", async () => {
     await page.emulateMedia({ forcedColors: "active" })
-    const bar = page.locator(`${pg("chart-pattern-bar")} .chart-series[data-key="desktop"] .chart-bar`).first()
-    eq(await bar.evaluate((el) => el.getAttribute("fill").startsWith("url(#")), true, "precondition: the bar is patterned")
-    const ink = await page.locator(`${pg("chart-pattern-bar")} .chart-series[data-key="desktop"] .chart-bar`).first().evaluate((el) => {
-      const mark = document.querySelector(`#${CSS.escape(/#(.+?)["']?\)$/.exec(el.getAttribute("fill"))[1])} .chart-pattern-mark`)
-      return getComputedStyle(mark).stroke
-    })
-    const text = await page.locator(`${pg("chart-pattern-bar")} .chart`).evaluate((host) => {
-      const probe = document.createElement("span")
-      probe.style.color = "CanvasText"
-      host.appendChild(probe)
-      const value = getComputedStyle(probe).color
-      probe.remove()
-      return value
-    })
-    eq(ink, text, "the mark is CanvasText")
-    await bar.evaluate((el) => el.scrollIntoView({ block: "center" }))
-    const clip = await bar.evaluate((el) => {
-      const r = el.getBoundingClientRect()
-      return { x: Math.round(r.x + r.width / 2 - 12), y: Math.round(r.y + r.height / 2 - 12), width: 24, height: 24 }
-    })
-    const shot = await page.screenshot({ clip })
-    const { lo, hi, chroma } = await page.evaluate(async (b64) => {
-      const img = new Image()
-      img.src = `data:image/png;base64,${b64}`
-      await img.decode()
-      const canvas = document.createElement("canvas")
-      canvas.width = img.width
-      canvas.height = img.height
-      const ctx = canvas.getContext("2d")
-      ctx.drawImage(img, 0, 0)
-      const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height)
-      let lo = 255
-      let hi = 0
-      let chroma = 0
-      for (let i = 0; i < data.length; i += 4) {
-        const l = (data[i] + data[i + 1] + data[i + 2]) / 3
-        lo = Math.min(lo, l)
-        hi = Math.max(hi, l)
-        chroma = Math.max(chroma, Math.max(data[i], data[i + 1], data[i + 2]) - Math.min(data[i], data[i + 1], data[i + 2]))
-      }
-      return { lo, hi, chroma }
-    }, shot.toString("base64"))
-    eq(lo < 60 && hi > 200, true, `stripes and canvas both present, got ${lo}..${hi}`)
-    eq(chroma < 30, true, `ink and canvas, no series colour, got chroma ${chroma}`)
-    await page.emulateMedia({ forcedColors: null })
+    try {
+      const bar = page.locator(`${pg("chart-pattern-bar")} .chart-series[data-key="desktop"] .chart-bar`).first()
+      eq(await bar.evaluate((el) => el.getAttribute("fill").startsWith("url(#")), true, "precondition: the bar is patterned")
+      const ink = await page.locator(`${pg("chart-pattern-bar")} .chart-series[data-key="desktop"] .chart-bar`).first().evaluate((el) => {
+        const mark = document.querySelector(`#${CSS.escape(/#(.+?)["']?\)$/.exec(el.getAttribute("fill"))[1])} .chart-pattern-mark`)
+        return getComputedStyle(mark).stroke
+      })
+      const text = await page.locator(`${pg("chart-pattern-bar")} .chart`).evaluate((host) => {
+        const probe = document.createElement("span")
+        probe.style.color = "CanvasText"
+        host.appendChild(probe)
+        const value = getComputedStyle(probe).color
+        probe.remove()
+        return value
+      })
+      eq(ink, text, "the mark is CanvasText")
+      await bar.evaluate((el) => el.scrollIntoView({ block: "center" }))
+      const clip = await bar.evaluate((el) => {
+        const r = el.getBoundingClientRect()
+        return { x: Math.round(r.x + r.width / 2 - 12), y: Math.round(r.y + r.height / 2 - 12), width: 24, height: 24 }
+      })
+      const shot = await page.screenshot({ clip })
+      const { lo, hi, chroma } = await page.evaluate(async (b64) => {
+        const img = new Image()
+        img.src = `data:image/png;base64,${b64}`
+        await img.decode()
+        const canvas = document.createElement("canvas")
+        canvas.width = img.width
+        canvas.height = img.height
+        const ctx = canvas.getContext("2d")
+        ctx.drawImage(img, 0, 0)
+        const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height)
+        let lo = 255
+        let hi = 0
+        let chroma = 0
+        for (let i = 0; i < data.length; i += 4) {
+          const l = (data[i] + data[i + 1] + data[i + 2]) / 3
+          lo = Math.min(lo, l)
+          hi = Math.max(hi, l)
+          chroma = Math.max(chroma, Math.max(data[i], data[i + 1], data[i + 2]) - Math.min(data[i], data[i + 1], data[i + 2]))
+        }
+        return { lo, hi, chroma }
+      }, shot.toString("base64"))
+      eq(lo < 60 && hi > 200, true, `stripes and canvas both present, got ${lo}..${hi}`)
+      eq(chroma < 30, true, `ink and canvas, no series colour, got chroma ${chroma}`)
+    } finally {
+      await page.emulateMedia({ forcedColors: null })
+    }
   })
 
   await test("forced-colors: a patterned swatch is drawn in system ink, and a hidden series' swatch stays hollow", async () => {

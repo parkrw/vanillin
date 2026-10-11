@@ -260,7 +260,6 @@
   --chart-ink: var(--chart-swatch, var(--chart-indicator));
   --chart-tile: 4px;
   background-color: color-mix(in oklab, var(--chart-ink) 30%, transparent);
-  background-size: var(--chart-tile) var(--chart-tile);
 }
 
 [data-pattern="hatch"].chart-legend-swatch,
@@ -278,6 +277,9 @@
 [data-pattern="dots"].chart-legend-swatch,
 [data-pattern="dots"].chart-tooltip-indicator {
   background-image: radial-gradient(circle at 50% 50%, var(--chart-ink) 0 calc(var(--chart-tile) * 0.2), transparent calc(var(--chart-tile) * 0.25));
+  /* Only the dots tile. A repeating gradient already repeats, and a 45-degree
+   * stripe cut into square tiles breaks into dashes at every tile edge. */
+  background-size: var(--chart-tile) var(--chart-tile);
 }
 
 /* <ChartLegendContent toggle />: each item a button that hides its series. */
