@@ -98,13 +98,16 @@ const PATTERN_TILE = 8
  * neither two charts nor two series in one chart can collide.
  * `fill` hands back the url() to paint with and remembers the def to emit.
  */
+// Escapes rather than drops, so "a b" and "ab", or two non-Latin keys, stay distinct ids.
+const idPart = (tag) => String(tag).replace(/[^A-Za-z0-9-]/g, (c) => `_${c.charCodeAt(0).toString(16)}_`)
+
 function createPatterns(chartId) {
   const defs = new Map()
   return {
     fill(kind, tag, color) {
       if (!kind) return color
       const key = `${kind}|${tag}|${color}`
-      if (!defs.has(key)) defs.set(key, { id: `${chartId}-${kind}-${String(tag).replace(/[^\w-]/g, "")}-${defs.size}`, kind, color })
+      if (!defs.has(key)) defs.set(key, { id: `${chartId}-${kind}-${idPart(tag)}-${defs.size}`, kind, color })
       return `url(#${defs.get(key).id})`
     },
     defs() {
@@ -1985,7 +1988,7 @@ export function Area({
   name,
   type = "linear",
   fill,
-  fillOpacity = 0.4,
+  fillOpacity,
   stroke,
   strokeWidth = 1.5,
   strokeDasharray,
@@ -2035,7 +2038,7 @@ export function Area({
   return (
     <g className={cn("chart-series", className)} data-key={dataKey} data-role="area" {...props}>
       {patterns.defs()}
-      <path className="chart-area" d={areaD} fill={areaFill} fillOpacity={entry.pattern ? 1 : fillOpacity} />
+      <path className="chart-area" d={areaD} fill={areaFill} fillOpacity={fillOpacity ?? (entry.pattern ? 1 : 0.4)} />
       <path
         className="chart-line"
         d={linePath(upper, type, connectNulls)}

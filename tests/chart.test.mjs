@@ -1959,6 +1959,63 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     await page.mouse.move(0, 0)
     const pie = await page.locator(`${pg("chart-pattern-pie")} .chart-sector`).first().evaluate((el) => el.getAttribute("fill"))
     eq(pie.startsWith("url(#"), true)
+    const slices = await page.locator(`${pg("chart-pattern-pie")} .chart-legend-swatch`).evaluateAll((els) => els.map((el) => el.dataset.pattern ?? null))
+    eq(JSON.stringify(slices), JSON.stringify(["hatch", "dots", "cross", null, null]), "a pie's legend follows its slices, and an unknown kind is plain")
+    await page.locator(`${pg("chart-pattern-radial")} .chart-surface`).evaluate((el) => el.scrollIntoView({ block: "center" }))
+    const frame = await polarSeries("chart-pattern-radial")
+    const outer = await page.locator(`${pg("chart-pattern-radial")} .chart-sector--background`).first().evaluate((el) => el.getBBox().width / 2)
+    const p = polarPoint(frame, outer - 2, 180)
+    await page.mouse.move(p.x, p.y)
+    await tooltip("chart-pattern-radial").waitFor()
+    const ring = await page.locator(`${pg("chart-pattern-radial")} .chart-tooltip-indicator`).evaluateAll((els) => els.map((el) => el.dataset.pattern ?? null))
+    eq(JSON.stringify(ring), JSON.stringify(["hatch"]), "a radial bar's tooltip row carries its pattern")
+    await page.mouse.move(0, 0)
+  })
+
+  await test("pattern: changing the prop redraws the fill and the swatch", async () => {
+    const desktop = `${pg("chart-pattern-bar")} .chart-series[data-key="desktop"] .chart-bar`
+    const swatch = page.locator(`${pg("chart-pattern-bar")} .chart-legend-swatch`).first()
+    eq((await patternOf(desktop)).kind, "hatch", "precondition: desktop starts hatched")
+    await page.locator(`${pg("chart-pattern-bar")} .toggle-group button`, { hasText: "cross" }).click()
+    try {
+      eq((await patternOf(desktop)).kind, "cross")
+      eq(await swatch.evaluate((el) => el.dataset.pattern), "cross")
+    } finally {
+      await page.locator(`${pg("chart-pattern-bar")} .toggle-group button`, { hasText: "hatch" }).click()
+    }
+    eq((await patternOf(desktop)).kind, "hatch")
+  })
+
+  await test("pattern: a hidden series' patterned swatch is hollow", async () => {
+    const swatch = page.locator(`${pg("chart-pattern-composed")} .chart-legend-swatch`).first()
+    eq(await swatch.evaluate((el) => getComputedStyle(el).backgroundImage.includes("gradient")), true, "precondition: the visible swatch is patterned")
+    await page.locator(`${pg("chart-pattern-composed")} button.chart-legend-item`).first().click()
+    try {
+      eq(await page.locator(`${pg("chart-pattern-composed")} .chart-legend-item[data-inactive]`).count() > 0, true, "precondition: desktop is hidden")
+      eq(await swatch.evaluate((el) => getComputedStyle(el).backgroundImage), "none")
+      eq(await swatch.evaluate((el) => getComputedStyle(el).backgroundColor), "rgba(0, 0, 0, 0)")
+    } finally {
+      await page.locator(`${pg("chart-pattern-composed")} button.chart-legend-item`).first().click()
+    }
+  })
+
+  await test("pattern: a patterned area keeps the fillOpacity it is given", async () => {
+    eq((await patternOf(`${pg("chart-pattern-composed")} .chart-area`)).kind, "hatch", "precondition: the area is patterned")
+    eq(await page.locator(`${pg("chart-pattern-composed")} .chart-area`).getAttribute("fill-opacity"), "0.6")
+  })
+
+  await test("forced-colors: a patterned area paints no ground, so the series under it shows through", async () => {
+    await page.emulateMedia({ forcedColors: "active" })
+    try {
+      const grounds = await page.locator(`${pg("chart-pattern-composed")} .chart-pattern-ground`).evaluateAll((els) =>
+        els.map((el) => ({ role: el.closest(".chart-series").dataset.role, fill: getComputedStyle(el).fill })),
+      )
+      eq(JSON.stringify(grounds.map((g) => g.role)), JSON.stringify(["bar", "area"]), "precondition: a bar def and an area def")
+      eq(grounds[1].fill, "none")
+      eq(grounds[0].fill === "none", false, "a bar keeps its Canvas ground")
+    } finally {
+      await page.emulateMedia({ forcedColors: null })
+    }
   })
 
   await test("pattern: with no pattern there are no defs and the fill is plain", async () => {

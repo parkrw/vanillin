@@ -379,6 +379,12 @@ button.chart-legend-item {
     fill-opacity: 1;
   }
 
+  /* Areas overlap where bars do not: an opaque ground would hide the series
+   * drawn before it, so only the marks are painted. */
+  .chart-series[data-role="area"] .chart-pattern-ground {
+    fill: none;
+  }
+
   line.chart-pattern-mark {
     stroke: CanvasText;
   }

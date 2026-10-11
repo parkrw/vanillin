@@ -254,7 +254,33 @@ const patternBrowserConfig = {
   safari: { label: "Safari", color: "var(--chart-2)", pattern: "dots" },
   firefox: { label: "Firefox", color: "var(--chart-3)", pattern: "cross" },
   edge: { label: "Edge", color: "var(--chart-4)" },
-  other: { label: "Other", color: "var(--chart-5)" },
+  // Not a kind, so the slice stays plain.
+  other: { label: "Other", color: "var(--chart-5)", pattern: "zigzag" },
+}
+
+function PatternBar() {
+  const [kind, setKind] = useState("hatch")
+  return (
+    <>
+      <ToggleGroup type="single" variant="outline" size="sm" value={kind} onValueChange={(value) => value && setKind(value)} aria-label="Desktop pattern">
+        {["hatch", "dots", "cross"].map((value) => (
+          <ToggleGroupItem key={value} value={value}>
+            {value}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+      <ChartContainer config={patternConfig}>
+        <BarChart data={chartData}>
+          <CartesianGrid vertical={false} />
+          <XAxis dataKey="month" tickLine={false} axisLine={false} tickMargin={8} tickFormatter={monthTick} />
+          <ChartTooltip content={<ChartTooltipContent />} />
+          <ChartLegend content={<ChartLegendContent />} />
+          <Bar dataKey="desktop" fill="var(--color-desktop)" pattern={kind} />
+          <Bar dataKey="mobile" fill="var(--color-mobile)" />
+        </BarChart>
+      </ChartContainer>
+    </>
+  )
 }
 
 const dailyData = [
@@ -2437,16 +2463,7 @@ const fullDay = (value) =>
 <Bar dataKey="desktop" fill="var(--color-desktop)" pattern="hatch" />
 <Bar dataKey="mobile" fill="var(--color-mobile)" />`}>
           <Frame pg="chart-pattern-bar">
-            <ChartContainer config={patternConfig}>
-              <BarChart data={chartData}>
-                <CartesianGrid vertical={false} />
-                <XAxis dataKey="month" tickLine={false} axisLine={false} tickMargin={8} tickFormatter={monthTick} />
-                <ChartTooltip content={<ChartTooltipContent />} />
-                <ChartLegend content={<ChartLegendContent />} />
-                <Bar dataKey="desktop" fill="var(--color-desktop)" pattern="hatch" />
-                <Bar dataKey="mobile" fill="var(--color-mobile)" />
-              </BarChart>
-            </ChartContainer>
+            <PatternBar />
           </Frame>
         </ComponentPreview>
         <ComponentPreview code={`<Area dataKey="desktop" pattern="cross" fill="var(--color-desktop)" stroke="var(--color-desktop)" />`}>
@@ -2462,7 +2479,7 @@ const fullDay = (value) =>
         <ComponentPreview code={`<ComposedChart data={chartData}>
   <ChartLegend content={<ChartLegendContent toggle />} />
   <Bar dataKey="desktop" fill="var(--color-desktop)" pattern="hatch" />
-  <Area dataKey="desktop" fill="var(--color-mobile)" pattern="hatch" />
+  <Area dataKey="desktop" fill="var(--color-mobile)" pattern="hatch" fillOpacity={0.6} />
   <Line dataKey="mobile" stroke="var(--color-mobile)" />
 </ComposedChart>`}>
           <Frame pg="chart-pattern-composed">
@@ -2472,7 +2489,7 @@ const fullDay = (value) =>
                 <ChartTooltip content={<ChartTooltipContent />} />
                 <ChartLegend content={<ChartLegendContent toggle />} />
                 <Bar dataKey="desktop" fill="var(--color-desktop)" pattern="hatch" />
-                <Area dataKey="desktop" type="monotone" fill="var(--color-mobile)" stroke="var(--color-mobile)" pattern="hatch" />
+                <Area dataKey="desktop" type="monotone" fill="var(--color-mobile)" stroke="var(--color-mobile)" pattern="hatch" fillOpacity={0.6} />
                 <Line dataKey="mobile" type="monotone" stroke="var(--color-mobile)" dot={false} />
               </ComposedChart>
             </ChartContainer>
@@ -2486,6 +2503,7 @@ const fullDay = (value) =>
               <PieChart>
                 <ChartTooltip cursor={false} content={<ChartTooltipContent hideLabel />} />
                 <Pie data={browserData} dataKey="visitors" nameKey="browser" />
+                <ChartLegend content={<ChartLegendContent nameKey="browser" />} />
               </PieChart>
             </ChartContainer>
           </Frame>
@@ -2494,6 +2512,7 @@ const fullDay = (value) =>
           <Frame pg="chart-pattern-radial" square>
             <ChartContainer config={browserConfig} style={{ aspectRatio: "1" }}>
               <RadialBarChart data={browserData} innerRadius={30} outerRadius={110}>
+                <ChartTooltip cursor={false} content={<ChartTooltipContent hideLabel nameKey="browser" />} />
                 <RadialBar dataKey="visitors" pattern="hatch" background />
               </RadialBarChart>
             </ChartContainer>
@@ -2999,7 +3018,7 @@ const activeIndex = chartData.findIndex((row) => row.browser === browser)
         { name: "inactiveShape", type: "(slice) => node | { fillOpacity, … }", description: "Pie: redraws every other slice while one is active" },
         { name: "cornerRadius", type: "number", default: "0", description: "Rounded sector corners, px" },
         { name: "pattern", type: '"hatch" | "dots" | "cross"', description: "Bar, Area, Pie, RadialBar: fill with a pattern in the series colour; a config entry's pattern key does the same" },
-        { name: "fill / fillOpacity", type: "string / number", description: "Series colour; defaults to the next --chart-n, Radar fillOpacity 1" },
+        { name: "fill / fillOpacity", type: "string / number", description: "Series colour; defaults to the next --chart-n. fillOpacity defaults to 0.4 on an Area, 1 on a patterned Area and on Radar" },
         { name: "stroke / strokeWidth", type: "string / number", default: "background / 0", description: "Sector edge, a gap in the page colour; Radar outline" },
         { name: "background", type: "boolean | { fill }", default: "false", description: "RadialBar: a track over the full sweep" },
         { name: "stackId", type: "string", description: "RadialBar: bars sharing one ring" },
