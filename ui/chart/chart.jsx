@@ -93,8 +93,9 @@ const patternKind = (v) => (PATTERNS.includes(v) ? v : undefined)
 const PATTERN_TILE = 8
 
 /*
- * <pattern> defs for one chart: one per kind, series and colour, tinted with
- * that colour. An id names the chart so two charts on a page cannot collide.
+ * <pattern> defs for one series: one per kind, tag and colour, tinted with
+ * that colour. An id names the chart and the tag names the series' role, so
+ * neither two charts nor two series in one chart can collide.
  * `fill` hands back the url() to paint with and remembers the def to emit.
  */
 function createPatterns(chartId) {
@@ -531,7 +532,8 @@ function computeLayout({ data, vertical, margin, width, height, barCategoryGap, 
       index,
       values,
       color: seriesColor(role, el.props, index),
-      pattern: patternKind(el.props.pattern ?? config?.[dataKey]?.pattern),
+      // Only a filled series draws a pattern, so a Line's swatch must not show one.
+      pattern: role === "bar" || role === "area" ? patternKind(el.props.pattern ?? config?.[dataKey]?.pattern) : undefined,
       props: el.props,
       hidden: isHidden(hidden, dataKey, el.props),
       stack: null,
@@ -1871,7 +1873,7 @@ export function Bar({
     const bar = {
       ...rect,
       radius,
-      fill: patterns.fill(entry.pattern, dataKey, cellFill ?? data[i]?.fill ?? fill ?? entry.color),
+      fill: patterns.fill(entry.pattern, `bar-${dataKey}`, cellFill ?? data[i]?.fill ?? fill ?? entry.color),
       fillOpacity,
       stroke,
       strokeWidth,
@@ -2020,7 +2022,7 @@ export function Area({
   })
   if (run.length) runs.push(run)
   // Resolved before the defs are emitted: the def list is whatever fill() was asked for.
-  const areaFill = patterns.fill(entry.pattern, dataKey, fill ?? entry.color)
+  const areaFill = patterns.fill(entry.pattern, `area-${dataKey}`, fill ?? entry.color)
   const areaD = runs
     .map((indices) =>
       areaPath(
@@ -2619,7 +2621,7 @@ export function Pie({
     endAngle: slice.end,
     midAngle: slice.mid,
     cornerRadius,
-    fill: patterns.fill(entry.patterns[i], `${dataKey}-${i}`, entry.colors[i]),
+    fill: patterns.fill(entry.patterns[i], `pie-${dataKey}-${i}`, entry.colors[i]),
     stroke: edge,
     strokeWidth,
     index: i,
@@ -2777,7 +2779,7 @@ export function RadialBar({
   const bars = entry.arcs.map((arc, i) => {
     const d = entry.values[i] == null ? "" : arcPath(cx, cy, arc.inner, arc.outer, arc.start, arc.end, cornerRadius)
     if (!d) return null
-    return <path key={i} className="chart-sector" {...sectorAttrs(i, arc)} d={d} fill={patterns.fill(entry.pattern, `${dataKey}-${i}`, entry.colors[i])} stroke={edge} strokeWidth={strokeWidth} />
+    return <path key={i} className="chart-sector" {...sectorAttrs(i, arc)} d={d} fill={patterns.fill(entry.pattern, `radialbar-${dataKey}-${i}`, entry.colors[i])} stroke={edge} strokeWidth={strokeWidth} />
   })
   const points = entry.arcs.map((arc, i) =>
     entry.values[i] == null ? null : polarToCartesian(cx, cy, (arc.inner + arc.outer) / 2, (arc.start + arc.end) / 2),

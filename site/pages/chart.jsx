@@ -2427,6 +2427,7 @@ const fullDay = (value) =>
           <code>"cross"</code> in its own colour, and the legend and tooltip swatches carry the same pattern. The same key
           works in the <code>config</code> entry, which is how a pie gives each slice its own. In forced colours the
           patterns are drawn in the system text colour on the system background, so they alone tell the series apart.
+          A <code>Line</code> has no fill, so it takes no pattern and its swatch stays solid.
         </p>
         <ComponentPreview code={`const config = {
   desktop: { label: "Desktop", color: "var(--chart-1)" },
@@ -2455,6 +2456,25 @@ const fullDay = (value) =>
                 <XAxis dataKey="month" tickLine={false} axisLine={false} tickMargin={8} tickFormatter={monthTick} />
                 <Area dataKey="desktop" type="monotone" pattern="cross" fill="var(--color-desktop)" stroke="var(--color-desktop)" />
               </AreaChart>
+            </ChartContainer>
+          </Frame>
+        </ComponentPreview>
+        <ComponentPreview code={`<ComposedChart data={chartData}>
+  <ChartLegend content={<ChartLegendContent toggle />} />
+  <Bar dataKey="desktop" fill="var(--color-desktop)" pattern="hatch" />
+  <Area dataKey="desktop" fill="var(--color-mobile)" pattern="hatch" />
+  <Line dataKey="mobile" stroke="var(--color-mobile)" />
+</ComposedChart>`}>
+          <Frame pg="chart-pattern-composed">
+            <ChartContainer config={patternConfig}>
+              <ComposedChart data={chartData}>
+                <XAxis dataKey="month" tickLine={false} axisLine={false} tickMargin={8} tickFormatter={monthTick} />
+                <ChartTooltip content={<ChartTooltipContent />} />
+                <ChartLegend content={<ChartLegendContent toggle />} />
+                <Bar dataKey="desktop" fill="var(--color-desktop)" pattern="hatch" />
+                <Area dataKey="desktop" type="monotone" fill="var(--color-mobile)" stroke="var(--color-mobile)" pattern="hatch" />
+                <Line dataKey="mobile" type="monotone" stroke="var(--color-mobile)" dot={false} />
+              </ComposedChart>
             </ChartContainer>
           </Frame>
         </ComponentPreview>

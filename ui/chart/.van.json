@@ -6,8 +6,8 @@
   "files": {
     "boxplot.jsx": "sha256-C3ULapp9WvKkijMbqElVt7ToOwD83qNJUAFxKxEqAwM=",
     "candlestick.jsx": "sha256-9W7yim6dl0dRiFbIeFAYawmefEjjlmiv7G0g8oB/N4Y=",
-    "chart.css": "sha256-AB1QjvHMjsLwlfScuTvSilwy2wgs3vyGIHOfVRDt4A4=",
-    "chart.jsx": "sha256-CQ62Whzvg64dwL2DueQHYuImEH+SEB7gpIxgb7Y556w=",
+    "chart.css": "sha256-dBdiL3oF4pah1zmmpk9wXsCI5puz0uMm+o/EyAAhIQs=",
+    "chart.jsx": "sha256-zKpRazz9r9lXuOqNZbvCRp4VW1h9o61mUmFtzGANL6Q=",
     "funnel.jsx": "sha256-Y/GRiXLxrSPdDJotqWctiprQ88lZ9jVFxpTPoYpBZZI=",
     "gauge.jsx": "sha256-PDMQG06diQQIl1SHjZBsQl3XJx0g/nsAu0Lzg/uRrwI=",
     "heatmap.jsx": "sha256-cFwM6ri0U0z1BvfZxP4aemYVk9ruv02c14vQKipXH14=",

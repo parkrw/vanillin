@@ -1926,6 +1926,22 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     for (const id of ids) eq(id.startsWith("chart-"), true, `${id} names its chart`)
     eq(hatch.id.startsWith(hatch.chart), true, "the id begins with the owning chart's id")
     eq(hatch.id === dots.id, false)
+    const bar = await patternOf(`${pg("chart-pattern-composed")} .chart-series[data-role="bar"] .chart-bar`)
+    const area = await patternOf(`${pg("chart-pattern-composed")} .chart-area`)
+    eq(bar.kind, "hatch", "precondition: the bar is hatched")
+    eq(area.kind, "hatch", "precondition: the area is hatched")
+    eq(bar.id === area.id, false, "a bar and an area on one key and kind get a def each")
+  })
+
+  await test("pattern: a Line takes no pattern, so its swatches stay solid even when its config names one", async () => {
+    const swatches = await page.locator(`${pg("chart-pattern-composed")} .chart-legend-swatch`).evaluateAll((els) => els.map((el) => el.dataset.pattern ?? null))
+    eq(JSON.stringify(swatches), JSON.stringify(["hatch", "hatch", null]))
+    eq(await page.locator(`${pg("chart-pattern-composed")} .chart-series[data-role="line"]`).count(), 1, "precondition: the line is drawn")
+    await hoverBand("chart-pattern-composed", 1)
+    await tooltip("chart-pattern-composed").waitFor()
+    const indicators = await page.locator(`${pg("chart-pattern-composed")} .chart-tooltip-indicator`).evaluateAll((els) => els.map((el) => el.dataset.pattern ?? null))
+    eq(JSON.stringify(indicators), JSON.stringify(["hatch", "hatch", null]))
+    await page.mouse.move(0, 0)
   })
 
   await test("pattern: legend and tooltip swatches carry the same kind, drawn from gradients", async () => {
@@ -1950,7 +1966,11 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     const fill = await page.locator(`${pg("chart-default")} .chart-bar`).first().getAttribute("fill")
     eq(fill.startsWith("url("), false, fill)
     eq(await page.locator(`${pg("chart-default")} .chart-legend-swatch[data-pattern]`).count(), 0)
+    await hoverBand("chart-default", 1)
+    await tooltip("chart-default").waitFor()
+    eq(await page.locator(`${pg("chart-default")} .chart-tooltip-indicator`).count() > 0, true, "precondition: the tooltip shows its rows")
     eq(await page.locator(`${pg("chart-default")} .chart-tooltip-indicator[data-pattern]`).count(), 0)
+    await page.mouse.move(0, 0)
   })
 
   // ── Forced colours ──
@@ -2038,5 +2058,31 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     eq(lo < 60 && hi > 200, true, `stripes and canvas both present, got ${lo}..${hi}`)
     eq(chroma < 30, true, `ink and canvas, no series colour, got chroma ${chroma}`)
     await page.emulateMedia({ forcedColors: null })
+  })
+
+  await test("forced-colors: a patterned swatch is drawn in system ink, and a hidden series' swatch stays hollow", async () => {
+    await page.emulateMedia({ forcedColors: "active" })
+    try {
+      const swatch = page.locator(`${pg("chart-pattern-composed")} .chart-legend-swatch`).first()
+      const text = await swatch.evaluate((el) => {
+        const probe = document.createElement("span")
+        probe.style.color = "CanvasText"
+        el.appendChild(probe)
+        const value = getComputedStyle(probe).color
+        probe.remove()
+        return value
+      })
+      const image = await swatch.evaluate((el) => getComputedStyle(el).backgroundImage)
+      eq(image.includes(text), true, `the stripes are CanvasText (${text}), got ${image}`)
+      await page.locator(`${pg("chart-pattern-composed")} button.chart-legend-item`).first().click()
+      try {
+        eq(await page.locator(`${pg("chart-pattern-composed")} .chart-legend-item[data-inactive]`).count() > 0, true, "precondition: desktop is hidden")
+        eq(await swatch.evaluate((el) => getComputedStyle(el).backgroundImage), "none", "the hidden swatch is hollow")
+      } finally {
+        await page.locator(`${pg("chart-pattern-composed")} button.chart-legend-item`).first().click()
+      }
+    } finally {
+      await page.emulateMedia({ forcedColors: null })
+    }
   })
 }
