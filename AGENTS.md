@@ -94,7 +94,7 @@ Spawning parallel workers in git worktrees works; the job is coordination.
 | anything non-trivial | `docs/QUIRKS.md` — the traps, CSS through git |
 | about to argue for a different design | `docs/DECISIONS.md` — settled, with the reasoning |
 | planning, or picking up work | GitHub issues — the [phase 3 epic](https://github.com/parkrw/vanillin/issues/11) and the `cycle-tracker` issues; state lives in issue comments |
-| asking why a past task went that way | the task's issue and PR; `docs/TODO/LOG.md` for work before 2026-12 |
+| asking why a past task went that way | the task's issue and PR; `docs/TODO/LOG.md` for work through 2026-12-03 |
 | touching bugs or flakes | GitHub issues (`bug`, `ci`); file new ones there. `docs/ISSUES.md` is the archive — re-verify its line numbers, they drift |
 
 ## Hard rules
