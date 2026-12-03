@@ -220,16 +220,25 @@
   background:
     radial-gradient(50% 80% at 50% 0%, color-mix(in oklab, var(--pg-hd-a1) 8%, transparent), transparent),
     var(--pg-hd-surface);
+  container-type: inline-size;
 }
-.pg-sl-row { display: flex; gap: 0.625rem; }
+/* Keys scale with the keyboard so the ten-key top row always fits; at full
+   size they are 5.25rem. Below 38rem, where "Command" no longer fits its key,
+   the labels go visually hidden and stay in the button's name. */
+.pg-sl-row {
+  --pg-sl-gap: clamp(0.125rem, 1cqi, 0.625rem);
+  --pg-sl-key: min(5.25rem, (100cqi - 9 * var(--pg-sl-gap)) / 10);
+  display: flex;
+  gap: var(--pg-sl-gap);
+}
 .pg-sl-key {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   justify-content: space-between;
-  inline-size: 5.25rem;
-  block-size: 5.25rem;
-  padding: 0.625rem 0.75rem;
+  inline-size: var(--pg-sl-key);
+  block-size: var(--pg-sl-key);
+  padding: calc(var(--pg-sl-key) * 0.12) calc(var(--pg-sl-key) * 0.1);
   border: 1px solid var(--pg-hd-hairline);
   border-block-end-width: 4px;
   border-radius: var(--radius-lg);
@@ -238,10 +247,13 @@
   font: inherit;
   text-align: start;
 }
-.pg-sl-key kbd { font: 600 0.875rem var(--font-mono); }
+.pg-sl-key kbd { font: 600 clamp(0.75rem, var(--pg-sl-key) * 0.18, 0.875rem) var(--font-mono); }
 .pg-sl-key--live { color: var(--foreground); border-color: var(--pg-hd-a1); cursor: pointer; box-shadow: 0 0 0 4px color-mix(in oklab, var(--pg-hd-a1) 12%, transparent); transition: transform var(--motion-fast) var(--motion-ease), border-block-end-width var(--motion-fast) var(--motion-ease); }
 .pg-sl-key--live kbd { color: var(--pg-hd-a1); }
-.pg-sl-key--live span { font-size: 0.8125rem; font-weight: 600; }
+.pg-sl-key--live span { font-size: clamp(0.625rem, var(--pg-sl-key) * 0.16, 0.8125rem); font-weight: 600; }
+@container (max-width: 38rem) {
+  .pg-sl-key--live span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
 .pg-sl-key--live:nth-of-type(even) { border-color: var(--pg-hd-a2); box-shadow: 0 0 0 4px color-mix(in oklab, var(--pg-hd-a2) 12%, transparent); }
 .pg-sl-key--live:nth-of-type(even) kbd { color: var(--pg-hd-a2); }
 .pg-sl-key--live:is(:active, [data-pressed]) { transform: translateY(3px); border-block-end-width: 1px; }
@@ -273,12 +285,14 @@
   .pg-hd-circuit-copy, .pg-hd-circuit-bus { position: static; inline-size: auto; }
   .pg-sb-board { grid-template-columns: minmax(0, 1fr); gap: 0.75rem; }
   .pg-sb-wires { display: none; }
-  .pg-sb-chips { display: flex; gap: 0.5rem; overflow-x: auto; }
+  /* The rows scroll instead of squeezing the chips; the padding keeps the selected chip's ring inside the scroll box. */
+  .pg-sb-chips { display: flex; gap: 0.5rem; overflow-x: auto; padding: 4px; }
+  .pg-sb-chip { flex: none; }
   .pg-sb-chips[data-side="right"] { order: -1; }
   .pg-ss-grid { grid-template-columns: minmax(0, 1fr); }
   .pg-sd-grid > * { grid-column: 1 / -1; }
   .pg-sd-kpis { grid-template-columns: minmax(0, 1fr); }
-  .pg-sl-key { inline-size: 2.25rem; block-size: 3rem; padding: 0.25rem; }
-  .pg-sl-key--live span { display: none; }
-  .pg-sl-row { gap: 0.25rem; }
+  .pg-sd-head .radio-group { inline-size: 100%; }
+  .pg-sd-head .radio-group > .radio-group-item { flex: 1 1 auto; padding-inline: var(--space-2); }
+  .pg-sl-keyboard { padding: 1.5rem 0.75rem; }
 }
