@@ -758,10 +758,12 @@ await test("the whole-form check awaits another field's async rule, newest check
 
   gates[1].release()
   await second
+  await new Promise((r) => setImmediate(r))
   eq(control._formState.isValid, true, "the newer check passed")
 
   gates[0].release()
   await first
+  await new Promise((r) => setImmediate(r))
   eq(control._formState.isValid, true, "the older check's failure is dropped")
   eq(control._formState.errors.b, undefined, "the check wrote no error")
 })
@@ -798,7 +800,21 @@ await test("a field's own error shows before another field's slow rule answers",
 
   g.release(true)
   await typing
-  eq(seen.at(-1), "clear:true", "isValid follows once b answers")
+  await new Promise((r) => setImmediate(r))
+  eq(seen.at(-1), "clear:true", "isValid follows once b answers, with its own notify")
+})
+
+await test("a field's own onChange callback does not wait on another field's slow rule", async () => {
+  const g = gate()
+  const control = createFormControl({ defaultValues: { a: "", b: "" }, mode: "onChange" })
+  let called = 0
+  const a = control.register("a", { onChange: () => called++ })
+  control.register("b", { validate: () => g.promise })
+  const typing = a.onChange({ target: { type: "text", value: "x" } })
+  await new Promise((r) => setImmediate(r))
+  eq(called, 1, "a's onChange ran once a's own rules answered")
+  g.release(true)
+  await typing
 })
 
 await test("a validity check keeps the last answer while it waits", async () => {
