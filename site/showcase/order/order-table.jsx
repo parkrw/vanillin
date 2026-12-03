@@ -223,7 +223,7 @@ function vdcItems({ vdc, draft, editing, onEdit, onRemove, onDuplicate, onAddVm,
       : { label: "Edit", onSelect: () => onEdit(vdc.id) },
     { label: "Add virtual machine", onSelect: () => onAddVm(vdc.id) },
     { label: "Duplicate", onSelect: () => onDuplicate(vdc.id) },
-    { label: "Delete", onSelect: () => onRemove(vdc.id), className: "ck-menu-danger" },
+    { label: "Delete", onSelect: () => onRemove(vdc.id), variant: "destructive" },
   ]
 }
 
@@ -232,7 +232,7 @@ function vmItems({ vm, open, onOpen, onAccess, onDuplicate, onRemove }) {
     { label: open ? "Hide settings" : "Settings", onSelect: () => onOpen(vm.id) },
     { label: "Access…", onSelect: () => onAccess(vm.id) },
     { label: "Duplicate", onSelect: () => onDuplicate(vm.id) },
-    { label: "Remove", onSelect: () => onRemove(vm.id), className: "ck-menu-danger" },
+    { label: "Remove", onSelect: () => onRemove(vm.id), variant: "destructive" },
   ]
 }
 

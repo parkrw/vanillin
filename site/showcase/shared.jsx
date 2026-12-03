@@ -75,7 +75,7 @@ export function ActionItems({ name, items }) {
       <Fragment key={item.label}>
         <DropdownMenuSeparator />
         <DropdownMenuItem
-          className="ck-menu-danger"
+          variant="destructive"
           onSelect={() =>
             toast.error(`${item.label} blocked`, {
               description: `${name} is protected in this demo.`,
@@ -89,6 +89,7 @@ export function ActionItems({ name, items }) {
       <DropdownMenuItem
         key={item.label}
         className={item.className}
+        variant={item.variant}
         disabled={item.disabled}
         aria-disabled={item.disabled || undefined}
         onSelect={item.onSelect ?? (() => fakeTask(item.label, name))}
