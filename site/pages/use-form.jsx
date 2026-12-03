@@ -819,20 +819,22 @@ function GatedSubmit() {
     handleSubmit,
     reset,
     formState: { isValid },
-  } = useForm({ defaultValues: { name: "" }, mode: "onChange" })
+  } = useForm({ defaultValues: { name: "", email: "" }, mode: "onChange" })
   return (
     <section className="pg-section" data-pg="uf-gated">
       <h3>Submit gated on isValid</h3>
       <p style={{ margin: 0 }}>
-        The button stays disabled until every rule passes. Reset checks the
-        restored values against the rules, so an empty required field keeps
-        the button disabled.
+        The button stays disabled until every rule passes, so filling one
+        field leaves it disabled while the other is empty. Reset checks the
+        restored values against the rules, so empty required fields keep the
+        button disabled.
       </p>
       <ComponentPreview code={`const { register, handleSubmit, reset, formState: { isValid } } =
-  useForm({ defaultValues: { name: "" }, mode: "onChange" })
+  useForm({ defaultValues: { name: "", email: "" }, mode: "onChange" })
 
 <form onSubmit={handleSubmit(() => {})}>
   <input {...register("name", { required: "Required" })} />
+  <input {...register("email", { required: "Required" })} />
   <Button type="submit" disabled={!isValid}>Submit</Button>
   <Button type="button" variant="outline" onClick={() => reset()}>Reset</Button>
 </form>`}>
@@ -841,6 +843,11 @@ function GatedSubmit() {
             data-pg="uf-gated-field"
             aria-label="Name"
             {...register("name", { required: "Required" })}
+          />
+          <input
+            data-pg="uf-gated-email"
+            aria-label="Email"
+            {...register("email", { required: "Required" })}
           />
           <div style={{ display: "flex", gap: "0.5rem", marginBlockStart: "0.5rem" }}>
             <Button type="submit" data-pg="uf-gated-submit" disabled={!isValid}>
@@ -904,7 +911,21 @@ function Docs() {
         and reads values from the DOM element; typing in one registered field
         does <strong>not</strong> re-render siblings.{" "}
         <code>Controller</code> is the escape hatch for controlled components
-        that own their state and don't expose a DOM node.
+        that own their state and don't expose a DOM node. Its{" "}
+        <code>defaultValue</code> becomes the field's value when the form has
+        none, so validation and submit see what the control shows.
+      </p>
+      <p>
+        A field registered either way stops being validated when its input
+        unmounts, such as a removed field array item or a hidden conditional
+        field, and its error goes with it. Its value stays until a{" "}
+        <code>reset</code> or a field array change removes it.
+      </p>
+      <p>
+        <code>isValid</code> covers the whole form. Validating one field, by
+        typing, blurring or <code>trigger(name)</code>, writes that field's
+        error and checks the rest silently, so a submit gated on{" "}
+        <code>isValid</code> stays disabled while any field fails.
       </p>
 
       <h3>Resolver contract</h3>

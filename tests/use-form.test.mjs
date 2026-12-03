@@ -449,12 +449,25 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     return page.locator('[data-pg="uf-gated-submit"]').isDisabled()
   }
 
-  await test("reset keeps a submit gated on isValid disabled for an empty required field", async () => {
+  await test("a submit gated on isValid stays disabled until every required field is filled", async () => {
     eq(await gatedDisabled(true), true, "disabled at load")
 
-    // Counter-precondition: the button does follow isValid.
     await page.locator('[data-pg="uf-gated-field"]').fill("Ada")
-    eq(await gatedDisabled(false), false, "enabled once the field is filled")
+    await page.waitForTimeout(100)
+    eq(await gatedDisabled(true), true, "still disabled with email empty")
+
+    // Counter-precondition: the button does follow isValid.
+    await page.locator('[data-pg="uf-gated-email"]').fill("ada@example.com")
+    eq(await gatedDisabled(false), false, "enabled once both are filled")
+
+    await page.locator('[data-pg="uf-gated-field"]').fill("")
+    eq(await gatedDisabled(true), true, "disabled again when one is cleared")
+  })
+
+  await test("reset keeps a submit gated on isValid disabled for empty required fields", async () => {
+    await page.locator('[data-pg="uf-gated-field"]').fill("Ada")
+    await page.locator('[data-pg="uf-gated-email"]').fill("ada@example.com")
+    eq(await gatedDisabled(false), false, "enabled once both are filled")
 
     await page.locator('[data-pg="uf-gated-reset"]').click()
     eq(
@@ -786,6 +799,210 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     eq(r.dropped, 1, "the consumer's listener left the control")
     eq(r.childRenders, 0, "the unmounted child does not render")
     eq(r.hostRenders, 0, "the host does not render for a name it never watched")
+  })
+
+  /*
+   * Fields that come and go, under StrictMode: a conditional input, field
+   * array items, and Controllers with a defaultValue.
+   */
+  await page.evaluate(async (url) => {
+    const reactModule = await import("/@id/react")
+    const React = reactModule.default ?? reactModule
+    const h = React.createElement
+    const domModule = await import("/@id/react-dom/client")
+    const createRoot = domModule.createRoot ?? domModule.default.createRoot
+    const { useForm, useFieldArray, Controller } = await import(url)
+
+    const life = { effectRuns: 0 }
+    window.__ufLife = life
+    function Life() {
+      const { control, register, handleSubmit, reset } = useForm({
+        defaultValues: { title: "T", phone: "", items: [], rows: [], tier: "gold" },
+        mode: "onChange",
+      })
+      const { fields, append, remove } = useFieldArray({ control, name: "items" })
+      const rows = useFieldArray({ control, name: "rows" })
+      const [showPhone, setShowPhone] = React.useState(true)
+      React.useEffect(() => {
+        life.effectRuns++
+      }, [])
+      Object.assign(life, { control, append, remove, reset, setShowPhone })
+      life.appendRow = rows.append
+      life.submit = () =>
+        new Promise((resolve) =>
+          handleSubmit(
+            (data) => resolve({ ok: true, data }),
+            (errors) => resolve({ ok: false, errors: JSON.stringify(errors) })
+          )()
+        )
+      const controlled = (name, defaultValue) =>
+        h(Controller, {
+          name,
+          control,
+          defaultValue,
+          rules: { required: `${name} required` },
+          render: ({ field }) =>
+            h("input", {
+              "data-pg": `uf-life-${name}`,
+              value: field.value ?? "",
+              onChange: field.onChange,
+            }),
+        })
+      return h(
+        "div",
+        null,
+        h("input", { "data-pg": "uf-life-title", ...register("title", { required: true }) }),
+        showPhone
+          ? h("input", {
+              "data-pg": "uf-life-phone",
+              ...register("phone", { required: "Phone required" }),
+            })
+          : null,
+        fields.map((f, i) =>
+          h("input", {
+            key: f.id,
+            ...register(`items.${i}.name`, { required: "Item required" }),
+          })
+        ),
+        controlled("plan", "basic"),
+        controlled("tier", "bronze"),
+        rows.fields.map((f, i) =>
+          h(Controller, {
+            key: f.id,
+            name: `rows.${i}.qty`,
+            control,
+            defaultValue: "1",
+            render: ({ field }) => h("output", null, field.value),
+          })
+        )
+      )
+    }
+    createRoot(document.body.appendChild(document.createElement("div"))).render(
+      h(React.StrictMode, null, h(Life))
+    )
+    await new Promise((r) => setTimeout(r, 60))
+  }, formUrl)
+
+  const settle = () => page.evaluate(() => new Promise((r) => setTimeout(r, 40)))
+
+  await test("StrictMode's remount leaves every field registered", async () => {
+    const r = await page.evaluate(() => ({
+      effectRuns: window.__ufLife.effectRuns,
+      fields: Object.keys(window.__ufLife.control._fields).sort().join(),
+    }))
+    eq(r.effectRuns, 2, "StrictMode mounted twice")
+    eq(r.fields, "phone,plan,tier,title", "all four fields registered")
+  })
+
+  await test("a Controller's defaultValue is the value it validates and submits", async () => {
+    eq(
+      await page.locator('[data-pg="uf-life-plan"]').inputValue(),
+      "basic",
+      "the control shows its default"
+    )
+    await page.locator('[data-pg="uf-life-phone"]').fill("555")
+    const r = await page.evaluate(() => window.__ufLife.submit())
+    eq(r.ok, true, `submit passed (${r.errors ?? ""})`)
+    eq(r.data.plan, "basic", "the default reached the submit")
+    eq(r.data.tier, "gold", "the form's own default wins over defaultValue")
+  })
+
+  await test("seeding a Controller's default does not dirty the form", async () => {
+    await page.locator('[data-pg="uf-life-phone"]').fill("")
+    const title = page.locator('[data-pg="uf-life-title"]')
+    await title.fill("T2")
+    await settle()
+    eq(
+      await page.evaluate(() => window.__ufLife.control._formState.isDirty),
+      true,
+      "an edit dirties the form"
+    )
+    await title.fill("T")
+    await settle()
+    const r = await page.evaluate(() => ({
+      isDirty: window.__ufLife.control._formState.isDirty,
+      dirtyPlan: !!window.__ufLife.control._formState.dirtyFields.plan,
+    }))
+    eq(r.isDirty, false, "reverting the edit leaves the form clean")
+    eq(r.dirtyPlan, false, "the seeded field is not dirty")
+
+    await page.evaluate(() => window.__ufLife.reset())
+    await settle()
+    eq(
+      await page.locator('[data-pg="uf-life-plan"]').inputValue(),
+      "basic",
+      "reset keeps the seeded value"
+    )
+    const after = await page.evaluate(() => window.__ufLife.submit())
+    eq(after.ok, false, "phone is empty again")
+    eq(after.errors.includes("plan"), false, "plan still has its value after reset")
+  })
+
+  await test("a hidden conditional field stops blocking submit, and blocks again when shown", async () => {
+    const shown = await page.evaluate(() => window.__ufLife.submit())
+    eq(shown.ok, false, "empty phone blocks the submit while shown")
+    eq(shown.errors.includes("Phone required"), true, "with phone's error")
+
+    await page.evaluate(() => window.__ufLife.setShowPhone(false))
+    await settle()
+    const hidden = await page.evaluate(() => ({
+      registered: !!window.__ufLife.control._fields.phone,
+      isValid: window.__ufLife.control._formState.isValid,
+    }))
+    eq(hidden.registered, false, "phone dropped with its input")
+    eq(hidden.isValid, true, "the rest of the form is valid")
+    eq((await page.evaluate(() => window.__ufLife.submit())).ok, true, "submit passes")
+
+    await page.evaluate(() => window.__ufLife.setShowPhone(true))
+    await settle()
+    const again = await page.evaluate(() => window.__ufLife.submit())
+    eq(again.ok, false, "phone's rule is back")
+    eq(again.errors.includes("Phone required"), true, "with its message")
+    await page.locator('[data-pg="uf-life-phone"]').fill("555")
+  })
+
+  await test("a removed field array item stops failing the form", async () => {
+    await page.evaluate(() => window.__ufLife.append({ name: "" }))
+    await settle()
+    const added = await page.evaluate(() => window.__ufLife.submit())
+    eq(added.ok, false, "the empty required item blocks the submit")
+    eq(added.errors.includes("Item required"), true, "with the item's error")
+
+    await page.evaluate(() => window.__ufLife.remove(0))
+    await settle()
+    const removed = await page.evaluate(() => ({
+      fields: Object.keys(window.__ufLife.control._fields).sort().join(),
+      errors: JSON.stringify(window.__ufLife.control._formState.errors),
+      isValid: window.__ufLife.control._formState.isValid,
+    }))
+    eq(removed.fields, "phone,plan,tier,title", "the item's field is gone")
+    eq(removed.errors, "{}", "its error went with it")
+    eq(removed.isValid, true, "the form is valid before any submit")
+
+    const r = await page.evaluate(() => window.__ufLife.submit())
+    eq(r.ok, true, "submit passes")
+    eq(
+      await page.evaluate(() => window.__ufLife.control._formState.isValid),
+      true,
+      "isValid after the submit"
+    )
+  })
+
+  await test("a Controller default inside a field array item leaves the array's defaults alone", async () => {
+    await page.evaluate(() => window.__ufLife.appendRow({}))
+    await settle()
+    const r = await page.evaluate(() => window.__ufLife.submit())
+    eq(r.ok, true, `submit passed (${r.errors ?? ""})`)
+    eq(JSON.stringify(r.data.rows), '[{"qty":"1"}]', "the item's default was submitted")
+
+    await page.evaluate(() => window.__ufLife.reset())
+    await settle()
+    const after = await page.evaluate(() => ({
+      rows: JSON.stringify(window.__ufLife.control.getValues("rows")),
+      isDirty: window.__ufLife.control._formState.isDirty,
+    }))
+    eq(after.rows, "[]", "reset restores the empty array, not a seeded item")
+    eq(after.isDirty, false, "and the form is clean")
   })
 
 }
