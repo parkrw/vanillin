@@ -25,6 +25,12 @@
     ],
     "data": {}
   },
+  "alert-dialog": {
+    "classes": [
+      "alert-dialog"
+    ],
+    "data": {}
+  },
   "aspect-ratio": {
     "classes": [
       "aspect-ratio"
@@ -79,6 +85,7 @@
   },
   "breadcrumb": {
     "classes": [
+      "breadcrumb",
       "breadcrumb-ellipsis",
       "breadcrumb-item",
       "breadcrumb-link",
@@ -136,6 +143,7 @@
   },
   "calendar": {
     "classes": [
+      "btn",
       "calendar",
       "calendar-caption-label",
       "calendar-day",
@@ -149,9 +157,12 @@
       "calendar-months",
       "calendar-nav",
       "calendar-nav-button",
+      "calendar-week",
       "calendar-week-number",
       "calendar-week-number-header",
-      "calendar-weekday"
+      "calendar-weekday",
+      "calendar-weekdays",
+      "native-select"
     ],
     "data": {
       "data-day": [],
@@ -199,6 +210,9 @@
   },
   "carousel": {
     "classes": [
+      "btn",
+      "btn--icon",
+      "btn--outline",
       "carousel",
       "carousel-content",
       "carousel-item",
@@ -223,38 +237,56 @@
     "classes": [
       "chart",
       "chart-area",
+      "chart-axis",
       "chart-axis-line",
+      "chart-background",
       "chart-bar",
+      "chart-bar-shape",
       "chart-boxplot",
+      "chart-boxplot-axis",
       "chart-boxplot-box",
       "chart-boxplot-box-group",
+      "chart-boxplot-boxes",
       "chart-boxplot-cap",
+      "chart-boxplot-grid",
       "chart-boxplot-median",
       "chart-boxplot-outlier",
       "chart-boxplot-whisker",
       "chart-candlestick",
+      "chart-candlestick-axis",
       "chart-candlestick-baseline",
       "chart-candlestick-body",
       "chart-candlestick-close",
+      "chart-candlestick-grid",
       "chart-candlestick-mark",
+      "chart-candlestick-marks",
       "chart-candlestick-open",
       "chart-candlestick-volume-bar",
+      "chart-candlestick-volume-bars",
       "chart-candlestick-wick",
       "chart-cursor",
       "chart-cursor--line",
       "chart-data",
       "chart-data-table",
       "chart-dot",
+      "chart-dot--active",
+      "chart-dot-shape",
       "chart-funnel",
       "chart-funnel-label",
       "chart-funnel-placeholder",
       "chart-funnel-rate",
       "chart-funnel-stage",
       "chart-funnel-stage-group",
+      "chart-funnel-stages",
+      "chart-funnel-summary",
       "chart-gauge",
+      "chart-gauge-axis",
       "chart-gauge-band",
       "chart-gauge-band-label",
+      "chart-gauge-bands",
+      "chart-gauge-boundaries",
       "chart-gauge-boundary",
+      "chart-gauge-dial",
       "chart-gauge-divider",
       "chart-gauge-fill",
       "chart-gauge-hub",
@@ -262,18 +294,24 @@
       "chart-gauge-measure",
       "chart-gauge-needle",
       "chart-gauge-readout",
+      "chart-gauge-summary",
       "chart-gauge-target",
       "chart-gauge-track",
       "chart-gauge-value",
       "chart-grid",
       "chart-heatmap",
+      "chart-heatmap-axis",
       "chart-heatmap-cell",
+      "chart-heatmap-cells",
       "chart-heatmap-legend",
       "chart-heatmap-legend-label",
       "chart-heatmap-legend-step",
       "chart-heatmap-legend-steps",
       "chart-label",
+      "chart-label-arc",
       "chart-label-line",
+      "chart-label-shape",
+      "chart-labels",
       "chart-layout",
       "chart-legend",
       "chart-legend--bottom",
@@ -281,23 +319,39 @@
       "chart-legend-item",
       "chart-legend-swatch",
       "chart-line",
+      "chart-pattern",
       "chart-pattern-ground",
       "chart-pattern-mark",
+      "chart-pie-label",
       "chart-plot",
       "chart-polar-grid",
+      "chart-polar-ring",
+      "chart-polar-spoke",
       "chart-radar",
+      "chart-reference",
+      "chart-reference-area",
+      "chart-reference-dot",
+      "chart-reference-line",
       "chart-sankey",
       "chart-sankey-edge",
       "chart-sankey-label",
+      "chart-sankey-labels",
       "chart-sankey-link",
       "chart-sankey-link-ring",
       "chart-sankey-links",
       "chart-sankey-node",
+      "chart-sankey-nodes",
+      "chart-sankey-summary",
+      "chart-scatter-dot",
       "chart-sector",
+      "chart-sector--background",
+      "chart-sector-active",
+      "chart-sector-inactive",
       "chart-series",
       "chart-summary",
       "chart-surface",
       "chart-tick",
+      "chart-tick-group",
       "chart-tick-shape",
       "chart-tick-text",
       "chart-tooltip",
@@ -317,10 +371,13 @@
       "chart-treemap",
       "chart-treemap-active",
       "chart-treemap-label",
+      "chart-treemap-labels",
       "chart-treemap-legend",
       "chart-treemap-legend-label",
       "chart-treemap-legend-ramp",
-      "chart-treemap-tile"
+      "chart-treemap-summary",
+      "chart-treemap-tile",
+      "chart-treemap-tiles"
     ],
     "data": {
       "data-active": [],
@@ -415,7 +472,9 @@
   },
   "collapsible": {
     "classes": [
-      "collapsible-content"
+      "collapsible",
+      "collapsible-content",
+      "collapsible-trigger"
     ],
     "data": {
       "data-state": [
@@ -426,6 +485,7 @@
   },
   "combobox": {
     "classes": [
+      "combobox-chip",
       "combobox-clear",
       "combobox-content",
       "combobox-empty",
@@ -436,6 +496,7 @@
       "combobox-item-indicator",
       "combobox-item-text",
       "combobox-label",
+      "combobox-list",
       "combobox-native-hidden",
       "combobox-separator",
       "combobox-trigger"
@@ -487,7 +548,9 @@
     }
   },
   "context-menu": {
-    "classes": [],
+    "classes": [
+      "context-menu"
+    ],
     "data": {
       "data-disabled": [
         ""
@@ -530,6 +593,7 @@
   "data-table": {
     "classes": [
       "btn",
+      "btn--sm",
       "data-table-actions-trigger",
       "data-table-facet-badge",
       "data-table-facet-check",
@@ -539,6 +603,7 @@
       "data-table-facet-sep",
       "data-table-facet-trigger",
       "data-table-filter",
+      "data-table-group-cell",
       "data-table-group-count",
       "data-table-group-label",
       "data-table-group-row",
@@ -550,6 +615,8 @@
       "data-table-pagination",
       "data-table-pinned",
       "data-table-resizer",
+      "data-table-row-actions",
+      "data-table-row-actions-content",
       "data-table-scroller",
       "data-table-selection-count",
       "data-table-sized",
@@ -595,7 +662,9 @@
     "data": {}
   },
   "density": {
-    "classes": [],
+    "classes": [
+      "density"
+    ],
     "data": {
       "data-density": []
     }
@@ -637,6 +706,7 @@
     "classes": [
       "dropdown-menu",
       "dropdown-menu-checkbox-item",
+      "dropdown-menu-group",
       "dropdown-menu-item",
       "dropdown-menu-item--destructive",
       "dropdown-menu-item-indicator",
@@ -646,6 +716,7 @@
       "dropdown-menu-separator",
       "dropdown-menu-shortcut",
       "dropdown-menu-sub-chevron",
+      "dropdown-menu-sub-content",
       "dropdown-menu-sub-trigger"
     ],
     "data": {
@@ -691,7 +762,8 @@
       "field-separator",
       "field-separator-content",
       "field-set",
-      "field-title"
+      "field-title",
+      "label"
     ],
     "data": {
       "data-orientation": []
@@ -700,7 +772,9 @@
   "form": {
     "classes": [
       "form",
+      "form-description",
       "form-item",
+      "form-label",
       "form-label--error",
       "form-message",
       "form-submit"
@@ -716,6 +790,7 @@
   },
   "form-fields": {
     "classes": [
+      "form-field",
       "form-field-option",
       "form-field-row"
     ],
@@ -732,7 +807,8 @@
   },
   "hover-card": {
     "classes": [
-      "hover-card"
+      "hover-card",
+      "hover-card-trigger"
     ],
     "data": {
       "data-state": [
@@ -823,6 +899,21 @@
     ],
     "data": {}
   },
+  "lib/anchor-position.js": {
+    "classes": [],
+    "data": {
+      "data-align": [],
+      "data-side": []
+    }
+  },
+  "lib/use-drag-resize.js": {
+    "classes": [],
+    "data": {
+      "data-dragging": [
+        ""
+      ]
+    }
+  },
   "live-value": {
     "classes": [
       "live-value",
@@ -878,6 +969,7 @@
       "message-scroller",
       "message-scroller-button",
       "message-scroller-content",
+      "message-scroller-item",
       "message-scroller-viewport"
     ],
     "data": {
@@ -912,10 +1004,13 @@
   "mode-toggle": {
     "classes": [
       "mode-toggle",
+      "mode-toggle-foot",
       "mode-toggle-glow",
       "mode-toggle-icon",
       "mode-toggle-lamp",
-      "mode-toggle-lamp--swing"
+      "mode-toggle-lamp--swing",
+      "mode-toggle-shade",
+      "mode-toggle-stem"
     ],
     "data": {
       "data-state": [
@@ -961,6 +1056,9 @@
   },
   "pagination": {
     "classes": [
+      "btn",
+      "btn--ghost",
+      "btn--outline",
       "pagination",
       "pagination-content",
       "pagination-ellipsis",
@@ -1092,6 +1190,7 @@
   "select": {
     "classes": [
       "select-content",
+      "select-group",
       "select-item",
       "select-item-indicator",
       "select-item-text",
@@ -1258,6 +1357,7 @@
       "sparkline-area",
       "sparkline-dot",
       "sparkline-line",
+      "sparkline-series",
       "sparkline-stop"
     ],
     "data": {
@@ -1416,6 +1516,7 @@
   },
   "toggle-group": {
     "classes": [
+      "toggle",
       "toggle--outline",
       "toggle-group",
       "toggle-group-item"

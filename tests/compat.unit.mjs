@@ -19,6 +19,7 @@ import { tmpdir } from "node:os"
 import { basename, dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { HEADER, fragmentNames, guard, hasVersion, parseFragment, release, renderSection } from "../scripts/changelog.mjs"
+import { buildInventory, classNames, cssClasses } from "../scripts/inventory.mjs"
 
 const repoRoot = fileURLToPath(new URL("..", import.meta.url))
 const pkg = JSON.parse(readFileSync(join(repoRoot, "package.json"), "utf8"))
@@ -416,6 +417,39 @@ test("a v1 project stamped with an unknown schemaVersion is refused before anyth
   }
 })
 
+// ── Inventory ───────────────────────────────────────────────────────
+
+test("the inventory reads every literal className, and only literals", () => {
+  const src = `
+    // className="in-a-comment"
+    const label = "className: 'in-a-string'"
+    export function Part({ className = "", tone, ...rest }) {
+      return (
+        <div className="part part--plain" data-x="1">
+          <span className={cn("part-icon", tone === "warn" ? "part-icon--warn" : null, className)} />
+          <b className={\`part-\${tone}\`} />
+          <i {...{ className: open ? "part-open" : "part-shut" }} />
+          <u className={styles.u} />
+        </div>
+      )
+    }`
+  assert.deepEqual(
+    [...classNames(src)].sort(),
+    ["part", "part--plain", "part-icon", "part-icon--warn", "part-open", "part-shut"],
+  )
+})
+
+test("the inventory records a lib/ file's data-* writes under lib/<file>, and every class a component applies", () => {
+  const inventory = buildInventory(repoRoot)
+  // Popover, tooltip and select CSS select on these; only lib writes them.
+  assert.deepEqual(Object.keys(inventory["lib/anchor-position.js"]?.data ?? {}), ["data-align", "data-side"])
+  assert.deepEqual(inventory["lib/use-drag-resize.js"]?.data, { "data-dragging": [""] })
+  // No stylesheet rule names .breadcrumb; the component applies it.
+  assert.ok(!cssClasses(readFileSync(join(repoRoot, "ui/breadcrumb/breadcrumb.css"), "utf8")).has("breadcrumb"))
+  assert.ok(inventory.breadcrumb.classes.includes("breadcrumb"), "breadcrumb's root class is not in the inventory")
+  assert.ok(!Object.keys(inventory).some((key) => key.startsWith("tests/")), "the inventory reached into tests/")
+})
+
 // ── Changelog ───────────────────────────────────────────────────────
 
 test("a fragment is `type(scope): summary`, then detail after a blank line", () => {
@@ -432,6 +466,9 @@ test("a fragment is `type(scope): summary`, then detail after a blank line", () 
     ["- fix(cli): a list marker", /not `type\(scope\): summary`/],
     ["update keeps edits", /not `type\(scope\): summary`/],
     ["fix(cli): summary\ndetail glued on", /blank line/],
+    ["fix(cli): summary\n\n- one\n- two", /as a list \("- one"\)/],
+    ["fix(cli): summary\n\nIntro.\n\n1. step", /as a list \("1\. step"\)/],
+    ["fix(cli): summary\n\nA paragraph\n  * tucked in", /as a list/],
   ]) {
     assert.match(parseFragment(text).error ?? "", why, JSON.stringify(text))
   }

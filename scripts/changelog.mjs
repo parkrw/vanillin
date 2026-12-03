@@ -37,6 +37,7 @@ This file is generated. Each change adds a fragment to [changelog.d/](changelog.
 `
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
+const LIST_MARKER = /^\s*(?:[-*+]|\d+[.)])\s/
 const FIRST_LINE = /^([a-z]+)(?:\(([a-z0-9][\w./-]*)\))?: (\S.*)$/
 
 const pad = (n) => String(n).padStart(2, "0")
@@ -55,6 +56,9 @@ export function parseFragment(text) {
   const m = FIRST_LINE.exec(lines[0].trim())
   if (!m) return { error: `opens with "${lines[0].trim()}", not \`type(scope): summary\`` }
   if (lines.length > 1 && lines[1].trim() !== "") return { error: "puts detail on the line after the summary; leave a blank line between them" }
+  // A list would be folded into one run-on paragraph, since the entry is itself a list item.
+  const listed = lines.slice(2).find((line) => LIST_MARKER.test(line))
+  if (listed !== undefined) return { error: `writes detail as a list ("${listed.trim()}"); write each point as a paragraph instead` }
   const body = lines
     .slice(2)
     .join("\n")

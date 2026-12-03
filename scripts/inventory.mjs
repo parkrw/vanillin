@@ -1,12 +1,15 @@
 // Inventory of the styling hooks docs/COMPAT.md covers: every class a ui/
-// stylesheet names, and every data-* attribute ui/ source writes, with the
-// literal values it writes. tests/fixtures/inventory.json is the checked-in
+// stylesheet names or ui/ source applies, and every data-* attribute ui/ or
+// lib/ source writes, with the literal values it writes. A lib/ file's writes
+// are recorded under `lib/<file>`, since every component importing it carries
+// them. tests/fixtures/inventory.json is the checked-in
 // snapshot and tests/conformance.unit.mjs fails on any drift from it, so a
 // rename or removal can only land as a reviewed diff of that file.
 //
 // Extraction is static and deliberately literal: a value computed at runtime
 // (`data-orientation={orientation}`) records the key with no values, because
-// no reading of the source can enumerate it.
+// no reading of the source can enumerate it, and a class built in a template
+// (`${base}--${variant}`) is covered by the stylesheet rule that names it.
 //
 // CLI:
 //   node scripts/inventory.mjs                     — dry run (report drift)
@@ -16,7 +19,7 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
-import { listRegularFiles } from "./manifest.mjs"
+import { listLibFiles, listRegularFiles } from "./manifest.mjs"
 
 export const INVENTORY_FILE = "tests/fixtures/inventory.json"
 
@@ -192,6 +195,31 @@ export function dataWrites(src) {
   return out
 }
 
+const CLASS_NAME = /^-?[_a-zA-Z][\w-]*$/
+
+/**
+ * Every class a component source applies as a literal, in a `className` JSX
+ * attribute or object key. A class no stylesheet rule names is still a hook a
+ * consumer can style.
+ */
+export function classNames(src) {
+  const code = blankJsComments(src)
+  const bare = blankStringContents(code)
+  const out = new Set()
+  for (const m of bare.matchAll(/\bclassName\s*(=|:)\s*/g)) {
+    const at = m.index + m[0].length
+    const c = code[at]
+    const values =
+      c === '"' || c === "'"
+        ? [code.slice(at + 1, stringEnd(code, at) - 1)]
+        : m[1] === "="
+          ? c === "{" ? literalValues(expressionAt(code, at + 1, "}")) : []
+          : literalValues(expressionAt(code, at, ",}\n"))
+    for (const value of values) for (const name of value.split(/\s+/)) if (CLASS_NAME.test(name)) out.add(name)
+  }
+  return out
+}
+
 // ── CSS scanning ────────────────────────────────────────────────────
 
 /**
@@ -214,34 +242,45 @@ export function cssClasses(css) {
 
 const sorted = (set) => [...set].sort()
 
-/** The inventory of a kit checkout: slug -> { classes, data }. */
+/** The classes and data-* writes of `files` under `dir`; null when they hold neither. */
+function scan(dir, files) {
+  const classes = new Set()
+  const data = new Map()
+  for (const rel of files) {
+    const text = readFileSync(join(dir, rel), "utf8")
+    if (rel.endsWith(".css")) {
+      for (const name of cssClasses(text)) classes.add(name)
+    } else if (/\.(jsx|js|mjs)$/.test(rel)) {
+      for (const name of classNames(text)) classes.add(name)
+      for (const [key, values] of dataWrites(text)) {
+        if (!data.has(key)) data.set(key, new Set())
+        for (const v of values) data.get(key).add(v)
+      }
+    }
+  }
+  if (!classes.size && !data.size) return null
+  return {
+    classes: sorted(classes),
+    data: Object.fromEntries(sorted(data.keys()).map((k) => [k, sorted(data.get(k))])),
+  }
+}
+
+/** The inventory of a kit checkout: slug or `lib/<file>` -> { classes, data }. */
 export function buildInventory(root) {
   const uiDir = join(root, "ui")
+  const libDir = join(root, "lib")
   const inventory = {}
   const slugs = readdirSync(uiDir, { withFileTypes: true })
     .filter((d) => d.isDirectory())
     .map((d) => d.name)
     .sort()
   for (const slug of slugs) {
-    const dir = join(uiDir, slug)
-    const classes = new Set()
-    const data = new Map()
-    for (const rel of listRegularFiles(dir)) {
-      const text = readFileSync(join(dir, rel), "utf8")
-      if (rel.endsWith(".css")) {
-        for (const name of cssClasses(text)) classes.add(name)
-      } else if (/\.(jsx|js|mjs)$/.test(rel)) {
-        for (const [key, values] of dataWrites(text)) {
-          if (!data.has(key)) data.set(key, new Set())
-          for (const v of values) data.get(key).add(v)
-        }
-      }
-    }
-    if (!classes.size && !data.size) continue
-    inventory[slug] = {
-      classes: sorted(classes),
-      data: Object.fromEntries(sorted(data.keys()).map((k) => [k, sorted(data.get(k))])),
-    }
+    const entry = scan(join(uiDir, slug), listRegularFiles(join(uiDir, slug)))
+    if (entry) inventory[slug] = entry
+  }
+  for (const file of listLibFiles(libDir)) {
+    const entry = scan(libDir, [file])
+    if (entry) inventory[`lib/${file}`] = entry
   }
   return inventory
 }
@@ -325,7 +364,7 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(__filename)) {
     console.log(`${INVENTORY_FILE} up to date.`)
   } else if (!write) {
     if (added.length) console.log(`not in ${INVENTORY_FILE}:\n  ${added.join("\n  ")}`)
-    if (removed.length) console.log(`gone from ui/:\n  ${removed.join("\n  ")}`)
+    if (removed.length) console.log(`gone from ui/ and lib/:\n  ${removed.join("\n  ")}`)
     console.log(`${INVENTORY_FILE} is stale — run \`npm run contracts\`.`)
     process.exit(1)
   } else {
@@ -334,7 +373,7 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(__filename)) {
     if (added.length) console.log(`${INVENTORY_FILE}: recorded ${added.length} new name${added.length === 1 ? "" : "s"}`)
     if (removed.length && breaking) console.log(`${INVENTORY_FILE}: dropped ${removed.length} name${removed.length === 1 ? "" : "s"} (--breaking)`)
     if (removed.length && !breaking) {
-      console.error(`${removed.length} covered name${removed.length === 1 ? "" : "s"} gone from ui/, kept in ${INVENTORY_FILE}:\n  ${removed.join("\n  ")}\n${REMOVAL_HELP}`)
+      console.error(`${removed.length} covered name${removed.length === 1 ? "" : "s"} gone from ui/ and lib/, kept in ${INVENTORY_FILE}:\n  ${removed.join("\n  ")}\n${REMOVAL_HELP}`)
       process.exit(1)
     }
   }

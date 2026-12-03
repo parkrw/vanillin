@@ -841,8 +841,21 @@ test("inventory: every class and data-* value ui/ ships is in the snapshot, and 
 // Controller reads use-form's `_`-prefixed internals, and lives in the same
 // file, so the two always change together. Anything else reading them would
 // pin a private mutation model that docs/COMPAT.md leaves free to change.
-const CONTROL_INTERNALS = /\bcontrol\s*(?:\?\.|\.)\s*_\w|\bcontrol\s*\[\s*["'`]_/
 const USE_FORM = "lib/use-form.js"
+
+/** The `_` keys of the control object createFormControl returns: the one object literal returned with `_` keys first. */
+function controlInternals(src) {
+  const body = /\breturn \{\s*(_\w+[\s\S]*?)\n {2}\}/.exec(src)?.[1] ?? ""
+  return [...body.matchAll(/^\s*(_\w+)\s*[,:]/gm)].map((m) => m[1])
+}
+
+// A read by member access through any name but `this` (another class's own
+// field, such as lib/schema.js's `this._values`), by computed key, or by
+// destructure, so an alias of `control` is caught too.
+function internalsReader(names) {
+  const alt = `(?:${names.join("|")})(?![\\w$])`
+  return new RegExp(`(?<!\\bthis\\s*)(?:\\?\\.|\\.)\\s*${alt}|\\[\\s*["'\`]${alt}["'\`]|[{,]\\s*${alt}\\s*[,}:=]`)
+}
 
 function sourceFiles(dir, rel = "") {
   const out = []
@@ -857,18 +870,26 @@ function sourceFiles(dir, rel = "") {
   return out
 }
 
-test("use-form internals: only lib/use-form.js reads control._*", () => {
+test("use-form internals: only lib/use-form.js reads control's _ members", () => {
   const own = stripJsComments(readFileSync(join(repoRoot, USE_FORM), "utf8"))
-  // Precondition: without a reader in use-form.js itself the pattern could be
-  // stale and pass everything.
-  assert.match(own, CONTROL_INTERNALS, `${USE_FORM} no longer reads control._* — update the pattern or drop this rule`)
+  const names = controlInternals(own)
+  // Precondition: a moved or renamed control object would yield no names and
+  // a pattern that passes everything.
+  assert.ok(names.includes("_fields") && names.length >= 11, `${USE_FORM}'s control object yields ${JSON.stringify(names)} — update controlInternals`)
+  const reader = internalsReader(names)
+  for (const sample of ["control._fields", "control?._values", 'control["_formState"]', "const c = control; c._notifyState()", "const { _values, register } = control"]) {
+    assert.match(sample, reader, `the rule misses ${sample}`)
+  }
+  for (const sample of ["this._values", "form._valuesCache", "control.register", "{ _ref: null }"]) {
+    assert.doesNotMatch(sample, reader, `the rule flags ${sample}`)
+  }
 
   const readers = []
   for (const top of ["ui", "lib", "site"]) {
     for (const rel of sourceFiles(repoRoot, top)) {
       if (rel === USE_FORM) continue
       const src = stripJsComments(readFileSync(join(repoRoot, rel), "utf8"))
-      const m = CONTROL_INTERNALS.exec(src)
+      const m = reader.exec(src)
       if (m) readers.push(`${rel}:${src.slice(0, m.index).split("\n").length}: ${m[0]}`)
     }
   }

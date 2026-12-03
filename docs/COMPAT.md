@@ -4,7 +4,7 @@ What a vanillin version number promises, from 1.0.0 on. The kit is copied, not i
 
 ## Versions
 
-There is one version for the whole kit, `package.json`'s. It is tagged `vX.Y.Z` on the commit that carries it, and CI's release job fails `main` until that tag exists. Every sidecar records it as `kitVersion`, and `van update` merges against that release's copy of each file you edited. Per-component versions are refused (`docs/DECISIONS.md`): copy-paste has no answer to two components wanting different versions of one primitive.
+There is one version for the whole kit, `package.json`'s. It is tagged `vX.Y.Z` on the commit that carries it, and CI's release job fails `main` until that tag exists. Every sidecar records it as `kitVersion`, and `van update` merges against that release's copy of each file you edited; Upgrading says where it finds that copy. Per-component versions are refused (`docs/DECISIONS.md`): copy-paste has no answer to two components wanting different versions of one primitive.
 
 | Release | May contain |
 |---|---|
@@ -23,7 +23,7 @@ There are no ranges to resolve: a project picks a tag (`npm i -D github:parkrw/v
 | Surface | Covered | Checked by |
 |---|---|---|
 | Components | every export of `ui/**` and its name, every prop's name, accepted values and default, and the arguments each callback receives | review |
-| Styling hooks | every class in `ui/**/*.css`, and every `data-*` key, with each literal value, that `ui/**` source writes | `tests/fixtures/inventory.json`, through `tests/conformance.unit.mjs` and `npm run contracts` |
+| Styling hooks | every class in `ui/**/*.css` or in a literal `className` in `ui/**` source, and every `data-*` key, with each literal value, that `ui/**` or `lib/**` source writes | `tests/fixtures/inventory.json`, through `tests/conformance.unit.mjs` and `npm run contracts` |
 | Tokens | the name of every custom property in `styles/globals.css` and `styles/defaults.css`, and the `van.config.json` keys that set them | review |
 | `lib/` | every export's name, parameters, options and return shape | review |
 | Formats | `van.config.json`, the `.van.json` sidecars (component, `lib/` and `styles/`), `registry.json` | `schemaVersion`, and `tests/compat.unit.mjs` against the frozen v1 project |
@@ -31,7 +31,7 @@ There are no ranges to resolve: a project picks a tag (`npm i -D github:parkrw/v
 
 **Components.** Exports and props are what a consumer's own code calls, so a rename there breaks code `van update` never touches.
 
-**Styling hooks.** Every class and `data-*` value is covered, not only each component's root class. README promises "every part has a stable class" and `data-*` attributes as the way to style state, so a freeze of root classes alone would make that promise false. Adding one is minor; renaming or removing one is major. A value computed at runtime (`data-orientation={orientation}`) is covered by key, since no reading of the source can list its values; the values it takes follow from the prop that sets it, which is covered as a prop.
+**Styling hooks.** Every class and `data-*` value is covered, not only each component's root class. README promises "every part has a stable class" and `data-*` attributes as the way to style state, so a freeze of root classes alone would make that promise false. Adding one is minor; renaming or removing one is major. A value computed at runtime (`data-orientation={orientation}`) is covered by key, since no reading of the source can list its values; the values it takes follow from the prop that sets it, which is covered as a prop. A class built at runtime (`` `${base}--${variant}` ``) is covered by the stylesheet rule that names it. A `lib/` primitive's writes, such as the `data-side` the anchor positioner sets, are recorded under `lib/<file>`, because every component that imports it carries them.
 
 **Tokens.** Names only. A consumer's `van.config.json` and their own CSS refer to tokens by name; the values are visual tuning.
 
@@ -44,7 +44,7 @@ There are no ranges to resolve: a project picks a tag (`npm i -D github:parkrw/v
 - The declarations inside a CSS rule: colours, spacing, sizes, durations. Changing them is visual tuning, released as a patch, and an edited copy keeps its own.
 - `site/`, `tests/`, `docs/`, and `scripts/` beyond what the CLI imports.
 - The wording of CLI output. It is for people; scripts should read exit codes.
-- `use-form`'s `_`-prefixed members (`control._fields`, `control._values` and the rest) and `createFormControl`. `Controller` reads eleven of the members, but it lives in `lib/use-form.js` with them, so the two always change together, and a conformance rule fails when any other file reads `control._`. Promoting them to API was rejected: it would freeze the in-place mutation model that the use-form cost and policy work (C22) may need to change. `createFormControl` is exported for tests.
+- `use-form`'s `_`-prefixed members (`control._fields`, `control._values` and the rest) and `createFormControl`. `Controller` reads eleven of the members, but it lives in `lib/use-form.js` with them, so the two always change together, and a conformance rule fails when any other file in `ui/`, `lib/` or `site/` reads one, through `control` or any alias of it. Promoting them to API was rejected: it would freeze the in-place mutation model that the use-form cost and policy work (C22) may need to change. `createFormControl` is exported for tests.
 - The docs site's `pg-` classes and `data-pg` hooks.
 - TypeScript types: none ship. A generated `.d.ts` joins the covered surface when it lands, and its first release cannot break any covered JavaScript export.
 
@@ -57,7 +57,7 @@ There are no ranges to resolve: a project picks a tag (`npm i -D github:parkrw/v
 
 ## Upgrading
 
-`npm i -D github:parkrw/vanillin#vX.Y.Z`, then `van update`. It merges the kit's changes into files you edited, saves your side of a conflict as `<file>.orig`, and leaves `lib/` and `styles/` files you edited alone, reporting them.
+`npm i -D github:parkrw/vanillin#vX.Y.Z`, then `van update`. It merges the kit's changes into files you edited, saves your side of a conflict as `<file>.orig`, and leaves `lib/` and `styles/` files you edited alone, reporting them. The merge base is the copy each file had in the release its sidecar records: read from the kit's own git history when the kit is a clone, otherwise fetched from `raw.githubusercontent.com`, in the repo the sidecar's `source` names. With neither, offline or for a fork that records no GitHub source, an edited file is listed as `diverged — no base …, use --overwrite` and left as it is.
 
 From v0.1.0: a project set up by v0.1.0 has no `lib/.van.json` or `styles/.van.json`, so `van update` cannot tell your edits to those files from the kit's and lists each that differs as `differs, and no recorded hash says why — use --overwrite`. Delete each listed file you never edited and run `van update` again; it writes the current copy and records it. For a file you did edit, copy your changes aside, do the same, then reapply them. Avoid `--overwrite` for this, because it also replaces component files you edited.
 

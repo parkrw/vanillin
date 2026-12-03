@@ -7,7 +7,7 @@ Settled. Don't re-litigate without new information; if you do reopen one, replac
 - **No state-management library.** Off-mission; no component needs a global store. The fallback — extracting the subscription primitive `use-form` and `use-data-table` share — died on measurement: `use-data-table` is eight plain `useState` calls.
 - **Composition is semantic, not universal.** A form field *is* a field, so `ui/form` uses `ui/field` and `ui/label`; a carousel arrow merely *looks like* a button and must not import `ui/button`. The test: would a consumer copying this one file be surprised by what came with it? Copy-paste independence is a real property being protected.
 - **`FormItem` deliberately does not compose `Field`** — `Field` renders `role="group"`, and a group per form field changes the a11y tree.
-- **Independent release windows, one monotonic `kitVersion`.** Per-component semver is refused: copy-paste has no escape hatch for the diamond problem. What a major, minor or patch bump promises is `docs/COMPAT.md`.
+- **Independent release windows, one monotonic `kitVersion`.** Per-component semver is refused: copy-paste has no escape hatch for the diamond problem.
 - **No HTTP registry for the CLI.** `npx github:` already ships the whole tree.
 - **`van.defaults.json` carries no `theme.brand`** — the kit palette is greyscale, so its 53 colour tokens are literal light/dark pairs.
 
@@ -58,7 +58,7 @@ Settled. Don't re-litigate without new information; if you do reopen one, replac
 `docs/COMPAT.md` is the policy; these are the calls behind it, settled in #26.
 
 - **Every class and `data-*` value is covered, not only root classes.** README promises a stable class on every part and `data-*` attributes as the styling hooks, so a root-only freeze would make that promise false. `tests/fixtures/inventory.json` holds them all; adding one is minor, renaming or removing one is major.
-- **`use-form`'s `_` internals are private.** `Controller` reads eleven of them but lives in `lib/use-form.js` beside them, so both always change together, and a conformance rule fails any other file that reads `control._`. Promoting them was rejected: it would freeze the in-place mutation model that C22 may need to change. `createFormControl` is test-only and not covered either.
+- **`use-form`'s `_` internals are private.** `Controller` reads eleven of them but lives in `lib/use-form.js` beside them, so both always change together, and a conformance rule fails any other file in `ui/`, `lib/` or `site/` that reads one, through `control` or any alias of it. Promoting them was rejected: it would freeze the in-place mutation model that C22 may need to change. `createFormControl` is test-only and not covered either.
 - **The changelog is fragments.** Each change adds `changelog.d/<slug>.md`, and `npm run changelog` folds them into `CHANGELOG.md` at release, so PRs never fight over its top lines. CI fails a PR that touches `ui/`, `lib/`, `styles/` or `bin/` without a fragment, a version bump without its section, and a hand edit.
 - **No `.d.ts` before 1.0.** Types are not a v1.0 blocker; a generated `.d.ts` joins the covered surface when it lands, and its first release cannot break a covered export.
 - **The v1 consumer fixture is byte-frozen.** `tests/fixtures/compat/v1/` is never regenerated; a later project shape gets a `v2/` beside it. Regenerating it would test the current kit against itself.
