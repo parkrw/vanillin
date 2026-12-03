@@ -91,6 +91,9 @@ const badEngines = [
   await runProbe(shardProbes, { VANILLIN_BROWSER: "lynx" }),
   await runProbe(shardProbes, { VANILLIN_BROWSER: "constructor" }),
 ]
+const emptyBrowsers = mkdtempSync(join(tmpdir(), "vanillin-nobrowsers-"))
+const missingBuild = await runProbe(shardProbes, { VANILLIN_BROWSER: "webkit", PLAYWRIGHT_BROWSERS_PATH: emptyBrowsers })
+rmSync(emptyBrowsers, { recursive: true, force: true })
 const timingsDir = mkdtempSync(join(tmpdir(), "vanillin-timings-"))
 const timingsPath = join(timingsDir, "weights.json")
 const timed = await runProbe(shardProbes, { VANILLIN_TEST_TIMINGS: timingsPath })
@@ -133,6 +136,12 @@ test("an unknown VANILLIN_BROWSER fails the run before any suite, naming the eng
     assert.match(run.stderr, /use chrome, webkit, firefox/)
     assert.doesNotMatch(run.stdout, /^PASS/m)
   }
+})
+
+test("a missing WebKit build fails the run and names the playwright-core install", () => {
+  assert.equal(missingBuild.status, 1, missingBuild.stdout + missingBuild.stderr)
+  assert.match(missingBuild.stderr, /fetch it with: npx playwright-core install webkit/)
+  assert.doesNotMatch(missingBuild.stdout, /^PASS/m)
 })
 
 test("a timed run writes each file's seconds to the weights file", () => {
