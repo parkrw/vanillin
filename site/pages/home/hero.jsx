@@ -4,7 +4,7 @@ import { Circuit } from "./circuit.jsx"
 
 import "../../../ui/button/button.css"
 
-const QUICK = "npx van add data-table chart command"
+const QUICK = "van add data-table chart command"
 
 function CopyPill({ code = QUICK, className = "" }) {
   const [copied, setCopied] = useState(false)

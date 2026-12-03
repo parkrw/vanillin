@@ -191,7 +191,7 @@ export function ShowcaseStudio() {
           <div className="pg-ss-control">
             <span className="pg-ss-file">van.config.json</span>
             <CodeBlock code={config} language="json" />
-            <CodeBlock code="npx van build" language="bash" />
+            <CodeBlock code="van build" language="bash" />
           </div>
         </aside>
         <div className="pg-ss-stage" style={vars} data-density={density}>

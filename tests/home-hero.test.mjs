@@ -101,7 +101,7 @@ export default async function run({ page, baseUrl, test, eq }) {
     await labelled("Copied")
     eq(await button.textContent(), "Copied")
     const shown = await page.locator(".pg-hd-pill code").textContent()
-    eq(shown.startsWith("npx van add "), true, `precondition: pill shows a command, got ${shown}`)
+    eq(shown.startsWith("van add "), true, `precondition: pill shows a command, got ${shown}`)
     eq(await page.evaluate(() => navigator.clipboard.readText()), shown)
     await labelled("Copy command")
     eq(await button.textContent(), "Copy")

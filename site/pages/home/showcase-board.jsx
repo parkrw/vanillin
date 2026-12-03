@@ -314,7 +314,7 @@ export function ShowcaseBoard() {
             <a className="pg-hd-tile-link" href={`#${part.slug}`}>Docs →</a>
           </div>
           <div className="pg-sb-stage-body" key={part.slug}><part.Demo /></div>
-          <code className="pg-sb-stage-foot"><span className="pg-hd-pill-prompt">$</span> npx van add {part.slug.startsWith("chart-") ? "chart" : part.slug}</code>
+          <code className="pg-sb-stage-foot"><span className="pg-hd-pill-prompt">$</span> van add {part.slug.startsWith("chart-") ? "chart" : part.slug}</code>
         </div>
         <Wires side="right" active={active} />
         <Chips side="right" active={active} onPick={setActive} stageId={stageId} orientation={orientation} />
