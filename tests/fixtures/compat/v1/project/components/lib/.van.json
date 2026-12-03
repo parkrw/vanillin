@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "kitVersion": "1.0.0",
+  "source": "github:parkrw/vanillin@v1.0.0",
+  "files": {
+    "cn.js": "sha256-WCvw2U5d1FAl/q+lcNMi5wDfqz/st+mRH5woRGTctZg="
+  }
+}

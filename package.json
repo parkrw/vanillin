@@ -7,6 +7,7 @@
   "bin": { "van": "bin/van.mjs" },
   "files": [
     "bin/van.mjs",
+    "CHANGELOG.md",
     "lib/",
     "registry.json",
     "scripts/build-registry.mjs",
@@ -24,7 +25,9 @@
     "preview": "vite preview",
     "test": "node tests/run.mjs",
     "contrast": "node scripts/contrast-nontext.mjs",
-    "contracts": "node scripts/manifest.mjs --write && node scripts/build-registry.mjs --write",
+    "contracts": "node scripts/manifest.mjs --write && node scripts/build-registry.mjs --write && node scripts/inventory.mjs --write",
+    "changelog": "node scripts/changelog.mjs",
+    "changelog:guard": "node scripts/changelog.mjs --guard",
     "theme": "node scripts/build-theme.mjs",
     "theme:defaults": "node scripts/build-theme.mjs --defaults",
     "schema": "node scripts/gen-schema.mjs"

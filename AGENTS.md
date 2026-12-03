@@ -12,7 +12,9 @@ node tests/run.mjs drawer   # subset: substring match on test filenames
 VANILLIN_TEST_SHARD=3/8 npm test   # one CI slice, to reproduce a shard's failure
 VANILLIN_BROWSER=webkit npm test   # Playwright's WebKit (or firefox); fetch it once: npx playwright-core install webkit
 npm run build               # vite build → site/dist
-npm run contracts           # regenerate .van.json manifests + registry.json
+npm run contracts           # regenerate .van.json manifests, registry.json + the inventory snapshot
+npm run changelog           # at release: fold changelog.d/ fragments into CHANGELOG.md
+npm run changelog:guard     # what CI checks: a kit change has its fragment, CHANGELOG.md is unedited
 npm run theme               # van.config.json → styles/van.css
 npm run theme:defaults      # van.defaults.json → styles/defaults.css
 ```
@@ -105,4 +107,4 @@ Spawning parallel workers in git worktrees works; the job is coordination.
 - Stage diffs and stop. No AI attribution in commits — no `Co-Authored-By`, no trailers.
 - The ~500-net-line branch-size hook is advisory. Never split or restructure work because of it.
 - Every task ships its prose in the same PR as its code.
-- Pushing `main` deploys `site/dist` to GitHub Pages, **gated on CI**: the `checks` job (`npm run contracts` freshness, `npm run contrast -- --strict`) and all eight `test` shards. PRs run the same jobs. A flaky timing test (issues labelled `ci`; older ones in `docs/ISSUES.md` §G) can block a deploy — re-run the job, don't weaken the gate.
+- Pushing `main` deploys `site/dist` to GitHub Pages, **gated on CI**: the `checks` job (`npm run contracts` freshness, `npm run changelog:guard`, `npm run contrast -- --strict`) and all eight `test` shards. PRs run the same jobs. A flaky timing test (issues labelled `ci`; older ones in `docs/ISSUES.md` §G) can block a deploy — re-run the job, don't weaken the gate.

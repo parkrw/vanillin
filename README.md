@@ -61,6 +61,10 @@ Pin a tag for a stable source, either way: `npm i -D github:parkrw/vanillin#v0.1
 - **Subcomponent names match the originals exactly** (`AccordionItem`, `TabsTrigger`, …), so upstream docs and examples map 1:1.
 - **Styling hooks**: components expose `data-state` (`open`/`closed`, `checked`, `active`…), `data-orientation`, and `data-disabled` attributes; every part has a stable class (`.accordion-trigger`, `.slider-thumb`). Override by targeting those, or pass `className`.
 
+### Stability
+
+From v1.0.0 the version number is a promise: component exports and props, every part class and `data-*` value, token names, `lib/` signatures and the CLI's file formats change incompatibly only in a major release, after at least one minor of deprecation. [docs/COMPAT.md](docs/COMPAT.md) says what is covered, what is not, and how to upgrade, and [CHANGELOG.md](CHANGELOG.md) says what each release changed.
+
 ## Theming
 
 All components consume only CSS custom properties defined in `styles/globals.css`, with the standard names (`--background`, `--primary`, `--radius`, …). Any theme generator output in oklch/hsl drops in.
