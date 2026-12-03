@@ -114,6 +114,7 @@ export function PopoverContent({
   // showingRef tracks the native popover state so the effect and the toggle
   // handler don't fight (redundant showPopover/hidePopover calls throw).
   const showingRef = useRef(false)
+  const focusedAtOpenRef = useRef(null)
   const setOpenRef = useRef(setOpen)
   setOpenRef.current = setOpen
 
@@ -130,9 +131,24 @@ export function PopoverContent({
         setOpenRef.current(false)
       }
     }
+    // A closing popover hands focus back to whatever held it at open. After a
+    // click that did not focus the trigger (Safari), that is <body>, so focus
+    // would drop to the top of the document. Escape and hidePopover() still
+    // have focus inside here; an outside click has already moved it.
+    const returnFocus = (event) => {
+      if (event.newState !== "closed" || !el.contains(document.activeElement)) return
+      const previous = focusedAtOpenRef.current
+      const returnable =
+        previous instanceof HTMLElement && previous !== document.body && previous.isConnected
+      if (!returnable) triggerRef.current?.focus({ preventScroll: true })
+    }
     el.addEventListener("toggle", handler)
-    return () => el.removeEventListener("toggle", handler)
-  }, [contentRef])
+    el.addEventListener("beforetoggle", returnFocus)
+    return () => {
+      el.removeEventListener("toggle", handler)
+      el.removeEventListener("beforetoggle", returnFocus)
+    }
+  }, [contentRef, triggerRef])
 
   // Sync React state -> native popover show/hide. A layout effect declared
   // before useAnchorPosition: shown first, or the first position measures a
@@ -141,6 +157,7 @@ export function PopoverContent({
     const el = contentRef.current
     if (!el) return
     if (open && !showingRef.current) {
+      focusedAtOpenRef.current = document.activeElement
       try { el.showPopover() } catch { /* already showing */ }
       showingRef.current = true
     } else if (!open && showingRef.current) {

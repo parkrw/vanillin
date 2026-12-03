@@ -151,6 +151,39 @@ export default async function run({ page, baseUrl, test, eq }) {
     eq(message, "Pick a role", "the schema message rendered itself")
   })
 
+  await test("picking a role clears its error at once when the trigger never took focus", async () => {
+    // Safari does not focus a clicked button, so the trigger never blurs and
+    // onTouched has no touch to revalidate the pick on. element.click() opens
+    // it the same way in Chrome.
+    const role = page.locator('[data-pg="ff-role"]')
+    await page.locator('[data-pg="ff-reset"]').click()
+    await page.locator('[data-pg="ff-username"]').fill("caseynolan")
+    await page.locator('[data-pg="ff-bio"]').fill("Builds things.")
+    await page.evaluate(() => document.activeElement?.blur())
+    await page.waitForSelector('[data-pg="ff-role"][aria-invalid="true"]')
+
+    await role.evaluate((trigger) => {
+      window.__roleTriggerFocused = false
+      trigger.addEventListener("focus", () => { window.__roleTriggerFocused = true }, { once: true })
+      trigger.click()
+    })
+    await page.waitForSelector('[role="option"]:focus')
+    eq(await page.evaluate(() => window.__roleTriggerFocused), false, "precondition: the trigger never took focus")
+
+    await page.locator('[role="option"]', { hasText: "Admin" }).first().click()
+    await page.waitForFunction(
+      () => document.querySelector('[data-pg="ff-role"]').getAttribute("aria-invalid") === null,
+      null,
+      { timeout: 2000 }
+    )
+    const after = await role.evaluate((trigger) => ({
+      focused: document.activeElement === trigger,
+      message: document.getElementById(`${trigger.id}-message`)?.textContent ?? null,
+    }))
+    eq(after.focused, true, "the trigger still holds focus: no blur did this")
+    eq(after.message, null, "the Pick a role message is gone")
+  })
+
   /* ────────────────────────────────────────────────────────────────── */
   /*  3. The escape hatch binds a control the layer has never heard of */
   /* ────────────────────────────────────────────────────────────────── */

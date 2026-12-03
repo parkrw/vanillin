@@ -134,6 +134,21 @@ export function NavigationMenu({
     setValueRef.current("")
   }, [])
 
+  // Escape normally reaches the trigger or content handler below. A click does
+  // not focus the trigger in Safari, so it can arrive at <body>, where neither
+  // hears it. A popover or dialog open inside the menu is innermost and takes
+  // that Escape itself.
+  useEffect(() => {
+    if (!useViewport || current === "") return
+    const handler = (e) => {
+      if (e.key !== "Escape" || e.target !== document.body) return
+      if (navRef.current?.querySelector(":popover-open, dialog[open]")) return
+      closeNow()
+    }
+    document.addEventListener("keydown", handler, true)
+    return () => document.removeEventListener("keydown", handler, true)
+  }, [useViewport, current, closeNow])
+
   useEffect(() => () => clearTimeout(timerRef.current), [])
 
   const ctx = useMemo(
