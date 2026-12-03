@@ -376,6 +376,10 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     try {
       const paint = await paintOf('[data-pg="mb-destructive-item"]')
       eq(paint.color, paint.muted, "disabled wins over the variant")
+      await page.evaluate(() => document.querySelector('[data-pg="mb-destructive-item"]').focus())
+      eq(await page.evaluate(() => document.activeElement?.matches('[data-pg="mb-destructive-item"]')), true, "precondition: disabled item focused")
+      const lit = await paintOf('[data-pg="mb-destructive-item"]')
+      eq(lit.color, lit.muted, "disabled wins over the variant when focused")
     } finally {
       await page.evaluate(() => document.querySelector('[data-pg="mb-destructive-item"]').removeAttribute("aria-disabled"))
     }

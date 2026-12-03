@@ -88,15 +88,16 @@
   color: var(--accent-foreground);
 }
 
-/* Before the disabled rule, which ties on specificity and must win. The tint
-   mixes over --popover so the text sits on a known surface; 4% is the
-   strongest that keeps --destructive text at 4.5:1 on the light popover
-   (4.52:1; 6% measures 4.39:1). */
-.dropdown-menu-item[data-variant="destructive"] {
+/* :not(disabled) because :focus outranks the disabled rule, and a disabled
+   item can still take focus programmatically. The tint mixes over --popover
+   so the text sits on a known surface; 4% is the strongest that keeps
+   --destructive text at 4.5:1 on the light popover (4.52:1; 6% measures
+   4.39:1). */
+.dropdown-menu-item[data-variant="destructive"]:not([aria-disabled="true"]) {
   color: var(--destructive);
 }
 
-.dropdown-menu-item[data-variant="destructive"]:focus {
+.dropdown-menu-item[data-variant="destructive"]:not([aria-disabled="true"]):focus {
   background-color: color-mix(in oklab, var(--destructive) 4%, var(--popover));
   color: var(--destructive);
 }
