@@ -115,18 +115,27 @@ function useScrolled() {
   return scrolled
 }
 
-// A plain click navigates and closes the menu; preventDefault stops the
-// trigger's own click-to-toggle, so the panel opens on hover (or ArrowDown)
-// only. Modified clicks fall through to the browser for a new tab.
-function TopNavTrigger({ value, href, onNavigate, onLeave, children }) {
+// The panel opens on hover or ArrowDown only, never on click. A plain click
+// navigates and closes the menu; preventDefault stops the trigger's own
+// click-to-toggle. A modified click is left to the browser for a new tab, so
+// its toggle runs, and the suppression drops the open it would cause.
+function TopNavTrigger({ value, href, menu, children }) {
   const onClick = (event) => {
+    menu.suppress(value)
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
     event.preventDefault()
-    onNavigate(value)
+    menu.close()
     window.location.hash = href
   }
   return (
-    <NavigationMenuTrigger as="a" href={href} onClick={onClick} onPointerLeave={onLeave}>
+    <NavigationMenuTrigger
+      as="a"
+      href={href}
+      onClick={onClick}
+      onPointerEnter={menu.release}
+      onPointerLeave={menu.release}
+      onKeyDown={menu.release}
+    >
       {children}
     </NavigationMenuTrigger>
   )
@@ -135,7 +144,7 @@ function TopNavTrigger({ value, href, onNavigate, onLeave, children }) {
 function DocsGroupItem({ group: { label, entries }, menu }) {
   return (
     <NavigationMenuItem value={label}>
-      <TopNavTrigger value={label} href={`#${Object.keys(entries)[0]}`} {...menu}>
+      <TopNavTrigger value={label} href={`#${Object.keys(entries)[0]}`} menu={menu}>
         {label}
       </TopNavTrigger>
       <NavigationMenuContent>
@@ -159,16 +168,16 @@ function TopNav({ dark, onPaletteOpen }) {
   const [openMenu, setOpenMenu] = useState("")
   // A click inside the hover delay still has an open timer pending; without
   // this the panel would pop open over the page the click just navigated to.
+  // The next pointer or key event on a trigger releases it, so hover and
+  // ArrowDown open the panel again.
   const suppressedRef = useRef("")
   const onMenuChange = (next) => {
     if (next === "" || next !== suppressedRef.current) setOpenMenu(next)
   }
   const menu = {
-    onNavigate: (value) => {
-      suppressedRef.current = value
-      setOpenMenu("")
-    },
-    onLeave: () => { suppressedRef.current = "" },
+    suppress: (value) => { suppressedRef.current = value },
+    release: () => { suppressedRef.current = "" },
+    close: () => setOpenMenu(""),
   }
 
   return (
@@ -179,7 +188,7 @@ function TopNav({ dark, onPaletteOpen }) {
         <NavigationMenuList>
           <DocsGroupItem group={docsGroups[0]} menu={menu} />
           <NavigationMenuItem value="components">
-            <TopNavTrigger value="components" href={`#${Object.keys(categories[0].entries)[0]}`} {...menu}>
+            <TopNavTrigger value="components" href={`#${Object.keys(categories[0].entries)[0]}`} menu={menu}>
               Components
             </TopNavTrigger>
             <NavigationMenuContent>

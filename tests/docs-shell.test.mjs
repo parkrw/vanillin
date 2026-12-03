@@ -109,6 +109,47 @@ export default async function run({ page, baseUrl, test, eq }) {
     )
   })
 
+  await test("Enter on a topnav trigger navigates, and ArrowDown still opens its menu", async () => {
+    await page.goto(`${baseUrl}/#home`)
+    await page.waitForSelector(".pg-home")
+    const openPanels = page.locator('.pg-topnav .navigation-menu-content[data-state="open"]')
+    const docs = page.locator(".pg-topnav .navigation-menu-trigger", { hasText: "Docs" })
+    await docs.focus()
+    await page.keyboard.press("Enter")
+    await page.waitForSelector('.pg-main > h2:text-is("CLI")')
+    eq(await openPanels.count(), 0, "menu opened on Enter")
+
+    // The click Enter fires must not leave this trigger unable to open.
+    await page.keyboard.press("ArrowDown")
+    await openPanels.waitFor()
+    await page.waitForFunction(
+      () => document.activeElement?.closest(".navigation-menu-content")?.dataset.state === "open"
+    )
+    eq(await page.evaluate(() => document.activeElement.getAttribute("href")), "#cli")
+    await page.keyboard.press("Escape")
+    await openPanels.waitFor({ state: "hidden" })
+  })
+
+  await test("a modified click on a topnav trigger opens a tab and leaves the menu shut", async () => {
+    await page.goto(`${baseUrl}/#home`)
+    await page.waitForSelector(".pg-home")
+    const openPanels = page.locator('.pg-topnav .navigation-menu-content[data-state="open"]')
+    // Past the 300ms skipDelayDuration since the last suite closed a menu, so
+    // the hover cannot open the panel at once and the click's toggle can.
+    await page.waitForTimeout(400)
+    const popup = page.context().waitForEvent("page")
+    await page
+      .locator(".pg-topnav .navigation-menu-trigger", { hasText: "Get started" })
+      .click({ modifiers: ["ControlOrMeta"] })
+    const tab = await popup
+    eq(new URL(tab.url()).hash, "#introduction")
+    await tab.close()
+    await page.waitForTimeout(500)
+    eq(await page.evaluate(() => location.hash), "#home")
+    eq(await openPanels.count(), 0, "menu opened on a modified click")
+    await page.mouse.move(0, 400)
+  })
+
   await test("topnav turns opaque once the page scrolls", async () => {
     await page.goto(`${baseUrl}/#home`)
     await page.waitForSelector(".pg-home-cat-grid")
