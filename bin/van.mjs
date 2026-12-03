@@ -489,46 +489,143 @@ export function planAdd(project, registry, slugs) {
 // a missing base or a failed merge rather than a size limit.
 const GIT_MAX_BUFFER = 256 * 1024 * 1024
 
-/**
- * Retrieve a file's content at a recorded kitVersion from git history.
- * Returns null when the tag or file is unavailable.
- */
-export function getBaseContent(project, slug, rel, kitVersion) {
-  const tag = `v${kitVersion}`
-  const r = spawnSync("git", ["show", `${tag}:ui/${slug}/${rel}`], {
-    cwd: kitRoot,
-    stdio: ["pipe", "pipe", "pipe"],
-    maxBuffer: GIT_MAX_BUFFER,
-  })
-  if (r.status !== 0 || r.error) return null
-  return injectClient(project, r.stdout, rel)
+// An installed kit sits in node_modules inside the consumer's own repository.
+// Without the ceiling git walks up into it, and the consumer's tags and files
+// pass for the kit's history.
+const KIT_GIT = {
+  cwd: kitRoot,
+  env: { ...process.env, GIT_CEILING_DIRECTORIES: dirname(kitRoot) },
+  stdio: ["pipe", "pipe", "pipe"],
+  maxBuffer: GIT_MAX_BUFFER,
 }
 
-/** Released kit versions in git history, newest first. */
+/** One release's copy of a kit file, from the kit's own git history; null when it has none. */
+function gitBlob(kitPath, version) {
+  const r = spawnSync("git", ["show", `v${version}:${kitPath}`], KIT_GIT)
+  return r.status === 0 && !r.error ? r.stdout : null
+}
+
+/** Released kit versions in the kit's own git history, newest first. */
 function kitTagVersions() {
-  const r = spawnSync("git", ["tag", "--list", "v*", "--sort=-v:refname"], { cwd: kitRoot, encoding: "utf8" })
+  const r = spawnSync("git", ["tag", "--list", "v*", "--sort=-v:refname"], { ...KIT_GIT, encoding: "utf8" })
   if (r.status !== 0 || r.error) return []
   return r.stdout.split("\n").filter(Boolean).map((t) => t.slice(1))
 }
 
+const FETCH_TIMEOUT_MS = 10_000
+
 /**
- * The merge base for one file: the kit's copy that hashes to the recorded hash,
- * in whichever RSC form does. The recorded hash is the only trustworthy
- * identity of what the consumer was given, so it is matched against the
- * sidecar's kitVersion first and then every release: a sibling that failed to
- * settle holds kitVersion back while this file's hash moved on, and `rsc` may
- * have changed since install. A base matching nothing is the wrong ancestor,
- * and merging against it can silently undo an upstream change. Returns null
- * when there is none.
+ * The GitHub repo and release a sidecar's `source` names, in the form
+ * scripts/manifest.mjs writes (`github:<owner>/<repo>@v<version>`); null for
+ * anything else, since no URL can be derived from it.
  */
-export function baseMatching(project, slug, rel, kitVersion, recordedHash) {
-  for (const version of new Set([kitVersion, ...kitTagVersions()])) {
-    for (const rsc of new Set([project.config?.rsc, false, true])) {
-      const base = getBaseContent({ ...project, config: { ...project.config, rsc } }, slug, rel, version)
-      if (base && hashBytes(base) === recordedHash) return base
+function githubSource(source) {
+  const m = /^github:([\w.-]+)\/([\w.-]+)@v([\w.+-]+)$/.exec(typeof source === "string" ? source : "")
+  return m && { owner: m[1], repo: m[2], version: m[3] }
+}
+
+function rawUrl({ owner, repo }, version, kitPath) {
+  const path = [`v${version}`, ...kitPath.split("/")].map(encodeURIComponent).join("/")
+  return `https://raw.githubusercontent.com/${owner}/${repo}/${path}`
+}
+
+/**
+ * One release's copy of a kit file, from GitHub. Resolves { bytes } or
+ * { why, unreachable }, never rejects: a base that cannot be had degrades to
+ * skip-and-report, not to a failed update. `unreachable` marks a failure that
+ * outlived its retry, which the next file would only repeat.
+ *
+ * This is not the HTTP registry docs/DECISIONS.md rules out (task 38). Every
+ * file van writes still comes from the installed kit; this fetches only the
+ * ancestor of a file the consumer already holds and has edited, so a 3-way
+ * merge can keep the edit, and the bytes count only if they hash to the
+ * sidecar's record.
+ */
+async function fetchBlob(url) {
+  let why
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await globalThis.fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) })
+      if (res.ok) return { bytes: Buffer.from(await res.arrayBuffer()) }
+      await res.body?.cancel()
+      why = `HTTP ${res.status}`
+      // A 404 is GitHub's answer for this file; asking again only repeats it.
+      if (res.status < 500 && res.status !== 429) return { why }
+    } catch (err) {
+      why = err.name === "TimeoutError" ? `timed out after ${FETCH_TIMEOUT_MS / 1000} s` : `offline — ${err.cause?.message ?? err.message}`
     }
   }
-  return null
+  return { why, unreachable: true }
+}
+
+/**
+ * Finds merge bases for one `van update` run. Layers, first hit wins:
+ *
+ *   1. the kit's own git history — free when the kit is a clone;
+ *   2. the release's copy on GitHub, in the repo the sidecar's `source` names —
+ *      an install from npm or npx carries no `.git`;
+ *   3. none, with the reasons, so the file is skipped and reported.
+ *
+ * Each release's copy is fetched once: the RSC forms are tried on the same
+ * bytes. Once GitHub is unreachable the run stops asking, or offline every
+ * diverged file would wait out its own timeout and retry.
+ */
+function baseFinder() {
+  let tags
+  let unreachable = null
+
+  const fetched = async (url) => {
+    if (unreachable) return { why: unreachable }
+    const r = await fetchBlob(url)
+    if (r.unreachable) unreachable = r.why
+    return r
+  }
+
+  /**
+   * The merge base for the kit file at `kitPath` (`ui/<slug>/<rel>`): a
+   * release's copy that hashes to the recorded hash, in whichever RSC form
+   * does. The recorded hash is the only trustworthy identity of what the
+   * consumer was given, so it is matched against the sidecar's kitVersion
+   * first and then every release: a sibling that failed to settle holds
+   * kitVersion back while this file's hash moved on, and `rsc` may have
+   * changed since install. A base matching nothing is the wrong ancestor, and
+   * merging against it can silently undo an upstream change.
+   *
+   * Resolves { base } or { why }, the reasons each layer missed.
+   */
+  return async function baseMatching(project, kitPath, { kitVersion, source, hash }) {
+    const matching = (bytes) => {
+      for (const rsc of new Set([project.config?.rsc, false, true])) {
+        const base = injectClient({ ...project, config: { ...project.config, rsc } }, bytes, kitPath)
+        if (hashBytes(base) === hash) return base
+      }
+      return null
+    }
+    const why = []
+
+    tags ??= kitTagVersions()
+    let mismatched = false
+    for (const version of new Set([kitVersion, ...tags].filter(Boolean))) {
+      const bytes = gitBlob(kitPath, version)
+      const base = bytes && matching(bytes)
+      if (base) return { base }
+      mismatched ||= bytes !== null
+    }
+    if (mismatched) why.push("local git: hash mismatch")
+
+    const github = githubSource(source)
+    if (!github) return { why: [...why, "no GitHub source recorded"] }
+    // Releases are not listed over the network. The source names the release
+    // of the sidecar's last write: a file that settled then, while a sibling
+    // held kitVersion back, took its record from it.
+    for (const version of new Set([kitVersion, github.version].filter(Boolean))) {
+      const r = await fetched(rawUrl(github, version, kitPath))
+      const base = r.bytes && matching(r.bytes)
+      if (base) return { base }
+      why.push(`GitHub v${version}: ${r.why ?? "hash mismatch"}`)
+    }
+    return { why }
+  }
 }
 
 /** A backup path beside `path` that nothing occupies: `.orig`, then `.orig.1`, … */
@@ -1036,7 +1133,7 @@ export function diffComponent(project, registry, slug) {
     files.push(state === "removed" ? { rel, state, edited: local !== null && local !== was, gone: local === null } : { rel, state, was })
   }
 
-  return { slug, kitVersion: manifest?.kitVersion || null, tracked: manifest !== null, files }
+  return { slug, kitVersion: manifest?.kitVersion || null, source: manifest?.source ?? null, tracked: manifest !== null, files }
 }
 
 /**
@@ -1308,9 +1405,10 @@ function cmdDiff(project, slugs) {
   process.exit(1)
 }
 
-function cmdUpdate(project, slugs) {
+async function cmdUpdate(project, slugs) {
   const registry = loadRegistry()
   const installed = installedSlugs(project)
+  const findBase = baseFinder()
 
   let targets
   if (slugs.length) {
@@ -1421,18 +1519,22 @@ function cmdUpdate(project, slugs) {
               updated++
               break
             }
-            const base = baseMatching(project, slug, f.rel, diff.kitVersion, f.was)
-            if (!base) {
-              say(`  ${red("!")} ${path} ${dim(`diverged — no base at v${diff.kitVersion} matching the record, use --overwrite`)}`)
+            // Merging markers into markers would bury the conflict's backup under
+            // a backup of the markers. Checked first, so such a file costs no fetch.
+            const open = unresolvedConflict(to)
+            if (open) {
+              say(`  ${red("!")} ${path} ${dim(`unresolved conflict — resolve it, then delete ${open}`)}`)
               resolved = false
               conflicted++
               break
             }
-            // Merging markers into markers would bury the conflict's backup under
-            // a backup of the markers.
-            const open = unresolvedConflict(to)
-            if (open) {
-              say(`  ${red("!")} ${path} ${dim(`unresolved conflict — resolve it, then delete ${open}`)}`)
+            const { base, why } = await findBase(project, `ui/${slug}/${f.rel}`, {
+              kitVersion: diff.kitVersion,
+              source: diff.source,
+              hash: f.was,
+            })
+            if (!base) {
+              say(`  ${red("!")} ${path} ${dim(`diverged — no base at v${diff.kitVersion} matching the record (${why.join("; ")}), use --overwrite`)}`)
               resolved = false
               conflicted++
               break
@@ -1634,8 +1736,7 @@ export function main(argv = process.argv.slice(2)) {
       cmdInit(project)
       break
     case "update":
-      cmdUpdate(project, parsed.args)
-      break
+      return cmdUpdate(project, parsed.args)
     case "diff":
       cmdDiff(project, parsed.args)
       break
