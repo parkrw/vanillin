@@ -76,6 +76,9 @@ jobs:
       VANILLIN_BROWSER: webkit
       VANILLIN_TEST_PORT: 5195
       VANILLIN_TEST_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
+      # The image's /etc/hosts maps localhost to ::1 as well, so vite listens
+      # on ::1 alone and the runner's fetch of localhost is refused.
+      NODE_OPTIONS: --dns-result-order=ipv4first
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
