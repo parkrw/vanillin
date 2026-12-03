@@ -60,6 +60,14 @@ jobs:
     name: test-webkit (${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # WebKit's system libraries come baked into Playwright's image: fetching
+    # them with apt took 8 to 10 minutes on some shards, from a slow mirror.
+    # The tag tracks playwright-core in package-lock.json. User 1001 is the
+    # runner's, so the checkout stays writable, and cli.unit.mjs's read-only
+    # file tests, which root writes through, still run.
+    container:
+      image: mcr.microsoft.com/playwright:v1.61.1-resolute
+      options: --user 1001
     strategy:
       fail-fast: false
       matrix:
@@ -75,22 +83,9 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-webkit-${{ hashFiles('package-lock.json') }}
-      # Three of the ten installs on the first sharded run stalled for 8 to 10
-      # minutes where the rest took under one, so each attempt is cut short and
-      # retried.
-      - shell: bash
-        run: |
-          for attempt in 1 2 3; do
-            timeout 120 npx playwright-core install --with-deps webkit && exit 0
-            echo "::warning::WebKit install attempt $attempt failed or passed two minutes"
-            # An apt install cut mid-way leaves dpkg refusing the next one.
-            sudo dpkg --configure -a || true
-          done
-          exit 1
+      # Does nothing while the image's tag matches playwright-core. After a
+      # playwright-core bump, it fetches the matching WebKit build.
+      - run: npx playwright-core install webkit
       - id: suite
         continue-on-error: true
         shell: bash
