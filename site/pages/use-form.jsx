@@ -241,8 +241,9 @@ function WatchDemo() {
       <h3>Watch / setValue / reset</h3>
       <p className="pg-desc">
         <code>watch(name)</code> re-renders the caller on change. The callback
-        form <code>watch(callback)</code> takes one callback per form: a second
-        call replaces the first.
+        form <code>watch(callback)</code> returns{" "}
+        <code>{"{ unsubscribe }"}</code>; every callback runs on each change,
+        in the order registered.
       </p>
       <ComponentPreview code={`const { register, watch, setValue, reset, getValues } = useForm({
   defaultValues: { first: "Jane", last: "Doe" },
@@ -437,6 +438,11 @@ function ContextDemo() {
   return (
     <section className="pg-section" data-pg="uf-context">
       <h3>FormProvider</h3>
+      <p className="pg-desc">
+        The <code>watch</code> that <code>useFormContext</code> returns
+        re-renders the component that called it, so a memoised child keeps
+        its watched values current without the form re-rendering.
+      </p>
       <ComponentPreview code={`const methods = useForm({ defaultValues: { email: "" } })
 
 <FormProvider {...methods}>

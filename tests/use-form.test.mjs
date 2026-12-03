@@ -621,4 +621,171 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     eq(unmounted.error, null, "the removed field is no longer validated")
   })
 
+  /*
+   * Two more probes, each in its own root: several watch(callback)
+   * subscribers under StrictMode, and a memoised context consumer under a
+   * provider whose value does not change when the form's host re-renders.
+   */
+  await page.evaluate(async (url) => {
+    const reactModule = await import("/@id/react")
+    const React = reactModule.default ?? reactModule
+    const h = React.createElement
+    const domModule = await import("/@id/react-dom/client")
+    const createRoot = domModule.createRoot ?? domModule.default.createRoot
+    const { useForm, useFormContext, FormContext } = await import(url)
+
+    const multi = { fired: [], effectRuns: 0 }
+    window.__ufMulti = multi
+    function Multi() {
+      const { control, watch } = useForm({ defaultValues: { a: "" } })
+      const [, setTick] = React.useState(0)
+      multi.control = control
+      multi.rerender = () => setTick((n) => n + 1)
+      watch((values) => multi.fired.push(`A:${values.a}`))
+      watch((values) => multi.fired.push(`B:${values.a}`))
+      React.useEffect(() => {
+        multi.effectRuns++
+        const sub = watch((values) => multi.fired.push(`C:${values.a}`))
+        multi.unsubscribeC = sub.unsubscribe
+        return sub.unsubscribe
+      }, [])
+      return null
+    }
+    const multiRoot = createRoot(
+      document.body.appendChild(document.createElement("div"))
+    )
+    multi.unmount = () => multiRoot.unmount()
+    multiRoot.render(h(React.StrictMode, null, h(Multi)))
+
+    const memo = { hostRenders: 0, childRenders: 0, value: null }
+    window.__ufMemo = memo
+    const Child = React.memo(function Child() {
+      const { watch } = useFormContext()
+      memo.childRenders++
+      memo.value = watch("name")
+      return null
+    })
+    function Host() {
+      const methods = useForm({ defaultValues: { name: "start" } })
+      const [, setTick] = React.useState(0)
+      const [show, setShow] = React.useState(true)
+      // Stands in for a provider that hands consumers a stable value.
+      const [value] = React.useState(methods)
+      memo.hostRenders++
+      memo.control = methods.control
+      memo.rerender = () => setTick((n) => n + 1)
+      memo.setShow = setShow
+      return h(FormContext.Provider, { value }, show ? h(Child) : null)
+    }
+    createRoot(document.body.appendChild(document.createElement("div"))).render(
+      h(Host)
+    )
+    await new Promise((r) => setTimeout(r, 60))
+  }, formUrl)
+
+  await test("several watch(callback) subscribers each fire once per change, in order", async () => {
+    const r = await page.evaluate(async () => {
+      const m = window.__ufMulti
+      const effectRuns = m.effectRuns
+      const before = m.control._valueListeners.size
+      for (let i = 0; i < 3; i++) {
+        m.rerender()
+        await new Promise((r) => setTimeout(r, 10))
+      }
+      const after = m.control._valueListeners.size
+      m.fired.length = 0
+      m.control.setValue("a", "1")
+      return { effectRuns, before, after, fired: m.fired.join(" ") }
+    })
+    eq(r.effectRuns, 2, "StrictMode ran the subscribing effect twice")
+    eq(r.after, r.before, "listener count unchanged across renders")
+    eq(r.fired, "A:1 B:1 C:1", "each callback fired once, in registration order")
+  })
+
+  await test("unsubscribe stops one watch(callback) and leaves the rest", async () => {
+    const fired = await page.evaluate(() => {
+      const m = window.__ufMulti
+      m.unsubscribeC()
+      m.fired.length = 0
+      m.control.setValue("a", "2")
+      return m.fired.join(" ")
+    })
+    eq(fired, "A:2 B:2", "C is gone, A and B still fire")
+  })
+
+  await test("unmount removes the hook's own watch(callback) subscriptions", async () => {
+    const r = await page.evaluate(async () => {
+      const m = window.__ufMulti
+      const before = m.control._valueListeners.size
+      m.unmount()
+      await new Promise((r) => setTimeout(r, 20))
+      m.fired.length = 0
+      m.control.setValue("a", "3")
+      return {
+        before,
+        after: m.control._valueListeners.size,
+        fired: m.fired.length,
+      }
+    })
+    eq(r.before > 0, true, "the hook was listening while mounted")
+    eq(r.after, 0, "no listener left on the control")
+    eq(r.fired, 0, "no callback fires after unmount")
+  })
+
+  await test("a memoised consumer keeps its watched name across host renders", async () => {
+    const r = await page.evaluate(async () => {
+      const m = window.__ufMemo
+      const tick = () => new Promise((r) => setTimeout(r, 20))
+      const out = { start: m.value }
+      let host = m.hostRenders
+      let child = m.childRenders
+      m.control.setValue("name", "one")
+      await tick()
+      out.first = m.value
+      out.firstChildRenders = m.childRenders - child
+      out.firstHostRenders = m.hostRenders - host
+
+      host = m.hostRenders
+      child = m.childRenders
+      m.rerender()
+      await tick()
+      out.rerenderHost = m.hostRenders - host
+      out.rerenderChild = m.childRenders - child
+
+      m.control.setValue("name", "two")
+      await tick()
+      out.second = m.value
+      return out
+    })
+    eq(r.start, "start", "the child read the default")
+    eq(r.first, "one", "the child re-rendered with the new value")
+    eq(r.firstChildRenders > 0, true, "the change re-rendered the child")
+    eq(r.firstHostRenders, 0, "the change did not re-render the host")
+    eq(r.rerenderHost > 0, true, "the host re-rendered")
+    eq(r.rerenderChild, 0, "the memoised child skipped that render")
+    eq(r.second, "two", "the child still gets changes after the host render")
+  })
+
+  await test("an unmounted consumer stops watching", async () => {
+    const r = await page.evaluate(async () => {
+      const m = window.__ufMemo
+      const before = m.control._valueListeners.size
+      m.setShow(false)
+      await new Promise((r) => setTimeout(r, 20))
+      const after = m.control._valueListeners.size
+      const host = m.hostRenders
+      const child = m.childRenders
+      m.control.setValue("name", "three")
+      await new Promise((r) => setTimeout(r, 20))
+      return {
+        dropped: before - after,
+        hostRenders: m.hostRenders - host,
+        childRenders: m.childRenders - child,
+      }
+    })
+    eq(r.dropped, 1, "the consumer's listener left the control")
+    eq(r.childRenders, 0, "the unmounted child does not render")
+    eq(r.hostRenders, 0, "the host does not render for a name it never watched")
+  })
+
 }
