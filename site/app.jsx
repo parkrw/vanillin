@@ -480,6 +480,6 @@ export function App() {
 
 const HomePage = lazy(() => import("./pages/home.jsx"))
 const HomeDirections = lazy(() => import("./pages/home-directions/directions.jsx"))
-const isHomeDirection = (route) => /^home-[a-d]$/.test(route)
+const isHomeDirection = (route) => /^home-[e-h]$/.test(route)
 const ConsolePage = lazy(() => import("./showcase/console/index.jsx"))
 const OrderPage = lazy(() => import("./showcase/order/index.jsx"))

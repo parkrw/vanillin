@@ -1,11 +1,11 @@
 import { useState } from "react"
 import { Button } from "../../../ui/button/button.jsx"
-import { Badge } from "../../../ui/badge/badge.jsx"
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../../ui/tabs/tabs.jsx"
+import { Checkbox } from "../../../ui/checkbox/checkbox.jsx"
+import { LiveValue } from "../../../ui/live-value/live-value.jsx"
 import { CodeBlock } from "../../code-example.jsx"
 import { categories } from "../../registry.js"
+import { Circuit } from "./circuit.jsx"
 import {
-  InstallSteps,
   AddCommandBuilder,
   InvoicesTable,
   RevenueChart,
@@ -21,14 +21,14 @@ import {
   useFeatured,
 } from "./showpieces.jsx"
 
-import "../../../ui/tabs/tabs.css"
+import "../../../ui/checkbox/checkbox.css"
 import "./directions.css"
 
 export const DIRECTIONS = {
-  a: { name: "Bento", accent: "Amber" },
-  b: { name: "Split hero + tour", accent: "Violet" },
-  c: { name: "Spotlight", accent: "Coral" },
-  d: { name: "Quickstart builder", accent: "Magenta" },
+  e: { name: "Circuit", accent: "Orange" },
+  f: { name: "Wash banner", accent: "Blue" },
+  g: { name: "Glow", accent: "Violet" },
+  h: { name: "Setup wizard", accent: "Gold" },
 }
 
 function DirectionSwitcher({ current }) {
@@ -36,13 +36,7 @@ function DirectionSwitcher({ current }) {
     <nav className="pg-hd-switcher" aria-label="Home page directions">
       <span className="pg-hd-switcher-label">Direction</span>
       {Object.entries(DIRECTIONS).map(([id, d]) => (
-        <a
-          key={id}
-          href={`#home-${id}`}
-          className="pg-hd-switcher-link"
-          data-direction={id}
-          aria-current={id === current ? "page" : undefined}
-        >
+        <a key={id} href={`#home-${id}`} className="pg-hd-switcher-link" data-direction={id} aria-current={id === current ? "page" : undefined}>
           <span className="pg-hd-swatch" aria-hidden="true" />
           {id.toUpperCase()} · {d.name}
         </a>
@@ -52,287 +46,336 @@ function DirectionSwitcher({ current }) {
   )
 }
 
-function Tile({ title, slug, desc, className = "", children }) {
-  return (
-    <section className={`pg-hd-tile ${className}`}>
-      <header className="pg-hd-tile-head">
-        <div>
-          <h3 className="pg-hd-tile-title">{title}</h3>
-          {desc && <p className="pg-hd-tile-desc">{desc}</p>}
-        </div>
-        <a className="pg-hd-tile-link" href={`#${slug}`} aria-label={`${title} docs`}>Docs →</a>
-      </header>
-      <div className="pg-hd-tile-body">{children}</div>
-    </section>
-  )
-}
+const QUICK = "npx van add data-table chart command"
 
-function CTAs() {
+function CopyPill({ code = QUICK, className = "" }) {
+  const [copied, setCopied] = useState(false)
+  const copy = () => navigator.clipboard?.writeText(code).then(() => {
+    setCopied(true)
+    setTimeout(() => setCopied(false), 1600)
+  })
   return (
-    <div className="pg-hd-ctas">
-      <Button as="a" href="#installation" size="lg">Get started</Button>
-      <Button as="a" href="#data-table" variant="outline" size="lg">Browse components</Button>
+    <div className={`pg-hd-pill ${className}`}>
+      <span className="pg-hd-pill-prompt" aria-hidden="true">$</span>
+      <code>{code}</code>
+      <button type="button" className="pg-hd-pill-copy" onClick={copy} aria-label={copied ? "Copied" : "Copy command"}>
+        {copied ? "Copied" : "Copy"}
+      </button>
     </div>
   )
 }
 
-/* ── A · Bento ───────────────────────────────────────────────────── */
-
-function DirectionA() {
-  return (
-    <>
-      <section className="pg-hd-hero pg-hd-hero--center">
-        <Badge variant="outline" className="pg-hd-eyebrow">{COMPONENT_COUNT} components · React only · plain CSS</Badge>
-        <h1 className="pg-hd-title">Components you <span className="pg-hd-grad">own</span>.</h1>
-        <p className="pg-hd-lede">
-          Copy accessible React components straight into your project. No Tailwind, no runtime dependencies — every line is yours to change.
-        </p>
-        <CTAs />
-        <div className="pg-hd-install-card">
-          <InstallSteps />
-        </div>
-      </section>
-
-      <section className="pg-hd-section">
-        <h2 className="pg-hd-h2">Everything below is live. Click it, type in it, right-click it.</h2>
-        <div className="pg-hd-bento">
-          <Tile className="pg-hd-span-8 pg-hd-row-2" title="Data Table" slug="data-table" desc="Search, faceted filter, sort, select, paginate.">
-            <InvoicesTable pageSize={6} />
-          </Tile>
-          <Tile className="pg-hd-span-4" title="Live Value" slug="live-value" desc="Ticks on a shared timer and flashes the direction.">
-            <LiveMetrics layout="stack" />
-          </Tile>
-          <Tile className="pg-hd-span-4" title="Combobox" slug="combobox" desc="Pick one or many.">
-            <RegionPicker />
-          </Tile>
-          <Tile className="pg-hd-span-7" title="Chart" slug="chart" desc={`Revenue, Jan–Aug · ${REVENUE_TOTAL}`}>
-            <RevenueChart height={220} />
-          </Tile>
-          <Tile className="pg-hd-span-5" title="Command" slug="command">
-            <CommandShowcase />
-          </Tile>
-          <Tile className="pg-hd-span-6" title="Context Menu" slug="context-menu">
-            <FileContextMenu />
-          </Tile>
-          <Tile className="pg-hd-span-6" title="Meter" slug="meter" desc="Thresholds turn amber, then red.">
-            <StorageMeters />
-          </Tile>
-          <Tile className="pg-hd-span-12" title="Calendar Heatmap" slug="chart-heatmap" desc="A year of activity, one cell per day.">
-            <ActivityHeatmap />
-          </Tile>
-        </div>
-      </section>
-
-      <FeatureStrip />
-      <AllComponents />
-    </>
-  )
+function WashCTA({ children = "Get started", href = "#installation" }) {
+  return <Button as="a" href={href} size="lg" className="pg-hd-wash">{children}</Button>
 }
 
-/* ── B · Split hero + tour ───────────────────────────────────────── */
-
-function DirectionB() {
-  const featured = useFeatured()
-  const demos = {
-    "data-table": <InvoicesTable pageSize={5} />,
-    chart: <RevenueChart height={280} />,
-    command: <CommandShowcase />,
-    combobox: <RegionPicker />,
-    "live-value": <LiveMetrics />,
-    "context-menu": <FileContextMenu />,
-  }
+function Panel({ slug, title, tag, className = "", children }) {
   return (
-    <>
-      <section className="pg-hd-hero pg-hd-hero--split">
-        <div className="pg-hd-split-copy">
-          <Badge variant="outline" className="pg-hd-eyebrow">Zero runtime dependencies</Badge>
-          <h1 className="pg-hd-title">Copy the component.<br /><span className="pg-hd-grad">Keep the code.</span></h1>
-          <p className="pg-hd-lede">
-            {COMPONENT_COUNT} accessible React components in plain CSS. Three commands and they live in your repo.
-          </p>
-          <InstallSteps />
-          <CTAs />
-        </div>
-        <div className="pg-hd-collage" aria-label="Component preview">
-          <div className="pg-hd-collage-back pg-hd-panel">
-            <div className="pg-hd-panel-head">
-              <span>Revenue</span>
-              <strong>{REVENUE_TOTAL}</strong>
-            </div>
-            <RevenueChart height={200} />
-          </div>
-          <div className="pg-hd-collage-front pg-hd-panel">
-            <CommandShowcase />
-          </div>
-          <div className="pg-hd-collage-chip pg-hd-panel">
-            <LiveMetrics layout="chip" />
-          </div>
-        </div>
-      </section>
-
-      <section className="pg-hd-section">
-        <h2 className="pg-hd-h2">Take the tour</h2>
-        <Tabs defaultValue="data-table" className="pg-hd-tour">
-          <TabsList className="pg-hd-tour-list">
-            {featured.map((f) => <TabsTrigger key={f.slug} value={f.slug}>{f.title}</TabsTrigger>)}
-          </TabsList>
-          {featured.map((f) => (
-            <TabsContent key={f.slug} value={f.slug} className="pg-hd-tour-panel">
-              <div className="pg-hd-tour-copy">
-                <h3 className="pg-hd-tile-title">{f.title}</h3>
-                <p className="pg-hd-tile-desc">{f.blurb}</p>
-                <CodeBlock code={`npx van add ${f.slug}`} language="bash" />
-                <a className="pg-hd-tile-link" href={`#${f.slug}`}>Read the docs →</a>
-              </div>
-              <div className="pg-hd-tour-demo pg-hd-panel">{demos[f.slug]}</div>
-            </TabsContent>
-          ))}
-        </Tabs>
-      </section>
-
-      <AllComponents />
-    </>
-  )
-}
-
-/* ── C · Spotlight ───────────────────────────────────────────────── */
-
-function DirectionC() {
-  const featured = useFeatured()
-  const demos = {
-    "data-table": <InvoicesTable pageSize={5} />,
-    chart: <RevenueChart height={260} />,
-    command: <CommandShowcase />,
-    combobox: <RegionPicker />,
-    "live-value": <LiveMetrics layout="stack" />,
-    "context-menu": <FileContextMenu />,
-  }
-  return (
-    <>
-      <section className="pg-hd-hero pg-hd-hero--editorial">
-        <h1 className="pg-hd-title pg-hd-title--xl">
-          Build the interface.<br />
-          <span className="pg-hd-grad">Own every line.</span>
-        </h1>
-        <div className="pg-hd-editorial-row">
-          <p className="pg-hd-lede">
-            vanillin copies accessible React components into your project — plain CSS, no runtime dependencies, nothing to upgrade around.
-          </p>
-          <div className="pg-hd-editorial-start">
-            <CodeBlock code="npx github:parkrw/vanillin add data-table" language="bash" />
-            <p className="pg-hd-caption">
-              That's it. Or <a href="#installation">install the CLI</a> for <code>init</code>, <code>diff</code> and <code>update</code>.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      <section className="pg-hd-spotlights">
-        {featured.map((f, i) => (
-          <article key={f.slug} className="pg-hd-spotlight" data-flip={i % 2 ? "true" : undefined}>
-            <div className="pg-hd-spotlight-copy">
-              <span className="pg-hd-index">{String(i + 1).padStart(2, "0")}</span>
-              <h2 className="pg-hd-spotlight-title">{f.title}</h2>
-              <p className="pg-hd-tile-desc">{f.blurb}</p>
-              <a className="pg-hd-tile-link" href={`#${f.slug}`}>{f.title} docs →</a>
-            </div>
-            <div className="pg-hd-spotlight-demo pg-hd-panel">{demos[f.slug]}</div>
-          </article>
-        ))}
-      </section>
-
-      <AllComponents heading={`And ${COMPONENT_COUNT - 6} more`} />
-    </>
-  )
-}
-
-/* ── D · Quickstart builder ──────────────────────────────────────── */
-
-function DirectionD() {
-  const [picked, setPicked] = useState(["data-table", "chart"])
-  const add = (slug) => setPicked((p) => (p.includes(slug) ? p : [...p, slug]))
-  const cards = [
-    { slug: "data-table", title: "Data Table", wide: true, demo: <InvoicesTable pageSize={4} compact /> },
-    { slug: "live-value", title: "Live Value", demo: <LiveMetrics layout="stack" /> },
-    { slug: "chart", title: "Chart", wide: true, demo: <RevenueChart height={220} /> },
-    { slug: "command", title: "Command", demo: <CommandShowcase /> },
-    { slug: "combobox", title: "Combobox", demo: <RegionPicker /> },
-    { slug: "context-menu", title: "Context Menu", demo: <FileContextMenu /> },
-    { slug: "input-otp", title: "Input OTP", demo: <VerifyCode /> },
-    { slug: "chart-heatmap", title: "Calendar Heatmap", full: true, demo: <ActivityHeatmap /> },
-  ]
-  return (
-    <>
-      <section className="pg-hd-hero pg-hd-hero--center">
-        <h1 className="pg-hd-title">Pick components.<br /><span className="pg-hd-grad">Get one command.</span></h1>
-        <p className="pg-hd-lede">
-          vanillin copies accessible React components into your repo — plain CSS, zero runtime dependencies.
-        </p>
-        <div className="pg-hd-quickstart pg-hd-panel">
-          <ol className="pg-hd-qs-steps">
-            <li><span className="pg-hd-step-num">1</span><div><strong>Add the CLI</strong><CodeBlock code="npm i -D github:parkrw/vanillin && npx van init" language="bash" /></div></li>
-            <li><span className="pg-hd-step-num">2</span><div><strong>Choose what you need</strong><AddCommandBuilder value={picked} onValueChange={setPicked} /></div></li>
-            <li><span className="pg-hd-step-num">3</span><div><strong>Import and ship</strong><CodeBlock code={`import { DataTable } from "./ui/data-table/data-table"`} language="jsx" /></div></li>
-          </ol>
-        </div>
-      </section>
-
-      <section className="pg-hd-section">
-        <div className="pg-hd-gallery-head">
-          <h2 className="pg-hd-h2">Try them first</h2>
-          <p className="pg-hd-caption">Hit <strong>+ Add</strong> to drop one into your command above.</p>
-        </div>
-        <div className="pg-hd-gallery">
-          {cards.map((c) => (
-            <section key={c.slug} className={`pg-hd-tile${c.wide ? " pg-hd-span-wide" : ""}${c.full ? " pg-hd-span-full" : ""}`}>
-              <header className="pg-hd-tile-head">
-                <h3 className="pg-hd-tile-title"><a href={`#${c.slug}`}>{c.title}</a></h3>
-                <Button
-                  size="sm"
-                  variant={picked.includes(c.slug) ? "secondary" : "outline"}
-                  onClick={() => add(c.slug)}
-                  aria-pressed={picked.includes(c.slug)}
-                  className="pg-hd-add"
-                >
-                  {picked.includes(c.slug) ? "✓ Added" : "+ Add"}
-                </Button>
-              </header>
-              <div className="pg-hd-tile-body">{c.demo}</div>
-            </section>
-          ))}
-        </div>
-      </section>
-
-      <AllComponents />
-    </>
-  )
-}
-
-/* ── Shared tail sections ────────────────────────────────────────── */
-
-function FeatureStrip() {
-  const features = [
-    ["Zero runtime deps", "React is the only peer. Nothing else ships in your bundle."],
-    ["Copy, don't install", "Files land in your repo. No version lock, no breaking upgrade."],
-    ["Plain CSS", "Design tokens in custom properties. Light and dark built in."],
-    ["Theme via config", "van.config.json drives colour, radius, density and motion."],
-  ]
-  return (
-    <section className="pg-hd-features">
-      {features.map(([t, d]) => (
-        <div key={t} className="pg-hd-feature">
-          <strong>{t}</strong>
-          <span className="pg-hd-muted">{d}</span>
-        </div>
-      ))}
+    <section className={`pg-hd-panel2 ${className}`}>
+      <header className="pg-hd-panel2-head">
+        <span className="pg-hd-panel2-title">{title}</span>
+        {tag && <code className="pg-hd-tag">{tag}</code>}
+        <a className="pg-hd-tile-link" href={`#${slug}`}>Docs →</a>
+      </header>
+      <div className="pg-hd-panel2-body">{children}</div>
     </section>
   )
 }
 
-function AllComponents({ heading = `All ${COMPONENT_COUNT} components` }) {
+const FEATURED_DEMOS = {
+  "data-table": () => <InvoicesTable pageSize={5} />,
+  chart: () => <RevenueChart height={240} />,
+  command: () => <CommandShowcase />,
+  combobox: () => <RegionPicker />,
+  "live-value": () => <LiveMetrics layout="stack" />,
+  "context-menu": () => <FileContextMenu />,
+}
+const TAGS = {
+  "data-table": "<DataTable />",
+  chart: "<AreaChart />",
+  command: "<Command />",
+  combobox: "<Combobox />",
+  "live-value": "<LiveValue />",
+  "context-menu": "<ContextMenu />",
+}
+
+/* ── E · Circuit ─────────────────────────────────────────────────── */
+
+function DirectionE() {
+  const featured = useFeatured()
+  return (
+    <>
+      <section className="pg-hd-circuit-hero">
+        <Circuit />
+        <div className="pg-hd-circuit-copy">
+          <h1 className="pg-hd-title">Components,<br /><span className="pg-hd-accent2">wired into your repo.</span></h1>
+          <p className="pg-hd-sub">Copy accessible React components into your project. Plain CSS, zero runtime dependencies, every line yours.</p>
+          <div className="pg-hd-ctas">
+            <WashCTA />
+            <Button as="a" href="#data-table" variant="outline" size="lg" className="pg-hd-cta-wide">Browse components</Button>
+          </div>
+        </div>
+        <CopyPill className="pg-hd-circuit-bus" />
+      </section>
+
+      <section className="pg-hd-surface">
+        <div className="pg-hd-surface-head">
+          <h2 className="pg-hd-h2">The parts on the board</h2>
+          <p className="pg-hd-caption">All live. Sort the table, run a command, right-click a file.</p>
+        </div>
+        <div className="pg-hd-panels">
+          {featured.map((f) => {
+            const Demo = FEATURED_DEMOS[f.slug]
+            return (
+              <Panel key={f.slug} slug={f.slug} title={f.title} tag={TAGS[f.slug]} className={f.slug === "data-table" || f.slug === "chart" ? "pg-hd-span-wide" : ""}>
+                <Demo />
+              </Panel>
+            )
+          })}
+        </div>
+      </section>
+
+      <AllComponents />
+    </>
+  )
+}
+
+/* ── F · Wash banner ─────────────────────────────────────────────── */
+
+function Terminal() {
+  const lines = [
+    { cmd: "npm i -D github:parkrw/vanillin" },
+    { cmd: "npx van init", out: "✓ wrote van.config.json · styles/globals.css" },
+    { cmd: "npx van add data-table chart", out: "✓ ui/data-table  ✓ ui/chart  ✓ lib/use-data-table.js" },
+  ]
+  return (
+    <div className="pg-hd-terminal" role="group" aria-label="Install in three commands">
+      <div className="pg-hd-terminal-bar" aria-hidden="true"><i /><i /><i /></div>
+      <ol className="pg-hd-terminal-body">
+        {lines.map((l, i) => (
+          <li key={l.cmd}>
+            <span className="pg-hd-terminal-step">{i + 1}</span>
+            <code><span className="pg-hd-pill-prompt">$</span> {l.cmd}</code>
+            {l.out && <code className="pg-hd-terminal-out">{l.out}</code>}
+          </li>
+        ))}
+      </ol>
+    </div>
+  )
+}
+
+function DirectionF() {
+  return (
+    <>
+      <section className="pg-hd-banner">
+        <div className="pg-hd-banner-copy">
+          <h1 className="pg-hd-title">Your interface,<br />in your hands.</h1>
+          <p className="pg-hd-sub">{COMPONENT_COUNT} accessible React components you copy, not install. Plain CSS and zero runtime dependencies.</p>
+          <div className="pg-hd-ctas">
+            <Button as="a" href="#installation" size="lg" className="pg-hd-on-wash">Get started</Button>
+            <Button as="a" href="#data-table" size="lg" variant="ghost" className="pg-hd-on-wash-ghost">Browse components →</Button>
+          </div>
+        </div>
+        <Terminal />
+      </section>
+
+      <section className="pg-hd-rise">
+        <Panel slug="live-value" title="Live Value" tag="<LiveValue />"><LiveMetrics layout="stack" /></Panel>
+        <Panel slug="chart" title={`Revenue · ${REVENUE_TOTAL}`} tag="<AreaChart />" className="pg-hd-span-wide"><RevenueChart height={210} /></Panel>
+      </section>
+
+      <section className="pg-hd-panels">
+        <Panel slug="data-table" title="Data Table" tag="<DataTable />" className="pg-hd-span-wide"><InvoicesTable pageSize={5} /></Panel>
+        <Panel slug="command" title="Command" tag="<Command />"><CommandShowcase /></Panel>
+        <Panel slug="combobox" title="Combobox" tag="<Combobox />"><RegionPicker /></Panel>
+        <Panel slug="context-menu" title="Context Menu" tag="<ContextMenu />"><FileContextMenu /></Panel>
+        <Panel slug="meter" title="Meter" tag="<Meter />"><StorageMeters /></Panel>
+      </section>
+
+      <AllComponents />
+    </>
+  )
+}
+
+/* ── G · Glow ────────────────────────────────────────────────────── */
+
+const wander = (base, spread, phase) => (t) =>
+  Math.round(base + (Math.sin((t + phase) / 2) * 0.6 + Math.sin((t + phase) / 5) * 0.4) * spread)
+
+function GlowNumbers() {
+  const nums = [
+    { label: "requests / s", sample: wander(1840, 220, 0), fmt: (v) => v.toLocaleString("en-US") },
+    { label: "p95 latency", sample: wander(128, 18, 3), fmt: (v) => `${v}ms` },
+    { label: "uptime", sample: wander(9994, 4, 7), fmt: (v) => `${(v / 100).toFixed(2)}%` },
+  ]
+  return (
+    <dl className="pg-hd-glow-nums">
+      {nums.map((n) => (
+        <div key={n.label}>
+          <dd><LiveValue interval={2000} sample={n.sample} format={n.fmt} /></dd>
+          <dt>{n.label}</dt>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+function DirectionG() {
+  const groups = [
+    { n: "01", label: "Find", items: [["command", "Command", <CommandShowcase key="c" />], ["combobox", "Combobox", <RegionPicker key="b" />]] },
+    { n: "02", label: "See", items: [["chart", "Chart", <RevenueChart key="r" height={240} />], ["chart-heatmap", "Calendar Heatmap", <ActivityHeatmap key="h" />]] },
+    { n: "03", label: "Act", items: [["data-table", "Data Table", <InvoicesTable key="t" pageSize={5} />], ["context-menu", "Context Menu", <FileContextMenu key="m" />]] },
+  ]
+  return (
+    <>
+      <section className="pg-hd-glow-hero">
+        <div className="pg-hd-halo" aria-hidden="true" />
+        <h1 className="pg-hd-title">Every component.<br /><span className="pg-hd-accent2">In your repo.</span></h1>
+        <p className="pg-hd-sub">Accessible React components you copy in and own. Plain CSS, no runtime dependencies.</p>
+        <div className="pg-hd-ctas">
+          <WashCTA />
+          <Button as="a" href="#data-table" variant="outline" size="lg" className="pg-hd-cta-wide">Browse components</Button>
+        </div>
+        <CopyPill className="pg-hd-pill--glow" />
+        <GlowNumbers />
+      </section>
+
+      {groups.map((g) => (
+        <section key={g.n} className="pg-hd-group">
+          <h2 className="pg-hd-group-label"><span>{g.n}</span> {g.label}</h2>
+          <div className="pg-hd-panels pg-hd-panels--two">
+            {g.items.map(([slug, title, demo]) => (
+              <Panel key={slug} slug={slug} title={title}>{demo}</Panel>
+            ))}
+          </div>
+        </section>
+      ))}
+
+      <AllComponents />
+    </>
+  )
+}
+
+/* ── H · Setup wizard ────────────────────────────────────────────── */
+
+const WIZARD_PICKS = [
+  { slug: "data-table", title: "Data Table", wide: true, demo: <InvoicesTable pageSize={3} /> },
+  { slug: "chart", title: "Chart", wide: true, demo: <RevenueChart height={200} /> },
+  { slug: "command", title: "Command", demo: <CommandShowcase /> },
+  { slug: "combobox", title: "Combobox", demo: <RegionPicker /> },
+  { slug: "live-value", title: "Live Value", demo: <LiveMetrics layout="stack" /> },
+  { slug: "context-menu", title: "Context Menu", demo: <FileContextMenu /> },
+  { slug: "input-otp", title: "Input OTP", demo: <VerifyCode /> },
+  { slug: "meter", title: "Meter", demo: <StorageMeters /> },
+]
+
+function DirectionH() {
+  const [step, setStep] = useState(2)
+  const [picked, setPicked] = useState(["data-table", "chart", "command"])
+  const toggle = (slug, on) => setPicked((p) => (on ? [...new Set([...p, slug])] : p.filter((s) => s !== slug)))
+  const steps = [
+    { title: "Add the CLI", hint: "One dev dependency" },
+    { title: "Set up", hint: "Config and tokens" },
+    { title: "Pick components", hint: `${picked.length} selected` },
+    { title: "Import", hint: "Use them" },
+  ]
+  const cmd = `npx van add ${picked.join(" ") || "<component>"}`
+  return (
+    <>
+      <section className="pg-hd-wizard-hero">
+        <h1 className="pg-hd-title">Set up in four steps.<br /><span className="pg-hd-accent2">Ship the same afternoon.</span></h1>
+        <p className="pg-hd-sub">Copy accessible React components into your project. Plain CSS, zero runtime dependencies.</p>
+      </section>
+
+      <section className="pg-hd-wizard">
+        <ol className="pg-hd-stepnav">
+          {steps.map((s, i) => (
+            <li key={s.title}>
+              <button type="button" onClick={() => setStep(i)} aria-current={i === step ? "step" : undefined} data-done={i < step ? "true" : undefined}>
+                <span className="pg-hd-step-num">{i < step ? "✓" : i + 1}</span>
+                <span><strong>{s.title}</strong><small>{s.hint}</small></span>
+              </button>
+            </li>
+          ))}
+        </ol>
+
+        <div className="pg-hd-wizard-body">
+          {step === 0 && (
+            <div className="pg-hd-wizard-pane">
+              <h2 className="pg-hd-h2">Add the CLI</h2>
+              <p className="pg-hd-caption">It only copies files. Nothing from vanillin is imported at runtime.</p>
+              <CodeBlock code="npm i -D github:parkrw/vanillin" language="bash" />
+            </div>
+          )}
+          {step === 1 && (
+            <div className="pg-hd-wizard-pane">
+              <h2 className="pg-hd-h2">Set up your project</h2>
+              <p className="pg-hd-caption">Finds your framework, writes van.config.json and the design tokens.</p>
+              <CodeBlock code="npx van init" language="bash" />
+            </div>
+          )}
+          {step === 2 && (
+            <div className="pg-hd-wizard-pane">
+              <h2 className="pg-hd-h2">Pick components</h2>
+              <p className="pg-hd-caption">Try each one, tick the ones you want. Or search all {COMPONENT_COUNT}:</p>
+              <AddCommandBuilder value={picked} onValueChange={setPicked} />
+              <div className="pg-hd-picks">
+                {WIZARD_PICKS.map((p) => {
+                  const on = picked.includes(p.slug)
+                  return (
+                    <section key={p.slug} className="pg-hd-pick" data-on={on ? "true" : undefined} data-wide={p.wide ? "true" : undefined}>
+                      <label className="pg-hd-pick-head">
+                        <Checkbox checked={on} onCheckedChange={(v) => toggle(p.slug, !!v)} />
+                        <strong>{p.title}</strong>
+                        <a className="pg-hd-tile-link" href={`#${p.slug}`}>Docs →</a>
+                      </label>
+                      <div className="pg-hd-pick-body">{p.demo}</div>
+                    </section>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+          {step === 3 && (
+            <div className="pg-hd-wizard-pane">
+              <h2 className="pg-hd-h2">Import and ship</h2>
+              <p className="pg-hd-caption">Each component is a .jsx and a .css in your tree. Edit them like your own code — they are.</p>
+              <CodeBlock language="jsx" code={`import { Command, CommandInput, CommandList, CommandItem } from "./ui/command/command"
+import "./ui/command/command.css"`} />
+            </div>
+          )}
+          <div className="pg-hd-wizard-nav">
+            <Button variant="outline" disabled={step === 0} onClick={() => setStep((s) => s - 1)}>Back</Button>
+            {step < 3 ? <Button className="pg-hd-wash" onClick={() => setStep((s) => s + 1)}>Continue</Button> : <WashCTA>Read the docs</WashCTA>}
+          </div>
+        </div>
+
+        <aside className="pg-hd-summary" aria-label="Your setup">
+          <span className="pg-hd-summary-label">Your setup</span>
+          <div className="pg-hd-summary-total">
+            <strong><LiveValue value={picked.length} /></strong>
+            <span>components</span>
+          </div>
+          <ul className="pg-hd-summary-list">
+            <li><span>Runtime dependencies</span><strong>0</strong></li>
+            <li><span>Peer</span><strong>React</strong></li>
+            <li><span>Styling</span><strong>Plain CSS</strong></li>
+          </ul>
+          <CopyPill code={cmd} className="pg-hd-pill--wrap" />
+        </aside>
+      </section>
+
+      <AllComponents />
+    </>
+  )
+}
+
+/* ── Shared tail ─────────────────────────────────────────────────── */
+
+function AllComponents() {
   return (
     <section className="pg-hd-section pg-hd-all">
-      <h2 className="pg-hd-h2">{heading}</h2>
+      <h2 className="pg-hd-h2">All {COMPONENT_COUNT} components</h2>
       <div className="pg-hd-all-grid">
         {categories.map((c) => (
           <div key={c.label} className="pg-hd-all-cat">
@@ -349,13 +392,14 @@ function AllComponents({ heading = `All ${COMPONENT_COUNT} components` }) {
   )
 }
 
-const VIEWS = { a: DirectionA, b: DirectionB, c: DirectionC, d: DirectionD }
+const VIEWS = { e: DirectionE, f: DirectionF, g: DirectionG, h: DirectionH }
 
 export default function HomeDirections({ direction }) {
-  const View = VIEWS[direction] ?? DirectionA
+  const id = direction in VIEWS ? direction : "e"
+  const View = VIEWS[id]
   return (
-    <div className="pg-hd" data-direction={direction in VIEWS ? direction : "a"}>
-      <DirectionSwitcher current={direction} />
+    <div className="pg-hd" data-direction={id}>
+      <DirectionSwitcher current={id} />
       <View />
     </div>
   )
