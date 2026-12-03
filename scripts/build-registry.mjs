@@ -18,6 +18,9 @@ import { deriveRequires, deriveLibs, deriveLibDeps, listRegularFiles } from "./m
 
 export const REGISTRY_FILE = "registry.json"
 
+/** The registry.json format this kit reads and writes. Absent means 1. */
+export const REGISTRY_SCHEMA_VERSION = 1
+
 /**
  * Components the kit still ships but means to retire, slug -> what to tell a
  * consumer who has it installed. Kept here rather than in a component's own
@@ -30,7 +33,7 @@ export const DEPRECATED = {}
  * Build the registry object for a kit checkout.
  *
  * Shape:
- *   { kitVersion, source, components: { slug: { type, files, requires, lib, deprecated? } },
+ *   { schemaVersion, kitVersion, source, components: { slug: { type, files, requires, lib, deprecated? } },
  *     lib: { "file.js": [sibling lib files it imports] } }
  *
  * `lib` is a flat file -> deps map rather than a closure per component so the
@@ -63,6 +66,7 @@ export function buildRegistry(root, { deprecated = DEPRECATED } = {}) {
   }
 
   return {
+    schemaVersion: REGISTRY_SCHEMA_VERSION,
     kitVersion,
     source: `github:parkrw/vanillin@v${kitVersion}`,
     components,

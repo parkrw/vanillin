@@ -24,6 +24,8 @@ import {
   MOTION_KEYS,
   FONT_KEYS,
   COMPONENT_SECTION_KEYS,
+  CONFIG_SCHEMA_VERSION,
+  configJsonSchema,
 } from "../scripts/config-schema.mjs"
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
@@ -538,6 +540,28 @@ test("validate: $schema with other keys accepted", () => {
 })
 
 // ---------------------------------------------------------------------------
+// validate: schemaVersion
+// ---------------------------------------------------------------------------
+
+test("validate: schemaVersion 1 and an absent schemaVersion both pass", () => {
+  assert.equal(CONFIG_SCHEMA_VERSION, 1)
+  for (const config of [{ schemaVersion: 1, framework: "vite" }, { framework: "vite" }]) {
+    const r = validate(config)
+    assert.ok(r.ok, JSON.stringify(r.errors))
+    assert.equal(r.config.framework, "vite")
+  }
+})
+
+test("validate: a schemaVersion it does not know is refused with the update line", () => {
+  for (const v of [99, 2, 0, -1, 1.5, "1", null]) {
+    const r = validate({ schemaVersion: v })
+    assert.equal(r.ok, false, `schemaVersion ${JSON.stringify(v)} accepted`)
+    assert.equal(r.errors.length, 1, JSON.stringify(r.errors))
+    assert.match(r.errors[0], /newer van; update the kit: npm i -D github:parkrw\/vanillin/)
+  }
+})
+
+// ---------------------------------------------------------------------------
 // van.schema.json — structural round-trip against config-schema.mjs constants
 // ---------------------------------------------------------------------------
 
@@ -609,6 +633,15 @@ test("schema: font properties match FONT_KEYS", () => {
 test("schema: component sections match COMPONENT_SECTION_KEYS", () => {
   const compDef = schema.properties.components.additionalProperties
   assert.deepEqual(new Set(Object.keys(compDef.properties)), COMPONENT_SECTION_KEYS)
+})
+
+test("schema: van.schema.json is what npm run schema writes, schemaVersion included", () => {
+  assert.equal(
+    readFileSync(resolve(ROOT, "van.schema.json"), "utf-8"),
+    JSON.stringify(configJsonSchema(), null, 2) + "\n",
+    "van.schema.json is stale — run `npm run schema`",
+  )
+  assert.deepEqual(schema.properties.schemaVersion, { type: "integer", minimum: 1, maximum: CONFIG_SCHEMA_VERSION })
 })
 
 test("schema: kit van.config.json has $schema pointing at van.schema.json", () => {
