@@ -16,7 +16,7 @@
 //   node scripts/inventory.mjs --write             — record additions; refuses removals
 //   node scripts/inventory.mjs --write --breaking  — also drop removed names (a major release)
 
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
+import { existsSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { listLibFiles, listRegularFiles } from "./manifest.mjs"
@@ -352,7 +352,17 @@ export const ADDITION_HELP = "Run `npm run contracts` to record them; adding a n
 
 const __filename = fileURLToPath(import.meta.url)
 
-if (process.argv[1] && resolve(process.argv[1]) === resolve(__filename)) {
+// argv[1] can name a path through a symlink (macOS's /var, an npm bin) while
+// import.meta.url names its target, so only realpaths compare equal.
+function isEntrypoint() {
+  try {
+    return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))
+  } catch {
+    return false
+  }
+}
+
+if (isEntrypoint()) {
   const root = resolve(dirname(__filename), "..")
   const write = process.argv.includes("--write")
   const breaking = process.argv.includes("--breaking")

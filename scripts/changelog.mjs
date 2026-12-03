@@ -13,7 +13,7 @@
 // which is how tests/compat.unit.mjs drives it.
 
 import { execFileSync } from "node:child_process"
-import { existsSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs"
+import { existsSync, readdirSync, readFileSync, realpathSync, unlinkSync, writeFileSync } from "node:fs"
 import { join, resolve, dirname } from "node:path"
 import { fileURLToPath } from "node:url"
 
@@ -250,4 +250,14 @@ function main(argv) {
   }
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main(process.argv.slice(2))
+// argv[1] can name a path through a symlink (macOS's /var, an npm bin) while
+// import.meta.url names its target, so only realpaths compare equal.
+function isEntrypoint() {
+  try {
+    return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))
+  } catch {
+    return false
+  }
+}
+
+if (isEntrypoint()) main(process.argv.slice(2))

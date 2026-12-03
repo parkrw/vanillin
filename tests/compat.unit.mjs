@@ -179,7 +179,9 @@ test("README states both floors, and states the ones package.json declares", () 
 // format, path or hash change that strands a v1 project fails here, before
 // the tag, where every other test only checks the kit against itself.
 
-const scratch = mkdtempSync(join(tmpdir(), "van-compat-"))
+// A realpath: under a symlinked tmpdir (macOS /var) a script whose entry check compares
+// resolved paths would exit 0 having run nothing.
+const scratch = realpathSync(mkdtempSync(join(tmpdir(), "van-compat-")))
 const FIXTURE = join(repoRoot, "tests", "fixtures", "compat", "v1")
 const VAN = join(repoRoot, "bin", "van.mjs")
 
@@ -317,6 +319,7 @@ test("npm run contracts leaves the v1 fixture alone", () => {
   for (const script of scripts) {
     const r = spawnSync(process.execPath, [join(root, script), "--write"], { cwd: root, encoding: "utf8" })
     assert.equal(r.status, 0, `${script} --write failed in a copy of the kit:\n${r.stdout}${r.stderr}`)
+    assert.match(r.stdout, /up to date|wrote|recorded/i, `${script} --write printed nothing in a copy of the kit — did it run?`)
   }
   assert.equal(treeDigest(join(root, "tests", "fixtures", "compat", "v1")), FIXTURE_DIGEST, "a contracts generator rewrote the frozen fixture")
 })
@@ -448,6 +451,40 @@ test("the inventory records a lib/ file's data-* writes under lib/<file>, and ev
   assert.ok(!cssClasses(readFileSync(join(repoRoot, "ui/breadcrumb/breadcrumb.css"), "utf8")).has("breadcrumb"))
   assert.ok(inventory.breadcrumb.classes.includes("breadcrumb"), "breadcrumb's root class is not in the inventory")
   assert.ok(!Object.keys(inventory).some((key) => key.startsWith("tests/")), "the inventory reached into tests/")
+})
+
+test("inventory --write records a rename's new name and keeps the old one; only --breaking drops it", () => {
+  const root = join(scratch, "inventory-write")
+  for (const d of ["scripts", "lib", "ui"]) cpSync(join(repoRoot, d), join(root, d), { recursive: true })
+  mkdirSync(join(root, "tests", "fixtures"), { recursive: true })
+  for (const f of ["package.json", "registry.json", "tests/fixtures/inventory.json"]) cpSync(join(repoRoot, f), join(root, f))
+  const script = join(root, "scripts", "inventory.mjs")
+  const run = (...flags) => spawnSync(process.execPath, [script, ...flags], { cwd: root, encoding: "utf8" })
+  const names = () => readFileSync(join(root, "tests/fixtures/inventory.json"), "utf8")
+  assert.ok(names().includes('"accordion-trigger"') && !names().includes('"accordion-button"'), "the snapshot copy does not start from the kit's names")
+  assert.equal(run().status, 0, "the unchanged copy already drifts")
+
+  for (const rel of treeFiles(join(root, "ui", "accordion"))) {
+    const path = join(root, "ui", "accordion", rel)
+    writeFileSync(path, readFileSync(path, "utf8").replaceAll("accordion-trigger", "accordion-button"))
+  }
+
+  const dry = run()
+  assert.equal(dry.status, 1, "a dry run passes a rename")
+  assert.match(dry.stdout, /gone from ui\/ and lib\/:\n(?: {2}.*\n)* {2}accordion: \.accordion-trigger\n/)
+  const before = names()
+  const write = run("--write")
+  assert.equal(write.status, 1, `--write accepted a removal:\n${write.stdout}${write.stderr}`)
+  assert.match(write.stderr, /accordion: \.accordion-trigger[\s\S]*--write --breaking/)
+  assert.notEqual(names(), before, "--write did not record the addition")
+  assert.ok(names().includes('"accordion-trigger"'), "--write dropped the removed name")
+  assert.ok(names().includes('"accordion-button"'), "--write did not record the new name")
+
+  const breaking = run("--write", "--breaking")
+  assert.equal(breaking.status, 0, `--write --breaking failed:\n${breaking.stdout}${breaking.stderr}`)
+  assert.ok(!names().includes('"accordion-trigger"'), "--breaking kept the removed name")
+  assert.ok(names().includes('"accordion-button"'))
+  assert.match(run().stdout, /up to date/)
 })
 
 // ── Changelog ───────────────────────────────────────────────────────

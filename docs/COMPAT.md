@@ -44,7 +44,7 @@ There are no ranges to resolve: a project picks a tag (`npm i -D github:parkrw/v
 - The declarations inside a CSS rule: colours, spacing, sizes, durations. Changing them is visual tuning, released as a patch, and an edited copy keeps its own.
 - `site/`, `tests/`, `docs/`, and `scripts/` beyond what the CLI imports.
 - The wording of CLI output. It is for people; scripts should read exit codes.
-- `use-form`'s `_`-prefixed members (`control._fields`, `control._values` and the rest) and `createFormControl`. `Controller` reads eleven of the members, but it lives in `lib/use-form.js` with them, so the two always change together, and a conformance rule fails when any other file in `ui/`, `lib/` or `site/` reads one, through `control` or any alias of it. Promoting them to API was rejected: it would freeze the in-place mutation model that the use-form cost and policy work (C22) may need to change. `createFormControl` is exported for tests.
+- `use-form`'s `_`-prefixed members (`control._fields`, `control._values` and the rest) and `createFormControl`. `Controller` reads these members, but it lives in `lib/use-form.js` beside them, so the two always change together, and a conformance rule fails when any other file in `ui/`, `lib/` or `site/` reads one, through `control` or any alias of it. Promoting them to API was rejected: it would freeze the in-place mutation model that the use-form cost and policy work (C22) may need to change. `createFormControl` is exported for tests.
 - The docs site's `pg-` classes and `data-pg` hooks.
 - TypeScript types: none ship. A generated `.d.ts` joins the covered surface when it lands, and its first release cannot break any covered JavaScript export.
 
