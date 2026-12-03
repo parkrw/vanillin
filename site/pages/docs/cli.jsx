@@ -122,6 +122,20 @@ van diff --all        # include unchanged files in output`} />
       </p>
 
       <p>
+        A merge needs the copy you were given as its base, and{" "}
+        <code>.van.json</code> records its hash. <code>van update</code>{" "}
+        looks for that copy in the kit's own git history first. An npm or
+        npx install has none, so for diverged files only it then fetches
+        the release's copy from <code>raw.githubusercontent.com</code>, in
+        the repo the sidecar's <code>source</code> names, with a 10 second
+        timeout and one retry. A copy that does not match the recorded
+        hash is never used. When no copy matches, or GitHub cannot be
+        reached, the file is left as it is and reported with the cause;
+        run again later, or pass <code>--overwrite</code> to take the
+        kit's copy.
+      </p>
+
+      <p>
         Before writing a conflicted file, <code>van update</code> saves
         your copy beside it as <code>.orig</code> (then <code>.orig.1</code>,
         and so on; a backup is never overwritten). While a file still holds
