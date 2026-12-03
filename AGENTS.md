@@ -10,6 +10,7 @@ npm test                    # full suite (needs Google Chrome installed)
 CHROME_PATH=… npm test      # …or point it at any Chromium build
 node tests/run.mjs drawer   # subset: substring match on test filenames
 VANILLIN_TEST_SHARD=3/8 npm test   # one CI slice, to reproduce a shard's failure
+VANILLIN_BROWSER=webkit npm test   # Playwright's WebKit (or firefox); fetch it once: npx playwright-core install webkit
 npm run build               # vite build → site/dist
 npm run contracts           # regenerate .van.json manifests + registry.json
 npm run theme               # van.config.json → styles/van.css

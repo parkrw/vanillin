@@ -16,7 +16,7 @@ import { spawnSync } from "node:child_process"
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { createServer } from "node:net"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 
 const repoRoot = fileURLToPath(new URL("..", import.meta.url))
@@ -87,6 +87,23 @@ const shards = [
   await runProbe(shardProbes, { VANILLIN_TEST_SHARD: "2/2" }),
 ]
 const badShard = await runProbe(shardProbes, { VANILLIN_TEST_SHARD: "3/2" })
+const badEngines = [
+  await runProbe(shardProbes, { VANILLIN_BROWSER: "lynx" }),
+  await runProbe(shardProbes, { VANILLIN_BROWSER: "constructor" }),
+]
+const emptyBrowsers = mkdtempSync(join(tmpdir(), "vanillin-nobrowsers-"))
+const missingBuild = await runProbe(shardProbes, { VANILLIN_BROWSER: "webkit", PLAYWRIGHT_BROWSERS_PATH: emptyBrowsers })
+rmSync(emptyBrowsers, { recursive: true, force: true })
+const fakeBrowsers = mkdtempSync(join(tmpdir(), "vanillin-fakebrowsers-"))
+const fakeEnv = { VANILLIN_BROWSER: "webkit", PLAYWRIGHT_BROWSERS_PATH: fakeBrowsers, PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS: "1" }
+const exe = (await runProbe(shardProbes, fakeEnv)).stderr.match(/Executable doesn't exist at (\S+)/)?.[1]
+let crashedBuild
+if (exe) {
+  mkdirSync(dirname(exe), { recursive: true })
+  writeFileSync(exe, '#!/bin/sh\necho "libprobe.so.1: cannot open shared object file" >&2\nexit 127\n', { mode: 0o755 })
+  crashedBuild = await runProbe(shardProbes, fakeEnv)
+}
+rmSync(fakeBrowsers, { recursive: true, force: true })
 const timingsDir = mkdtempSync(join(tmpdir(), "vanillin-timings-"))
 const timingsPath = join(timingsDir, "weights.json")
 const timed = await runProbe(shardProbes, { VANILLIN_TEST_TIMINGS: timingsPath })
@@ -105,6 +122,11 @@ test("a failing suite makes the runner exit 1", () => {
   assert.equal(failing.status, 1)
 })
 
+test("a run names its engine and version on its first line", () => {
+  const engine = process.env.VANILLIN_BROWSER || "chrome"
+  assert.match(passing.stdout.split("\n")[0], new RegExp(`^browser: ${engine} \\d+(\\.\\d+)*$`), passing.stdout)
+})
+
 test("an all-passing run exits 0", () => {
   assert.match(passing.stdout, /^PASS {2}probe: 1 passed/m, `precondition: the probe ran and passed\n${passing.stdout}${passing.stderr}`)
   assert.match(passing.stdout, /^1\/1 passed$/m)
@@ -121,6 +143,27 @@ test("shards split the files so each runs exactly once", () => {
 test("an out-of-range shard fails the run instead of running nothing", () => {
   assert.equal(badShard.status, 1)
   assert.match(badShard.stderr, /VANILLIN_TEST_SHARD must be i\/n/)
+})
+
+test("an unknown VANILLIN_BROWSER fails the run before any suite, naming the engines", () => {
+  for (const run of badEngines) {
+    assert.equal(run.status, 1, run.stdout + run.stderr)
+    assert.match(run.stderr, /use chrome, webkit, firefox/)
+    assert.doesNotMatch(run.stdout, /^PASS/m)
+  }
+})
+
+test("a missing WebKit build fails the run and names the playwright-core install", () => {
+  assert.equal(missingBuild.status, 1, missingBuild.stdout + missingBuild.stderr)
+  assert.match(missingBuild.stderr, /fetch it with: npx playwright-core install webkit/)
+  assert.doesNotMatch(missingBuild.stdout, /^PASS/m)
+})
+
+test("an installed WebKit that fails to start keeps the browser's own reason", () => {
+  assert.ok(exe, "precondition: Playwright named the missing executable it looked for")
+  assert.equal(crashedBuild.status, 1, crashedBuild.stdout + crashedBuild.stderr)
+  assert.match(crashedBuild.stderr, /libprobe\.so\.1: cannot open shared object file/)
+  assert.doesNotMatch(crashedBuild.stderr, /fetch it with: npx playwright-core install webkit/)
 })
 
 test("a timed run writes each file's seconds to the weights file", () => {

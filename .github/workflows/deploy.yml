@@ -49,6 +49,68 @@ jobs:
         env:
           VANILLIN_TEST_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
 
+  # The same suite on WebKit, in more shards than Chrome's so each finishes with
+  # them: a full WebKit run took about 11 minutes locally. Soft for now: a red
+  # WebKit shard leaves its job green with its failures in the summary and the
+  # log artifact, and build does not need these jobs, so the Pages deploy still
+  # gates on Chrome alone. Make them required once the issues filed from the
+  # first run (#185-#188) are closed: drop the step's continue-on-error and add
+  # test-webkit to build's needs.
+  test-webkit:
+    name: test-webkit (${{ matrix.shard }}/${{ strategy.job-total }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # WebKit's system libraries come baked into Playwright's image: fetching
+    # them with apt took 8 to 10 minutes on some shards, from a slow mirror.
+    # The tag tracks playwright-core in package-lock.json. User 1001 is the
+    # runner's, so the checkout stays writable, and cli.unit.mjs's read-only
+    # file tests, which root writes through, still run.
+    container:
+      image: mcr.microsoft.com/playwright:v1.61.1-resolute
+      options: --user 1001
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    env:
+      VANILLIN_BROWSER: webkit
+      VANILLIN_TEST_PORT: 5195
+      VANILLIN_TEST_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
+      # The image's /etc/hosts maps localhost to ::1 as well, so vite listens
+      # on ::1 alone and the runner's fetch of localhost is refused.
+      NODE_OPTIONS: --dns-result-order=ipv4first
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # Does nothing while the image's tag matches playwright-core. After a
+      # playwright-core bump, it fetches the matching WebKit build.
+      - run: npx playwright-core install webkit
+      - id: suite
+        continue-on-error: true
+        shell: bash
+        run: npm test 2>&1 | tee webkit.txt
+      # A failed run with no "N/M passed" line never finished, so that is an
+      # error even while the job is soft. `FAIL  ` with two spaces is the
+      # runner's result line; unit suites print their own `FAIL ` detail.
+      - if: steps.suite.outcome == 'failure'
+        shell: bash
+        run: |
+          if ! grep -qE '^[0-9]+/[0-9]+ passed$' webkit.txt; then
+            echo "::error::the WebKit run stopped before its results; see webkit.txt"
+            exit 1
+          fi
+          echo "::warning::$(grep -c '^FAIL  ' webkit.txt) WebKit test failures; see the job summary"
+          { echo "### WebKit failures, shard $VANILLIN_TEST_SHARD"; echo '```'; grep '^FAIL  ' webkit.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: webkit-run-${{ matrix.shard }}
+          path: webkit.txt
+
   build:
     needs: [checks, test]
     if: github.event_name != 'pull_request'
