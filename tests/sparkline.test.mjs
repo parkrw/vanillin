@@ -468,21 +468,43 @@ export default async function run({ page, baseUrl, test, eq, near }) {
       Object.fromEntries([...svg.querySelectorAll(".sparkline-stop")].map((s) => [s.dataset.zone, getComputedStyle(s).stopColor])),
     )
 
-  await test("thresholds paint each stretch of the line in its band", async () => {
-    // Mirrors the page's `load` fixture and its props.
-    const load = [24, 32, 28, 45, 70, 68, 94, 72]
-    const [w, h, pad] = [160, 40, 3]
-    const bands = await bandColours("spark-meter")
-    const [success, destructive, warning] = await resolve(["var(--success)", "var(--destructive)", "var(--warning)"])
-    eq(bands.ok, success, "ok = --success")
-    eq(bands.critical, destructive, "critical = --destructive")
+  // Mirrors the page's `load` fixture and its props.
+  const load = [24, 32, 28, 45, 70, 68, 94, 72]
+  const [meterW, meterH, meterPad] = [160, 40, 3]
+  const vertex = (i) => [
+    meterPad + (i * (meterW - 2 * meterPad)) / (load.length - 1),
+    meterH - meterPad - (load[i] / 100) * (meterH - 2 * meterPad),
+  ]
+  const hueGap = (a, b) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b))
 
+  /*
+   * Screenshot the spark-meter at `scale` times its box, set in CSS so the
+   * viewBox scales, and read back the stroke's hue at vertices 1, 4 and 6
+   * (ok, warn, critical) and its painted width where it crosses x = 40 (ok).
+   * `lineStyle` is applied to every line path for the shot only.
+   */
+  const meterShot = async ({ scale = 1, lineStyle = {} } = {}) => {
     const svg = page.locator('[data-pg="spark-meter"] .sparkline')
-    const shot = (await svg.screenshot()).toString("base64")
-    const vertex = (i) => [pad + (i * (w - 2 * pad)) / (load.length - 1), h - pad - (load[i] / 100) * (h - 2 * pad)]
-    const { hues, samples } = await page.evaluate(
-      async ({ b64, refs, points, w }) => {
+    const restyle = (args) =>
+      svg.evaluate((el, { box, line }) => {
+        Object.assign(el.style, box)
+        for (const path of el.querySelectorAll(".sparkline-line")) Object.assign(path.style, line)
+      }, args)
+    const box = scale === 1 ? {} : { width: `${meterW * scale}px`, height: `${meterH * scale}px` }
+    await restyle({ box, line: lineStyle })
+    let shot
+    try {
+      shot = (await svg.screenshot()).toString("base64")
+    } finally {
+      const unset = (o) => Object.fromEntries(Object.keys(o).map((k) => [k, ""]))
+      await restyle({ box: unset(box), line: unset(lineStyle) })
+    }
+    const bands = await bandColours("spark-meter")
+    const [warning] = await resolve(["var(--warning)"])
+    return page.evaluate(
+      async ({ b64, refs, points, w, column }) => {
         const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true })
+        const saturation = ([r, g, b]) => Math.max(r, g, b) - Math.min(r, g, b)
         // HSV hue survives anti-aliasing against a neutral backdrop, where an rgb distance does not.
         const hue = ([r, g, b]) => {
           const max = Math.max(r, g, b)
@@ -504,34 +526,57 @@ export default async function run({ page, baseUrl, test, eq, near }) {
         ctx.canvas.width = img.width
         ctx.canvas.height = img.height
         ctx.drawImage(img, 0, 0)
-        const scale = img.width / w
+        const px = img.width / w
+        const pixels = (x, y, width, height) => {
+          const { data } = ctx.getImageData(x, y, width, height)
+          return Array.from({ length: data.length / 4 }, (_, i) => [data[4 * i], data[4 * i + 1], data[4 * i + 2]])
+        }
         // The most saturated pixel within 2px of the vertex is the stroke, not the 12% wash.
         const samples = points.map(([x, y]) => {
-          const x0 = Math.round((x - 2) * scale)
-          const y0 = Math.round((y - 2) * scale)
-          const size = Math.round(4 * scale)
-          const { data } = ctx.getImageData(x0, y0, size, size)
-          let best = [0, 0, 0]
-          for (let i = 0; i < data.length; i += 4) {
-            const px = [data[i], data[i + 1], data[i + 2]]
-            if (Math.max(...px) - Math.min(...px) > Math.max(...best) - Math.min(...best)) best = px
-          }
-          return hue(best)
+          const near = pixels(Math.round((x - 2) * px), Math.round((y - 2) * px), Math.round(4 * px), Math.round(4 * px))
+          return hue(near.reduce((best, p) => (saturation(p) > saturation(best) ? p : best), [0, 0, 0]))
         })
-        return { hues, samples }
+        // Coverage summed down one column, in units of the stroke's own core: anti-aliased
+        // edge pixels count by how much stroke they hold. CSS px, so the device scale cancels.
+        const col = pixels(Math.round(column * px), 0, 1, img.height).map(saturation)
+        const core = Math.max(...col)
+        const strokeWidth = col.filter((s) => s > core / 4).reduce((sum, s) => sum + s / core, 0) / devicePixelRatio
+        return { hues, samples, strokeWidth, shotWidth: img.width / devicePixelRatio }
       },
-      { b64: shot, refs: { ...bands, warning }, points: [1, 4, 6].map(vertex), w },
+      { b64: shot, refs: { ...bands, warning }, points: [1, 4, 6].map(vertex), w: meterW, column: 40 },
     )
+  }
+  const nearestBand = (hues, h) => ["ok", "warn", "critical"].reduce((a, b) => (hueGap(h, hues[a]) <= hueGap(h, hues[b]) ? a : b))
 
+  await test("thresholds paint each stretch of the line in its band", async () => {
+    const bands = await bandColours("spark-meter")
+    const [success, destructive] = await resolve(["var(--success)", "var(--destructive)"])
+    eq(bands.ok, success, "ok = --success")
+    eq(bands.critical, destructive, "critical = --destructive")
+
+    const { hues, samples } = await meterShot()
     // Precondition: the bands are apart, and the amber is turned toward yellow from --warning.
-    const gap = (a, b) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b))
     for (const [a, b] of [["ok", "warn"], ["warn", "critical"], ["ok", "critical"]]) {
-      if (!(gap(hues[a], hues[b]) > 20)) throw new Error(`fixture: ${a} and ${b} hues ${hues[a]}, ${hues[b]}`)
+      if (!(hueGap(hues[a], hues[b]) > 20)) throw new Error(`fixture: ${a} and ${b} hues ${hues[a]}, ${hues[b]}`)
     }
     if (!(hues.warn - hues.warning >= 8 && hues.warn <= 60)) throw new Error(`warn hue ${hues.warn} vs --warning ${hues.warning}`)
 
-    const nearest = (h) => ["ok", "warn", "critical"].reduce((a, b) => (gap(h, hues[a]) <= gap(h, hues[b]) ? a : b))
-    eq(samples.map(nearest).join(" "), "ok warn critical", `vertex hues ${samples.map(Math.round)}`)
+    eq(samples.map((h) => nearestBand(hues, h)).join(" "), "ok warn critical", `vertex hues ${samples.map(Math.round)}`)
+  })
+
+  await test("a sparkline resized in CSS keeps its 1.5px line and its bands", async () => {
+    const plain = await meterShot()
+    const wide = await meterShot({ scale: 2 })
+    // Precondition: the box really doubled, so the viewBox scales everything inside it.
+    near(wide.shotWidth, 2 * plain.shotWidth, 1.5, "box doubled")
+    near(wide.strokeWidth, plain.strokeWidth, 0.4, "the line keeps its width at twice the size")
+    eq(wide.samples.map((h) => nearestBand(wide.hues, h)).join(" "), "ok warn critical", `vertex hues ${wide.samples.map(Math.round)}`)
+    // Counter-precondition: the width measure sees a stroke that scales with the box. The
+    // anti-aliasing cutoff trims its edges, so a doubled stroke reads wider, not twice as wide.
+    const scaled = await meterShot({ scale: 2, lineStyle: { vectorEffect: "none" } })
+    if (!(scaled.strokeWidth - plain.strokeWidth >= 0.75)) {
+      throw new Error(`a scaling stroke reads ${scaled.strokeWidth} against ${plain.strokeWidth}`)
+    }
   })
 
   await test("the dot takes the band of the latest point; --sparkline-dot and --sparkline-area still win", async () => {

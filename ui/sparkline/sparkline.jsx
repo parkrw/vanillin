@@ -19,6 +19,7 @@ const isNum = (v) => typeof v === "number" && Number.isFinite(v)
 const toTime = (t) => (t instanceof Date ? t.getTime() : t)
 
 const SCALES = { linear: linearScale, log: logScale, sqrt: sqrtScale }
+const ZONES = ["ok", "warn", "critical"]
 
 /*
  * A log axis has no zero: each unset or non-positive end falls back to the
@@ -68,8 +69,13 @@ function zoneOf(v, [warn, critical]) {
  * userSpaceOnUse: a bounding-box gradient on a flat line has zero height and
  * paints nothing. A flat domain puts every value on one row, so the whole
  * line is in one zone.
+ *
+ * The wash fills with the gradient. The line instead draws once per band,
+ * clipped to it: WebKit resolves a gradient on a non-scaling stroke outside
+ * the viewBox's space and paints the whole line in one band. The outer bands
+ * run past the box, as the gradient's end colours do.
  */
-function MeterGradient({ id, y, height, thresholds }) {
+function MeterBands({ id, y, width, height, thresholds }) {
   const [warn, critical] = thresholds
   const [d0, d1] = y.domain
   const topDown = warn <= critical ? ["critical", "warn", "ok"] : ["ok", "warn", "critical"]
@@ -89,6 +95,15 @@ function MeterGradient({ id, y, height, thresholds }) {
           <stop key={`${zone}-to`} className="sparkline-stop" data-zone={zone} offset={to} />,
         ])}
       </linearGradient>
+      {bands.map(([zone, from, to], i) => {
+        const top = i ? from * height : -height
+        const bottom = i < 2 ? to * height : 2 * height
+        return (
+          <clipPath key={zone} id={`${id}-${zone}`}>
+            <rect x={-width} y={top} width={3 * width} height={bottom - top} />
+          </clipPath>
+        )
+      })}
     </defs>
   )
 }
@@ -224,13 +239,16 @@ export function Sparkline({
       {...props}
       aria-hidden="true"
     >
-      {thresholds && count > 0 && <MeterGradient id={meterId} y={y} height={height} thresholds={thresholds} />}
+      {thresholds && count > 0 && (
+        <MeterBands id={meterId} y={y} width={width} height={height} thresholds={thresholds} />
+      )}
       {lines.map((line, i) => {
         const latest = line.points.findLastIndex(isNum)
         if (line.hidden || latest < 0) return null
         const upper = line.points.map((v, j) => (isNum(v) ? [xOf(line, j), y(peg(v))] : null))
         const spans = splitRuns(upper).filter((run) => run.length > 1)
         const [cx, cy] = upper[latest]
+        const trace = spans.map((run) => linePath(run, type)).join(" ")
         return (
           <g
             key={i}
@@ -244,7 +262,18 @@ export function Sparkline({
                 d={spans.map((run) => areaPath(run, [[run[0][0], floor], [run[run.length - 1][0], floor]], type)).join(" ")}
               />
             )}
-            {spans.length > 0 && <path className="sparkline-line" d={spans.map((run) => linePath(run, type)).join(" ")} />}
+            {spans.length > 0 && !thresholds && <path className="sparkline-line" d={trace} />}
+            {spans.length > 0 &&
+              thresholds &&
+              ZONES.map((zone) => (
+                <path
+                  key={zone}
+                  className="sparkline-line"
+                  data-zone={zone}
+                  clipPath={`url(#${meterId}-${zone})`}
+                  d={trace}
+                />
+              ))}
             {dot && <circle className="sparkline-dot" cx={cx} cy={cy} r={inset} />}
           </g>
         )
