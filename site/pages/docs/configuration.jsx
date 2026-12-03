@@ -16,12 +16,14 @@ export default function ConfigurationPage() {
         <code>van.config.json</code> controls theming, component customisation,
         and project layout. The CLI creates it during <code>van init</code>;{" "}
         <code>van build</code> regenerates <code>van.css</code> from it.
-        A JSON Schema (<code>van.schema.json</code>) is available for
-        editor autocompletion.
+        <code>van init</code> writes a JSON Schema
+        (<code>van.schema.json</code>) beside it for editor autocompletion,
+        and <code>van update</code> keeps it current.
       </p>
 
       <CodeBlock language="json" code={`{
   "$schema": "./van.schema.json",
+  "schemaVersion": 1,
   "theme": {
     "brand": "oklch(0.55 0.2 265)",
     "radius": "0.5rem",
@@ -37,7 +39,7 @@ export default function ConfigurationPage() {
       <h3>Top-level keys</h3>
 
       <p>
-        Five keys at the root. Only <code>theme</code> is required for
+        Six keys at the root besides <code>$schema</code>. Only <code>theme</code> is required for
         theming; the rest are set by <code>van init</code> and rarely
         edited by hand.
       </p>
@@ -64,6 +66,11 @@ export default function ConfigurationPage() {
         <li>
           <code>rsc</code>: boolean; when true, copied components that
           call hooks get a <code>"use client"</code> directive
+        </li>
+        <li>
+          <code>schemaVersion</code>: the version of this file's format.
+          Absent reads as 1; any other value the CLI does not know stops
+          every command, with a message to update the kit
         </li>
       </ul>
 

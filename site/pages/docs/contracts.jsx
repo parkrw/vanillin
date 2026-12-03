@@ -24,6 +24,7 @@ export default function ContractsPage() {
       </p>
 
       <CodeBlock language="json" code={`{
+  "schemaVersion": 1,
   "name": "alert-dialog",
   "kitVersion": "0.1.0",
   "source": "github:parkrw/vanillin@v0.1.0",
@@ -34,9 +35,17 @@ export default function ContractsPage() {
   }
 }`} />
 
-      <p>Five fields, each with a specific role:</p>
+      <p>Six fields, each with a specific role:</p>
 
       <ul>
+        <li>
+          <strong><code>schemaVersion</code></strong>: the version of this
+          file's format, not of the kit. A sidecar without it was written
+          before the field existed and reads as 1. Any other value the CLI
+          does not know stops every command before it writes anything,
+          with a message to update the kit. <code>registry.json</code>{" "}
+          and <code>van.config.json</code> carry the same field.
+        </li>
         <li>
           <strong><code>name</code></strong>: the component slug, matching
           the directory name under <code>ui/</code>.
