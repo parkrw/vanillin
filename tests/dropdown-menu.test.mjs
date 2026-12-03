@@ -903,11 +903,13 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       const marked = await page.evaluate(() =>
         [...document.querySelectorAll('[data-pg="destructive-menu"] [role="menuitem"]')].map((el) => ({
           variant: el.getAttribute("data-variant"),
+          modifier: el.classList.contains("dropdown-menu-item--destructive"),
           attr: el.hasAttribute("variant"),
         }))
       )
       eq(marked.filter((m) => m.variant === "destructive").length, 1, "one item carries data-variant=destructive")
       eq(marked.filter((m) => m.variant === null).length, marked.length - 1, "default items carry no data-variant")
+      eq(marked.map((m) => m.modifier).join(), marked.map((m) => m.variant === "destructive").join(), "the --destructive modifier class marks the same items")
       eq(marked.some((m) => m.attr), false, "no variant attribute reaches the DOM")
 
       await page.keyboard.press("Home")

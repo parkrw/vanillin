@@ -311,7 +311,7 @@ export function DropdownMenuItem({
     <Comp
       role="menuitem"
       tabIndex={-1}
-      className={cn("dropdown-menu-item", className)}
+      className={cn("dropdown-menu-item", variant === "destructive" && "dropdown-menu-item--destructive", className)}
       onClick={handleClick}
       onKeyDown={handleKeyDown}
       onPointerMove={handlePointerMove}
