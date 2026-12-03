@@ -1,8 +1,8 @@
-// The console showcase below the home hero. Everything in it is a mock, so
-// these tests assert the chrome's behaviour, not a data round-trip.
+// The console showcase on its own route. Everything in it is a mock, so these
+// tests assert the chrome's behaviour, not a data round-trip.
 
 export default async function run({ page, baseUrl, test, eq, near }) {
-  await page.goto(`${baseUrl}/#home`)
+  await page.goto(`${baseUrl}/#console`)
   // The console's search hint claims the chord matches the vanillin site's, so
   // take the expected chord from the site chrome's own kbd rather than
   // repeating its platform test here — ⌘K on a Mac, Ctrl+K elsewhere. Read
@@ -129,9 +129,9 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     await page.keyboard.press("Escape")
     await page.waitForFunction(() => !document.querySelector("dialog.command-dialog[open]"))
 
-    // ⌘K belongs to the site palette alone. The console mounts inside #home as
-    // well as on #console, so a second binding here opened two dialogs stacked
-    // and one Escape left the other over the page (#50).
+    // ⌘K belongs to the site palette alone. A second binding in the console
+    // once opened two dialogs stacked, and one Escape left the other over the
+    // page (#50).
     await page.keyboard.press("ControlOrMeta+k")
     await page.locator("dialog.command-dialog[open]").waitFor()
     eq(await page.locator("dialog.command-dialog[open]").count(), 1, "one palette, not two")
@@ -344,8 +344,8 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     const scroller = console_.locator(".ck-scroller")
     const overflow = await scroller.evaluate((el) => el.scrollHeight - el.clientHeight)
     eq(overflow > 100, true, `precondition: the page overflows its scroller by ${overflow}px`)
-    // The console is embedded below the hero: bring the frame into the window,
-    // park the scroller at the top, then aim inside the scroller's visible box.
+    // Bring the frame into the window, park the scroller at the top, then aim
+    // inside the scroller's visible box.
     await console_.evaluate((el) => el.scrollIntoView({ block: "start" }))
     await scroller.evaluate((el) => { el.scrollTop = 0 })
     const sBox = await rect(scroller)
@@ -822,7 +822,7 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     eq(await page.locator(".ck-topbar").count(), 0, "the console chrome came along to the order page")
 
     // The suites share one page: hand the next test the console again.
-    await page.goto(`${baseUrl}/#home`)
+    await page.goto(`${baseUrl}/#console`)
     await page.waitForSelector(".ck-console")
   })
 
@@ -968,8 +968,10 @@ export default async function run({ page, baseUrl, test, eq, near }) {
   // Leave the shared page on the console's own landing view.
   await console_.locator(".ck-nav-overview").click()
 
-  await test("the home affordance opens the full-viewport console route", async () => {
-    await page.locator('[data-pg="console-open"]').click()
+  await test("the topnav's Docs menu opens the full-viewport console route", async () => {
+    await page.goto(`${baseUrl}/#installation`)
+    await page.locator(".pg-topnav .navigation-menu-trigger", { hasText: "Docs" }).click()
+    await page.locator(".pg-menu-link", { hasText: "Console demo" }).click()
     await page.waitForFunction(() => window.location.hash === "#console")
     await page.waitForSelector(".pg-main--console .ck-console")
     eq(await page.locator(".pg-sidebar").count(), 0, "docs sidebar rendered on the console route")
@@ -1043,7 +1045,7 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     eq(restored.sec, 350, `the secondary rail takes its dragged width back (${restored.sec})`)
   })
 
-  // Back to home for any suite that shares the page after this file.
-  await page.goto(`${baseUrl}/#home`)
+  // Hand any suite that shares the page after this file the console route.
+  await page.goto(`${baseUrl}/#console`)
   await page.waitForSelector(".ck-console")
 }
