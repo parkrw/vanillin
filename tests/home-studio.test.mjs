@@ -29,7 +29,7 @@ export default async function run({ page, baseUrl, test, eq }) {
       await page.emulateMedia({ colorScheme: scheme })
       // The site reads the scheme once, at load; a same-hash goto would not reload it.
       await page.goto("about:blank")
-      await page.goto(`${baseUrl}/#home-2`)
+      await page.goto(`${baseUrl}/#home`)
       await page.locator(".pg-ss-card").first().waitFor()
       eq(await page.evaluate(() => document.documentElement.classList.contains("dark")), scheme === "dark", "site follows the scheme")
 

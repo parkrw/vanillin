@@ -1,4 +1,5 @@
-import { useState } from "react"
+import { useEffect, useId, useRef, useState } from "react"
+import { useRovingFocus } from "../../../lib/use-roving-focus.js"
 import { Calendar } from "../../../ui/calendar/calendar.jsx"
 import { Carousel, CarouselContent, CarouselItem, CarouselPrevious, CarouselNext } from "../../../ui/carousel/carousel.jsx"
 import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from "../../../ui/resizable/resizable.jsx"
@@ -15,7 +16,7 @@ import {
   TreemapChart,
   GaugeChart,
 } from "../../../ui/chart/chart.jsx"
-import { VerifyCode } from "./showpieces.jsx"
+import { InputOTP, InputOTPGroup, InputOTPSlot, InputOTPSeparator } from "../../../ui/input-otp/input-otp.jsx"
 
 import "../../../ui/calendar/calendar.css"
 import "../../../ui/carousel/carousel.css"
@@ -25,6 +26,7 @@ import "../../../ui/slider/slider.css"
 import "../../../ui/accordion/accordion.css"
 import "../../../ui/bubble/bubble.css"
 import "../../../ui/chart/chart.css"
+import "../../../ui/input-otp/input-otp.css"
 
 function CalendarDemo() {
   const [date, setDate] = useState(new Date(2026, 11, 3))
@@ -179,6 +181,24 @@ function AccordionDemo() {
   )
 }
 
+function VerifyCode() {
+  const [v, setV] = useState("")
+  return (
+    <div className="pg-hd-otp">
+      <InputOTP maxLength={6} value={v} onChange={setV} aria-label="Verification code">
+        <InputOTPGroup>
+          {[0, 1, 2].map((i) => <InputOTPSlot key={i} index={i} />)}
+        </InputOTPGroup>
+        <InputOTPSeparator />
+        <InputOTPGroup>
+          {[3, 4, 5].map((i) => <InputOTPSlot key={i} index={i} />)}
+        </InputOTPGroup>
+      </InputOTP>
+      <p className="pg-hd-caption" aria-live="polite">{v.length === 6 ? "Verified ✓" : "Paste or type any 6 digits."}</p>
+    </div>
+  )
+}
+
 function BubbleDemo() {
   return (
     <div className="pg-sb-bubbles">
@@ -226,18 +246,37 @@ function Wires({ side, active }) {
   )
 }
 
-function Chips({ side, active, onPick }) {
+// Matches the 64rem breakpoint in home.css, where the chip columns become rows.
+const ROW_LAYOUT = "(max-width: 64rem)"
+
+function useRowLayout() {
+  const [row, setRow] = useState(() => window.matchMedia(ROW_LAYOUT).matches)
+  useEffect(() => {
+    const query = window.matchMedia(ROW_LAYOUT)
+    const sync = () => setRow(query.matches)
+    query.addEventListener("change", sync)
+    return () => query.removeEventListener("change", sync)
+  }, [])
+  return row
+}
+
+function Chips({ side, active, onPick, stageId, orientation }) {
+  const ref = useRef(null)
+  // Both arrow axes move, so the keys work whichever way the chips are laid out.
+  useRovingFocus(ref, { orientation: "both", selector: '[role="tab"]' })
   const offset = side === "left" ? 0 : HALF
   return (
-    <div className="pg-sb-chips" data-side={side} role="tablist" aria-orientation="vertical" aria-label={`Components, ${side} side`}>
+    <div ref={ref} className="pg-sb-chips" data-side={side} role="tablist" aria-orientation={orientation} aria-label={`Components, ${side} side`}>
       {PARTS.slice(offset, offset + HALF).map((p, i) => (
         <button
           key={p.slug}
           type="button"
           role="tab"
           aria-selected={offset + i === active}
+          aria-controls={stageId}
           className="pg-sb-chip"
           onClick={() => onPick(offset + i)}
+          onFocus={() => onPick(offset + i)}
           // Move, not enter: scrolling the page under a still cursor must not swap the stage.
           onPointerMove={(e) => e.pointerType === "mouse" && onPick(offset + i)}
         >
@@ -251,6 +290,8 @@ function Chips({ side, active, onPick }) {
 export function ShowcaseBoard() {
   const [active, setActive] = useState(0)
   const part = PARTS[active]
+  const stageId = useId()
+  const orientation = useRowLayout() ? "horizontal" : "vertical"
   return (
     <section className="pg-sb">
       <header className="pg-sc-head">
@@ -258,9 +299,9 @@ export function ShowcaseBoard() {
         <p className="pg-hd-caption">Hover or tap a chip. Everything on the stage is live.</p>
       </header>
       <div className="pg-sb-board">
-        <Chips side="left" active={active} onPick={setActive} />
+        <Chips side="left" active={active} onPick={setActive} stageId={stageId} orientation={orientation} />
         <Wires side="left" active={active} />
-        <div className="pg-sb-stage" role="tabpanel" aria-label={part.title}>
+        <div className="pg-sb-stage" id={stageId} role="tabpanel" aria-label={part.title}>
           <div className="pg-sb-stage-head">
             <div>
               <h3>{part.title}</h3>
@@ -272,7 +313,7 @@ export function ShowcaseBoard() {
           <code className="pg-sb-stage-foot"><span className="pg-hd-pill-prompt">$</span> npx van add {part.slug.startsWith("chart-") ? "chart" : part.slug}</code>
         </div>
         <Wires side="right" active={active} />
-        <Chips side="right" active={active} onPick={setActive} />
+        <Chips side="right" active={active} onPick={setActive} stageId={stageId} orientation={orientation} />
       </div>
     </section>
   )

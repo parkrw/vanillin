@@ -1,6 +1,6 @@
-/* Home page candidates at #home-1 … #home-4: the circuit hero, then one
-   showcase option each. --pg-hd-a1 is the site's teal; --pg-hd-a2 is the one
-   accent this page adds. */
+/* The home page: the circuit hero, four live sections, then the index of
+   every component. --pg-hd-a1 is the site's teal; --pg-hd-a2 is the one accent
+   this page adds. */
 
 .pg-hd {
   --pg-hd-a1: var(--pg-accent);
@@ -20,32 +20,6 @@
   gap: 5rem;
   padding-block-end: 4rem;
 }
-
-/* ── Switcher ─────────────────────────────────────────────────────── */
-
-.pg-hd-switcher {
-  position: sticky;
-  top: calc(var(--pg-topnav-h) + 0.5rem);
-  z-index: 5;
-  align-self: center;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.25rem;
-  margin-block: 1rem -3rem;
-  padding: 0.25rem;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: color-mix(in oklab, var(--background) 85%, transparent);
-  backdrop-filter: blur(8px);
-  box-shadow: var(--shadow-md);
-  font-size: 0.8125rem;
-}
-
-.pg-hd-switcher-label { padding-inline: 0.75rem 0.25rem; color: var(--muted-foreground); font-weight: 600; }
-.pg-hd-switcher-link { padding: 0.35rem 0.75rem; border-radius: 999px; color: var(--foreground); text-decoration: none; }
-.pg-hd-switcher-link:hover { background: var(--muted); }
-.pg-hd-switcher-link[aria-current="page"] { background: var(--primary); color: var(--primary-foreground); }
 
 /* ── Type and shared bits ─────────────────────────────────────────── */
 
@@ -271,10 +245,14 @@
 /* ── All components ───────────────────────────────────────────────── */
 
 .pg-hd-all .pg-hd-h2 { margin-block-end: 1.5rem; font-size: 1.5rem; }
-.pg-hd-all-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 2rem 1.5rem; }
-.pg-hd-all-label { margin: 0 0 0.5rem; font: 600 0.75rem var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--pg-hd-a2); }
-.pg-hd-all-cat ul { display: flex; flex-direction: column; gap: 0.25rem; margin: 0; padding: 0; list-style: none; }
-.pg-hd-all-cat a { font-size: 0.875rem; color: var(--foreground); text-decoration: none; }
+/* One row per category: the label in its own column, the links wrapping
+   across the row. The category wrapper drops its box so the label and its
+   list are the grid's cells and share a row's height and hairline. */
+.pg-hd-all-grid { display: grid; grid-template-columns: 9rem minmax(0, 1fr); }
+.pg-hd-all-cat { display: contents; }
+.pg-hd-all-label { margin: 0; padding-block: 0.875rem; border-block-start: 1px solid var(--pg-hd-hairline); font: 600 0.75rem/1.5rem var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--pg-hd-a2); }
+.pg-hd-all-cat ul { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; margin: 0; padding: 0.875rem 0; border-block-start: 1px solid var(--pg-hd-hairline); list-style: none; }
+.pg-hd-all-cat a { font-size: 0.875rem; line-height: 1.5rem; color: var(--foreground); text-decoration: none; }
 .pg-hd-all-cat a:hover { color: var(--pg-hd-a1); }
 
 /* ── Responsive ───────────────────────────────────────────────────── */
@@ -295,4 +273,12 @@
   .pg-sd-head .radio-group { inline-size: 100%; }
   .pg-sd-head .radio-group > .radio-group-item { flex: 1 1 auto; padding-inline: var(--space-2); }
   .pg-sl-keyboard { padding: 1.5rem 0.75rem; }
+}
+
+/* A 9rem label column would leave the links a sliver at phone widths, so the
+   label stacks over its list under one hairline. */
+@media (max-width: 40rem) {
+  .pg-hd-all-grid { grid-template-columns: minmax(0, 1fr); }
+  .pg-hd-all-label { padding-block-end: 0.25rem; }
+  .pg-hd-all-cat ul { padding-block-start: 0; border-block-start: 0; }
 }

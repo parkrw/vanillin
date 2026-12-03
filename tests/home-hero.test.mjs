@@ -2,7 +2,7 @@ export default async function run({ page, baseUrl, test, eq }) {
   // The beads only render when motion is allowed; pin it so the host's setting
   // cannot turn this suite into a no-op.
   await page.emulateMedia({ reducedMotion: "no-preference" })
-  await page.goto(`${baseUrl}/#home-1`)
+  await page.goto(`${baseUrl}/#home`)
   await page.locator(".pg-hd-circuit-bead").first().waitFor({ state: "attached" })
 
   // Two reads 120ms apart inside one evaluate, so the gap is not a round trip.

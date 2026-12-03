@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Button } from "../../../ui/button/button.jsx"
 import { Input } from "../../../ui/input/input.jsx"
 import { Label } from "../../../ui/label/label.jsx"
@@ -52,6 +52,8 @@ export function ShowcaseLauncher() {
   const [open, setOpen] = useState(null)
   const [pressed, setPressed] = useState(null)
   const [nth, setNth] = useState(0)
+  const sectionRef = useRef(null)
+  const inView = useRef(false)
 
   const fire = (id) => {
     if (id === "toast") {
@@ -62,8 +64,20 @@ export function ShowcaseLauncher() {
     }
   }
 
+  // The keys listen on the window, so on a long page they would fire while the
+  // visitor reads another section: `k` in the hero must not open a dialog.
+  useEffect(() => {
+    // One batch can hold several crossings of the same section; the last is current.
+    const observer = new IntersectionObserver((entries) => {
+      inView.current = entries.at(-1).isIntersecting
+    })
+    observer.observe(sectionRef.current)
+    return () => observer.disconnect()
+  }, [])
+
   useEffect(() => {
     const down = (e) => {
+      if (!inView.current) return
       if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || typing(e.target)) return
       const key = KEYS[e.key.toUpperCase()]
       if (!key || document.querySelector("dialog[open]")) return
@@ -83,7 +97,7 @@ export function ShowcaseLauncher() {
   const bind = (id) => ({ open: open === id, onOpenChange: (o) => setOpen(o ? id : null) })
 
   return (
-    <section className="pg-sl">
+    <section ref={sectionRef} className="pg-sl">
       <header className="pg-sc-head">
         <h2 className="pg-hd-h2">Press a key</h2>
         <p className="pg-hd-caption">Five layers on the keyboard, five more under the pointer. Escape closes any of them.</p>

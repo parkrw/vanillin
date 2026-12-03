@@ -196,6 +196,27 @@
   pointer-events: none;
 }
 
+/* The bar never wraps, so narrow screens shed width instead: first the search
+   pill's floor and shortcut hint (touch screens have no ⌘K), then the menu
+   triggers. Search and the sidebar still reach every page without them. */
+@media (max-width: 48rem) {
+  .pg-search-trigger {
+    min-width: 0;
+  }
+
+  .pg-search-kbd {
+    display: none;
+  }
+}
+
+/* Scoped through the bar: ui/navigation-menu's `display: flex` loads after
+   this file and would win at equal specificity. */
+@media (max-width: 45rem) {
+  .pg-topnav .pg-topnav-menu {
+    display: none;
+  }
+}
+
 /* Command palette dialog — a touch more presence than the stock dialog */
 [data-pg="cmd-palette"] {
   border-radius: var(--radius-xl);
@@ -535,8 +556,8 @@
 }
 
 /* #console route: the showcase fills the viewport below the sticky topnav.
-   The embed's card frame (border, radius, shadow, 40rem height) belongs to
-   the home page; full screen it reads as chrome, so the frame comes off. */
+   The console's own card frame (border, radius, shadow, 40rem height) suits
+   an embed; full screen it reads as chrome, so the frame comes off. */
 .pg-main--console {
   max-inline-size: none;
   padding: 0;
@@ -647,248 +668,6 @@
 
 .pg-theme-toggle:hover {
   color: var(--pg-accent);
-}
-
-/* ------------------------------------------------------------------ */
-/*  Home page                                                          */
-/* ------------------------------------------------------------------ */
-
-.pg-home {
-  display: flex;
-  flex-direction: column;
-  gap: 3rem;
-}
-
-/* Hero — centred copy; the console showcase right below it is the opening
-   visual, so the copy stays short and the section keeps no side column. */
-.pg-hero {
-  display: flex;
-  justify-content: center;
-  padding: 3rem 0 0;
-}
-
-.pg-hero-copy {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-}
-
-.pg-hero-badge {
-  margin-bottom: 1rem;
-}
-
-.pg-hero-title {
-  font-size: 4rem;
-  font-weight: 800;
-  letter-spacing: -0.04em;
-  margin: 0.5rem 0;
-  color: var(--pg-accent);
-}
-
-.pg-hero-desc {
-  font-size: 1.125rem;
-  color: var(--muted-foreground);
-  max-width: 36rem;
-  margin: 1rem 0 2rem;
-  line-height: 1.6;
-}
-
-.pg-hero-actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-}
-
-/* Console section opens the page right under the hero copy — its intro
-   paragraph is centred to read as a hero subline, not a docs paragraph. */
-.pg-home-console-desc {
-  max-inline-size: 46rem;
-  margin: 0 auto 1.5rem;
-  text-align: center;
-}
-
-.pg-console-open {
-  display: flex;
-  justify-content: center;
-  margin-top: 1rem;
-}
-
-/* Support showcase — same card frame the console embed wears on this page,
-   so the two demos read as siblings. */
-.pg-home-support-frame {
-  margin-block-start: 1rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-md);
-  overflow: hidden;
-}
-
-/* Install strip — the hero's old install snippet, given its own section. */
-.pg-home-install-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
-  gap: 1rem;
-  margin-block-start: 1rem;
-}
-
-.pg-home-install-step {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  min-inline-size: 0;
-}
-
-.pg-home-install-label {
-  font-size: 0.8125rem;
-  font-weight: 600;
-  color: var(--muted-foreground);
-}
-
-.pg-features-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-  gap: 1rem;
-}
-
-.pg-home-components > h2 {
-  margin-top: 0;
-}
-
-.pg-home-cat-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
-  gap: 1rem;
-  margin-top: 1rem;
-}
-
-/* Each category card hosts a live demo of one component; the demo area is a
-   flexible middle so the footer row lines up across the grid. */
-.pg-home-cat-demo {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-block-size: 7.5rem;
-}
-
-.pg-home-cat-foot {
-  justify-content: space-between;
-}
-
-.pg-home-cat-demo-link {
-  font-size: 0.8125rem;
-  font-weight: 500;
-  color: var(--muted-foreground);
-  text-decoration: none;
-}
-
-.pg-home-cat-demo-link:hover {
-  color: var(--foreground);
-  text-decoration: underline;
-}
-
-.pg-home-cat-more {
-  font-size: 0.8125rem;
-  font-weight: 500;
-  color: var(--pg-accent);
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-.pg-home-cat-more:hover {
-  text-decoration: underline;
-}
-
-/* Per-demo helpers — layout only, the components style themselves. */
-.pg-home-demo-avatars {
-  display: flex;
-  align-items: center;
-}
-
-.pg-home-demo-avatars > .avatar {
-  box-shadow: 0 0 0 2px var(--card);
-}
-
-.pg-home-demo-avatars > .avatar:not(:first-child) {
-  margin-inline-start: -1rem;
-}
-
-.pg-home-demo-avatars > .badge {
-  margin-inline-start: 0.75rem;
-}
-
-.pg-home-demo-skeleton {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  inline-size: 100%;
-  max-inline-size: 14rem;
-}
-
-.pg-home-demo-skeleton-lines {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.pg-home-demo-tabs {
-  inline-size: 100%;
-  max-inline-size: 14rem;
-}
-
-.pg-home-demo-tabs-copy {
-  margin: 0.5rem 0 0;
-  font-size: 0.8125rem;
-  color: var(--muted-foreground);
-}
-
-.pg-home-demo-accordion {
-  inline-size: 100%;
-  font-size: 0.875rem;
-}
-
-.pg-home-demo-bubbles {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  inline-size: 100%;
-  font-size: 0.8125rem;
-}
-
-.pg-home-demo-mode {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.pg-home-demo-hint {
-  font-size: 0.75rem;
-  color: var(--muted-foreground);
-}
-
-.pg-home-cat-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.375rem;
-}
-
-.pg-home-cat-tags a {
-  text-decoration: none;
-}
-
-.pg-home-cat-hover {
-  display: grid;
-  gap: 0.625rem;
-  width: 20rem;
-}
-
-.pg-home-cat-hover-title {
-  font-size: 0.8125rem;
-  font-weight: 600;
 }
 
 /* ------------------------------------------------------------------ */

@@ -1,10 +1,9 @@
-const SECTIONS = { 1: "pg-sb", 2: "pg-ss", 3: "pg-sd", 4: "pg-sl" }
+const SECTIONS = [".pg-sb", ".pg-ss", ".pg-sd", ".pg-sl", ".pg-hd-all"]
 const WIDTHS = [390, 768, 1024, 1440]
 
 export default async function run({ page, baseUrl, test, eq }) {
   // Elements inside the home page whose right edge passes the viewport, outside
-  // any sideways-scrolling container. The site's top nav sits outside `.pg-hd`
-  // and is not this page's to judge.
+  // any sideways-scrolling container: names the culprit when the page scrolls.
   const escapes = () =>
     page.evaluate(() => {
       const viewport = document.documentElement.clientWidth
@@ -23,36 +22,39 @@ export default async function run({ page, baseUrl, test, eq }) {
         .map((el) => `${el.tagName.toLowerCase()}.${String(el.className?.baseVal ?? el.className).split(" ")[0]} +${Math.round(el.getBoundingClientRect().right - viewport)}`)
     })
 
-  // Text cut short with an ellipsis: the narrow layout squeezed it.
+  // Text cut short with an ellipsis: the narrow layout squeezed it. The hero's
+  // copy pill ellipsizes its command on purpose and is left out.
   const truncated = () =>
     page.evaluate(() =>
-      [...document.querySelectorAll(".pg-hd > :nth-child(3) *")]
+      [...document.querySelectorAll(":is(.pg-sb, .pg-ss, .pg-sd, .pg-sl, .pg-hd-all) *")]
         .filter((el) => getComputedStyle(el).textOverflow === "ellipsis" && el.scrollWidth > el.clientWidth + 1)
         .slice(0, 5)
         .map((el) => `${el.tagName.toLowerCase()}.${String(el.className?.baseVal ?? el.className).split(" ")[0]} "${el.textContent}"`),
     )
 
-  for (const [id, rootClass] of Object.entries(SECTIONS)) {
-    await test(`#home-${id}: nothing passes the viewport or truncates at 390, 768, 1024 and 1440`, async () => {
-      await page.setViewportSize({ width: 1440, height: 900 })
-      await page.goto(`${baseUrl}/#home-${id}`)
-      const root = page.locator(".pg-hd > :nth-child(3)")
-      await root.waitFor()
-      eq(await root.evaluate((el, cls) => el.classList.contains(cls), rootClass), true, `section ${rootClass} is on the page`)
-      for (const width of WIDTHS) {
-        await page.setViewportSize({ width, height: 900 })
-        await page.waitForTimeout(250)
-        const box = await root.boundingBox()
-        eq(box.height > 200, true, `${width}: section height ${box.height}`)
-        eq(box.x + box.width <= width + 1, true, `${width}: section right edge ${box.x + box.width}`)
-        eq((await escapes()).join(" | "), "", `${width}: escapes`)
-        eq((await truncated()).join(" | "), "", `${width}: truncated`)
+  await test("#home: the page never scrolls sideways, and nothing passes the viewport or truncates, at 390, 768, 1024 and 1440", async () => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto(`${baseUrl}/#home`)
+    for (const section of SECTIONS) await page.locator(section).waitFor()
+    for (const width of WIDTHS) {
+      await page.setViewportSize({ width, height: 900 })
+      await page.waitForTimeout(250)
+      eq(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0, `${width}: sideways scroll`)
+      for (const section of SECTIONS) {
+        const box = await page.locator(section).evaluate((el) => {
+          const r = el.getBoundingClientRect()
+          return { height: r.height, right: r.right }
+        })
+        eq(box.height > 200, true, `${width}: ${section} height ${box.height}`)
+        eq(box.right <= width + 1, true, `${width}: ${section} right edge ${box.right}`)
       }
-    })
-  }
+      eq((await escapes()).join(" | "), "", `${width}: escapes`)
+      eq((await truncated()).join(" | "), "", `${width}: truncated`)
+    }
+  })
 
   await test("hero buttons stay above the install command where the circuit shows", async () => {
-    await page.goto(`${baseUrl}/#home-1`)
+    await page.goto(`${baseUrl}/#home`)
     for (const width of [1024, 1200]) {
       await page.setViewportSize({ width, height: 900 })
       await page.waitForTimeout(150)
@@ -63,7 +65,7 @@ export default async function run({ page, baseUrl, test, eq }) {
   })
 
   await test("the five live keys are at least 24px square and a shown label stays inside its key", async () => {
-    await page.goto(`${baseUrl}/#home-4`)
+    await page.goto(`${baseUrl}/#home`)
     await page.locator(".pg-sl-keyboard").waitFor()
     for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: 900 })
