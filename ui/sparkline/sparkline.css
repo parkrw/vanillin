@@ -17,7 +17,7 @@
  * stays 1.5px when CSS resizes the box, where the viewBox would scale it. */
 .sparkline-line {
   fill: none;
-  stroke: var(--sparkline-meter, currentColor);
+  stroke: currentColor;
   stroke-width: 1.5;
   stroke-linejoin: round;
   stroke-linecap: round;
@@ -36,9 +36,10 @@
 }
 
 /*
- * thresholds: --sparkline-meter is the gradient whose stops paint the bands,
- * and a series' data-zone is the band of its latest point, for the dot. The
- * band colours are read with fallbacks, never declared, as above.
+ * thresholds: --sparkline-meter is the gradient whose stops paint the wash's
+ * bands, each copy of the line carries the data-zone it is clipped to, and a
+ * series' data-zone is the band of its latest point, for the dot. The band
+ * colours are read with fallbacks, never declared, as above.
  */
 .sparkline [data-zone="ok"] {
   --sparkline-zone: var(--sparkline-ok, var(--success));
@@ -61,6 +62,10 @@
 
 .sparkline-stop {
   stop-color: var(--sparkline-zone);
+}
+
+.sparkline-line[data-zone] {
+  stroke: var(--sparkline-zone);
 }
 
 /* The stroke is the datum: the forced palette would flatten the wash into

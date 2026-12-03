@@ -64,12 +64,10 @@ function zoneOf(v, [warn, critical]) {
 }
 
 /*
- * One band per zone, top down, with hard stops at each threshold's height.
- * userSpaceOnUse: a bounding-box gradient on a flat line has zero height and
- * paints nothing. A flat domain puts every value on one row, so the whole
- * line is in one zone.
+ * One band per zone, top down, as [zone, from, to] fractions of the height.
+ * A flat domain puts every value on one row, so the whole line is in one zone.
  */
-function MeterGradient({ id, y, height, thresholds }) {
+function meterBands(y, height, thresholds) {
   const [warn, critical] = thresholds
   const [d0, d1] = y.domain
   const topDown = warn <= critical ? ["critical", "warn", "ok"] : ["ok", "warn", "critical"]
@@ -80,7 +78,22 @@ function MeterGradient({ id, y, height, thresholds }) {
   } else {
     edges = [Math.max(warn, critical), Math.min(warn, critical)].map((t) => Math.min(1, Math.max(0, y(t) / height)))
   }
-  const bands = topDown.map((zone, i) => [zone, i ? edges[i - 1] : 0, i < 2 ? edges[i] : 1])
+  return topDown.map((zone, i) => [zone, i ? edges[i - 1] : 0, i < 2 ? edges[i] : 1])
+}
+
+/*
+ * The wash fills with a gradient, hard stops at each threshold's height.
+ * userSpaceOnUse: a bounding-box gradient on a flat line has zero height and
+ * paints nothing.
+ *
+ * The line instead draws once per band, clipped to it: WebKit resolves a
+ * gradient on a non-scaling stroke outside the viewBox's space and paints the
+ * whole line in one band. The outer bands run past the box, as the gradient's
+ * end colours do. The clips abut rather than overlap: WebKit composites each
+ * overlapping copy's anti-aliased edge, fringing a band with the colours
+ * under it.
+ */
+function MeterDefs({ id, bands, width, height }) {
   return (
     <defs>
       <linearGradient id={id} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2={height}>
@@ -89,6 +102,15 @@ function MeterGradient({ id, y, height, thresholds }) {
           <stop key={`${zone}-to`} className="sparkline-stop" data-zone={zone} offset={to} />,
         ])}
       </linearGradient>
+      {bands.map(([zone, from, to], i) => {
+        const top = i > 0 ? from * height : -height
+        const bottom = i < bands.length - 1 ? to * height : 2 * height
+        return (
+          <clipPath key={zone} id={`${id}-${zone}`}>
+            <rect x={-width} y={top} width={3 * width} height={bottom - top} />
+          </clipPath>
+        )
+      })}
     </defs>
   )
 }
@@ -209,6 +231,7 @@ export function Sparkline({
   const peg = (v) => Math.min(hi, Math.max(lo, v))
   // The wash fills to the zero line; with zero at or past an end, to that box edge.
   const floor = lo >= 0 ? height : hi <= 0 ? 0 : y(0)
+  const bands = thresholds && count > 0 ? meterBands(y, height, thresholds) : null
 
   return (
     <svg
@@ -224,13 +247,14 @@ export function Sparkline({
       {...props}
       aria-hidden="true"
     >
-      {thresholds && count > 0 && <MeterGradient id={meterId} y={y} height={height} thresholds={thresholds} />}
+      {bands && <MeterDefs id={meterId} bands={bands} width={width} height={height} />}
       {lines.map((line, i) => {
         const latest = line.points.findLastIndex(isNum)
         if (line.hidden || latest < 0) return null
         const upper = line.points.map((v, j) => (isNum(v) ? [xOf(line, j), y(peg(v))] : null))
         const spans = splitRuns(upper).filter((run) => run.length > 1)
         const [cx, cy] = upper[latest]
+        const trace = spans.map((run) => linePath(run, type)).join(" ")
         return (
           <g
             key={i}
@@ -244,7 +268,18 @@ export function Sparkline({
                 d={spans.map((run) => areaPath(run, [[run[0][0], floor], [run[run.length - 1][0], floor]], type)).join(" ")}
               />
             )}
-            {spans.length > 0 && <path className="sparkline-line" d={spans.map((run) => linePath(run, type)).join(" ")} />}
+            {spans.length > 0 && !bands && <path className="sparkline-line" d={trace} />}
+            {spans.length > 0 &&
+              bands &&
+              bands.map(([zone]) => (
+                <path
+                  key={zone}
+                  className="sparkline-line"
+                  data-zone={zone}
+                  clipPath={`url(#${meterId}-${zone})`}
+                  d={trace}
+                />
+              ))}
             {dot && <circle className="sparkline-dot" cx={cx} cy={cy} r={inset} />}
           </g>
         )

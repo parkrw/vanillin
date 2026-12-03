@@ -5,7 +5,7 @@
   "source": "github:parkrw/vanillin@v0.1.0",
   "requires": [],
   "files": {
-    "sparkline.css": "sha256-5MaAjCSpgI0IfebbH3tSy+j5524JkbaRBDkDATvrLeA=",
-    "sparkline.jsx": "sha256-9dGrQUQh5mJXWUBo5ce/O6qi7SeIJZppuwJEm4JAHbs="
+    "sparkline.css": "sha256-7nTCqxTj0jVioljRbfZcuv4KxaqgMDaL/aaGuIi0nyE=",
+    "sparkline.jsx": "sha256-C5R5kJXaW0/QjCioNarw7jQhKSlckq+xPUU6t06c3NM="
   }
 }
