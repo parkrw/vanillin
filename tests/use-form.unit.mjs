@@ -264,6 +264,145 @@ await test("a slow built-in validate cannot overwrite a newer answer", async () 
   eq(control._formState.isValid, true, "isValid follows the newer answer")
 })
 
+/**
+ * A resolver whose every run waits on its own gate and answers with the
+ * errors `answers` holds for that run's number (1-based).
+ */
+function gatedResolver(answers) {
+  const gates = []
+  const resolver = async (values) => {
+    const g = gate()
+    gates.push(g)
+    const n = gates.length
+    await g.promise
+    return { values, errors: answers[n] ?? {} }
+  }
+  return { gates, resolver }
+}
+
+const taken = { email: { type: "taken", message: "in use" } }
+
+await test("of two trigger() runs, the later-started one's answer stands", async () => {
+  const { gates, resolver } = gatedResolver({ 1: {}, 2: taken })
+  const control = createFormControl({ defaultValues: { email: "" }, resolver })
+  control.register("email")
+
+  const first = control.trigger()
+  const second = control.trigger()
+  eq(gates.length, 2, "both resolver runs started")
+
+  gates[1].release()
+  eq(await second, false, "second trigger returns its own answer")
+  eq(control._formState.errors.email?.message, "in use", "second answer applied")
+
+  gates[0].release()
+  eq(await first, true, "first trigger still returns its own answer")
+  eq(control._formState.errors.email?.message, "in use", "first answer dropped")
+  eq(control._formState.isValid, false, "isValid follows the second answer")
+})
+
+await test("a submit started during a slower trigger decides and stands", async () => {
+  const { gates, resolver } = gatedResolver({ 1: {}, 2: taken })
+  const control = createFormControl({ defaultValues: { email: "" }, resolver })
+  control.register("email")
+
+  const outcome = []
+  const triggered = control.trigger()
+  const submitting = control.handleSubmit(
+    () => outcome.push("valid"),
+    (errors) => outcome.push(errors.email?.message)
+  )()
+  eq(gates.length, 2, "trigger and submit runs started")
+
+  gates[1].release()
+  await submitting
+  eq(outcome.join(), "in use", "submit decided on its own answer")
+
+  gates[0].release()
+  eq(await triggered, true, "trigger returns its own answer")
+  eq(control._formState.errors.email?.message, "in use", "submit's errors stand")
+  eq(control._formState.isValid, false, "isValid follows the submit")
+})
+
+await test("a submit overtaken by a newer trigger still decides on its own answer", async () => {
+  const { gates, resolver } = gatedResolver({ 1: taken, 2: {} })
+  const control = createFormControl({ defaultValues: { email: "" }, resolver })
+  control.register("email")
+
+  const outcome = []
+  const submitting = control.handleSubmit(
+    () => outcome.push("valid"),
+    (errors) => outcome.push(errors.email?.message)
+  )()
+  const triggered = control.trigger()
+  eq(gates.length, 2, "submit and trigger runs started")
+
+  gates[1].release()
+  eq(await triggered, true, "trigger returns its own answer")
+  eq(control._formState.isValid, true, "trigger's answer applied")
+
+  gates[0].release()
+  await submitting
+  eq(outcome.join(), "in use", "submit called onInvalid with its own errors")
+  eq(control._formState.isValid, true, "the newer trigger's answer stands")
+  eq(control._formState.errors.email, undefined, "submit's errors not written")
+  eq(control._formState.isSubmitted, true, "the submit still completed")
+  eq(control._formState.isSubmitting, false, "submitting cleared")
+})
+
+/** A form whose one field has an async validate that waits on a gate per run. */
+function gatedValidateForm() {
+  const gates = []
+  const control = createFormControl({ defaultValues: { a: "" } })
+  control.register("a", {
+    validate: async (v) => {
+      const g = gate()
+      gates.push(g)
+      await g.promise
+      return v === "good" ? true : "bad value"
+    },
+  })
+  return { gates, control }
+}
+
+await test("built-in rules: of two trigger() runs, the later-started one's answer stands", async () => {
+  const { gates, control } = gatedValidateForm()
+
+  control.setValue("a", "bad")
+  const first = control.trigger()
+  control.setValue("a", "good")
+  const second = control.trigger()
+  eq(gates.length, 2, "both validate runs started")
+
+  gates[1].release()
+  eq(await second, true, "second trigger returns its own answer")
+  eq(control._formState.isValid, true, "second answer applied")
+
+  gates[0].release()
+  eq(await first, false, "first trigger returns its own answer")
+  eq(control._formState.errors.a, undefined, "first error dropped")
+  eq(control._formState.isValid, true, "isValid follows the second answer")
+})
+
+await test("built-in rules: a field run started during trigger() beats it for that field", async () => {
+  const { gates, control } = gatedValidateForm()
+
+  control.setValue("a", "bad")
+  const triggered = control.trigger()
+  control.setValue("a", "good")
+  const field = control._validateField("a")
+  eq(gates.length, 2, "trigger and field runs started")
+
+  gates[1].release()
+  eq(await field, true, "field run answers")
+  eq(control._formState.isValid, true, "field answer applied")
+
+  gates[0].release()
+  eq(await triggered, false, "trigger returns its own answer")
+  eq(control._formState.errors.a, undefined, "trigger's error for the field dropped")
+  eq(control._formState.isValid, true, "isValid follows the field run")
+})
+
 /* ------------------------------------------------------------------ */
 /*  reset() recomputes isValid from the rules                          */
 /* ------------------------------------------------------------------ */
