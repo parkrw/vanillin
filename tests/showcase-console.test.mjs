@@ -490,7 +490,7 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     eq(cards.length, 6, "one sparkline per stat card")
     for (const [i, c] of cards.entries()) {
       eq(new Set(Object.values(c.bands)).size, 3, `card ${i}: three distinct bands`)
-      eq(c.strokes.map(([zone]) => zone).join(" "), "ok warn critical", `card ${i}: one line per band`)
+      eq(c.strokes.map(([zone]) => zone).sort().join(" "), "critical ok warn", `card ${i}: one line per band`)
       for (const [zone, stroke] of c.strokes) eq(stroke, c.bands[zone], `card ${i}: ${zone} line in its band`)
       eq(c.dot, c.bands[c.value >= 80 ? "critical" : c.value >= 60 ? "warn" : "ok"], `card ${i} dot at ${c.value}`)
       // Counter-precondition: the card's old ancestor --sparkline-dot no longer wins.

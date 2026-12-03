@@ -579,6 +579,40 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     }
   })
 
+  await test("each band's copy of the line paints nothing inside another band", async () => {
+    const svg = page.locator('[data-pg="spark-meter"] .sparkline')
+    // The critical band, clear of its 80 edge at y 9.8: the 94 peak runs through it.
+    const region = async () => {
+      const b64 = (await svg.screenshot()).toString("base64")
+      return page.evaluate(async (b64) => {
+        const img = new Image()
+        img.src = `data:image/png;base64,${b64}`
+        await img.decode()
+        const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true })
+        ctx.canvas.width = img.width
+        ctx.canvas.height = img.height
+        ctx.drawImage(img, 0, 0)
+        const px = devicePixelRatio
+        return Array.from(ctx.getImageData(118 * px, 0, 32 * px, 9 * px).data)
+      }, b64)
+    }
+    const others = '.sparkline-line:not([data-zone="critical"])'
+    eq(await svg.locator(others).count(), 2, "fixture: the ok and warn copies")
+    const all = await region()
+    await svg.evaluate((el, sel) => el.querySelectorAll(sel).forEach((p) => (p.style.display = "none")), others)
+    let alone
+    try {
+      alone = await region()
+    } finally {
+      await svg.evaluate((el, sel) => el.querySelectorAll(sel).forEach((p) => (p.style.display = "")), others)
+    }
+    // Precondition: the region holds stroke, so an empty crop cannot pass.
+    const saturated = alone.some((_, i) => i % 4 === 0 && Math.max(...alone.slice(i, i + 3)) - Math.min(...alone.slice(i, i + 3)) > 100)
+    if (!saturated) throw new Error("fixture: no stroke in the critical band")
+    const stray = all.filter((v, i) => Math.abs(v - alone[i]) > 2).length
+    eq(stray, 0, "channels the ok and warn copies changed")
+  })
+
   await test("the dot takes the band of the latest point; --sparkline-dot and --sparkline-area still win", async () => {
     const bands = await bandColours("spark-meter")
     const [[fixture]] = await paint("spark-meter")

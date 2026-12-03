@@ -86,12 +86,12 @@ function meterBands(y, height, thresholds) {
  * userSpaceOnUse: a bounding-box gradient on a flat line has zero height and
  * paints nothing.
  *
- * The line instead draws once per band, bottom band first, each copy clipped
- * from above the box down to its band's lower edge: WebKit resolves a
+ * The line instead draws once per band, clipped to it: WebKit resolves a
  * gradient on a non-scaling stroke outside the viewBox's space and paints the
- * whole line in one band. Each copy covers the band edge below it, so the
- * anti-aliased row where a band meets the next blends the two colours, where
- * two abutting clips would leave it short of full coverage.
+ * whole line in one band. The outer bands run past the box, as the gradient's
+ * end colours do. The clips abut rather than overlap: WebKit composites each
+ * overlapping copy's anti-aliased edge, fringing a band with the colours
+ * under it.
  */
 function MeterDefs({ id, bands, width, height }) {
   return (
@@ -102,11 +102,12 @@ function MeterDefs({ id, bands, width, height }) {
           <stop key={`${zone}-to`} className="sparkline-stop" data-zone={zone} offset={to} />,
         ])}
       </linearGradient>
-      {bands.map(([zone, , to], i) => {
+      {bands.map(([zone, from, to], i) => {
+        const top = i > 0 ? from * height : -height
         const bottom = i < bands.length - 1 ? to * height : 2 * height
         return (
           <clipPath key={zone} id={`${id}-${zone}`}>
-            <rect x={-width} y={-height} width={3 * width} height={bottom + height} />
+            <rect x={-width} y={top} width={3 * width} height={bottom - top} />
           </clipPath>
         )
       })}
@@ -270,7 +271,7 @@ export function Sparkline({
             {spans.length > 0 && !bands && <path className="sparkline-line" d={trace} />}
             {spans.length > 0 &&
               bands &&
-              bands.toReversed().map(([zone]) => (
+              bands.map(([zone]) => (
                 <path
                   key={zone}
                   className="sparkline-line"
