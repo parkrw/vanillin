@@ -1,11 +1,13 @@
 import { spawn, spawnSync } from "node:child_process"
 import { readdirSync } from "node:fs"
 import { fileURLToPath } from "node:url"
-import { chromium } from "playwright-core"
+import { chromium, firefox, webkit } from "playwright-core"
 import { parseShard, partition, readWeights, writeWeights } from "./shards.mjs"
 
 // Boots the docs site on its own port, drives it with the locally
 // installed Chrome (no browser download), runs every tests/*.test.mjs.
+// VANILLIN_BROWSER=webkit or firefox drives Playwright's own build of that
+// engine instead, fetched once with `npx playwright-core install <engine>`.
 //
 // Suites select elements by `data-pg="..."` attributes rather than by class,
 // so restyling the docs site does not break tests. `pg` is short for
@@ -17,6 +19,23 @@ const repoRoot = fileURLToPath(new URL("..", import.meta.url))
 // CI splits the suite across parallel jobs: VANILLIN_TEST_SHARD=3/8 runs the
 // third of eight slices. Unset, everything runs.
 const shard = parseShard(process.env.VANILLIN_TEST_SHARD)
+
+// Google Chrome by default (no browser download). CHROME_PATH points the
+// Chrome launch at an explicit binary instead, for images that ship only
+// Chromium.
+const engines = {
+  chrome: () =>
+    chromium.launch(
+      process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: "chrome" },
+    ),
+  webkit: () => webkit.launch(),
+  firefox: () => firefox.launch(),
+}
+const engine = process.env.VANILLIN_BROWSER || "chrome"
+if (!Object.hasOwn(engines, engine)) {
+  console.error(`VANILLIN_BROWSER=${engine} is not an engine this runner launches — use ${Object.keys(engines).join(", ")}`)
+  process.exit(1)
+}
 
 // A dev server already on the port would be picked up by waitForServer below
 // while `--strictPort` quietly kills ours, so the run would test whatever that
@@ -79,11 +98,8 @@ const near = (actual, expected, tolerance, label = "") => {
 let browser
 try {
   await Promise.race([waitForServer(), viteDied])
-  // Google Chrome by default (no browser download). CHROME_PATH points the
-  // launch at an explicit binary instead, for images that ship only Chromium.
-  browser = await chromium.launch(
-    process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: "chrome" },
-  )
+  browser = await engines[engine]()
+  console.log(`browser: ${engine} ${browser.version()}`)
   const page = await browser.newPage()
   // Optional subset run: `node tests/run.mjs drawer toast` or
   // VANILLIN_TEST_FILTER=drawer,toast. Substring match on the file name.
