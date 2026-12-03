@@ -22,6 +22,8 @@ export default async function run({ page, baseUrl, test, eq }) {
 
   const createRadius = () =>
     page.locator(".pg-ss-actions .btn").last().evaluate((el) => getComputedStyle(el).borderTopLeftRadius)
+  const createFill = () =>
+    page.locator(".pg-ss-actions .btn").last().evaluate((el) => getComputedStyle(el).backgroundColor)
 
   for (const scheme of ["light", "dark"]) {
     await test(`${scheme}: no preview card clips a control at radius 20, any density, 1024-1440px`, async () => {
@@ -53,6 +55,32 @@ export default async function run({ page, baseUrl, test, eq }) {
       eq(found.length, 0, found.slice(0, 5).join(" | "))
     })
   }
+
+  await test("each brand swatch is the only one pressed, repaints the preview, and writes a config van build accepts", async () => {
+    const { validate } = await import(new URL("../scripts/config-schema.mjs", import.meta.url))
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto(`${baseUrl}/#home`)
+    await page.locator(".pg-ss-swatch").first().waitFor()
+    await page.locator('.pg-ss-controls [role="radiogroup"][aria-label="Density"]').getByText("Roomy", { exact: true }).click()
+
+    const swatches = page.locator(".pg-ss-swatch")
+    const names = await swatches.evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")))
+    eq(names.length > 1, true, `precondition: swatches ${names.join(",")}`)
+    const fills = new Set()
+    for (const name of names) {
+      await swatches.and(page.locator(`[aria-label="${name}"]`)).click()
+      const pressed = await swatches.evaluateAll((els) => els.filter((el) => el.getAttribute("aria-pressed") === "true").map((el) => el.getAttribute("aria-label")))
+      eq(pressed.join(","), name, `${name}: pressed swatches`)
+      fills.add(await createFill())
+
+      const config = JSON.parse(await page.locator(".pg-ss-file + .pg-code-block pre").textContent())
+      const result = validate(config)
+      eq(result.errors.join("; "), "", `${name}: van.config.json errors`)
+      eq("brand" in config.theme, name !== "Ink", `${name}: theme.brand present`)
+      eq(config.theme.density, "spacious", `${name}: density follows the radios`)
+    }
+    eq(fills.size, names.length, `each brand paints its own primary: ${[...fills].join(" | ")}`)
+  })
 
   await page.setViewportSize({ width: 1280, height: 720 })
 }

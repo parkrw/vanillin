@@ -253,5 +253,53 @@ export default async function run({ page, baseUrl, test, eq }) {
     eq(low.low.join(", "), "", "below 4.5:1")
   })
 
+  await test("switching the region re-folds all nine data views, and All regions brings them back", async () => {
+    await page.emulateMedia({ reducedMotion: "reduce" })
+    try {
+      await openHome()
+      await page.locator(".pg-sd").scrollIntoViewIfNeeded()
+      // Each view's text and its shapes' geometry, read until two reads 300ms apart agree.
+      const views = async () => {
+        const read = () =>
+          page.evaluate(() =>
+            [...document.querySelectorAll(".pg-sd-kpi, .pg-sd-view")].map((view) => {
+              const shapes = [...view.querySelectorAll("svg path, svg rect, svg circle")]
+                .map((el) => ["d", "x", "y", "width", "height", "r"].map((a) => el.getAttribute(a) ?? "").join(","))
+                .join(";")
+              return `${view.innerText}|${shapes}`
+            }),
+          )
+        let last = await read()
+        for (let i = 0; i < 20; i++) {
+          await page.waitForTimeout(300)
+          const next = await read()
+          if (next.join("\n") === last.join("\n")) return next
+          last = next
+        }
+        return last
+      }
+      const region = (label) => page.locator('.pg-sd-head [role="radiogroup"][aria-label="Region"]').getByText(label, { exact: true }).click()
+
+      const all = await views()
+      eq(all.length, 9, "views")
+      const others = await page.locator('.pg-sd-head [role="radiogroup"][aria-label="Region"] [role="radio"]').allTextContents()
+      // A single view can match All regions by coincidence (Americas' quota
+      // attainment is 96%, the same as the whole), so each view must change
+      // under some region, and the revenue KPI under every one.
+      const changed = new Set()
+      for (const label of others.filter((t) => t !== "All regions")) {
+        await region(label)
+        const one = await views()
+        one.forEach((v, i) => v !== all[i] && changed.add(i))
+        eq(one[0] !== all[0], true, `${label}: revenue KPI re-folds`)
+      }
+      eq(all.map((_, i) => i).filter((i) => !changed.has(i)).join(","), "", "views no region changed")
+      await region("All regions")
+      eq((await views()).join("\n"), all.join("\n"), "All regions restores every view")
+    } finally {
+      await page.emulateMedia({ reducedMotion: null })
+    }
+  })
+
   await page.setViewportSize({ width: 1280, height: 720 })
 }
