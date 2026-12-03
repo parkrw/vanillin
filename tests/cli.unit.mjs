@@ -47,6 +47,7 @@ const answers = plan ? JSON.parse(readFileSync(plan, "utf8")) : []
 globalThis.fetch = async (url) => {
   if (log) appendFileSync(log, url + "\\n")
   const answer = answers.shift()
+  if (answer?.timeout) throw new DOMException("The operation was aborted due to timeout", "TimeoutError")
   if (answer == null) {
     throw new TypeError("fetch failed", { cause: new Error("getaddrinfo ENOTFOUND raw.githubusercontent.com") })
   }
@@ -57,7 +58,8 @@ globalThis.fetch = async (url) => {
 
 /**
  * Answers for the fetch stub, one per request in order: a string is a 200 with
- * that body, a number a bare status, null a network failure, as is running
+ * that body, a number a bare status, `{ timeout: true }` the error fetch
+ * rejects with when its timeout fires, null a network failure, as is running
  * out. `urls()` lists what was asked for.
  */
 function fetchStub(dir, answers = []) {
@@ -1611,24 +1613,49 @@ test("a fetched base takes the use client directive its record was hashed with",
   assert.deepEqual(stub.urls(), [url])
 })
 
-test("once GitHub is unreachable, the rest of the run stops asking", (dir) => {
-  const mine = lines(10).replace("line 3\n", "mine 3\n")
-  const next = lines(10).replace("line 10\n", "kit 10\n")
-  const kit = makeKit("0.1.0", { widget: { "a.jsx": lines(10), "b.jsx": lines(10) } }, { repo: "acme/kit" })
-  project(dir)
-  kit.van(dir, "add", "widget")
-  for (const f of ["a.jsx", "b.jsx"]) writeFileSync(join(dir, "ui/widget", f), mine)
-  kit.publish("0.2.0", { widget: { "a.jsx": next, "b.jsx": next } })
-  const bin = npmInstall(kit, join(dir, "node_modules", "kit"))
-  const stub = fetchStub(dir)
+test("once a fetch fails past its retry, the rest of the run stops asking", (dir) => {
+  const failures = [
+    ["offline", null, "offline — getaddrinfo ENOTFOUND raw.githubusercontent.com"],
+    ["timeout", { timeout: true }, "timed out after 10 s"],
+    ["server-error", 503, "HTTP 503"],
+    ["rate-limited", 429, "HTTP 429"],
+  ]
+  for (const [name, answer, why] of failures) {
+    const consumer = join(dir, name)
+    mkdirSync(consumer)
+    const mine = lines(10).replace("line 3\n", "mine 3\n")
+    const next = lines(10).replace("line 10\n", "kit 10\n")
+    const kit = makeKit("0.1.0", { widget: { "a.jsx": lines(10), "b.jsx": lines(10) } }, { repo: "acme/kit" })
+    project(consumer)
+    kit.van(consumer, "add", "widget")
+    for (const f of ["a.jsx", "b.jsx"]) writeFileSync(join(consumer, "ui/widget", f), mine)
+    kit.publish("0.2.0", { widget: { "a.jsx": next, "b.jsx": next } })
+    const bin = npmInstall(kit, join(consumer, "node_modules", "kit"))
+    const stub = fetchStub(consumer, [answer, answer, lines(10), lines(10)])
+
+    const r = spawnVan(bin, consumer, ["update"], stub)
+    assert.equal(r.code, 1, `${name}: ${r.all}`)
+    for (const f of ["a.jsx", "b.jsx"]) {
+      assert.ok(r.out.includes(`${f} ${NO_BASE} (GitHub v0.1.0: ${why}), use --overwrite`), `${name}: ${r.out}`)
+    }
+    assert.match(r.err, /2 conflicts/)
+    const a = "https://raw.githubusercontent.com/acme/kit/v0.1.0/ui/widget/a.jsx"
+    assert.deepEqual(stub.urls(), [a, a], `${name}: b.jsx asked again`)
+  }
+})
+
+test("a sidecar with no kitVersion fetches the release its source names", (dir) => {
+  const { bin, local, v1, url } = divergedInstall(dir)
+  const sidecarPath = join(dir, "ui/widget/.van.json")
+  const sidecar = JSON.parse(readFileSync(sidecarPath, "utf8"))
+  delete sidecar.kitVersion
+  writeFileSync(sidecarPath, JSON.stringify(sidecar, null, 2) + "\n")
+  const stub = fetchStub(dir, [v1])
 
   const r = spawnVan(bin, dir, ["update"], stub)
-  assert.equal(r.code, 1, r.all)
-  assert.match(r.out, /a\.jsx diverged .*offline — getaddrinfo ENOTFOUND/)
-  assert.match(r.out, /b\.jsx diverged .*offline — getaddrinfo ENOTFOUND/)
-  assert.match(r.err, /2 conflicts/)
-  const a = "https://raw.githubusercontent.com/acme/kit/v0.1.0/ui/widget/a.jsx"
-  assert.deepEqual(stub.urls(), [a, a], "b.jsx waited out its own retry")
+  assert.equal(r.code, 0, r.all)
+  assert.match(readFileSync(local, "utf8"), /mine 3[\s\S]*kit 10/)
+  assert.deepEqual(stub.urls(), [url])
 })
 
 test("a file that settled while kitVersion was held back finds its base at its source's release", (dir) => {
@@ -1647,14 +1674,15 @@ test("a file that settled while kitVersion was held back finds its base at its s
   writeFileSync(sidecarPath, JSON.stringify(sidecar, null, 2) + "\n")
   const local = join(dir, "ui/widget/w.jsx")
   writeFileSync(local, v2.replace("line 3\n", "mine 3\n"))
-  kit.publish("0.3.0", { widget: { "w.jsx": v2.replace("line 10\n", "kit 10\n") } })
+  // v0.3.0 reverts v0.2.0's line 1: against v0.1.0 that revert would be lost.
+  kit.publish("0.3.0", { widget: { "w.jsx": v1.replace("line 10\n", "kit 10\n") } })
   const bin = npmInstall(kit, join(dir, "node_modules", "kit"))
   const stub = fetchStub(dir, [v1, v2])
 
   const r = spawnVan(bin, dir, ["update"], stub)
   assert.equal(r.code, 0, r.all)
   const text = readFileSync(local, "utf8")
-  assert.match(text, /kit 1\n/, "merged against v0.1.0, which undoes v0.2.0's change")
+  assert.doesNotMatch(text, /kit 1\n/, "the kit's revert was lost")
   assert.match(text, /mine 3/)
   assert.match(text, /kit 10/)
   const at = (v) => `https://raw.githubusercontent.com/acme/kit/v${v}/ui/widget/w.jsx`

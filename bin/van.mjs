@@ -531,8 +531,9 @@ function rawUrl({ owner, repo }, version, kitPath) {
 
 /**
  * One release's copy of a kit file, from GitHub. Resolves { bytes } or
- * { why, offline }, never rejects: a base that cannot be had degrades to
- * skip-and-report, not to a failed update.
+ * { why, unreachable }, never rejects: a base that cannot be had degrades to
+ * skip-and-report, not to a failed update. `unreachable` marks a failure that
+ * outlived its retry, which the next file would only repeat.
  *
  * This is not the HTTP registry docs/DECISIONS.md rules out (task 38). Every
  * file van writes still comes from the installed kit; this fetches only the
@@ -548,14 +549,13 @@ async function fetchBlob(url) {
       if (res.ok) return { bytes: Buffer.from(await res.arrayBuffer()) }
       await res.body?.cancel()
       why = `HTTP ${res.status}`
-      // A 4xx is GitHub's answer; asking again only repeats it.
-      if (res.status < 500) return { why }
+      // A 404 is GitHub's answer for this file; asking again only repeats it.
+      if (res.status < 500 && res.status !== 429) return { why }
     } catch (err) {
       why = err.name === "TimeoutError" ? `timed out after ${FETCH_TIMEOUT_MS / 1000} s` : `offline — ${err.cause?.message ?? err.message}`
-      if (attempt === 1) return { why, offline: true }
     }
   }
-  return { why }
+  return { why, unreachable: true }
 }
 
 /**
@@ -566,20 +566,18 @@ async function fetchBlob(url) {
  *      an install from npm or npx carries no `.git`;
  *   3. none, with the reasons, so the file is skipped and reported.
  *
- * Fetches are memoized per URL for the run, and once GitHub is unreachable
- * the run stops asking: offline, every diverged file would otherwise wait out
- * its own timeout and retry.
+ * Each release's copy is fetched once: the RSC forms are tried on the same
+ * bytes. Once GitHub is unreachable the run stops asking, or offline every
+ * diverged file would wait out its own timeout and retry.
  */
 function baseFinder() {
   let tags
-  const blobs = new Map()
-  let offline = null
+  let unreachable = null
 
   const fetched = async (url) => {
-    if (offline) return { why: offline }
-    if (!blobs.has(url)) blobs.set(url, fetchBlob(url))
-    const r = await blobs.get(url)
-    if (r.offline) offline = r.why
+    if (unreachable) return { why: unreachable }
+    const r = await fetchBlob(url)
+    if (r.unreachable) unreachable = r.why
     return r
   }
 
@@ -617,9 +615,9 @@ function baseFinder() {
 
     const github = githubSource(source)
     if (!github) return { why: [...why, "no GitHub source recorded"] }
-    // Releases are not listed over the network. The source's release is the
-    // one a file that settled while kitVersion was held back took its record
-    // from, which a clone would find among its tags.
+    // Releases are not listed over the network. The source names the release
+    // of the sidecar's last write: a file that settled then, while a sibling
+    // held kitVersion back, took its record from it.
     for (const version of new Set([kitVersion, github.version].filter(Boolean))) {
       const r = await fetched(rawUrl(github, version, kitPath))
       const base = r.bytes && matching(r.bytes)
