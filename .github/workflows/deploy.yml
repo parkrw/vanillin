@@ -75,7 +75,20 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npx playwright-core install --with-deps webkit
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-webkit-${{ hashFiles('package-lock.json') }}
+      # Three of the ten installs on the first sharded run stalled for 8 to 10
+      # minutes where the rest took under one, so each attempt is cut short and
+      # retried.
+      - shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            timeout 120 npx playwright-core install --with-deps webkit && exit 0
+            echo "::warning::WebKit install attempt $attempt failed or passed two minutes"
+          done
+          exit 1
       - id: suite
         continue-on-error: true
         shell: bash
