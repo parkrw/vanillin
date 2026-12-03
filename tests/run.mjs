@@ -2,6 +2,7 @@ import { spawn, spawnSync } from "node:child_process"
 import { readdirSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import { chromium } from "playwright-core"
+import { parseShard, partition, readWeights, writeWeights } from "./shards.mjs"
 
 // Boots the docs site on its own port, drives it with the locally
 // installed Chrome (no browser download), runs every tests/*.test.mjs.
@@ -13,6 +14,9 @@ import { chromium } from "playwright-core"
 const PORT = Number(process.env.VANILLIN_TEST_PORT) || 5199
 const baseUrl = `http://localhost:${PORT}`
 const repoRoot = fileURLToPath(new URL("..", import.meta.url))
+// CI splits the suite across parallel jobs: VANILLIN_TEST_SHARD=3/8 runs the
+// third of eight slices. Unset, everything runs.
+const shard = parseShard(process.env.VANILLIN_TEST_SHARD)
 
 // A dev server already on the port would be picked up by waitForServer below
 // while `--strictPort` quietly kills ours, so the run would test whatever that
@@ -62,6 +66,7 @@ async function waitForServer() {
 }
 
 const results = []
+const elapsedMs = {}
 const eq = (actual, expected, label = "") => {
   if (actual !== expected)
     throw new Error(`${label} expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`)
@@ -100,11 +105,20 @@ try {
   if (filters.length && !files.length && !unitFiles.length)
     throw new Error(`no test files match ${filters.join(",")}`)
 
+  if (shard) {
+    const all = [...unitFiles, ...files]
+    const mine = new Set(partition(all, shard.total, readWeights(testsDir + "shard-weights.json"))[shard.index - 1])
+    for (const list of [unitFiles, files]) list.splice(0, list.length, ...list.filter((file) => mine.has(file)))
+    console.log(`shard ${shard.index}/${shard.total}: ${mine.size} of ${all.length} files`)
+  }
+
   // Pure-node suites first, each in its own process (they exit(1) on failure
   // and print their own per-test lines only when something fails here).
   for (const file of unitFiles) {
     const label = file.replace(".unit.mjs", "")
+    const started = Date.now()
     const r = spawnSync(process.execPath, [testsDir + file], { encoding: "utf8" })
+    elapsedMs[file] = Date.now() - started
     const tail = (r.stdout || "").trim().split("\n").at(-1) || ""
     if (r.status === 0) {
       results.push(["PASS", tail || `${label}: unit suite`])
@@ -136,6 +150,7 @@ try {
 
   for (const file of files) {
     const label = file.replace(".test.mjs", "")
+    const started = Date.now()
     await resetPage()
     const test = async (name, fn) => {
       try {
@@ -155,11 +170,16 @@ try {
     } catch (err) {
       results.push(["FAIL", `${label}: suite aborted — ${err.message.split("\n")[0]}`])
     }
+    elapsedMs[file] = Date.now() - started
   }
 } finally {
   await browser?.close()
   vite.kill()
 }
+
+// `VANILLIN_TEST_TIMINGS=tests/shard-weights.json npm test` refreshes the
+// shard weights from this run, keeping entries for files it did not run.
+if (process.env.VANILLIN_TEST_TIMINGS) writeWeights(process.env.VANILLIN_TEST_TIMINGS, elapsedMs)
 
 let failed = 0
 for (const [status, name] of results) {

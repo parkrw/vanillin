@@ -435,6 +435,36 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     eq(value, "true", "isValid after the rule passes")
   })
 
+  // ── Submit gated on isValid ───────────────────────────────────────
+
+  /** Waits for the gated submit button to reach `disabled`, then reads it. */
+  async function gatedDisabled(want) {
+    await page
+      .waitForFunction(
+        (w) => document.querySelector('[data-pg="uf-gated-submit"]')?.disabled === w,
+        want,
+        { timeout: 2000 }
+      )
+      .catch(() => {})
+    return page.locator('[data-pg="uf-gated-submit"]').isDisabled()
+  }
+
+  await test("reset keeps a submit gated on isValid disabled for an empty required field", async () => {
+    eq(await gatedDisabled(true), true, "disabled at load")
+
+    // Counter-precondition: the button does follow isValid.
+    await page.locator('[data-pg="uf-gated-field"]').fill("Ada")
+    eq(await gatedDisabled(false), false, "enabled once the field is filled")
+
+    await page.locator('[data-pg="uf-gated-reset"]').click()
+    eq(
+      await page.locator('[data-pg="uf-gated-field"]').inputValue(),
+      "",
+      "reset emptied the field"
+    )
+    eq(await gatedDisabled(true), true, "disabled after reset")
+  })
+
   /*
    * Subscription bookkeeping — watch(), Controller and the watched-name set.
    * None of it is visible through the docs page, so these mount their own

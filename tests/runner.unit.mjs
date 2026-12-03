@@ -13,7 +13,7 @@
 
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { createServer } from "node:net"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -44,20 +44,31 @@ const freePort = () =>
     })
   })
 
-async function runProbe(probeSource) {
+// The outer run's selection variables would otherwise reach the sandbox run:
+// under CI's VANILLIN_TEST_SHARD the probe could land in another shard and
+// never run at all.
+const sandboxEnv = (overrides) => {
+  const env = { ...process.env, ...overrides }
+  for (const name of ["VANILLIN_TEST_FILTER", "VANILLIN_TEST_SHARD", "VANILLIN_TEST_TIMINGS"])
+    if (!(name in overrides)) delete env[name]
+  return env
+}
+
+async function runProbe(probes, overrides = {}) {
   const sandbox = mkdtempSync(join(tmpdir(), "vanillin-runner-"))
   try {
     mkdirSync(join(sandbox, "tests"))
     mkdirSync(join(sandbox, "node_modules"))
     for (const pkg of ["vite", "playwright-core"])
       symlinkSync(join(repoRoot, "node_modules", pkg), join(sandbox, "node_modules", pkg))
-    copyFileSync(join(repoRoot, "tests", "run.mjs"), join(sandbox, "tests", "run.mjs"))
+    for (const file of ["run.mjs", "shards.mjs"])
+      copyFileSync(join(repoRoot, "tests", file), join(sandbox, "tests", file))
     writeFileSync(join(sandbox, "index.html"), "<!doctype html><title>probe</title>\n")
-    writeFileSync(join(sandbox, "tests", "zzprobe.unit.mjs"), probeSource)
+    for (const [file, source] of Object.entries(probes)) writeFileSync(join(sandbox, "tests", file), source)
     const r = spawnSync(process.execPath, [join(sandbox, "tests", "run.mjs")], {
       cwd: sandbox,
       encoding: "utf8",
-      env: { ...process.env, VANILLIN_TEST_PORT: String(await freePort()) },
+      env: sandboxEnv({ VANILLIN_TEST_PORT: String(await freePort()), ...overrides }),
       timeout: 60_000,
     })
     return { status: r.status, stdout: r.stdout, stderr: r.stderr }
@@ -66,8 +77,27 @@ async function runProbe(probeSource) {
   }
 }
 
-const failing = await runProbe('console.log("probe: failing on purpose")\nprocess.exit(1)\n')
-const passing = await runProbe('console.log("probe: 1 passed, 0 failed")\n')
+const failing = await runProbe({ "zzprobe.unit.mjs": 'console.log("probe: failing on purpose")\nprocess.exit(1)\n' })
+const passing = await runProbe({ "zzprobe.unit.mjs": 'console.log("probe: 1 passed, 0 failed")\n' })
+const shardProbes = Object.fromEntries(
+  ["a", "b", "c"].map((name) => [`probe-${name}.unit.mjs`, `console.log("probe ${name}: 1 passed")\n`]),
+)
+const shards = [
+  await runProbe(shardProbes, { VANILLIN_TEST_SHARD: "1/2" }),
+  await runProbe(shardProbes, { VANILLIN_TEST_SHARD: "2/2" }),
+]
+const badShard = await runProbe(shardProbes, { VANILLIN_TEST_SHARD: "3/2" })
+const timingsDir = mkdtempSync(join(tmpdir(), "vanillin-timings-"))
+const timingsPath = join(timingsDir, "weights.json")
+const timed = await runProbe(shardProbes, { VANILLIN_TEST_TIMINGS: timingsPath })
+let written
+try {
+  written = JSON.parse(readFileSync(timingsPath, "utf8"))
+} catch (err) {
+  written = err
+} finally {
+  rmSync(timingsDir, { recursive: true, force: true })
+}
 
 test("a failing suite makes the runner exit 1", () => {
   assert.match(failing.stdout, /^FAIL {2}zzprobe/m, `precondition: the probe ran and failed\n${failing.stdout}${failing.stderr}`)
@@ -79,6 +109,25 @@ test("an all-passing run exits 0", () => {
   assert.match(passing.stdout, /^PASS {2}probe: 1 passed/m, `precondition: the probe ran and passed\n${passing.stdout}${passing.stderr}`)
   assert.match(passing.stdout, /^1\/1 passed$/m)
   assert.equal(passing.status, 0)
+})
+
+test("shards split the files so each runs exactly once", () => {
+  const ran = shards.flatMap((run) => [...run.stdout.matchAll(/^PASS {2}probe (\w):/gm)].map((m) => m[1]))
+  assert.ok(shards.every((run) => run.status === 0), shards.map((run) => run.stdout + run.stderr).join("\n"))
+  assert.ok(shards.every((run) => /^PASS/m.test(run.stdout)), "precondition: both shards ran something")
+  assert.deepEqual(ran.sort(), ["a", "b", "c"])
+})
+
+test("an out-of-range shard fails the run instead of running nothing", () => {
+  assert.equal(badShard.status, 1)
+  assert.match(badShard.stderr, /VANILLIN_TEST_SHARD must be i\/n/)
+})
+
+test("a timed run writes each file's seconds to the weights file", () => {
+  assert.equal(timed.status, 0, timed.stdout + timed.stderr)
+  assert.ok(!(written instanceof Error), `weights file was written: ${written?.message}`)
+  assert.deepEqual(Object.keys(written), ["probe-a.unit.mjs", "probe-b.unit.mjs", "probe-c.unit.mjs"])
+  assert.ok(Object.values(written).every((seconds) => typeof seconds === "number" && seconds >= 0))
 })
 
 console.log(`runner: ${passed} passed, ${failed} failed`)
