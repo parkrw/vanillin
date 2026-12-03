@@ -175,9 +175,13 @@
     radial-gradient(60% 80% at 100% 0%, color-mix(in oklab, var(--primary) 9%, transparent), transparent),
     var(--pg-hd-surface);
 }
-.pg-ss-preview { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: var(--space-4); align-items: start; }
-.pg-ss-card { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-6); border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--card); min-inline-size: 0; }
-.pg-ss-card--calendar { padding: var(--space-3); }
+/* A card never shrinks below its content (the segmented Plan control and the
+   action buttons do not wrap); the row wraps instead. The stats card's chart
+   is sized by its container, so it takes a fixed floor rather than min-content. */
+.pg-ss-preview { display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: flex-start; }
+.pg-ss-card { flex: 1 1 15rem; display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-6); border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--card); min-inline-size: min-content; }
+.pg-ss-card--calendar { flex: 0 0 auto; padding: var(--space-3); }
+.pg-ss-card--stats { min-inline-size: 0; }
 .pg-ss-card h4 { margin: 0; font-size: 1rem; font-weight: 650; }
 .pg-ss-field { display: flex; flex-direction: column; gap: var(--space-2); }
 .pg-ss-actions { display: flex; justify-content: flex-end; gap: var(--space-2); }
@@ -271,7 +275,7 @@
   .pg-sb-wires { display: none; }
   .pg-sb-chips { display: flex; gap: 0.5rem; overflow-x: auto; }
   .pg-sb-chips[data-side="right"] { order: -1; }
-  .pg-ss-grid, .pg-ss-preview { grid-template-columns: minmax(0, 1fr); }
+  .pg-ss-grid { grid-template-columns: minmax(0, 1fr); }
   .pg-sd-grid > * { grid-column: 1 / -1; }
   .pg-sd-kpis { grid-template-columns: minmax(0, 1fr); }
   .pg-sl-key { inline-size: 2.25rem; block-size: 3rem; padding: 0.25rem; }

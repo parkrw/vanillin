@@ -83,7 +83,7 @@ function Preview() {
         <Calendar mode="single" selected={date} onSelect={setDate} defaultMonth={new Date(2026, 11, 1)} locale="en-US" />
       </div>
 
-      <div className="pg-ss-card">
+      <div className="pg-ss-card pg-ss-card--stats">
         <Tabs defaultValue="builds">
           <TabsList>
             <TabsTrigger value="builds">Builds</TabsTrigger>
