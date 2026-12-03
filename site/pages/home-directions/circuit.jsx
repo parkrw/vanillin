@@ -2,7 +2,7 @@ import { useEffect, useState } from "react"
 
 /* A circuit board drawn in a 1440×720 box: six component chips wired into a
    bus at the bottom centre, where the hero's install command sits. Beads run
-   chip → bus, so the picture reads "these parts wire into your project". */
+   bus → chip: the command reaches out and fetches each part. */
 
 export const VIEW = { w: 1440, h: 720 }
 export const BUS = { x: 470, y: 596, w: 500, h: 56 }
@@ -62,16 +62,18 @@ function usePrefersMotion() {
 }
 
 /* SMIL rather than a rAF loop: the browser runs it off the main thread and it
-   needs no cleanup. keyTimes hold each bead at the bus for the back half of
-   its cycle (hidden), which spaces the arrivals out. */
+   needs no cleanup. The wires are drawn chip → bus, so keyPoints run 1 → 0.
+   Each tail circle starts a beat after the one ahead of it, which is what
+   puts the tail behind the head. keyTimes park a bead (hidden) for the back
+   half of its cycle, spacing the departures out. */
 function Bead({ d, dur, begin, tone }) {
   return (
     <g className="pg-hd-circuit-bead" data-tone={tone}>
       {Array.from({ length: TAIL }, (_, i) => {
-        const at = `${(begin - i * 0.045).toFixed(3)}s`
+        const at = `${(begin + i * 0.045).toFixed(3)}s`
         return (
           <circle key={i} r={i === 0 ? 3.5 : 3 - i * 0.3} opacity="0" className={i === 0 ? "pg-hd-circuit-head" : undefined}>
-            <animateMotion dur={`${dur}s`} begin={at} repeatCount="indefinite" path={d} keyPoints="0;1;1" keyTimes="0;0.45;1" calcMode="linear" />
+            <animateMotion dur={`${dur}s`} begin={at} repeatCount="indefinite" path={d} keyPoints="1;0;0" keyTimes="0;0.45;1" calcMode="linear" />
             <animate attributeName="opacity" dur={`${dur}s`} begin={at} repeatCount="indefinite"
               values={`0;${1 - i / TAIL};${1 - i / TAIL};0;0`} keyTimes="0;0.03;0.42;0.45;1" />
           </circle>
