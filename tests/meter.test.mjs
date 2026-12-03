@@ -141,13 +141,15 @@ export default async function run({ page, baseUrl, test, eq }) {
   // can emulate it there; instead every `(prefers-reduced-transparency:
   // reduce)` rule gains an `all` medium, which switches on what the feature
   // would, and loses it again afterwards.
-  const reducedTransparency = async () => {
+  const withReducedTransparency = async (body) => {
     if (page.context().browser().browserType().name() === "chromium") {
       const session = await page.context().newCDPSession(page)
       const emulate = (value) =>
         session.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-transparency", value }] })
-      await emulate("reduce")
-      return async () => {
+      try {
+        await emulate("reduce")
+        return await body()
+      } finally {
         await emulate("")
         await session.detach()
       }
@@ -157,16 +159,21 @@ export default async function run({ page, baseUrl, test, eq }) {
         const walk = (rules) => {
           for (const rule of rules) {
             if (rule instanceof CSSMediaRule && rule.media.mediaText.includes("prefers-reduced-transparency: reduce")) {
-              if (on) rule.media.appendMedium("all")
-              else rule.media.deleteMedium("all")
+              const forced = [...rule.media].includes("all")
+              if (on && !forced) rule.media.appendMedium("all")
+              if (!on && forced) rule.media.deleteMedium("all")
             }
             if (rule.cssRules) walk(rule.cssRules)
           }
         }
         for (const sheet of document.styleSheets) walk(sheet.cssRules)
       }, on)
-    await toggle(true)
-    return () => toggle(false)
+    try {
+      await toggle(true)
+      return await body()
+    } finally {
+      await toggle(false)
+    }
   }
 
   await test("reduced transparency: every track is opaque, translucent without it", async () => {
@@ -180,17 +187,15 @@ export default async function run({ page, baseUrl, test, eq }) {
       })
     })
     eq((await alphas()).every((a) => a < 255), true, "precondition: translucent by default")
-    const restore = await reducedTransparency()
-    try {
+    await withReducedTransparency(async () => {
       eq((await alphas()).every((a) => a === 255), true)
       const [warning, plain] = await Promise.all([
         page.locator('[data-pg="meter-tone"] .meter--warning'),
         page.locator('[data-pg="meter-tone"] .meter[aria-label="No tone"]'),
       ].map((l) => l.evaluate((el) => getComputedStyle(el).backgroundColor)))
       eq(warning !== plain, true, "the track keeps the tone's tint, not one flat colour")
-    } finally {
-      await restore()
-    }
+    })
+    eq((await alphas()).every((a) => a < 255), true, "translucent again once the emulation ends")
   })
 
   await test("the fill starts at the right in right-to-left text", async () => {

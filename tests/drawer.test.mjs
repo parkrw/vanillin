@@ -153,8 +153,8 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     const box = await drawer.boundingBox()
     const x = box.x + box.width / 2
     const y = box.y + 10
-    // A tenth of the height over 200ms, ~0.1 px/ms: under both the distance
-    // and the velocity thresholds on any engine. Driven by page.mouse, WebKit
+    // A tenth of the height (23px on the demo's drawer) over 200ms, about
+    // 0.1 px/ms: under both the distance and the velocity thresholds on any engine. Driven by page.mouse, WebKit
     // delivered the same drag inside 21ms, a flick, and dismissed it.
     const dy = box.height * 0.1
     const midDrag = await timedDrag(x, y, [1, 2, 3, 4, 5].map((step) => [(dy * step) / 5, 40]), {
