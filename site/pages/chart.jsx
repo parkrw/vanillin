@@ -243,6 +243,85 @@ const monthConfig = {
   may: { label: "May", color: "var(--chart-5)" },
 }
 
+const patternConfig = {
+  desktop: { label: "Desktop", color: "var(--chart-1)" },
+  mobile: { label: "Mobile", color: "var(--chart-2)", pattern: "dots" },
+}
+
+const patternBrowserConfig = {
+  visitors: { label: "Visitors" },
+  chrome: { label: "Chrome", color: "var(--chart-1)", pattern: "hatch" },
+  safari: { label: "Safari", color: "var(--chart-2)", pattern: "dots" },
+  firefox: { label: "Firefox", color: "var(--chart-3)", pattern: "cross" },
+  edge: { label: "Edge", color: "var(--chart-4)" },
+  // Not a kind, so the slice stays plain.
+  other: { label: "Other", color: "var(--chart-5)", pattern: "zigzag" },
+}
+
+const radialPatternConfig = { ...browserConfig, visitors: { ...browserConfig.visitors, pattern: "cross" } }
+
+function PatternPicker({ label, value, onChange }) {
+  return (
+    <ToggleGroup type="single" variant="outline" size="sm" value={value} onValueChange={(kind) => kind && onChange(kind)} aria-label={label}>
+      {["hatch", "dots", "cross"].map((kind) => (
+        <ToggleGroupItem key={kind} value={kind}>
+          {kind}
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
+  )
+}
+
+// Desktop's pattern comes from the prop and mobile's from the config, so either route can be changed.
+function PatternBar() {
+  const [kind, setKind] = useState("hatch")
+  const [mobileKind, setMobileKind] = useState(patternConfig.mobile.pattern)
+  const config = { ...patternConfig, mobile: { ...patternConfig.mobile, pattern: mobileKind } }
+  return (
+    <>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
+        <PatternPicker label="Desktop pattern" value={kind} onChange={setKind} />
+        <PatternPicker label="Mobile pattern" value={mobileKind} onChange={setMobileKind} />
+      </div>
+      <ChartContainer config={config}>
+        <BarChart data={chartData}>
+          <CartesianGrid vertical={false} />
+          <XAxis dataKey="month" tickLine={false} axisLine={false} tickMargin={8} tickFormatter={monthTick} />
+          <ChartTooltip content={<ChartTooltipContent />} />
+          <ChartLegend content={<ChartLegendContent />} />
+          <Bar dataKey="desktop" fill="var(--color-desktop)" pattern={kind} />
+          <Bar dataKey="mobile" fill="var(--color-mobile)" />
+        </BarChart>
+      </ChartContainer>
+    </>
+  )
+}
+
+function PatternPie() {
+  const [kind, setKind] = useState("dots")
+  return (
+    <>
+      <PatternPicker label="Pie pattern" value={kind} onChange={setKind} />
+      <ChartContainer config={patternBrowserConfig} style={{ aspectRatio: "1" }}>
+        <PieChart>
+          <Pie data={browserData} dataKey="visitors" nameKey="browser" pattern={kind} />
+        </PieChart>
+      </ChartContainer>
+    </>
+  )
+}
+
+const salesData = [
+  { month: "January", "продажи": 186, "прибыль": 80 },
+  { month: "February", "продажи": 305, "прибыль": 200 },
+  { month: "March", "продажи": 237, "прибыль": 120 },
+]
+
+const salesConfig = {
+  "продажи": { label: "Sales", color: "var(--chart-1)", pattern: "hatch" },
+  "прибыль": { label: "Profit", color: "var(--chart-2)", pattern: "hatch" },
+}
+
 const dailyData = [
   { date: "2024-04-01", desktop: 222, mobile: 150 },
   { date: "2024-04-02", desktop: 97, mobile: 180 },
@@ -2405,6 +2484,134 @@ const fullDay = (value) =>
       </section>
 
       <section className="pg-section">
+        <h3>Patterns</h3>
+        <p>
+          Colour alone is a weak way to tell series apart: some readers cannot see the difference, and a printout or a
+          forced-colours display may drop it. <code>pattern</code> on a <code>Bar</code>, <code>Area</code>,{" "}
+          <code>Pie</code> or <code>RadialBar</code> fills the series with <code>"hatch"</code>, <code>"dots"</code> or{" "}
+          <code>"cross"</code> in its own colour, and the legend and tooltip swatches carry the same pattern. The same key
+          works in the <code>config</code> entry, which is how a pie gives each slice its own. In forced colours the
+          patterns are drawn in the system text colour on the system background, so they alone tell the series apart.
+          A <code>Line</code> has no fill, so it takes no pattern and its swatch stays solid. Series keys need not be
+          Latin: two series hatched alike still get a pattern each, in their own colour.
+        </p>
+        <ComponentPreview code={`const config = {
+  desktop: { label: "Desktop", color: "var(--chart-1)" },
+  mobile: { label: "Mobile", color: "var(--chart-2)", pattern: "dots" },
+}
+
+<Bar dataKey="desktop" fill="var(--color-desktop)" pattern="hatch" />
+<Bar dataKey="mobile" fill="var(--color-mobile)" />`}>
+          <Frame pg="chart-pattern-bar">
+            <PatternBar />
+          </Frame>
+        </ComponentPreview>
+        <ComponentPreview code={`<Area dataKey="desktop" pattern="cross" fill="var(--color-desktop)" stroke="var(--color-desktop)" />`}>
+          <Frame pg="chart-pattern-area">
+            <ChartContainer config={patternConfig}>
+              <AreaChart data={chartData}>
+                <XAxis dataKey="month" tickLine={false} axisLine={false} tickMargin={8} tickFormatter={monthTick} />
+                <Area dataKey="desktop" type="monotone" pattern="cross" fill="var(--color-desktop)" stroke="var(--color-desktop)" />
+              </AreaChart>
+            </ChartContainer>
+          </Frame>
+        </ComponentPreview>
+        <ComponentPreview code={`<ComposedChart data={chartData}>
+  <ChartLegend content={<ChartLegendContent toggle />} />
+  <Bar dataKey="desktop" fill="var(--color-desktop)" pattern="hatch" />
+  <Area dataKey="desktop" fill="var(--color-mobile)" pattern="hatch" fillOpacity={0.6} />
+  <Line dataKey="mobile" stroke="var(--color-mobile)" />
+</ComposedChart>`}>
+          <Frame pg="chart-pattern-composed">
+            <ChartContainer config={patternConfig}>
+              <ComposedChart data={chartData}>
+                <XAxis dataKey="month" tickLine={false} axisLine={false} tickMargin={8} tickFormatter={monthTick} />
+                <ChartTooltip content={<ChartTooltipContent />} />
+                <ChartLegend content={<ChartLegendContent toggle />} />
+                <Bar dataKey="desktop" fill="var(--color-desktop)" pattern="hatch" />
+                <Area dataKey="desktop" type="monotone" fill="var(--color-mobile)" stroke="var(--color-mobile)" pattern="hatch" fillOpacity={0.6} />
+                <Line dataKey="mobile" type="monotone" stroke="var(--color-mobile)" dot={false} />
+              </ComposedChart>
+            </ChartContainer>
+          </Frame>
+        </ComponentPreview>
+        <ComponentPreview code={`<Bar dataKey="продажи" fill="var(--chart-1)" />
+<Bar dataKey="прибыль" fill="var(--chart-2)" />`}>
+          <Frame pg="chart-pattern-keys">
+            <ChartContainer config={salesConfig}>
+              <BarChart data={salesData}>
+                <XAxis dataKey="month" tickLine={false} axisLine={false} tickMargin={8} tickFormatter={monthTick} />
+                <ChartLegend content={<ChartLegendContent />} />
+                <Bar dataKey="продажи" fill="var(--chart-1)" />
+                <Bar dataKey="прибыль" fill="var(--chart-2)" />
+              </BarChart>
+            </ChartContainer>
+          </Frame>
+        </ComponentPreview>
+        <ComponentPreview code={`<PieChart>
+  <Pie data={browserData} dataKey="visitors" nameKey="browser" label labelLine />
+</PieChart>`}>
+          <Frame pg="chart-pattern-pie" square>
+            <ChartContainer config={patternBrowserConfig} style={{ aspectRatio: "1" }}>
+              <PieChart>
+                <ChartTooltip cursor={false} content={<ChartTooltipContent hideLabel indicator="dashed" />} />
+                <Pie data={browserData} dataKey="visitors" nameKey="browser" label labelLine />
+                <ChartLegend content={<ChartLegendContent nameKey="browser" />} />
+              </PieChart>
+            </ChartContainer>
+          </Frame>
+        </ComponentPreview>
+        <ComponentPreview code={`<RadialBar dataKey="visitors" pattern="hatch" background />`}>
+          <Frame pg="chart-pattern-radial" square>
+            <ChartContainer config={browserConfig} style={{ aspectRatio: "1" }}>
+              <RadialBarChart data={browserData} innerRadius={30} outerRadius={110}>
+                <ChartTooltip cursor={false} content={<ChartTooltipContent hideLabel nameKey="browser" />} />
+                <RadialBar dataKey="visitors" pattern="hatch" background />
+              </RadialBarChart>
+            </ChartContainer>
+          </Frame>
+        </ComponentPreview>
+        <p>
+          A <code>pattern</code> prop on a <code>Pie</code> applies to every slice, over the config; a config entry on
+          a <code>RadialBar</code>'s key patterns every ring.
+        </p>
+        <ComponentPreview code={`<Pie data={browserData} dataKey="visitors" nameKey="browser" pattern="dots" />
+
+const config = { visitors: { label: "Visitors", pattern: "cross" } }
+<RadialBar dataKey="visitors" background />`}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "1rem" }}>
+            <Frame pg="chart-pattern-pie-prop" square>
+              <PatternPie />
+            </Frame>
+            <Frame pg="chart-pattern-radial-config" square>
+              <ChartContainer config={radialPatternConfig} style={{ aspectRatio: "1" }}>
+                <RadialBarChart data={browserData} innerRadius={30} outerRadius={110}>
+                  <ChartLegend content={<ChartLegendContent />} />
+                  <RadialBar dataKey="visitors" background />
+                </RadialBarChart>
+              </ChartContainer>
+            </Frame>
+          </div>
+        </ComponentPreview>
+        <p>
+          A bar coloured per row, by the row's <code>fill</code> or a <code>Cell</code>, keeps each colour under one
+          pattern.
+        </p>
+        <ComponentPreview code={`<BarChart data={browserData}>
+  <Bar dataKey="visitors" pattern="hatch" />
+</BarChart>`}>
+          <Frame pg="chart-pattern-rows">
+            <ChartContainer config={patternBrowserConfig}>
+              <BarChart data={browserData}>
+                <XAxis dataKey="browser" tickLine={false} axisLine={false} tickMargin={8} />
+                <Bar dataKey="visitors" pattern="hatch" />
+              </BarChart>
+            </ChartContainer>
+          </Frame>
+        </ComponentPreview>
+      </section>
+
+      <section className="pg-section">
         <h3>Palette</h3>
         <p>
           The five <code>--chart-n</code> tokens, light and dark. A series with no <code>fill</code> or{" "}
@@ -2813,7 +3020,7 @@ const activeIndex = chartData.findIndex((row) => row.browser === browser)
       </section>
 
       <ApiReference title="ChartContainer" props={[
-        { name: "config", type: "ChartConfig", description: "Per-series { label, icon, color | theme: { light, dark } }, keyed by dataKey. Emits --color-<key>" },
+        { name: "config", type: "ChartConfig", description: "Per-series { label, icon, color | theme: { light, dark }, pattern }, keyed by dataKey. Emits --color-<key>" },
         { name: "id", type: "string", description: "Overrides the generated data-chart id" },
         { name: "initialDimension", type: "{ width, height }", default: "{ 320, 200 }", description: "Surface size before the first measurement" },
         { name: "className", type: "string", description: "Additional CSS classes" },
@@ -2836,7 +3043,8 @@ const activeIndex = chartData.findIndex((row) => row.browser === browser)
         { name: "dataKey", type: "string", description: "Field of each row this series reads" },
         { name: "name", type: "string", description: "Tooltip and legend name; defaults to dataKey" },
         { name: "fill / stroke", type: "string", description: "Series colour; defaults to the next --chart-n" },
-        { name: "fillOpacity", type: "number", description: "Area default 0.4" },
+        { name: "fillOpacity", type: "number", description: "Area default 0.4, or 1 with a pattern, which carries its own tint" },
+        { name: "pattern", type: '"hatch" | "dots" | "cross"', description: "Bar, Area: fill with a pattern in the series colour; a config entry's pattern key does the same. Line takes none" },
         { name: "radius", type: "number | [tl, tr, br, bl]", default: "0", description: "Bar corner radius" },
         { name: "stackId", type: "string", description: "Bars or areas sharing one stack" },
         { name: "barSize / maxBarSize", type: "number", description: "Bar width, fixed or capped, px" },
@@ -2901,6 +3109,7 @@ const activeIndex = chartData.findIndex((row) => row.browser === browser)
         { name: "activeIndex", type: "number | number[]", description: "Pie: pins the active slice instead of following the pointer" },
         { name: "inactiveShape", type: "(slice) => node | { fillOpacity, … }", description: "Pie: redraws every other slice while one is active" },
         { name: "cornerRadius", type: "number", default: "0", description: "Rounded sector corners, px" },
+        { name: "pattern", type: '"hatch" | "dots" | "cross"', description: "Pie, RadialBar: fill with a pattern in the series colour; a config entry's pattern key does the same, per slice on a Pie" },
         { name: "fill / fillOpacity", type: "string / number", description: "Series colour; defaults to the next --chart-n, Radar fillOpacity 1" },
         { name: "stroke / strokeWidth", type: "string / number", default: "background / 0", description: "Sector edge, a gap in the page colour; Radar outline" },
         { name: "background", type: "boolean | { fill }", default: "false", description: "RadialBar: a track over the full sweep" },

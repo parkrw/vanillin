@@ -1881,6 +1881,244 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     await tooltip(line).waitFor({ state: "detached" })
   })
 
+  // ── Patterns ──
+
+  const patternOf = (selector) =>
+    page.locator(selector).first().evaluate((el) => {
+      const id = /^url\(["']?#(.+?)["']?\)$/.exec(el.getAttribute("fill") ?? "")?.[1]
+      const def = id ? document.getElementById(id) : null
+      return {
+        id,
+        kind: def?.dataset.pattern ?? null,
+        tag: def?.tagName ?? null,
+        lines: def ? def.querySelectorAll("line").length : 0,
+        circles: def ? def.querySelectorAll("circle").length : 0,
+        transform: def?.getAttribute("patternTransform") ?? null,
+        chart: el.closest("[data-chart]")?.dataset.chart,
+      }
+    })
+
+  await test("pattern: each fill points at a def whose geometry matches its kind, with ids owned by their chart", async () => {
+    const hatch = await patternOf(`${pg("chart-pattern-bar")} .chart-series[data-key="desktop"] .chart-bar`)
+    eq(hatch.tag, "pattern")
+    eq(hatch.kind, "hatch")
+    eq(hatch.lines, 1, "hatch is one stripe")
+    eq(hatch.transform, "rotate(45)")
+    const dots = await patternOf(`${pg("chart-pattern-bar")} .chart-series[data-key="mobile"] .chart-bar`)
+    eq(dots.kind, "dots", "mobile takes its pattern from the config key")
+    eq(dots.circles, 1)
+    eq(dots.lines, 0)
+    const cross = await patternOf(`${pg("chart-pattern-area")} .chart-area`)
+    eq(cross.kind, "cross")
+    eq(cross.lines, 2, "cross is two stripes")
+    eq(await page.locator(`${pg("chart-pattern-area")} .chart-area`).first().getAttribute("fill-opacity"), "1", "the pattern carries its own tint")
+    const sectors = await page.locator(`${pg("chart-pattern-pie")} .chart-sector`).evaluateAll((els) =>
+      els.map((el) => {
+        const id = /#(.+?)["']?\)$/.exec(el.getAttribute("fill") ?? "")?.[1]
+        return id ? document.getElementById(id)?.dataset.pattern : el.getAttribute("fill")
+      }),
+    )
+    eq(JSON.stringify(sectors), JSON.stringify(["hatch", "dots", "cross", "var(--color-edge)", "var(--color-other)"]), "a pie takes one per slice from the config, and a slice with none stays plain")
+    const ring = await patternOf(`${pg("chart-pattern-radial")} .chart-series .chart-sector`)
+    eq(ring.kind, "hatch")
+    const ids = await page.locator("pattern.chart-pattern").evaluateAll((els) => els.map((el) => el.id))
+    eq(new Set(ids).size, ids.length, "no id is used twice on the page")
+    for (const id of ids) eq(id.startsWith("chart-"), true, `${id} names its chart`)
+    eq(hatch.id.startsWith(hatch.chart), true, "the id begins with the owning chart's id")
+    eq(hatch.id === dots.id, false)
+    const bar = await patternOf(`${pg("chart-pattern-composed")} .chart-series[data-role="bar"] .chart-bar`)
+    const area = await patternOf(`${pg("chart-pattern-composed")} .chart-area`)
+    eq(bar.kind, "hatch", "precondition: the bar is hatched")
+    eq(area.kind, "hatch", "precondition: the area is hatched")
+    eq(bar.id === area.id, false, "a bar and an area on one key and kind get a def each")
+  })
+
+  await test("pattern: a Line takes no pattern, so its swatches stay solid even when its config names one", async () => {
+    const swatches = await page.locator(`${pg("chart-pattern-composed")} .chart-legend-swatch`).evaluateAll((els) => els.map((el) => el.dataset.pattern ?? null))
+    eq(JSON.stringify(swatches), JSON.stringify(["hatch", "hatch", null]))
+    eq(await page.locator(`${pg("chart-pattern-composed")} .chart-series[data-role="line"]`).count(), 1, "precondition: the line is drawn")
+    await hoverBand("chart-pattern-composed", 1)
+    await tooltip("chart-pattern-composed").waitFor()
+    const indicators = await page.locator(`${pg("chart-pattern-composed")} .chart-tooltip-indicator`).evaluateAll((els) => els.map((el) => el.dataset.pattern ?? null))
+    eq(JSON.stringify(indicators), JSON.stringify(["hatch", "hatch", null]))
+    await page.mouse.move(0, 0)
+  })
+
+  await test("pattern: legend and tooltip swatches carry the same kind, drawn from gradients", async () => {
+    const swatches = await page.locator(`${pg("chart-pattern-bar")} .chart-legend-swatch`).evaluateAll((els) =>
+      els.map((el) => ({ kind: el.dataset.pattern ?? null, image: getComputedStyle(el).backgroundImage })),
+    )
+    eq(swatches[0].kind, "hatch")
+    eq(swatches[0].image.includes("repeating-linear-gradient"), true, swatches[0].image)
+    eq(swatches[1].kind, "dots")
+    eq(swatches[1].image.includes("radial-gradient"), true, swatches[1].image)
+    await hoverBand("chart-pattern-bar", 1)
+    await tooltip("chart-pattern-bar").waitFor()
+    const indicators = await page.locator(`${pg("chart-pattern-bar")} .chart-tooltip-indicator`).evaluateAll((els) => els.map((el) => el.dataset.pattern ?? null))
+    eq(JSON.stringify(indicators), JSON.stringify(["hatch", "dots"]))
+    await page.mouse.move(0, 0)
+    const pie = await page.locator(`${pg("chart-pattern-pie")} .chart-sector`).first().evaluate((el) => el.getAttribute("fill"))
+    eq(pie.startsWith("url(#"), true)
+    const slices = await page.locator(`${pg("chart-pattern-pie")} .chart-legend-swatch`).evaluateAll((els) => els.map((el) => el.dataset.pattern ?? null))
+    eq(JSON.stringify(slices), JSON.stringify(["hatch", "dots", "cross", null, null]), "a pie's legend follows its slices, and an unknown kind is plain")
+    await page.locator(`${pg("chart-pattern-radial")} .chart-surface`).evaluate((el) => el.scrollIntoView({ block: "center" }))
+    const frame = await polarSeries("chart-pattern-radial")
+    const outer = await page.locator(`${pg("chart-pattern-radial")} .chart-sector--background`).first().evaluate((el) => el.getBBox().width / 2)
+    const p = polarPoint(frame, outer - 2, 180)
+    await page.mouse.move(p.x, p.y)
+    await tooltip("chart-pattern-radial").waitFor()
+    const ring = await page.locator(`${pg("chart-pattern-radial")} .chart-tooltip-indicator`).evaluateAll((els) => els.map((el) => el.dataset.pattern ?? null))
+    eq(JSON.stringify(ring), JSON.stringify(["hatch"]), "a radial bar's tooltip row carries its pattern")
+    await page.mouse.move(0, 0)
+  })
+
+  await test("pattern: a patterned pie's label line keeps the slice colour", async () => {
+    const fill = await page.locator(`${pg("chart-pattern-pie")} .chart-sector`).first().getAttribute("fill")
+    eq(fill.startsWith("url(#"), true, "precondition: the first slice is patterned")
+    const label = page.locator(`${pg("chart-pattern-pie")} .chart-pie-label`).first()
+    eq(await label.locator(".chart-label-line").getAttribute("stroke"), "var(--color-chrome)")
+  })
+
+  await test("pattern: a dashed tooltip indicator stays a dash on a patterned series", async () => {
+    await hoverSlice("chart-pattern-pie", 0)
+    await tooltip("chart-pattern-pie").waitFor()
+    const indicator = page.locator(`${pg("chart-pattern-pie")} .chart-tooltip-indicator`).first()
+    eq(await indicator.evaluate((el) => el.classList.contains("chart-tooltip-indicator--dashed")), true, "precondition: the dashed indicator")
+    eq(await indicator.evaluate((el) => el.dataset.pattern ?? null), null)
+    eq(await indicator.evaluate((el) => getComputedStyle(el).backgroundImage), "none")
+    await page.mouse.move(0, 0)
+  })
+
+  await test("pattern: a Pie's prop patterns every slice over the config, and a RadialBar takes its config entry's", async () => {
+    const slices = await page.locator(`${pg("chart-pattern-pie-prop")} .chart-sector`).evaluateAll((els) =>
+      els.map((el) => document.getElementById(/#(.+?)["']?\)$/.exec(el.getAttribute("fill") ?? "")?.[1])?.dataset.pattern ?? null),
+    )
+    eq(slices.length, 5, "precondition: five slices")
+    eq(JSON.stringify(slices), JSON.stringify(Array(5).fill("dots")))
+    const rings = await page.locator(`${pg("chart-pattern-radial-config")} .chart-series .chart-sector`).evaluateAll((els) =>
+      els.map((el) => document.getElementById(/#(.+?)["']?\)$/.exec(el.getAttribute("fill") ?? "")?.[1])?.dataset.pattern ?? null),
+    )
+    eq(rings.length > 0, true, "precondition: rings drawn")
+    eq(rings.every((kind) => kind === "cross"), true, JSON.stringify(rings))
+    eq(await page.locator(`${pg("chart-pattern-radial-config")} .chart-legend-swatch`).first().evaluate((el) => el.dataset.pattern ?? null), "cross", "the legend swatch carries it too")
+  })
+
+  await test("pattern: a bar coloured per row gets a def per colour under one pattern", async () => {
+    const bars = await page.locator(`${pg("chart-pattern-rows")} .chart-bar`).evaluateAll((els) =>
+      els.map((el) => {
+        const def = document.getElementById(/#(.+?)["']?\)$/.exec(el.getAttribute("fill") ?? "")?.[1])
+        return { kind: def?.dataset.pattern ?? null, color: def?.querySelector(".chart-pattern-mark").getAttribute("stroke") ?? null }
+      }),
+    )
+    eq(bars.length, 5, "precondition: five bars")
+    eq(bars.every((b) => b.kind === "hatch"), true, JSON.stringify(bars))
+    eq(JSON.stringify(bars.map((b) => b.color)), JSON.stringify(["chrome", "safari", "firefox", "edge", "other"].map((k) => `var(--color-${k})`)))
+  })
+
+  await test("pattern: changing a Pie's prop redraws every slice", async () => {
+    const kinds = () =>
+      page.locator(`${pg("chart-pattern-pie-prop")} .chart-sector`).evaluateAll((els) =>
+        els.map((el) => document.getElementById(/#(.+?)["']?\)$/.exec(el.getAttribute("fill") ?? "")?.[1])?.dataset.pattern ?? null),
+      )
+    const pick = (kind) => page.locator(`${pg("chart-pattern-pie-prop")} [aria-label="Pie pattern"] button`, { hasText: kind }).click()
+    eq(JSON.stringify(await kinds()), JSON.stringify(Array(5).fill("dots")), "precondition: dotted")
+    await pick("hatch")
+    try {
+      eq(JSON.stringify(await kinds()), JSON.stringify(Array(5).fill("hatch")))
+    } finally {
+      await pick("dots")
+    }
+  })
+
+  const pickPattern = (group, kind) => page.locator(`${pg("chart-pattern-bar")} [aria-label="${group}"] button`, { hasText: kind }).click()
+
+  await test("pattern: changing the prop redraws the fill and the swatch", async () => {
+    const desktop = `${pg("chart-pattern-bar")} .chart-series[data-key="desktop"] .chart-bar`
+    const swatch = page.locator(`${pg("chart-pattern-bar")} .chart-legend-swatch`).first()
+    eq((await patternOf(desktop)).kind, "hatch", "precondition: desktop starts hatched")
+    await pickPattern("Desktop pattern", "cross")
+    try {
+      eq((await patternOf(desktop)).kind, "cross")
+      eq(await swatch.evaluate((el) => el.dataset.pattern), "cross")
+    } finally {
+      await pickPattern("Desktop pattern", "hatch")
+    }
+    eq((await patternOf(desktop)).kind, "hatch")
+  })
+
+  await test("pattern: changing a config entry's pattern redraws the fill and the swatch", async () => {
+    const mobile = `${pg("chart-pattern-bar")} .chart-series[data-key="mobile"] .chart-bar`
+    const swatch = page.locator(`${pg("chart-pattern-bar")} .chart-legend-swatch`).nth(1)
+    eq((await patternOf(mobile)).kind, "dots", "precondition: mobile starts dotted")
+    await pickPattern("Mobile pattern", "cross")
+    try {
+      eq((await patternOf(mobile)).kind, "cross")
+      eq(await swatch.evaluate((el) => el.dataset.pattern), "cross")
+    } finally {
+      await pickPattern("Mobile pattern", "dots")
+    }
+    eq((await patternOf(mobile)).kind, "dots")
+  })
+
+  await test("pattern: series on non-Latin keys, hatched alike, each get their own def in their own colour", async () => {
+    const defs = await page.locator(`${pg("chart-pattern-keys")} .chart-series`).evaluateAll((series) =>
+      series.map((g) => {
+        const id = /#(.+?)["']?\)$/.exec(g.querySelector(".chart-bar").getAttribute("fill"))?.[1]
+        return { id, color: document.getElementById(id)?.querySelector(".chart-pattern-mark").getAttribute("stroke") }
+      }),
+    )
+    eq(defs.length, 2, "precondition: two series")
+    eq(defs[0].id === defs[1].id, false, `ids differ: ${defs[0].id}, ${defs[1].id}`)
+    eq(JSON.stringify(defs.map((d) => d.color)), JSON.stringify(["var(--chart-1)", "var(--chart-2)"]))
+  })
+
+  await test("pattern: a hidden series' patterned swatch is hollow", async () => {
+    const swatch = page.locator(`${pg("chart-pattern-composed")} .chart-legend-swatch`).first()
+    eq(await swatch.evaluate((el) => getComputedStyle(el).backgroundImage.includes("gradient")), true, "precondition: the visible swatch is patterned")
+    await page.locator(`${pg("chart-pattern-composed")} button.chart-legend-item`).first().click()
+    try {
+      eq(await page.locator(`${pg("chart-pattern-composed")} .chart-legend-item[data-inactive]`).count() > 0, true, "precondition: desktop is hidden")
+      eq(await swatch.evaluate((el) => getComputedStyle(el).backgroundImage), "none")
+      eq(await swatch.evaluate((el) => getComputedStyle(el).backgroundColor), "rgba(0, 0, 0, 0)")
+    } finally {
+      await page.locator(`${pg("chart-pattern-composed")} button.chart-legend-item`).first().click()
+    }
+  })
+
+  await test("pattern: a patterned area keeps the fillOpacity it is given", async () => {
+    eq((await patternOf(`${pg("chart-pattern-composed")} .chart-area`)).kind, "hatch", "precondition: the area is patterned")
+    eq(await page.locator(`${pg("chart-pattern-composed")} .chart-area`).getAttribute("fill-opacity"), "0.6")
+  })
+
+  await test("forced-colors: a patterned area paints no ground, so the series under it shows through", async () => {
+    await page.emulateMedia({ forcedColors: "active" })
+    try {
+      const grounds = await page.locator(`${pg("chart-pattern-composed")} .chart-pattern-ground`).evaluateAll((els) =>
+        els.map((el) => ({ role: el.closest(".chart-series").dataset.role, fill: getComputedStyle(el).fill })),
+      )
+      eq(JSON.stringify(grounds.map((g) => g.role)), JSON.stringify(["bar", "area"]), "precondition: a bar def and an area def")
+      eq(grounds[1].fill, "none")
+      eq(grounds[0].fill === "none", false, "a bar keeps its Canvas ground")
+    } finally {
+      await page.emulateMedia({ forcedColors: null })
+    }
+  })
+
+  await test("pattern: with no pattern there are no defs and the fill is plain", async () => {
+    eq(await page.locator(`${pg("chart-default")} pattern`).count(), 0)
+    const fill = await page.locator(`${pg("chart-default")} .chart-bar`).first().getAttribute("fill")
+    eq(fill.startsWith("url("), false, fill)
+    eq(await page.locator(`${pg("chart-default")} .chart-legend-swatch[data-pattern]`).count(), 0)
+    await hoverBand("chart-default", 1)
+    await tooltip("chart-default").waitFor()
+    eq(await page.locator(`${pg("chart-default")} .chart-tooltip-indicator`).count() > 0, true, "precondition: the tooltip shows its rows")
+    eq(await page.locator(`${pg("chart-default")} .chart-tooltip-indicator[data-pattern]`).count(), 0)
+    await page.mouse.move(0, 0)
+    const area = page.locator(`${pg("chart-series-stack")} .chart-area`).first()
+    eq(await page.locator(`${pg("chart-series-stack")} pattern`).count(), 0, "precondition: a plain area")
+    eq(await area.getAttribute("fill-opacity"), "0.4", "a plain area keeps its 0.4 default")
+  })
+
   // ── Forced colours ──
 
   await test("forced-colors: series fills survive, tick text does not opt out", async () => {
@@ -1917,5 +2155,89 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     const chroma = Math.max(r, g, b) - Math.min(r, g, b)
     eq(chroma > 60, true, `bar paints in colour under forced-colors, got rgb(${r},${g},${b})`)
     await page.emulateMedia({ forcedColors: null })
+  })
+
+  await test("forced-colors: a pattern is drawn in system ink on the canvas, not as a flat fill", async () => {
+    await page.emulateMedia({ forcedColors: "active" })
+    try {
+      const bar = page.locator(`${pg("chart-pattern-bar")} .chart-series[data-key="desktop"] .chart-bar`).first()
+      eq(await bar.evaluate((el) => el.getAttribute("fill").startsWith("url(#")), true, "precondition: the bar is patterned")
+      const ink = await page.locator(`${pg("chart-pattern-bar")} .chart-series[data-key="desktop"] .chart-bar`).first().evaluate((el) => {
+        const mark = document.querySelector(`#${CSS.escape(/#(.+?)["']?\)$/.exec(el.getAttribute("fill"))[1])} .chart-pattern-mark`)
+        return getComputedStyle(mark).stroke
+      })
+      const text = await page.locator(`${pg("chart-pattern-bar")} .chart`).evaluate((host) => {
+        const probe = document.createElement("span")
+        probe.style.color = "CanvasText"
+        host.appendChild(probe)
+        const value = getComputedStyle(probe).color
+        probe.remove()
+        return value
+      })
+      eq(ink, text, "the mark is CanvasText")
+      await bar.evaluate((el) => el.scrollIntoView({ block: "center" }))
+      const clip = await bar.evaluate((el) => {
+        const r = el.getBoundingClientRect()
+        return { x: Math.round(r.x + r.width / 2 - 12), y: Math.round(r.y + r.height / 2 - 12), width: 24, height: 24 }
+      })
+      const shot = await page.screenshot({ clip })
+      const { lo, hi, chroma } = await page.evaluate(async (b64) => {
+        const img = new Image()
+        img.src = `data:image/png;base64,${b64}`
+        await img.decode()
+        const canvas = document.createElement("canvas")
+        canvas.width = img.width
+        canvas.height = img.height
+        const ctx = canvas.getContext("2d")
+        ctx.drawImage(img, 0, 0)
+        const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height)
+        let lo = 255
+        let hi = 0
+        let chroma = 0
+        for (let i = 0; i < data.length; i += 4) {
+          const l = (data[i] + data[i + 1] + data[i + 2]) / 3
+          lo = Math.min(lo, l)
+          hi = Math.max(hi, l)
+          chroma = Math.max(chroma, Math.max(data[i], data[i + 1], data[i + 2]) - Math.min(data[i], data[i + 1], data[i + 2]))
+        }
+        return { lo, hi, chroma }
+      }, shot.toString("base64"))
+      eq(lo < 60 && hi > 200, true, `stripes and canvas both present, got ${lo}..${hi}`)
+      eq(chroma < 30, true, `ink and canvas, no series colour, got chroma ${chroma}`)
+    } finally {
+      await page.emulateMedia({ forcedColors: null })
+    }
+  })
+
+  await test("forced-colors: a patterned swatch is drawn in system ink, and a hidden series' swatch stays hollow", async () => {
+    await page.emulateMedia({ forcedColors: "active" })
+    try {
+      const swatch = page.locator(`${pg("chart-pattern-composed")} .chart-legend-swatch`).first()
+      const text = await swatch.evaluate((el) => {
+        const probe = document.createElement("span")
+        probe.style.color = "CanvasText"
+        el.appendChild(probe)
+        const value = getComputedStyle(probe).color
+        probe.remove()
+        return value
+      })
+      const image = await swatch.evaluate((el) => getComputedStyle(el).backgroundImage)
+      eq(image.includes(text), true, `the stripes are CanvasText (${text}), got ${image}`)
+      await hoverBand("chart-pattern-composed", 1)
+      await tooltip("chart-pattern-composed").waitFor()
+      const indicator = page.locator(`${pg("chart-pattern-composed")} .chart-tooltip-indicator[data-pattern]`).first()
+      const row = await indicator.evaluate((el) => getComputedStyle(el).backgroundImage)
+      eq(row.includes(text), true, `the tooltip row's stripes are CanvasText (${text}), got ${row}`)
+      await page.mouse.move(0, 0)
+      await page.locator(`${pg("chart-pattern-composed")} button.chart-legend-item`).first().click()
+      try {
+        eq(await page.locator(`${pg("chart-pattern-composed")} .chart-legend-item[data-inactive]`).count() > 0, true, "precondition: desktop is hidden")
+        eq(await swatch.evaluate((el) => getComputedStyle(el).backgroundImage), "none", "the hidden swatch is hollow")
+      } finally {
+        await page.locator(`${pg("chart-pattern-composed")} button.chart-legend-item`).first().click()
+      }
+    } finally {
+      await page.emulateMedia({ forcedColors: null })
+    }
   })
 }
