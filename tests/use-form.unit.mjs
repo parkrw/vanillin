@@ -662,6 +662,321 @@ await test("only the last of two quick resets sets isValid", async () => {
 })
 
 /* ------------------------------------------------------------------ */
+/*  A per-field run sets isValid across the whole form                 */
+/* ------------------------------------------------------------------ */
+
+/** Types `value` into a registered field the way an input event would. */
+function type(reg, value) {
+  return reg.onChange({ target: { type: "text", value } })
+}
+
+await test("onChange: one valid field leaves isValid false while another fails", async () => {
+  const control = createFormControl({
+    defaultValues: { a: "", b: "" },
+    mode: "onChange",
+  })
+  const a = control.register("a", { required: "A required" })
+  const b = control.register("b", { required: "B required" })
+
+  await type(a, "x")
+  eq(control._formState.errors.a, undefined, "a passes")
+  eq(control._formState.isValid, false, "b is still empty")
+  eq(control._formState.errors.b, undefined, "b's error not written")
+
+  await type(b, "y")
+  eq(control._formState.isValid, true, "both filled")
+
+  await type(a, "")
+  eq(control._formState.errors.a?.message, "A required", "a fails again")
+  eq(control._formState.isValid, false, "clearing one makes it invalid")
+})
+
+await test("trigger(name) judges the form but writes only that field's error", async () => {
+  const control = createFormControl({ defaultValues: { a: "x", b: "" } })
+  control.register("a", { required: true })
+  control.register("b", { required: true })
+
+  eq(await control.trigger("a"), true, "a passes")
+  eq(control._formState.isValid, false, "b still fails")
+  eq(control._formState.errors.b, undefined, "b's error not written")
+
+  control.setValue("b", "y")
+  await control.trigger("a")
+  eq(control._formState.isValid, true, "valid once b passes too")
+})
+
+await test("trigger([names]) judges the form but writes only those fields' errors", async () => {
+  const control = createFormControl({ defaultValues: { a: "x", b: "y", c: "" } })
+  for (const n of ["a", "b", "c"]) control.register(n, { required: true })
+
+  eq(await control.trigger(["a", "b"]), true, "a and b pass")
+  eq(control._formState.isValid, false, "c still fails")
+  eq(control._formState.errors.c, undefined, "c's error not written")
+
+  control.setValue("c", "z")
+  await control.trigger(["a", "b"])
+  eq(control._formState.isValid, true, "valid once c passes too")
+})
+
+await test("the whole-form check does not re-run the rule of the field that ran", async () => {
+  let calls = 0
+  const control = createFormControl({ defaultValues: { a: "" }, mode: "onChange" })
+  const a = control.register("a", {
+    validate: async (v) => {
+      calls++
+      return v === "ok" || "bad"
+    },
+  })
+  control.register("b")
+
+  await type(a, "ok")
+  eq(calls, 1, "a's validate ran once")
+  eq(control._formState.isValid, true, "form valid")
+})
+
+await test("the whole-form check awaits another field's async rule, newest check wins", async () => {
+  const gates = []
+  const answers = []
+  const control = createFormControl({ defaultValues: { a: "", b: "" }, mode: "onChange" })
+  const a = control.register("a", { required: true })
+  control.register("b", {
+    validate: async () => {
+      const g = gate()
+      gates.push(g)
+      await g.promise
+      return answers[gates.indexOf(g)]
+    },
+  })
+  answers.push("b taken", true)
+
+  const first = type(a, "x")
+  await new Promise((r) => setImmediate(r))
+  const second = type(a, "xy")
+  await new Promise((r) => setImmediate(r))
+  eq(gates.length, 2, "each run checked b")
+  eq(control._formState.isValid, false, "keeps its last answer while b's rule is pending")
+
+  gates[1].release()
+  await second
+  await new Promise((r) => setImmediate(r))
+  eq(control._formState.isValid, true, "the newer check passed")
+
+  gates[0].release()
+  await first
+  await new Promise((r) => setImmediate(r))
+  eq(control._formState.isValid, true, "the older check's failure is dropped")
+  eq(control._formState.errors.b, undefined, "the check wrote no error")
+})
+
+await test("a rule that throws during the whole-form check leaves the form invalid", async () => {
+  const control = createFormControl({ defaultValues: { a: "", b: "" }, mode: "onChange" })
+  const a = control.register("a", { required: true })
+  control.register("b", {
+    validate: async () => {
+      throw new Error("service down")
+    },
+  })
+
+  await type(a, "x")
+  eq(control._formState.isValid, false, "no answer from b, so not valid")
+  eq(control._formState.errors.a, undefined, "a's own run still landed")
+})
+
+await test("a field's own error shows before another field's slow rule answers", async () => {
+  const g = gate()
+  const control = createFormControl({ defaultValues: { a: "", b: "" }, mode: "onChange" })
+  const a = control.register("a", { required: "A required" })
+  control.register("b", { validate: () => g.promise })
+  await type(a, "")
+  eq(control._formState.errors.a?.message, "A required", "a fails first")
+
+  const seen = []
+  control._stateListeners.add(() =>
+    seen.push(`${control._formState.errors.a ? "error" : "clear"}:${control._formState.isValid}`)
+  )
+  const typing = type(a, "x")
+  await new Promise((r) => setImmediate(r))
+  eq(seen.join(), "clear:false", "a's error cleared while b's rule is pending")
+
+  g.release(true)
+  await typing
+  await new Promise((r) => setImmediate(r))
+  eq(seen.at(-1), "clear:true", "isValid follows once b answers, with its own notify")
+})
+
+await test("a field's own onChange callback does not wait on another field's slow rule", async () => {
+  const g = gate()
+  const control = createFormControl({ defaultValues: { a: "", b: "" }, mode: "onChange" })
+  let called = 0
+  const a = control.register("a", { onChange: () => called++ })
+  control.register("b", { validate: () => g.promise })
+  const typing = a.onChange({ target: { type: "text", value: "x" } })
+  await new Promise((r) => setImmediate(r))
+  eq(called, 1, "a's onChange ran once a's own rules answered")
+  g.release(true)
+  await typing
+})
+
+await test("a validity check keeps the last answer while it waits", async () => {
+  const g = gate()
+  const control = createFormControl({ defaultValues: { a: "x", b: "y" }, mode: "onChange" })
+  const a = control.register("a", { required: true })
+  control.register("b", { validate: () => g.promise })
+  g.release(true)
+  await control.trigger()
+  eq(control._formState.isValid, true, "valid to start")
+
+  const slow = gate()
+  control.register("b", { validate: () => slow.promise })
+  const typing = type(a, "xy")
+  await new Promise((r) => setImmediate(r))
+  eq(control._formState.isValid, true, "no blink to false while b is re-checked")
+  slow.release(true)
+  await typing
+  eq(control._formState.isValid, true, "still valid")
+})
+
+await test("trigger() with a name given twice still settles isValid", async () => {
+  const control = createFormControl({ defaultValues: { a: "x", b: "" } })
+  control.register("a", { required: true })
+  control.register("b", { required: true })
+  control.setValue("b", "y")
+
+  eq(await control.trigger(["a", "a"]), true, "a passes")
+  eq(control._formState.isValid, true, "isValid settled")
+})
+
+await test("clearErrors does not make a failing form valid", async () => {
+  const control = createFormControl({ defaultValues: { a: "", b: "" } })
+  control.register("a", { required: true })
+  control.register("b", { required: true })
+  await control.trigger()
+  eq(control._formState.isValid, false, "both fail")
+
+  control.clearErrors()
+  eq(Object.keys(control._formState.errors).length, 0, "messages cleared")
+  eq(control._formState.isValid, false, "still invalid")
+
+  control.setValue("a", "x")
+  control.setValue("b", "y")
+  control.clearErrors("a")
+  eq(control._formState.isValid, true, "valid once the values pass")
+})
+
+/* ------------------------------------------------------------------ */
+/*  A field leaves with its input                                      */
+/* ------------------------------------------------------------------ */
+
+/** Lets the microtask that drops detached fields run. */
+const afterCommit = () => new Promise((r) => setImmediate(r))
+
+const input = () => ({ nodeName: "INPUT", type: "text", value: "" })
+
+await test("a field whose input unmounts stops being validated", async () => {
+  const control = createFormControl({ defaultValues: { a: "", b: "y" } })
+  const a = control.register("a", { required: "A required" })
+  control.register("b", { required: true })
+  a.ref(input())
+
+  let outcome = null
+  const submit = control.handleSubmit(
+    () => (outcome = "valid"),
+    (errors) => (outcome = Object.keys(errors).join())
+  )
+  await submit()
+  eq(outcome, "a", "a's rule blocks the submit while it is mounted")
+
+  a.ref(null)
+  await afterCommit()
+  eq(control._fields.a, undefined, "the field is dropped")
+  eq(control._formState.errors.a, undefined, "its error went with it")
+  eq(control._formState.isValid, true, "the rest of the form is valid")
+  eq(control.getValues("a"), "", "its value stays")
+
+  await submit()
+  eq(outcome, "valid", "the submit passes without it")
+})
+
+await test("a rule still running when its input unmounts writes no error", async () => {
+  const g = gate()
+  const control = createFormControl({ defaultValues: { a: "", b: "y" }, mode: "onChange" })
+  const a = control.register("a", { validate: () => g.promise })
+  control.register("b", { required: true })
+  a.ref(input())
+
+  const typing = type(a, "bad")
+  a.ref(null)
+  await afterCommit()
+  eq(control._fields.a, undefined, "dropped mid-run")
+
+  g.release("bad value")
+  await typing
+  eq(control._formState.errors.a, undefined, "no error for a field that is gone")
+  eq(control._formState.isValid, true, "the rest of the form is valid")
+})
+
+await test("an input that comes back brings its rules back", async () => {
+  const control = createFormControl({ defaultValues: { a: "" } })
+  const shown = control.register("a", { required: "A required" })
+  shown.ref(input())
+  shown.ref(null)
+  await afterCommit()
+  eq(control._fields.a, undefined, "dropped while hidden")
+
+  control.register("a", { required: "A required" }).ref(input())
+  await afterCommit()
+  eq(await control.trigger(), false, "a's rule applies again")
+  eq(control._formState.errors.a?.message, "A required", "with its message")
+})
+
+await test("a re-render's ref swap keeps the field, its rules and its place", async () => {
+  const control = createFormControl({ defaultValues: { a: "", b: "" } })
+  const el = input()
+  const before = control.register("a", { required: true })
+  before.ref(el)
+  control.register("b").ref(input())
+
+  // React detaches the old callback, then attaches the new one, in one commit.
+  const after = control.register("a", { required: true })
+  before.ref(null)
+  after.ref(el)
+  await afterCommit()
+
+  eq(control._fields.a?._ref, el, "still registered and attached")
+  eq(Object.keys(control._fields).join(), "a,b", "order kept")
+  eq(await control.trigger(), false, "a's rule still applies")
+})
+
+await test("a detached ref that the field no longer holds leaves it alone", async () => {
+  const control = createFormControl({ defaultValues: { color: "" } })
+  const first = control.register("color", { required: true })
+  const second = control.register("color", { required: true })
+  first.ref(input())
+  const kept = input()
+  second.ref(kept)
+
+  first.ref(null)
+  await afterCommit()
+  eq(control._fields.color?._ref, kept, "the other input still holds the field")
+})
+
+await test("dropping the only failing field notifies a valid form", async () => {
+  const control = createFormControl({ defaultValues: { a: "", b: "y" }, mode: "onChange" })
+  const a = control.register("a", { required: true })
+  const b = control.register("b", { required: true })
+  a.ref(input())
+  b.ref(input())
+  await type(a, "")
+  eq(control._formState.isValid, false, "a fails")
+
+  let notified = false
+  control._stateListeners.add(() => (notified = control._formState.isValid))
+  a.ref(null)
+  await afterCommit()
+  eq(notified, true, "listeners saw isValid turn true")
+})
+
+/* ------------------------------------------------------------------ */
 /*  Summary                                                           */
 /* ------------------------------------------------------------------ */
 
