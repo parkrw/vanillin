@@ -754,7 +754,7 @@ await test("the whole-form check awaits another field's async rule, newest check
   const second = type(a, "xy")
   await new Promise((r) => setImmediate(r))
   eq(gates.length, 2, "each run checked b")
-  eq(control._formState.isValid, false, "invalid while b's rule is pending")
+  eq(control._formState.isValid, false, "keeps its last answer while b's rule is pending")
 
   gates[1].release()
   await second
@@ -778,6 +778,73 @@ await test("a rule that throws during the whole-form check leaves the form inval
   await type(a, "x")
   eq(control._formState.isValid, false, "no answer from b, so not valid")
   eq(control._formState.errors.a, undefined, "a's own run still landed")
+})
+
+await test("a field's own error shows before another field's slow rule answers", async () => {
+  const g = gate()
+  const control = createFormControl({ defaultValues: { a: "", b: "" }, mode: "onChange" })
+  const a = control.register("a", { required: "A required" })
+  control.register("b", { validate: () => g.promise })
+  await type(a, "")
+  eq(control._formState.errors.a?.message, "A required", "a fails first")
+
+  const seen = []
+  control._stateListeners.add(() =>
+    seen.push(`${control._formState.errors.a ? "error" : "clear"}:${control._formState.isValid}`)
+  )
+  const typing = type(a, "x")
+  await new Promise((r) => setImmediate(r))
+  eq(seen.join(), "clear:false", "a's error cleared while b's rule is pending")
+
+  g.release(true)
+  await typing
+  eq(seen.at(-1), "clear:true", "isValid follows once b answers")
+})
+
+await test("a validity check keeps the last answer while it waits", async () => {
+  const g = gate()
+  const control = createFormControl({ defaultValues: { a: "x", b: "y" }, mode: "onChange" })
+  const a = control.register("a", { required: true })
+  control.register("b", { validate: () => g.promise })
+  g.release(true)
+  await control.trigger()
+  eq(control._formState.isValid, true, "valid to start")
+
+  const slow = gate()
+  control.register("b", { validate: () => slow.promise })
+  const typing = type(a, "xy")
+  await new Promise((r) => setImmediate(r))
+  eq(control._formState.isValid, true, "no blink to false while b is re-checked")
+  slow.release(true)
+  await typing
+  eq(control._formState.isValid, true, "still valid")
+})
+
+await test("trigger() with a name given twice still settles isValid", async () => {
+  const control = createFormControl({ defaultValues: { a: "x", b: "" } })
+  control.register("a", { required: true })
+  control.register("b", { required: true })
+  control.setValue("b", "y")
+
+  eq(await control.trigger(["a", "a"]), true, "a passes")
+  eq(control._formState.isValid, true, "isValid settled")
+})
+
+await test("clearErrors does not make a failing form valid", async () => {
+  const control = createFormControl({ defaultValues: { a: "", b: "" } })
+  control.register("a", { required: true })
+  control.register("b", { required: true })
+  await control.trigger()
+  eq(control._formState.isValid, false, "both fail")
+
+  control.clearErrors()
+  eq(Object.keys(control._formState.errors).length, 0, "messages cleared")
+  eq(control._formState.isValid, false, "still invalid")
+
+  control.setValue("a", "x")
+  control.setValue("b", "y")
+  control.clearErrors("a")
+  eq(control._formState.isValid, true, "valid once the values pass")
 })
 
 /* ------------------------------------------------------------------ */
@@ -812,6 +879,24 @@ await test("a field whose input unmounts stops being validated", async () => {
 
   await submit()
   eq(outcome, "valid", "the submit passes without it")
+})
+
+await test("a rule still running when its input unmounts writes no error", async () => {
+  const g = gate()
+  const control = createFormControl({ defaultValues: { a: "", b: "y" }, mode: "onChange" })
+  const a = control.register("a", { validate: () => g.promise })
+  control.register("b", { required: true })
+  a.ref(input())
+
+  const typing = type(a, "bad")
+  a.ref(null)
+  await afterCommit()
+  eq(control._fields.a, undefined, "dropped mid-run")
+
+  g.release("bad value")
+  await typing
+  eq(control._formState.errors.a, undefined, "no error for a field that is gone")
+  eq(control._formState.isValid, true, "the rest of the form is valid")
 })
 
 await test("an input that comes back brings its rules back", async () => {

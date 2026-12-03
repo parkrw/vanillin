@@ -816,7 +816,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     const life = { effectRuns: 0 }
     window.__ufLife = life
     function Life() {
-      const { control, register, handleSubmit, reset } = useForm({
+      const { control, register, handleSubmit, reset, watch } = useForm({
         defaultValues: { title: "T", phone: "", items: [], rows: [], tier: "gold" },
         mode: "onChange",
       })
@@ -828,6 +828,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
       }, [])
       Object.assign(life, { control, append, remove, reset, setShowPhone })
       life.appendRow = rows.append
+      life.watchedPlan = watch("plan")
       life.submit = () =>
         new Promise((resolve) =>
           handleSubmit(
@@ -866,6 +867,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
         ),
         controlled("plan", "basic"),
         controlled("tier", "bronze"),
+        controlled("profile.nick", "nn"),
         rows.fields.map((f, i) =>
           h(Controller, {
             key: f.id,
@@ -891,7 +893,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
       fields: Object.keys(window.__ufLife.control._fields).sort().join(),
     }))
     eq(r.effectRuns, 2, "StrictMode mounted twice")
-    eq(r.fields, "phone,plan,tier,title", "all four fields registered")
+    eq(r.fields, "phone,plan,profile.nick,tier,title", "all five fields registered")
   })
 
   await test("a Controller's defaultValue is the value it validates and submits", async () => {
@@ -904,7 +906,13 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     const r = await page.evaluate(() => window.__ufLife.submit())
     eq(r.ok, true, `submit passed (${r.errors ?? ""})`)
     eq(r.data.plan, "basic", "the default reached the submit")
+    eq(r.data.profile?.nick, "nn", "a nested default reached the submit")
     eq(r.data.tier, "gold", "the form's own default wins over defaultValue")
+    eq(
+      await page.evaluate(() => window.__ufLife.watchedPlan),
+      "basic",
+      "the host's watch saw the seeded value"
+    )
   })
 
   await test("seeding a Controller's default does not dirty the form", async () => {
@@ -936,6 +944,31 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     const after = await page.evaluate(() => window.__ufLife.submit())
     eq(after.ok, false, "phone is empty again")
     eq(after.errors.includes("plan"), false, "plan still has its value after reset")
+
+    // New defaults that leave the Controllers out: they still show theirs.
+    await page.evaluate(() =>
+      window.__ufLife.reset({ title: "T", phone: "", items: [], rows: [] })
+    )
+    await settle()
+    const fresh = await page.evaluate(() => ({
+      values: window.__ufLife.control.getValues(),
+      isDirty: window.__ufLife.control._formState.isDirty,
+    }))
+    eq(fresh.values.plan, "basic", "reset(values) gives plan its default again")
+    eq(fresh.values.tier, "bronze", "tier falls back to its own defaultValue")
+    eq(fresh.values.profile?.nick, "nn", "the nested default comes back too")
+    await title.fill("T2")
+    await title.fill("T")
+    await settle()
+    eq(
+      await page.evaluate(() => window.__ufLife.control._formState.isDirty),
+      false,
+      "still clean after an edit and its revert"
+    )
+    await page.evaluate(() =>
+      window.__ufLife.reset({ title: "T", phone: "", items: [], rows: [], tier: "gold" })
+    )
+    await settle()
   })
 
   await test("a hidden conditional field stops blocking submit, and blocks again when shown", async () => {
@@ -975,7 +1008,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
       errors: JSON.stringify(window.__ufLife.control._formState.errors),
       isValid: window.__ufLife.control._formState.isValid,
     }))
-    eq(removed.fields, "phone,plan,tier,title", "the item's field is gone")
+    eq(removed.fields, "phone,plan,profile.nick,tier,title", "the item's field is gone")
     eq(removed.errors, "{}", "its error went with it")
     eq(removed.isValid, true, "the form is valid before any submit")
 
