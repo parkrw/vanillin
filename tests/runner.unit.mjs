@@ -96,10 +96,13 @@ const missingBuild = await runProbe(shardProbes, { VANILLIN_BROWSER: "webkit", P
 rmSync(emptyBrowsers, { recursive: true, force: true })
 const fakeBrowsers = mkdtempSync(join(tmpdir(), "vanillin-fakebrowsers-"))
 const fakeEnv = { VANILLIN_BROWSER: "webkit", PLAYWRIGHT_BROWSERS_PATH: fakeBrowsers, PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS: "1" }
-const exe = (await runProbe(shardProbes, fakeEnv)).stderr.match(/Executable doesn't exist at (\S+)/)[1]
-mkdirSync(dirname(exe), { recursive: true })
-writeFileSync(exe, '#!/bin/sh\necho "libprobe.so.1: cannot open shared object file" >&2\nexit 127\n', { mode: 0o755 })
-const crashedBuild = await runProbe(shardProbes, fakeEnv)
+const exe = (await runProbe(shardProbes, fakeEnv)).stderr.match(/Executable doesn't exist at (\S+)/)?.[1]
+let crashedBuild
+if (exe) {
+  mkdirSync(dirname(exe), { recursive: true })
+  writeFileSync(exe, '#!/bin/sh\necho "libprobe.so.1: cannot open shared object file" >&2\nexit 127\n', { mode: 0o755 })
+  crashedBuild = await runProbe(shardProbes, fakeEnv)
+}
 rmSync(fakeBrowsers, { recursive: true, force: true })
 const timingsDir = mkdtempSync(join(tmpdir(), "vanillin-timings-"))
 const timingsPath = join(timingsDir, "weights.json")
@@ -117,6 +120,11 @@ test("a failing suite makes the runner exit 1", () => {
   assert.match(failing.stdout, /^FAIL {2}zzprobe/m, `precondition: the probe ran and failed\n${failing.stdout}${failing.stderr}`)
   assert.match(failing.stdout, /^0\/1 passed$/m)
   assert.equal(failing.status, 1)
+})
+
+test("a run names its engine and version on its first line", () => {
+  const engine = process.env.VANILLIN_BROWSER || "chrome"
+  assert.match(passing.stdout.split("\n")[0], new RegExp(`^browser: ${engine} \\d+(\\.\\d+)*$`), passing.stdout)
 })
 
 test("an all-passing run exits 0", () => {
@@ -152,6 +160,7 @@ test("a missing WebKit build fails the run and names the playwright-core install
 })
 
 test("an installed WebKit that fails to start keeps the browser's own reason", () => {
+  assert.ok(exe, "precondition: Playwright named the missing executable it looked for")
   assert.equal(crashedBuild.status, 1, crashedBuild.stdout + crashedBuild.stderr)
   assert.match(crashedBuild.stderr, /libprobe\.so\.1: cannot open shared object file/)
   assert.doesNotMatch(crashedBuild.stderr, /fetch it with: npx playwright-core install webkit/)
