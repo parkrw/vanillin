@@ -27,8 +27,10 @@ import {
   DataTableGroupRow,
   DataTableScroller,
   DataTablePagination,
+  DataTableRowActions,
   useDataTableHighlight,
 } from "../../ui/data-table/data-table.jsx"
+import { DirectionProvider } from "../../lib/direction.jsx"
 
 import "../../ui/table/table.css"
 import "../../ui/checkbox/checkbox.css"
@@ -46,18 +48,6 @@ import { ApiReference } from "../api-reference.jsx"
 import "../code-example.css"
 import "../install-snippet.css"
 import "../api-reference.css"
-
-// ── Inline SVG icons (zero-dep, no lucide) ───────────────────────────
-
-function MoreHorizontal() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <circle cx="12" cy="12" r="1" />
-      <circle cx="19" cy="12" r="1" />
-      <circle cx="5" cy="12" r="1" />
-    </svg>
-  )
-}
 
 // ── Sample data (a payments table) ───────────────────────────────────
 
@@ -159,22 +149,17 @@ const columns = [
     cell: ({ row }) => {
       const payment = row.original
       return (
-        <DropdownMenu>
-          <DropdownMenuTrigger className="data-table-actions-trigger" aria-label="Row actions">
-            <MoreHorizontal />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent side="bottom" align="end">
-            <DropdownMenuLabel>Actions</DropdownMenuLabel>
-            <DropdownMenuItem
-              onSelect={() => navigator.clipboard.writeText(payment.id)}
-            >
-              Copy payment ID
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem>View customer</DropdownMenuItem>
-            <DropdownMenuItem>View payment details</DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <DataTableRowActions label={`Actions for payment ${payment.id}`}>
+          <DropdownMenuLabel>Actions</DropdownMenuLabel>
+          <DropdownMenuItem
+            onSelect={() => navigator.clipboard.writeText(payment.id)}
+          >
+            Copy payment ID
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem>View customer</DropdownMenuItem>
+          <DropdownMenuItem>View payment details</DropdownMenuItem>
+        </DataTableRowActions>
       )
     },
   },
@@ -1001,6 +986,98 @@ function SelectionDemo() {
   )
 }
 
+function RowActionsDemo({ pgId }) {
+  const [lastAction, setLastAction] = useState("No action yet.")
+  const data = sampleContacts.slice(0, 4)
+  const actionCols = [
+    {
+      id: "select",
+      header: ({ table }) => (
+        <Checkbox
+          checked={
+            table.getIsAllPageRowsSelected() ||
+            (table.getIsSomePageRowsSelected() && "indeterminate")
+          }
+          onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
+          aria-label="Select all contacts"
+        />
+      ),
+      cell: ({ row }) => (
+        <Checkbox
+          checked={row.getIsSelected()}
+          onCheckedChange={(value) => row.toggleSelected(!!value)}
+          onClick={(e) => e.stopPropagation()}
+          aria-label={`Select ${row.original.name}`}
+        />
+      ),
+      enableSorting: false,
+      enableHiding: false,
+    },
+    { accessorKey: "name", header: "Name" },
+    { accessorKey: "role", header: "Role" },
+    {
+      id: "actions",
+      header: "Actions",
+      enableSorting: false,
+      enableHiding: false,
+      cell: ({ row }) => (
+        <DataTableRowActions label={`Actions for ${row.original.name}`}>
+          <DropdownMenuItem onSelect={() => setLastAction(`Edit: ${row.original.name}`)}>
+            Edit
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => setLastAction(`Duplicate: ${row.original.name}`)}>
+            Duplicate
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onSelect={() => setLastAction(`Archive: ${row.original.name}`)}>
+            Archive
+          </DropdownMenuItem>
+        </DataTableRowActions>
+      ),
+    },
+  ]
+  const table = useDataTable({ data, columns: actionCols })
+  const selected = table.getFilteredSelectedRowModel().rows.length
+  return (
+    <div data-pg={pgId}>
+      <Table>
+        <TableHeader>
+          {table.getHeaderGroups().map((hg) => (
+            <TableRow key={hg.id}>
+              {hg.headers.map((header) => (
+                <TableHead key={header.id}>
+                  {flexRender(header.column.columnDef.header, header.getContext())}
+                </TableHead>
+              ))}
+            </TableRow>
+          ))}
+        </TableHeader>
+        <TableBody>
+          {table.getRowModel().rows.map((row) => (
+            <TableRow
+              key={row.id}
+              data-selected={row.getIsSelected() ? "true" : undefined}
+              onClick={() => row.toggleSelected()}
+            >
+              {row.getVisibleCells().map((cell) => (
+                <TableCell key={cell.id}>
+                  {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                </TableCell>
+              ))}
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+      <p style={{ fontSize: "0.875rem", color: "var(--muted-foreground)" }} data-pg={`${pgId}-selection`}>
+        {selected} of {data.length} row(s) selected.
+      </p>
+      <p style={{ fontSize: "0.875rem" }} data-pg={`${pgId}-output`} aria-live="polite">
+        {lastAction}
+      </p>
+    </div>
+  )
+}
+
 function PaginationDemo({ initialPageSize = 3, pageSizeOptions = [3, 5, 8], pagerId = "dt-demo-pager" }) {
   const table = useDataTable({
     data: sampleContacts,
@@ -1357,6 +1434,74 @@ const table = useDataTable({ data, columns })
       </section>
 
       <section className="pg-section">
+        <h3>Row actions</h3>
+        <ComponentPreview code={`import { DataTableRowActions } from "./ui/data-table/data-table"
+import { DropdownMenuItem, DropdownMenuSeparator } from "./ui/dropdown-menu/dropdown-menu"
+
+const [lastAction, setLastAction] = useState("No action yet.")
+const columns = [
+  {
+    id: "select",
+    header: …, // as in Row selection
+    cell: ({ row }) => (
+      <Checkbox
+        checked={row.getIsSelected()}
+        onCheckedChange={(value) => row.toggleSelected(!!value)}
+        onClick={(e) => e.stopPropagation()}
+        aria-label={\`Select \${row.original.name}\`}
+      />
+    ),
+  },
+  { accessorKey: "name", header: "Name" },
+  { accessorKey: "role", header: "Role" },
+  {
+    id: "actions",
+    header: "Actions",
+    cell: ({ row }) => (
+      <DataTableRowActions label={\`Actions for \${row.original.name}\`}>
+        <DropdownMenuItem onSelect={() => setLastAction(\`Edit: \${row.original.name}\`)}>Edit</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => setLastAction(\`Duplicate: \${row.original.name}\`)}>Duplicate</DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={() => setLastAction(\`Archive: \${row.original.name}\`)}>Archive</DropdownMenuItem>
+      </DataTableRowActions>
+    ),
+  },
+]
+
+// A click anywhere else on a row toggles its selection.
+<TableRow
+  data-selected={row.getIsSelected() ? "true" : undefined}
+  onClick={() => row.toggleSelected()}
+>`}>
+          <RowActionsDemo pgId="dt-row-actions" />
+        </ComponentPreview>
+        <p>
+          <code>DataTableRowActions</code> renders a "…" button that opens a
+          menu of the <code>DropdownMenuItem</code>s you pass as children.{" "}
+          <code>label</code> is required and becomes the button's accessible
+          name, so give each row its own, such as <code>Actions for Alice
+          Chen</code>; without one, every row's button reads the same and a
+          development build logs a warning. The menu lines up with the
+          button's end edge by default; pass <code>align="start"</code> or{" "}
+          <code>"center"</code> to change that. Any other prop goes to the
+          button. Clicks on the button and inside the menu stop there, so a
+          row that selects or opens on click is left alone: in this demo a
+          click anywhere else on a row toggles its selection.
+        </p>
+        <ComponentPreview code={`<DirectionProvider dir="rtl">
+  {/* the table above, unchanged */}
+</DirectionProvider>`}>
+          <DirectionProvider dir="rtl">
+            <RowActionsDemo pgId="dt-row-actions-rtl" />
+          </DirectionProvider>
+        </ComponentPreview>
+        <p className="pg-desc">
+          <code>align</code> follows the reading direction: under RTL the
+          menu lines up with the button's left edge, the end of the row.
+        </p>
+      </section>
+
+      <section className="pg-section">
         <h3>Pagination</h3>
         <ComponentPreview code={`const table = useDataTable({ data, columns, initialPageSize: 3 })
 <DataTablePagination table={table} pageSizeOptions={[3, 5, 8]} showFirstLast />`}>
@@ -1709,6 +1854,9 @@ const table = useDataTable({ data, columns })
         { name: "DataTablePagination: pageSizeOptions", type: "number[]", default: "[10, 20, 30, 40, 50]", description: "Rows-per-page choices; an empty array hides the select. The current page size is added when it is not listed" },
         { name: "DataTablePagination: showFirstLast", type: "boolean", default: "false", description: "Add first-page and last-page buttons" },
         { name: "DataTablePagination: children", type: "ReactNode", description: "Leading slot, such as a selection count or loading status" },
+        { name: "DataTableRowActions: label", type: "string", description: "Required. Accessible name of the row's trigger, such as \"Actions for Alice Chen\". A development build warns once per trigger left with no non-blank label, aria-label or aria-labelledby" },
+        { name: "DataTableRowActions: align", type: '"start" | "center" | "end"', default: '"end"', description: "Which edge of the trigger the menu lines up with, in reading direction" },
+        { name: "DataTableRowActions: children", type: "ReactNode", description: "The menu's items: DropdownMenuItem, DropdownMenuSeparator, DropdownMenuLabel" },
         { name: "DataTableScroller", type: "component", description: "ScrollArea wrapper that hands horizontal scrolling from ui/table's container to the viewport" },
         { name: "useDataTableHighlight: bodyRef", type: "RefObject", description: "Ref to TableBody; scopes highlights to the body, not headers" },
         { name: "useDataTableHighlight: query", type: "string", description: "Search string to paint via CSS Custom Highlight API" },

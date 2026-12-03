@@ -16,7 +16,9 @@ import { Separator } from "../separator/separator.jsx"
 import { Button } from "../button/button.jsx"
 import { NativeSelect, NativeSelectOption } from "../native-select/native-select.jsx"
 import { ScrollArea, ScrollBar } from "../scroll-area/scroll-area.jsx"
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent } from "../dropdown-menu/dropdown-menu.jsx"
 import { useHighlight } from "../../lib/use-highlight.js"
+import { useDirection } from "../../lib/direction.jsx"
 
 // ── Inline SVG sort icons ───────────────────────────────────────────
 
@@ -546,5 +548,73 @@ export function DataTablePagination({
         </div>
       </div>
     </div>
+  )
+}
+
+// ── Row actions ────────────────────────────────────────────────────
+
+function Ellipsis() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="1" />
+      <circle cx="19" cy="12" r="1" />
+      <circle cx="5" cy="12" r="1" />
+    </svg>
+  )
+}
+
+// A blank string names nothing, so it must not count as a label.
+const nonEmpty = (value) => typeof value === "string" && value.trim() !== ""
+
+/**
+ * Per-row "…" trigger opening a menu of the caller's `DropdownMenuItem`s.
+ * `label` is the trigger's accessible name, such as `Actions for Alice`: a
+ * column of identical unlabelled icons is one indistinguishable control per row
+ * to a screen reader. `align` is logical; "end" lines the menu up with the
+ * row's inline end, so it flips under an RTL `DirectionProvider`. Rest lands on
+ * the trigger. A click on the trigger or in the menu stops there, because the
+ * menu renders inside the row and a row click handler would otherwise also run.
+ */
+export function DataTableRowActions({ label, align = "end", className, onClick, children, ...props }) {
+  const dir = useDirection()
+  const warnedRef = useRef(false)
+  const named = nonEmpty(label) || nonEmpty(props["aria-label"]) || nonEmpty(props["aria-labelledby"])
+
+  useEffect(() => {
+    if (process.env.NODE_ENV !== "production") {
+      if (!named && !warnedRef.current) {
+        warnedRef.current = true
+        console.warn(
+          "<DataTableRowActions> has no label. Every row's trigger announces as the same " +
+            'unnamed button: pass a per-row label, such as "Actions for Alice".'
+        )
+      }
+    }
+  })
+
+  // ui/dropdown-menu aligns physically; map the logical edge under RTL.
+  const physicalAlign = dir === "rtl" && align !== "center" ? (align === "end" ? "start" : "end") : align
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        className={cn("data-table-row-actions", "data-table-actions-trigger", className)}
+        aria-label={label}
+        onClick={(event) => {
+          event.stopPropagation()
+          onClick?.(event)
+        }}
+        {...props}
+      >
+        <Ellipsis />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align={physicalAlign}
+        className="data-table-row-actions-content"
+        onClick={(event) => event.stopPropagation()}
+      >
+        {children}
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }

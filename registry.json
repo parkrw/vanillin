@@ -284,6 +284,7 @@
         "badge",
         "button",
         "command",
+        "dropdown-menu",
         "native-select",
         "popover",
         "scroll-area",
@@ -292,6 +293,7 @@
       ],
       "lib": [
         "cn.js",
+        "direction.jsx",
         "use-highlight.js"
       ]
     },

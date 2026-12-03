@@ -1,4 +1,7 @@
-export default async function run({ page, baseUrl, repoRoot, test, eq }) {
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
+
+export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
   // Park pointer at 0,0 — position carries over from previous test files.
   await page.mouse.move(0, 0)
   await page.goto(`${baseUrl}/#data-table`)
@@ -416,6 +419,173 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     // Close menu by pressing Escape
     await page.keyboard.press("Escape")
     await page.waitForTimeout(100)
+  })
+
+  // ── DataTableRowActions ────────────────────────────────────────────
+
+  const ra = page.locator('[data-pg="dt-row-actions"]')
+  const raTrigger = (name) => ra.getByRole("button", { name: `Actions for ${name}`, exact: true })
+  const raSelection = () => page.locator('[data-pg="dt-row-actions-selection"]').textContent()
+  const raOutput = () => page.locator('[data-pg="dt-row-actions-output"]').textContent()
+  const openMenu = ".data-table-row-actions-content:popover-open"
+  // The toggle event syncs React a task after the popover hides, so a key
+  // pressed before aria-expanded flips would toggle a stale open state.
+  const menuClosed = () =>
+    page.waitForFunction(
+      (sel) => !document.querySelector(sel) && !document.querySelector('.data-table-actions-trigger[aria-expanded="true"]'),
+      openMenu
+    )
+
+  await test("row actions: each row's trigger is named for its row and the demo passes axe", async () => {
+    const names = await ra.locator(".table-body .data-table-actions-trigger").evaluateAll((els) =>
+      els.map((el) => ({
+        label: el.getAttribute("aria-label"),
+        part: el.classList.contains("data-table-row-actions"),
+        iconHidden: el.querySelector("svg").getAttribute("aria-hidden"),
+        text: el.textContent.trim(),
+      }))
+    )
+    eq(
+      names.map((n) => n.label).join(" | "),
+      "Actions for Alice Chen | Actions for Bob Kim | Actions for Carol Diaz | Actions for Dan Okafor",
+      "one distinct name per row"
+    )
+    eq(names.every((n) => n.part && n.iconHidden === "true" && n.text === ""), true, "part class, hidden glyph, no text")
+
+    const payments = await dt.locator(".table-body .data-table-actions-trigger").evaluateAll((els) =>
+      els.map((el) => el.getAttribute("aria-label"))
+    )
+    eq(payments.every((name) => /^Actions for payment [0-9a-z]{8}$/.test(name)), true, `payments rows are named per payment: ${payments.join(", ")}`)
+    eq(new Set(payments).size, payments.length, "no two payment triggers share a name")
+
+    await page.evaluate(readFileSync(join(repoRoot, "node_modules/axe-core/axe.min.js"), "utf-8"))
+    const violations = await page.evaluate(async () => {
+      const results = await window.axe.run(document.querySelector('[data-pg="dt-row-actions"]'))
+      return results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.html).join(" ")}`)
+    })
+    eq(violations.join("\n"), "", "axe reports no violations on the demo")
+  })
+
+  for (const key of ["Enter", "Space"]) {
+    await test(`row actions: ${key} opens the menu on its first item, Escape returns focus to that row's trigger`, async () => {
+      await raTrigger("Bob Kim").focus()
+      await page.keyboard.press(key)
+      await page.waitForSelector(openMenu)
+      const opened = await page.evaluate((sel) => {
+        const menu = document.querySelector(sel)
+        return {
+          focusedText: document.activeElement.textContent.trim(),
+          focusInMenu: menu.contains(document.activeElement),
+          expanded: document.querySelector('[aria-label="Actions for Bob Kim"]').getAttribute("aria-expanded"),
+        }
+      }, openMenu)
+      eq(opened.focusedText, "Edit", "first item focused")
+      eq(opened.focusInMenu, true, "focus is inside the open menu")
+      eq(opened.expanded, "true", "the trigger reports expanded")
+
+      await page.keyboard.press("Escape")
+      await menuClosed()
+      eq(
+        await page.evaluate(() => document.activeElement.getAttribute("aria-label")),
+        "Actions for Bob Kim",
+        "focus back on the same row's trigger"
+      )
+      eq(await raTrigger("Bob Kim").getAttribute("aria-expanded"), "false", "collapsed again")
+    })
+  }
+
+  await test("row actions: an item's onSelect gets the row it was opened from", async () => {
+    eq(await raOutput(), "No action yet.", "precondition: nothing has run")
+    await raTrigger("Carol Diaz").click()
+    await page.locator(openMenu).getByRole("menuitem", { name: "Duplicate" }).click()
+    await menuClosed()
+    eq(await raOutput(), "Duplicate: Carol Diaz", "pointer: the clicked row's data")
+
+    await raTrigger("Alice Chen").focus()
+    await page.keyboard.press("Enter")
+    await page.waitForSelector(openMenu)
+    await page.keyboard.press("ArrowDown")
+    await page.keyboard.press("ArrowDown")
+    await page.keyboard.press("Enter")
+    await menuClosed()
+    eq(await raOutput(), "Archive: Alice Chen", "keyboard: the focused row's data")
+  })
+
+  await test("row actions: the trigger and its menu leave a row's click handler alone", async () => {
+    // Precondition: the demo's rows toggle selection on click, so a click that
+    // escaped the trigger would show up in the count.
+    eq(await raSelection(), "0 of 4 row(s) selected.", "nothing selected")
+    const danRow = ra.locator(".table-body .table-row", { hasText: "Dan Okafor" })
+    const danCell = danRow.getByRole("cell", { name: "Dan Okafor", exact: true })
+    await danCell.click()
+    eq(await raSelection(), "1 of 4 row(s) selected.", "a click on the row selects it")
+    await danCell.click()
+    eq(await raSelection(), "0 of 4 row(s) selected.", "and again deselects it")
+
+    await raTrigger("Dan Okafor").click()
+    await page.waitForSelector(openMenu)
+    eq(await raSelection(), "0 of 4 row(s) selected.", "opening the menu selects nothing")
+    await page.locator(openMenu).getByRole("menuitem", { name: "Edit" }).click()
+    await menuClosed()
+    eq(await raOutput(), "Edit: Dan Okafor", "the item ran")
+    eq(await raSelection(), "0 of 4 row(s) selected.", "choosing an item selects nothing")
+  })
+
+  await test("row actions: the menu lines up with the trigger's inline end in LTR and RTL", async () => {
+    const measure = async (pg) => {
+      const trigger = page.locator(`[data-pg="${pg}"] .table-body .data-table-actions-trigger`).first()
+      await trigger.scrollIntoViewIfNeeded()
+      await trigger.click()
+      await page.waitForSelector(openMenu)
+      // The entry scale skews getBoundingClientRect until it finishes.
+      await page.waitForFunction((sel) => document.querySelector(sel).getAnimations().length === 0, openMenu)
+      const box = await page.evaluate(
+        ({ pg, sel }) => {
+          const t = document.querySelector(`[data-pg="${pg}"] .table-body .data-table-actions-trigger`).getBoundingClientRect()
+          const m = document.querySelector(sel).getBoundingClientRect()
+          return { tLeft: t.left, tRight: t.right, mLeft: m.left, mRight: m.right }
+        },
+        { pg, sel: openMenu }
+      )
+      await page.keyboard.press("Escape")
+      await menuClosed()
+      return box
+    }
+    const ltr = await measure("dt-row-actions")
+    near(ltr.mRight, ltr.tRight, 1, "ltr: menu's right edge on the trigger's")
+    eq(ltr.mLeft < ltr.tLeft - 20, true, `ltr: menu extends leftward (${ltr.mLeft} vs ${ltr.tLeft})`)
+
+    const rtl = await measure("dt-row-actions-rtl")
+    near(rtl.mLeft, rtl.tLeft, 1, "rtl: menu's left edge on the trigger's")
+    eq(rtl.mRight > rtl.tRight + 20, true, `rtl: menu extends rightward (${rtl.mRight} vs ${rtl.tRight})`)
+  })
+
+  await test("row actions: the trigger overhangs the cell padding instead of making the row taller", async () => {
+    const rows = await dt.locator(".table-body .table-row").first().evaluate((row) => {
+      const trigger = row.querySelector(".data-table-actions-trigger")
+      const cell = trigger.closest(".table-cell")
+      const lineHeight = parseFloat(getComputedStyle(cell).lineHeight)
+      const triggerBox = trigger.getBoundingClientRect()
+      const cellBox = cell.getBoundingClientRect()
+      const withTrigger = row.getBoundingClientRect().height
+      trigger.style.display = "none"
+      const withoutTrigger = row.getBoundingClientRect().height
+      trigger.style.display = ""
+      return {
+        lineHeight,
+        triggerHeight: triggerBox.height,
+        triggerWidth: triggerBox.width,
+        insideCell: triggerBox.top >= cellBox.top && triggerBox.bottom <= cellBox.bottom,
+        withTrigger,
+        withoutTrigger,
+      }
+    })
+    // Precondition: the target is taller than a text line, so it would grow
+    // the row if its layout box were not shrunk.
+    eq(rows.triggerHeight > rows.lineHeight, true, `trigger ${rows.triggerHeight}px vs line ${rows.lineHeight}px`)
+    eq(rows.triggerWidth, rows.triggerHeight, "square target")
+    eq(rows.insideCell, true, "the overhang stays inside the cell")
+    eq(rows.withTrigger, rows.withoutTrigger, "row height unchanged by the trigger")
   })
 
   // ── Global filter ──────────────────────────────────────────────────
@@ -1808,5 +1978,181 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     eq(back.pageIndex, 0, "one click reaches page 0")
     eq(back.rowKeys[0], "a-00", "the rendered page moved")
     await unmount()
+  })
+
+  // ── DataTableRowActions, mounted ad hoc ────────────────────────────
+  //
+  // An unnamed trigger is a mistake to warn about, not a pattern to put on the
+  // docs page, and the RTL mapping of every align value needs more instances
+  // than the page shows. Each probe mounts into its own root, and console.warn
+  // is patched inside the page so each probe's warning count is its own.
+
+  await test("row actions: a missing or blank name warns once per trigger; align maps to the reading direction", async () => {
+    const probes = await page.evaluate(
+      async ({ tableUrl, menuUrl, dirUrl }) => {
+        const reactModule = await import("/@id/react")
+        const h = reactModule.createElement ?? reactModule.default.createElement
+        const domModule = await import("/@id/react-dom/client")
+        const createRoot = domModule.createRoot ?? domModule.default.createRoot
+        const { DataTableRowActions } = await import(tableUrl)
+        const { DropdownMenuItem } = await import(menuUrl)
+        const { DirectionProvider } = await import(dirUrl)
+
+        const captured = []
+        const originalWarn = console.warn
+        console.warn = (...args) => {
+          captured.push(String(args[0]))
+          originalWarn(...args)
+        }
+        const warnCount = () => captured.filter((m) => m.includes("<DataTableRowActions> has no label")).length
+        const settle = () => new Promise((resolve) => setTimeout(resolve, 60))
+        let clicks = 0
+
+        const probe = async (props, { dir = "ltr", rerender = false } = {}) => {
+          const before = warnCount()
+          const host = document.createElement("div")
+          document.body.appendChild(host)
+          const root = createRoot(host, { identifierPrefix: "row-actions-probe-" })
+          const tree = (extra) =>
+            h(DirectionProvider, { dir }, h(DataTableRowActions, { ...props, ...extra }, h(DropdownMenuItem, null, "Edit")))
+          root.render(tree({}))
+          await settle()
+          if (rerender) {
+            root.render(tree({ "data-rerender": "1" }))
+            await settle()
+          }
+          const trigger = host.querySelector("button")
+          trigger.click()
+          await settle()
+          const menu = host.querySelector('[role="menu"]')
+          const out = {
+            warned: warnCount() - before,
+            name: trigger.getAttribute("aria-label"),
+            align: menu.dataset.align,
+            open: menu.matches(":popover-open"),
+            classes: trigger.className,
+            dataProbe: trigger.getAttribute("data-probe"),
+          }
+          root.unmount()
+          host.remove()
+          await settle()
+          return out
+        }
+
+        const external = document.createElement("span")
+        external.id = "row-actions-probe-name"
+        external.textContent = "Probe row"
+        document.body.appendChild(external)
+
+        try {
+          return {
+            unnamed: await probe({}, { rerender: true }),
+            named: await probe({ label: "Actions for Probe" }),
+            blank: await probe({ label: "   " }),
+            labelledby: await probe({ "aria-labelledby": "row-actions-probe-name" }),
+            ariaLabel: await probe({ "aria-label": "Probe row actions" }),
+            passThrough: await probe({
+              label: "x",
+              className: "probe-extra",
+              "data-probe": "kept",
+              onClick: () => {
+                clicks += 1
+              },
+            }),
+            clicks,
+            ltrStart: await probe({ label: "x", align: "start" }),
+            rtlEnd: await probe({ label: "x" }, { dir: "rtl" }),
+            rtlStart: await probe({ label: "x", align: "start" }, { dir: "rtl" }),
+            rtlCenter: await probe({ label: "x", align: "center" }, { dir: "rtl" }),
+          }
+        } finally {
+          console.warn = originalWarn
+          external.remove()
+        }
+      },
+      {
+        tableUrl: `/@fs/${repoRoot.replace(/^\//, "")}ui/data-table/data-table.jsx`,
+        menuUrl: `/@fs/${repoRoot.replace(/^\//, "")}ui/dropdown-menu/dropdown-menu.jsx`,
+        dirUrl: `/@fs/${repoRoot.replace(/^\//, "")}lib/direction.jsx`,
+      }
+    )
+
+    eq(probes.unnamed.warned, 1, "no label: warned once, across a re-render")
+    eq(probes.unnamed.name, null, "no label: no aria-label")
+    eq(probes.unnamed.open, true, "the probe's menu opened, so the mount was live")
+    eq(probes.named.warned, 0, "label: silent")
+    eq(probes.named.name, "Actions for Probe", "label: becomes the accessible name")
+    eq(probes.blank.warned, 1, "blank label: warned once")
+    eq(probes.labelledby.warned, 0, "aria-labelledby: silent")
+    eq(probes.ariaLabel.warned, 0, "aria-label prop: silent")
+    eq(probes.ariaLabel.name, "Probe row actions", "aria-label prop: names the trigger")
+
+    eq(
+      probes.passThrough.classes,
+      "data-table-row-actions data-table-actions-trigger probe-extra",
+      "className joins the part and trigger classes"
+    )
+    eq(probes.passThrough.dataProbe, "kept", "other props land on the trigger")
+    eq(probes.clicks, 1, "the caller's onClick runs once")
+    eq(probes.passThrough.open, true, "and the menu still opens")
+
+    eq(probes.named.align, "end", "ltr default: end")
+    eq(probes.ltrStart.align, "start", "ltr start: start")
+    eq(probes.rtlEnd.align, "start", "rtl default: the physical start is the inline end")
+    eq(probes.rtlStart.align, "end", "rtl start: the physical end")
+    eq(probes.rtlCenter.align, "center", "rtl center: unchanged")
+  })
+
+  // Last: it navigates, so nothing after it depends on the demo's state.
+  await test("row actions: the trigger's glyph has 3:1 against its row in light and dark", async () => {
+    const ratios = {}
+    try {
+      for (const scheme of ["light", "dark"]) {
+        // color-scheme.js reads prefers-color-scheme at import, so emulate
+        // before a real navigation instead of toggling .dark on a loaded page.
+        await page.emulateMedia({ colorScheme: scheme })
+        await page.goto("about:blank")
+        await page.goto(`${baseUrl}/#data-table`)
+        await page.locator('[data-pg="dt-row-actions"] .data-table-actions-trigger').first().waitFor()
+        ratios[scheme] = await page.evaluate(() => {
+          const ctx2d = document.createElement("canvas").getContext("2d", { willReadFrequently: true })
+          const parse = (css) => {
+            ctx2d.clearRect(0, 0, 1, 1)
+            ctx2d.fillStyle = css
+            ctx2d.fillRect(0, 0, 1, 1)
+            const d = ctx2d.getImageData(0, 0, 1, 1).data
+            return [d[0], d[1], d[2], d[3] / 255]
+          }
+          const lum = (rgb) => {
+            const [r, g, b] = rgb.map((v) => {
+              const c = v / 255
+              return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+            })
+            return 0.2126 * r + 0.7152 * g + 0.0722 * b
+          }
+          const svg = document.querySelector('[data-pg="dt-row-actions"] .data-table-actions-trigger svg')
+          let bg = null
+          for (let node = svg.parentElement; node && !bg; node = node.parentElement) {
+            const c = parse(getComputedStyle(node).backgroundColor)
+            if (c[3] > 0.9) bg = c.slice(0, 3)
+          }
+          const fg = parse(getComputedStyle(svg).stroke === "none" ? getComputedStyle(svg).color : getComputedStyle(svg).stroke)
+          const over = [0, 1, 2].map((i) => fg[i] * fg[3] + bg[i] * (1 - fg[3]))
+          const [hi, lo] = [lum(over), lum(bg)].sort((x, y) => y - x)
+          return {
+            ratio: Math.round(((hi + 0.05) / (lo + 0.05)) * 100) / 100,
+            dark: document.documentElement.classList.contains("dark"),
+          }
+        })
+      }
+    } finally {
+      await page.emulateMedia({ colorScheme: "light" })
+      await page.goto("about:blank")
+      await page.goto(`${baseUrl}/#data-table`)
+    }
+    eq(ratios.light.dark, false, "light run is on the light scheme")
+    eq(ratios.dark.dark, true, "dark run is on the dark scheme")
+    eq(ratios.light.ratio >= 3, true, `light: ${ratios.light.ratio}:1`)
+    eq(ratios.dark.ratio >= 3, true, `dark: ${ratios.dark.ratio}:1`)
   })
 }
