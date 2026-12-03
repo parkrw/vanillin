@@ -932,7 +932,7 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     // Counter: the boot volume is the machines'. Emptied, the vDC may hold
     // no storage at all.
     await order.locator('[aria-label="Actions for vm-01"]').click()
-    await page.locator('.dropdown-menu[data-state="open"] .dropdown-menu-item.ck-menu-danger').click()
+    await page.locator('.dropdown-menu[data-state="open"] .dropdown-menu-item[data-variant="destructive"]').click()
     await page.waitForFunction(() => document.querySelectorAll('.ck-order-table tr[data-row="vm"]').length === 0)
     await setSlider("storage-t1", 0)
     await order.locator(".ck-storage-mix-total", { hasText: "0 GB · $0.00/mo" }).waitFor()
@@ -1277,7 +1277,7 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     await context.waitFor()
     eq(await context.locator(".ck-context-label code").textContent(), "vm-03")
     eq(await texts(context.locator(".dropdown-menu-item")), "Settings | Access… | Duplicate | Remove")
-    await context.locator(".dropdown-menu-item.ck-menu-danger").click()
+    await context.locator('.dropdown-menu-item[data-variant="destructive"]').click()
     await page.waitForFunction(() => document.querySelectorAll('.ck-order-table tr[data-row="vm"]').length === 2)
     await vdcRows.first().locator('.ck-vdc-fact[data-col="size"]').click({ button: "right" })
     await context.waitFor()
@@ -1290,7 +1290,7 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     await noneLeft(".ck-access-dialog")
     await vmRows.nth(2).waitFor()
     await order.locator('[aria-label="Actions for vm-04"]').click()
-    await menu.locator(".dropdown-menu-item.ck-menu-danger").click()
+    await menu.locator('.dropdown-menu-item[data-variant="destructive"]').click()
     await page.waitForFunction(() => document.querySelectorAll('.ck-order-table tr[data-row="vm"]').length === 2)
 
     // A valid draft joins the order and the form holds a new draft.
@@ -1322,7 +1322,7 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     await vdcRows.nth(2).waitFor()
     eq(await texts(vdcRows.locator(".data-table-group-label")), "vdc-01 | vdc-02 | vdc-03", "groups order by vDC, so the edited one keeps its place")
     await order.locator('[aria-label="Actions for vdc-02"]').click()
-    await menu.locator(".dropdown-menu-item.ck-menu-danger").click()
+    await menu.locator('.dropdown-menu-item[data-variant="destructive"]').click()
     await page.waitForFunction(() => document.querySelectorAll('.ck-order-table tr[data-row="vdc"]').length === 2)
     await order.locator('[aria-label="Actions for vdc-01"]').click()
     await menu.locator(".dropdown-menu-item", { hasText: "Duplicate" }).click()
@@ -1334,7 +1334,7 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     // The last machine can go too: the vDC stays, empty.
     for (const name of ["vm-05", "vm-06"]) {
       await order.locator(`[aria-label="Actions for ${name}"]`).click()
-      await menu.locator(".dropdown-menu-item.ck-menu-danger").click()
+      await menu.locator('.dropdown-menu-item[data-variant="destructive"]').click()
       await noneLeft(`.ck-order-table input[aria-label="Name of ${name}"]`)
     }
     await table.locator('tr[data-row="empty"][data-id="vdc-4"]').waitFor()
@@ -1345,7 +1345,7 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     // leaves the order; the draft takes its machines with it and the form
     // holds a fresh draft.
     await order.locator('[aria-label="Actions for vdc-04"]').click()
-    await menu.locator(".dropdown-menu-item.ck-menu-danger", { hasText: "Delete" }).click()
+    await menu.locator('.dropdown-menu-item[data-variant="destructive"]', { hasText: "Delete" }).click()
     await toastWith("vdc-04 deleted")
     await page.waitForFunction(() => document.querySelectorAll('.ck-order-table tr[data-row="vdc"]').length === 2)
     eq(await texts(vdcRows.locator(".data-table-group-label")), "vdc-01 | vdc-03")
@@ -1355,7 +1355,7 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     await vdcRows.nth(1).locator('.ck-vdc-fact[data-col="size"]').click({ button: "right" })
     await context.waitFor()
     eq(await context.locator(".ck-context-label code").textContent(), "vdc-03")
-    await context.locator(".dropdown-menu-item.ck-menu-danger", { hasText: "Delete" }).click()
+    await context.locator('.dropdown-menu-item[data-variant="destructive"]', { hasText: "Delete" }).click()
     await toastWith("vdc-03 deleted")
     await draftName.filter({ hasText: "vdc-05" }).waitFor()
     eq(await texts(vdcRows.locator(".data-table-group-label")), "vdc-01 | vdc-05", "a fresh draft takes the deleted one's place")

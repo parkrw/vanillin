@@ -632,7 +632,12 @@ export default async function run({ page, baseUrl, test, eq, near }) {
       (await menu.locator(".dropdown-menu-item").allTextContents()).join(" | "),
       "View details | Start | Stop | Reboot | Resize | Snapshot | Delete",
     )
-    eq((await menu.locator(".ck-menu-danger").allTextContents()).join(" | "), "Delete")
+    eq((await menu.locator('[data-variant="destructive"]').allTextContents()).join(" | "), "Delete")
+    eq(
+      await style(menu.locator('[data-variant="destructive"]'), "color"),
+      await consoleColour("--destructive", '.dropdown-menu[data-state="open"]'),
+      "Delete paints the kit's destructive variant",
+    )
     await menu.locator(".dropdown-menu-item", { hasText: "Reboot" }).click()
     await page.waitForFunction(() =>
       [...document.querySelectorAll(".toast")].some((t) => t.textContent.includes("web-prod-01"))
