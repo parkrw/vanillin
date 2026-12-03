@@ -146,6 +146,34 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     await cleanup()
   })
 
+  await test("Escape closes a click-opened menu while <body> holds focus", async () => {
+    // Safari does not focus a clicked button, so Escape arrives at <body>.
+    const bodyFocused = () =>
+      page.evaluate(() => {
+        document.activeElement?.blur()
+        return document.activeElement === document.body
+      })
+
+    await page.waitForTimeout(350)
+    await page.locator('[data-pg="nm-ctrl-trigger"]').click()
+    await page.waitForFunction(
+      () => document.querySelector('[data-pg="nm-ctrl-state"]').textContent === "one"
+    )
+    eq(await bodyFocused(), true, "viewport: precondition: <body> holds focus")
+    await page.keyboard.press("Escape")
+    await page.waitForFunction(
+      () => document.querySelector('[data-pg="nm-ctrl-state"]').textContent === "none"
+    )
+
+    await page.waitForTimeout(350)
+    await learnTrigger.click()
+    await waitOpen("nm-content-learn")
+    eq(await bodyFocused(), true, "per-item: precondition: <body> holds focus")
+    await page.keyboard.press("Escape")
+    await waitAllClosed()
+    await cleanup()
+  })
+
   // ================================================================
   //  Viewport mode tests (data-pg="nm-vp")
   // ================================================================

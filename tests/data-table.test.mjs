@@ -851,6 +851,37 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     eq(closed.onTrigger, true, "focus returned to the trigger")
   })
 
+  await test("facet: Escape returns focus to the trigger when opening left focus on <body>", async () => {
+    // Safari does not focus a clicked button, so the popover opens with
+    // <body> focused. element.click() does the same in Chrome.
+    await page.evaluate(() => {
+      const root = document.querySelector('[data-pg="dt"]')
+      const content = root.querySelector(".data-table-facet-content")
+      content.addEventListener(
+        "beforetoggle",
+        () => { window.__facetFocusAtOpen = document.activeElement?.tagName },
+        { once: true }
+      )
+      document.activeElement?.blur()
+      root.querySelector(".data-table-facet-trigger").click()
+    })
+    await page.waitForFunction(() =>
+      document.activeElement?.closest(".data-table-facet-content:popover-open")
+    )
+    eq(await page.evaluate(() => window.__facetFocusAtOpen), "BODY", "precondition: <body> held focus as it opened")
+
+    await page.keyboard.press("Escape")
+    await page.waitForTimeout(150)
+    const closed = await page.evaluate(() => ({
+      open: !!document.querySelector(".data-table-facet-content:popover-open"),
+      onTrigger: document.activeElement?.classList.contains("data-table-facet-trigger") ?? false,
+      onBody: document.activeElement === document.body,
+    }))
+    eq(closed.open, false, "Escape closed the popover")
+    eq(closed.onBody, false, "focus did not drop to <body>")
+    eq(closed.onTrigger, true, "focus returned to the trigger")
+  })
+
   await test("facet: reopening starts with an empty query and the full list", async () => {
     // The content stays mounted between opens, so without a reset the last
     // query would greet the next open with a pre-filtered list.
