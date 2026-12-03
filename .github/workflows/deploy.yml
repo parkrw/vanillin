@@ -88,7 +88,7 @@ jobs:
             timeout 120 npx playwright-core install --with-deps webkit && exit 0
             echo "::warning::WebKit install attempt $attempt failed or passed two minutes"
             # An apt install cut mid-way leaves dpkg refusing the next one.
-            sudo dpkg --configure -a
+            sudo dpkg --configure -a || true
           done
           exit 1
       - id: suite
