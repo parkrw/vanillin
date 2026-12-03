@@ -970,7 +970,9 @@ export default async function run({ page, baseUrl, test, eq, near }) {
 
   await test("the topnav's Docs menu opens the full-viewport console route", async () => {
     await page.goto(`${baseUrl}/#installation`)
-    await page.locator(".pg-topnav .navigation-menu-trigger", { hasText: "Docs" }).click()
+    // A click on a trigger navigates to its section; hover opens the menu.
+    await page.locator(".pg-topnav .navigation-menu-trigger", { hasText: "Docs" }).hover()
+    await page.locator('.pg-topnav .navigation-menu-content[data-state="open"]').waitFor()
     await page.locator(".pg-menu-link", { hasText: "Console demo" }).click()
     await page.waitForFunction(() => window.location.hash === "#console")
     await page.waitForSelector(".pg-main--console .ck-console")

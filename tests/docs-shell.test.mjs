@@ -231,9 +231,9 @@ export default async function run({ page, baseUrl, test, eq }) {
   })
 
   await test("closed hover cards stay display:none, so nothing shadows the topnav", async () => {
-    // Regression: a hover card whose own display beat the UA's closed-popover
-    // display:none sat over the viewport's top-left corner, where it swallowed
-    // the nav menu's hovers.
+    // A closed card whose own display beats the UA's closed-popover
+    // display:none sits over the viewport's top-left corner and swallows the
+    // nav menu's hovers.
     await page.waitForSelector(".pg-sl .hover-card", { state: "attached" })
     await page.waitForFunction(() =>
       [...document.querySelectorAll(".hover-card")].every(
