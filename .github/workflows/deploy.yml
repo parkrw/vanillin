@@ -52,8 +52,8 @@ jobs:
   # The same suite on WebKit. Soft for now: a red WebKit run leaves this job
   # green with its failures in the summary and the log artifact, and build does
   # not need it, so the Pages deploy still gates on Chrome alone. Make it
-  # required once the issues filed from its triage (#24) are closed: drop the
-  # step's continue-on-error and add test-webkit to build's needs.
+  # required once the issues filed from its first run (#185-#188) are closed:
+  # drop the step's continue-on-error and add test-webkit to build's needs.
   test-webkit:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -72,18 +72,18 @@ jobs:
         continue-on-error: true
         shell: bash
         run: npm test 2>&1 | tee webkit.txt
-      # A run that failed without one FAIL line never reached the tests, so
-      # that is an error even while the job is soft.
+      # A failed run with no "N/M passed" line never finished, so that is an
+      # error even while the job is soft. `FAIL  ` with two spaces is the
+      # runner's result line; unit suites print their own `FAIL ` detail.
       - if: steps.suite.outcome == 'failure'
         shell: bash
         run: |
-          fails=$(grep -c '^FAIL' webkit.txt || true)
-          if [ "$fails" = 0 ]; then
-            echo "::error::the WebKit run failed before any test result; see webkit.txt"
+          if ! grep -qE '^[0-9]+/[0-9]+ passed$' webkit.txt; then
+            echo "::error::the WebKit run stopped before its results; see webkit.txt"
             exit 1
           fi
-          echo "::warning::$fails WebKit test failures; see the job summary"
-          { echo '### WebKit failures'; echo '```'; grep '^FAIL' webkit.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          echo "::warning::$(grep -c '^FAIL  ' webkit.txt) WebKit test failures; see the job summary"
+          { echo '### WebKit failures'; echo '```'; grep '^FAIL  ' webkit.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - if: always()
         uses: actions/upload-artifact@v4
         with:
