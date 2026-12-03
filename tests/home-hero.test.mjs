@@ -1,0 +1,109 @@
+export default async function run({ page, baseUrl, test, eq }) {
+  // The beads only render when motion is allowed; pin it so the host's setting
+  // cannot turn this suite into a no-op.
+  await page.emulateMedia({ reducedMotion: "no-preference" })
+  await page.goto(`${baseUrl}/#home`)
+  await page.locator(".pg-hd-circuit-bead").first().waitFor({ state: "attached" })
+
+  // Two reads 120ms apart inside one evaluate, so the gap is not a round trip.
+  // A bead counts only while its head and its fourth circle are both showing:
+  // before a circle's begin it sits at the SVG origin, and once parked it is
+  // hidden at the wire's end.
+  const sampleBeads = () =>
+    page.evaluate(async () => {
+      const centre = (el) => {
+        const r = el.getBoundingClientRect()
+        return { x: r.x + r.width / 2, y: r.y + r.height / 2 }
+      }
+      const read = () =>
+        [...document.querySelectorAll(".pg-hd-circuit-bead")].map((bead) => {
+          const circles = bead.querySelectorAll("circle")
+          return {
+            head: centre(circles[0]),
+            tail: centre(circles[3]),
+            shown: Number(getComputedStyle(circles[0]).opacity) > 0.3 && Number(getComputedStyle(circles[3]).opacity) > 0.3,
+          }
+        })
+      const first = read()
+      await new Promise((resolve) => setTimeout(resolve, 120))
+      const second = read()
+      return { bus: centre(document.querySelector(".pg-hd-circuit-bus")), first, second }
+    })
+
+  await test("beads run from each chip into the command, head first", async () => {
+    const seen = new Map()
+    for (let round = 0; round < 40 && seen.size < 3; round++) {
+      const { bus, first, second } = await sampleBeads()
+      first.forEach((a, i) => {
+        const b = second[i]
+        if (!a.shown || !b.shown) return
+        const move = { x: b.head.x - a.head.x, y: b.head.y - a.head.y }
+        if (Math.hypot(move.x, move.y) <= 2) return
+        const dist = (p) => Math.hypot(p.x - bus.x, p.y - bus.y)
+        seen.set(i, {
+          approaches: dist(b.head) < dist(a.head),
+          headLeads: (a.head.x - a.tail.x) * move.x + (a.head.y - a.tail.y) * move.y > 0,
+        })
+      })
+      await page.waitForTimeout(150)
+    }
+    eq(seen.size >= 3, true, `moving beads observed (${seen.size})`)
+    for (const [i, s] of seen) {
+      eq(s.approaches, true, `bead ${i} moves toward the command`)
+      eq(s.headLeads, true, `bead ${i} has its head in front of its tail`)
+    }
+  })
+
+  await test("beads are painted before the chips, so they pass under them", async () => {
+    const order = await page.evaluate(() => {
+      const beads = [...document.querySelectorAll(".pg-hd-circuit-bead")]
+      const chips = [...document.querySelectorAll(".pg-hd-circuit-chip")]
+      return {
+        beads: beads.length,
+        chips: chips.length,
+        allBefore: beads.every((b) => chips.every((c) => b.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING)),
+      }
+    })
+    eq(order.beads, 6, "bead count")
+    eq(order.chips, 6, "chip count")
+    eq(order.allBefore, true, "every bead precedes every chip")
+  })
+
+  await test("a wire crossing the Command chip never shows a bead on top of it", async () => {
+    // (310, 568) in the 1440×720 view box: inside the Command chip, on the
+    // second wire's vertical run, the stretch its beads travel under the chip.
+    const hits = await page.evaluate(async () => {
+      const svg = document.querySelector(".pg-hd-circuit")
+      const point = new DOMPoint(310, 568).matrixTransform(svg.getScreenCTM())
+      const out = []
+      for (let i = 0; i < 20; i++) {
+        const el = document.elementFromPoint(point.x, point.y)
+        out.push(el?.closest(".pg-hd-circuit-chip") ? "chip" : el?.closest(".pg-hd-circuit-bead") ? "bead" : el?.tagName ?? "none")
+        await new Promise((resolve) => setTimeout(resolve, 60))
+      }
+      return out
+    })
+    eq(hits.every((hit) => hit === "chip"), true, `hits ${[...new Set(hits)].join(",")}`)
+  })
+
+  await test("the copy button puts the shown install command on the clipboard, says Copied, then Copy again", async () => {
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: baseUrl })
+    // A read that matches only proves a write if the clipboard held something else first.
+    const sentinel = "__clipboard-not-written__"
+    await page.evaluate((s) => navigator.clipboard.writeText(s), sentinel)
+    eq(await page.evaluate(() => navigator.clipboard.readText()), sentinel, "precondition: clipboard holds the sentinel")
+
+    const button = page.locator(".pg-hd-pill-copy")
+    const labelled = (want) =>
+      page.waitForFunction((w) => document.querySelector(".pg-hd-pill-copy").getAttribute("aria-label") === w, want, { timeout: 5000 })
+    eq(await button.getAttribute("aria-label"), "Copy command")
+    await button.click()
+    await labelled("Copied")
+    eq(await button.textContent(), "Copied")
+    const shown = await page.locator(".pg-hd-pill code").textContent()
+    eq(shown.startsWith("van add "), true, `precondition: pill shows a command, got ${shown}`)
+    eq(await page.evaluate(() => navigator.clipboard.readText()), shown)
+    await labelled("Copy command")
+    eq(await button.textContent(), "Copy")
+  })
+}

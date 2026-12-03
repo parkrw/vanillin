@@ -1,0 +1,289 @@
+/* The home page: the circuit hero, four live sections, then the index of
+   every component. --pg-hd-a1 is the site's teal; --pg-hd-a2 is the one accent
+   this page adds. */
+
+.pg-hd {
+  --pg-hd-a1: var(--pg-accent);
+  --pg-hd-a2: light-dark(oklch(0.64 0.17 45), oklch(0.75 0.16 50));
+  /* The accent at text size: the light arm darkens until it reaches 4.5:1 on
+     white and on --pg-hd-surface; the dark arm already does. */
+  --pg-hd-a2-ink: light-dark(oklch(0.56 0.17 45), oklch(0.75 0.16 50));
+  --pg-hd-deep: light-dark(oklch(0.38 0.08 195), oklch(0.36 0.08 195));
+  --pg-hd-surface: light-dark(oklch(0.97 0 0), oklch(0.18 0 0));
+  --pg-hd-hairline: light-dark(oklch(0.88 0.005 100), oklch(0.3 0.006 280));
+  --live-value-up: var(--pg-hd-a2);
+  --live-value-down: var(--pg-hd-a1);
+  --chart-1: var(--pg-hd-a1);
+  --chart-2: var(--pg-hd-a2);
+  --chart-3: color-mix(in oklab, var(--pg-hd-a1) 50%, var(--background));
+  --chart-4: color-mix(in oklab, var(--pg-hd-a2) 50%, var(--background));
+  --chart-5: var(--muted-foreground);
+  display: flex;
+  flex-direction: column;
+  gap: 5rem;
+  padding-block-end: 4rem;
+}
+
+/* ── Type and shared bits ─────────────────────────────────────────── */
+
+.pg-hd-title { margin: 0; font-size: clamp(2.5rem, 5vw, 4rem); font-weight: 800; line-height: 1.02; letter-spacing: -0.04em; text-wrap: balance; }
+.pg-hd-accent2 { color: var(--pg-hd-a2); }
+.pg-hd-sub { margin: 0; max-inline-size: 36rem; font-size: clamp(1rem, 1.4vw, 1.25rem); font-weight: 500; line-height: 1.4; color: var(--muted-foreground); text-wrap: pretty; }
+.pg-hd-h2 { margin: 0; font-size: 2rem; font-weight: 750; letter-spacing: -0.03em; }
+.pg-hd-muted { color: var(--muted-foreground); font-size: 0.8125rem; }
+.pg-hd-num { font-variant-numeric: tabular-nums; }
+.pg-hd-caption { margin: 0.5rem 0 0; font-size: 1rem; color: var(--muted-foreground); }
+.pg-hd-tile-link { flex-shrink: 0; font-size: 0.8125rem; font-weight: 500; color: var(--pg-hd-a1); text-decoration: none; }
+.pg-hd-tile-link:hover { color: var(--pg-hd-a2-ink); }
+.pg-sc-head { margin-block-end: 2rem; }
+
+.pg-hd-ctas { display: flex; flex-wrap: wrap; gap: 0.75rem; justify-content: center; }
+.pg-hd .pg-hd-wash { min-inline-size: 13rem; border-color: transparent; background: linear-gradient(90deg, var(--pg-hd-deep), color-mix(in oklab, var(--pg-hd-deep) 45%, oklch(0.62 0.13 175))); color: oklch(0.99 0 0); }
+.pg-hd .pg-hd-wash:hover { filter: brightness(1.12); }
+.pg-hd-cta-wide { min-inline-size: 13rem; }
+
+.pg-hd-pill { display: flex; align-items: center; gap: 0.625rem; padding: 0.375rem 0.375rem 0.375rem 1rem; border: 1px solid var(--pg-hd-hairline); border-radius: 999px; background: var(--card); box-shadow: var(--shadow-md); font-family: var(--font-mono); font-size: 0.8125rem; white-space: nowrap; }
+.pg-hd-pill code { flex: 1; overflow: hidden; text-overflow: ellipsis; text-align: start; font: inherit; }
+.pg-hd-pill-prompt { color: var(--pg-hd-a2-ink); font-family: var(--font-mono); }
+.pg-hd-pill-copy { padding: 0.3rem 0.75rem; border: 0; border-radius: 999px; background: var(--muted); color: var(--foreground); font: 500 0.75rem var(--font-sans); cursor: pointer; }
+.pg-hd-pill-copy:hover { background: var(--muted-hover); }
+
+/* ── Circuit hero ─────────────────────────────────────────────────── */
+
+/* The board and the HTML share one 2:1 box so the copy pill lands on the
+   SVG's bus: its % offsets are BUS in circuit.jsx over the 1440×720 view. */
+.pg-hd-circuit-hero { position: relative; isolation: isolate; aspect-ratio: 2 / 1; margin-block-start: 1rem; }
+.pg-hd-circuit { position: absolute; inset: 0; z-index: -1; inline-size: 100%; block-size: 100%; }
+.pg-hd-circuit-trace { fill: none; stroke: var(--pg-hd-hairline); stroke-width: 1.5; }
+.pg-hd-circuit-trace--faint { opacity: 0.6; }
+.pg-hd-circuit-node { fill: var(--muted-foreground); opacity: 0.45; }
+.pg-hd-circuit-chip rect { fill: var(--card); stroke: var(--pg-hd-hairline); stroke-width: 1.5; }
+.pg-hd-circuit-chip text { fill: var(--muted-foreground); font-family: var(--font-mono); font-size: 13px; }
+.pg-hd-circuit-bead { fill: var(--pg-hd-a1); }
+.pg-hd-circuit-bead[data-tone="a2"] { fill: var(--pg-hd-a2); }
+.pg-hd-circuit-copy { position: absolute; inset: 12% 22% auto; display: flex; flex-direction: column; align-items: center; gap: 1.25rem; text-align: center; }
+.pg-hd-circuit-bus {
+  position: absolute;
+  inset-inline-start: calc(470 / 1440 * 100%);
+  inline-size: calc(500 / 1440 * 100%);
+  inset-block-start: calc(600 / 720 * 100%);
+  block-size: calc(48 / 720 * 100%);
+  min-block-size: 2.5rem;
+  border-color: color-mix(in oklab, var(--pg-hd-a1) 45%, var(--pg-hd-hairline));
+  box-shadow: 0 0 0 4px color-mix(in oklab, var(--pg-hd-a1) 10%, transparent), var(--shadow-md);
+}
+
+/* ── 1 · Plug in a part ───────────────────────────────────────────── */
+
+.pg-sb-board { display: grid; grid-template-columns: 12rem 4rem minmax(0, 1fr) 4rem 12rem; min-block-size: 31rem; }
+.pg-sb-chips { display: grid; grid-template-rows: repeat(6, 1fr); align-items: center; }
+.pg-sb-chip {
+  padding: 0.5rem 0.75rem;
+  border: 1.5px solid var(--pg-hd-hairline);
+  border-radius: var(--radius-md);
+  background: var(--card);
+  color: var(--muted-foreground);
+  font: 0.75rem var(--font-mono);
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: border-color var(--motion-fast) var(--motion-ease), color var(--motion-fast) var(--motion-ease), box-shadow var(--motion-fast) var(--motion-ease);
+}
+.pg-sb-chip:hover { color: var(--foreground); }
+.pg-sb-chip[aria-selected="true"] { border-color: var(--pg-hd-a1); color: var(--foreground); box-shadow: 0 0 0 4px color-mix(in oklab, var(--pg-hd-a1) 14%, transparent); }
+.pg-sb-chips[data-side="right"] .pg-sb-chip[aria-selected="true"] { border-color: var(--pg-hd-a2); box-shadow: 0 0 0 4px color-mix(in oklab, var(--pg-hd-a2) 14%, transparent); }
+
+.pg-sb-wires { inline-size: 100%; block-size: 100%; }
+.pg-sb-wire { fill: none; stroke: var(--pg-hd-hairline); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.pg-sb-wire[data-active] { stroke: var(--pg-hd-a1); stroke-width: 2; stroke-dasharray: 6 5; }
+.pg-sb-wire[data-active][data-side="right"] { stroke: var(--pg-hd-a2); }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* An ambient loop, so a fixed literal: it must not track --motion-scale. */
+  .pg-sb-wire[data-active] { animation: pg-sb-flow 0.9s linear infinite; }
+  .pg-sb-wire[data-active][data-side="right"] { animation-direction: reverse; }
+}
+@keyframes pg-sb-flow { to { stroke-dashoffset: -22; } }
+
+.pg-sb-stage { display: flex; flex-direction: column; min-inline-size: 0; border: 1.5px solid var(--pg-hd-hairline); border-radius: var(--radius-xl); background: var(--card); box-shadow: var(--shadow-lg); }
+.pg-sb-stage-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; padding: 1.25rem 1.5rem; border-block-end: 1px solid var(--pg-hd-hairline); }
+.pg-sb-stage-head h3 { margin: 0; font-size: 1.25rem; font-weight: 700; letter-spacing: -0.02em; }
+.pg-sb-stage-head p { margin: 0.25rem 0 0; font-size: 0.875rem; color: var(--muted-foreground); }
+.pg-sb-stage-body { flex: 1; display: grid; place-items: center; padding: 1.5rem; min-inline-size: 0; }
+.pg-sb-stage-foot { padding: 0.75rem 1.5rem; border-block-start: 1px solid var(--pg-hd-hairline); font: 0.8125rem var(--font-mono); color: var(--muted-foreground); }
+
+.pg-sb-carousel { inline-size: min(100%, 26rem); }
+.pg-sb-slide { display: flex; flex-direction: column; justify-content: flex-end; gap: 0.375rem; block-size: 13rem; padding: 1.5rem; border-radius: var(--radius-lg); background: linear-gradient(135deg, color-mix(in oklab, var(--pg-hd-a1) 22%, var(--card)), var(--card)); border: 1px solid var(--pg-hd-hairline); }
+.pg-sb-slide[data-tone="a2"] { background: linear-gradient(135deg, color-mix(in oklab, var(--pg-hd-a2) 22%, var(--card)), var(--card)); }
+.pg-sb-slide strong { font-size: 1.375rem; letter-spacing: -0.02em; }
+.pg-sb-slide span { color: var(--muted-foreground); font-size: 0.9375rem; }
+.pg-sb-gauge { display: flex; flex-direction: column; align-items: center; gap: 1.5rem; inline-size: 100%; }
+.pg-sb-resizable { inline-size: 100%; block-size: 17rem; border: 1px solid var(--pg-hd-hairline); border-radius: var(--radius-lg); overflow: hidden; }
+.pg-sb-pane { display: grid; place-items: center; block-size: 100%; font: 0.8125rem var(--font-mono); color: var(--muted-foreground); background: var(--pg-hd-surface); }
+.pg-sb-range { display: flex; flex-direction: column; gap: 1rem; inline-size: min(100%, 22rem); }
+.pg-sb-range-read { display: flex; justify-content: space-between; align-items: baseline; color: var(--muted-foreground); }
+.pg-sb-range-read strong { font-size: 1.5rem; color: var(--foreground); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.pg-sb-accordion { inline-size: min(100%, 26rem); }
+.pg-sb-bubbles { display: flex; flex-direction: column; gap: 0.5rem; inline-size: min(100%, 22rem); }
+.pg-hd-otp { display: flex; flex-direction: column; align-items: center; }
+.pg-hd-otp .pg-hd-caption { font-size: 0.8125rem; }
+
+/* ── 2 · Theme studio ─────────────────────────────────────────────── */
+
+.pg-ss-grid { display: grid; grid-template-columns: 17rem minmax(0, 1fr); gap: 1.5rem; align-items: start; }
+.pg-ss-controls { display: flex; flex-direction: column; gap: 1.5rem; }
+.pg-ss-control { display: flex; flex-direction: column; gap: 0.625rem; margin: 0; padding: 0; border: 0; min-inline-size: 0; }
+.pg-ss-control legend { padding: 0; margin-block-end: 0.625rem; font-size: 0.875rem; font-weight: 500; }
+.pg-ss-swatches { display: flex; gap: 0.5rem; }
+.pg-ss-swatch { inline-size: 2rem; block-size: 2rem; border: 2px solid var(--background); border-radius: 50%; background: var(--sw); box-shadow: 0 0 0 1px var(--pg-hd-hairline); cursor: pointer; }
+.pg-ss-swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--foreground); }
+.pg-ss-file { font: 0.75rem var(--font-mono); color: var(--muted-foreground); }
+.pg-ss-control .pg-code-pre { font-size: 0.75rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pg-ss-row { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.pg-ss-row--start { justify-content: flex-start; }
+
+.pg-ss-stage {
+  padding: 1.5rem;
+  border: 1px solid var(--pg-hd-hairline);
+  border-radius: calc(var(--radius-xl) + 0.5rem);
+  background:
+    radial-gradient(60% 80% at 100% 0%, color-mix(in oklab, var(--primary) 9%, transparent), transparent),
+    var(--pg-hd-surface);
+}
+/* A card never shrinks below its content (the segmented Plan control and the
+   action buttons do not wrap); the row wraps instead. The stats card's chart
+   is sized by its container, so it takes a fixed floor rather than min-content. */
+.pg-ss-preview { display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: flex-start; }
+.pg-ss-card { flex: 1 1 15rem; display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-6); border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--card); min-inline-size: min-content; }
+.pg-ss-card--calendar { flex: 0 0 auto; padding: var(--space-3); }
+.pg-ss-card--stats { min-inline-size: 0; }
+.pg-ss-card h4 { margin: 0; font-size: 1rem; font-weight: 650; }
+.pg-ss-field { display: flex; flex-direction: column; gap: var(--space-2); }
+.pg-ss-actions { display: flex; justify-content: flex-end; gap: var(--space-2); }
+.pg-ss-team { display: flex; align-items: center; gap: 0.5rem; padding-block: 1rem; }
+.pg-ss-badges { display: flex; flex-wrap: wrap; gap: 0.375rem; }
+
+/* ── 3 · One dataset ──────────────────────────────────────────────── */
+
+.pg-sd-head { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 1rem; }
+.pg-sd-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); border: 1px solid var(--pg-hd-hairline); border-radius: var(--radius-xl); overflow: hidden; background: var(--pg-hd-hairline); gap: 1px; }
+.pg-sd-grid > * { background: var(--card); }
+.pg-sd-kpis { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; background: var(--pg-hd-hairline); }
+.pg-sd-kpi { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "label spark" "value spark"; align-items: center; padding: 1.25rem 1.5rem; background: var(--card); }
+.pg-sd-kpi > span:first-child { grid-area: label; font-size: 0.8125rem; color: var(--muted-foreground); }
+.pg-sd-kpi strong { grid-area: value; font-size: 2rem; font-weight: 750; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.pg-sd-kpi .pg-sd-spark { grid-area: spark; }
+.pg-sd-spark { color: var(--pg-hd-a1); }
+.pg-sd-spark[data-tone="a2"] { color: var(--pg-hd-a2); }
+.pg-sd-view { display: flex; flex-direction: column; gap: 1rem; margin: 0; padding: 1.25rem 1.5rem 1.5rem; min-inline-size: 0; }
+.pg-sd-view figcaption { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; font-size: 0.9375rem; font-weight: 650; }
+.pg-sd-view figcaption code { font: 400 0.75rem var(--font-mono); color: var(--muted-foreground); }
+.pg-sd-span-5 { grid-column: span 5; }
+.pg-sd-span-6 { grid-column: span 6; }
+.pg-sd-span-7 { grid-column: span 7; }
+
+/* ── 4 · Press a key ──────────────────────────────────────────────── */
+
+.pg-sl-keyboard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 2.5rem 1.5rem;
+  border: 1px solid var(--pg-hd-hairline);
+  border-radius: calc(var(--radius-xl) + 0.5rem);
+  background:
+    radial-gradient(50% 80% at 50% 0%, color-mix(in oklab, var(--pg-hd-a1) 8%, transparent), transparent),
+    var(--pg-hd-surface);
+  container-type: inline-size;
+}
+/* Keys scale with the keyboard so the ten-key top row always fits; at full
+   size they are 5.25rem. Labels are monospace so "Command" measures the same
+   on every platform: a proportional face runs up to 10% wider on Linux and
+   spills out of the key. Below 38rem it no longer fits, so the labels go
+   visually hidden and stay in the button's name. */
+.pg-sl-row {
+  --pg-sl-gap: clamp(0.125rem, 1cqi, 0.625rem);
+  --pg-sl-key: min(5.25rem, (100cqi - 9 * var(--pg-sl-gap)) / 10);
+  display: flex;
+  gap: var(--pg-sl-gap);
+}
+.pg-sl-key {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  inline-size: var(--pg-sl-key);
+  block-size: var(--pg-sl-key);
+  padding: calc(var(--pg-sl-key) * 0.12) calc(var(--pg-sl-key) * 0.1);
+  border: 1px solid var(--pg-hd-hairline);
+  border-block-end-width: 4px;
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  color: color-mix(in oklab, var(--muted-foreground) 40%, transparent);
+  font: inherit;
+  text-align: start;
+}
+.pg-sl-key kbd { font: 600 clamp(0.75rem, var(--pg-sl-key) * 0.18, 0.875rem) var(--font-mono); }
+.pg-sl-key--live { color: var(--foreground); border-color: var(--pg-hd-a1); cursor: pointer; box-shadow: 0 0 0 4px color-mix(in oklab, var(--pg-hd-a1) 12%, transparent); transition: transform var(--motion-fast) var(--motion-ease), border-block-end-width var(--motion-fast) var(--motion-ease); }
+.pg-sl-key--live kbd { color: var(--pg-hd-a1); }
+.pg-sl-key--live span { font: 600 clamp(0.625rem, var(--pg-sl-key) * 0.16, 0.8125rem) var(--font-mono); }
+@container (max-width: 38rem) {
+  .pg-sl-key--live span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+.pg-sl-key--live:nth-of-type(even) { border-color: var(--pg-hd-a2); box-shadow: 0 0 0 4px color-mix(in oklab, var(--pg-hd-a2) 12%, transparent); }
+.pg-sl-key--live:nth-of-type(even) kbd { color: var(--pg-hd-a2-ink); }
+.pg-sl-key--live:is(:active, [data-pressed]) { transform: translateY(3px); border-block-end-width: 1px; }
+.pg-sl-pointer { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.75rem; margin-block-start: 1.5rem; }
+.pg-sl-pointer-label { font: 0.75rem var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted-foreground); }
+.pg-sl-profile { display: flex; gap: 0.75rem; align-items: flex-start; }
+.pg-sl-profile div { display: flex; flex-direction: column; gap: 0.125rem; font-size: 0.875rem; }
+.pg-sl-profile span { color: var(--muted-foreground); }
+.pg-sl-field { display: flex; flex-direction: column; gap: 0.5rem; }
+.pg-sl-facts { display: flex; flex-direction: column; gap: 0.75rem; margin: 0; font-size: 0.875rem; }
+.pg-sl-facts div { display: flex; justify-content: space-between; }
+.pg-sl-facts dt { color: var(--muted-foreground); }
+.pg-sl-facts dd { margin: 0; font-family: var(--font-mono); }
+
+/* ── All components ───────────────────────────────────────────────── */
+
+.pg-hd-all .pg-hd-h2 { margin-block-end: 1.5rem; font-size: 1.5rem; }
+/* One row per category: the label in its own column, the links wrapping
+   across the row. The category wrapper drops its box so the label and its
+   list are the grid's cells and share a row's height and hairline. */
+.pg-hd-all-grid { display: grid; grid-template-columns: 9rem minmax(0, 1fr); }
+.pg-hd-all-cat { display: contents; }
+.pg-hd-all-label { margin: 0; padding-block: 0.875rem; border-block-start: 1px solid var(--pg-hd-hairline); font: 600 0.75rem/1.5rem var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--pg-hd-a2-ink); }
+.pg-hd-all-cat ul { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; margin: 0; padding: 0.875rem 0; border-block-start: 1px solid var(--pg-hd-hairline); list-style: none; }
+.pg-hd-all-cat a { font-size: 0.875rem; line-height: 1.5rem; color: var(--foreground); text-decoration: none; }
+.pg-hd-all-cat a:hover { color: var(--pg-hd-a1); }
+
+/* ── Responsive ───────────────────────────────────────────────────── */
+
+@media (max-width: 64rem) {
+  .pg-hd-circuit-hero { aspect-ratio: auto; display: flex; flex-direction: column; gap: 2rem; padding-block: 3rem; }
+  .pg-hd-circuit { display: none; }
+  .pg-hd-circuit-copy, .pg-hd-circuit-bus { position: static; inline-size: auto; }
+  .pg-sb-board { grid-template-columns: minmax(0, 1fr); gap: 0.75rem; }
+  .pg-sb-wires { display: none; }
+  /* The rows scroll instead of squeezing the chips; the padding keeps the selected chip's ring inside the scroll box. */
+  .pg-sb-chips { display: flex; gap: 0.5rem; overflow-x: auto; padding: 4px; }
+  .pg-sb-chip { flex: none; }
+  .pg-sb-chips[data-side="right"] { order: -1; }
+  .pg-ss-grid { grid-template-columns: minmax(0, 1fr); }
+  .pg-sd-grid > * { grid-column: 1 / -1; }
+  .pg-sd-kpis { grid-template-columns: minmax(0, 1fr); }
+  .pg-sd-head .radio-group { inline-size: 100%; }
+  .pg-sd-head .radio-group > .radio-group-item { flex: 1 1 auto; padding-inline: var(--space-2); }
+  .pg-sl-keyboard { padding: 1.5rem 0.75rem; }
+}
+
+/* A 9rem label column would leave the links a sliver at phone widths, so the
+   label stacks over its list under one hairline. */
+@media (max-width: 40rem) {
+  .pg-hd-all-grid { grid-template-columns: minmax(0, 1fr); }
+  .pg-hd-all-label { padding-block-end: 0.25rem; }
+  .pg-hd-all-cat ul { padding-block-start: 0; border-block-start: 0; }
+}

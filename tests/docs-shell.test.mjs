@@ -1,9 +1,10 @@
 export default async function run({ page, baseUrl, test, eq }) {
+  const { categories, registry } = await import(new URL("../site/registry.js", import.meta.url))
+
   await test("empty hash routes to the home page", async () => {
     await page.goto(`${baseUrl}/`)
     await page.waitForSelector(".pg-home")
-    const title = await page.locator(".pg-hero-title").textContent()
-    eq(title, "vanillin")
+    eq(await page.locator(".pg-home h1").innerText(), "Components,\nwired into your repo.")
   })
 
   await test("sidebar shows all three groups on any docs page", async () => {
@@ -152,7 +153,7 @@ export default async function run({ page, baseUrl, test, eq }) {
 
   await test("topnav turns opaque once the page scrolls", async () => {
     await page.goto(`${baseUrl}/#home`)
-    await page.waitForSelector(".pg-home-cat-grid")
+    await page.waitForSelector(".pg-hd-all-grid")
     eq(await page.locator(".pg-topnav").getAttribute("data-scrolled"), "false")
     await page.evaluate(() => window.scrollTo(0, 600))
     await page.waitForFunction(
@@ -200,53 +201,40 @@ export default async function run({ page, baseUrl, test, eq }) {
     eq(await page.locator('[data-pg="rail"]').count(), 0)
   })
 
-  await test("category cards carry a live demo, hover previews the full list", async () => {
-    await page.waitForSelector(".pg-home-cat-card")
-    const cards = page.locator(".pg-home-cat-card")
-    const cardCount = await cards.count()
-    eq(cardCount > 0, true, "expected category cards")
-    // Every card shows one component live instead of a truncated badge list —
-    // the only tag lists left are the ones inside the (closed) hover cards.
-    eq(await page.locator(".pg-home-cat-card .pg-home-cat-demo").count(), cardCount)
-    const tagsOutsideHover = await page.evaluate(
-      () =>
-        [...document.querySelectorAll(".pg-home-cat-card .pg-home-cat-tags")].filter(
-          (el) => !el.closest(".hover-card")
-        ).length
+  await test("the home index lists every registry component under its category", async () => {
+    const shown = await page.evaluate(() =>
+      [...document.querySelectorAll(".pg-hd-all-cat")].map((cat) => ({
+        label: cat.querySelector("h3").textContent,
+        links: [...cat.querySelectorAll("a")].map((a) => `${a.getAttribute("href")} ${a.textContent}`),
+      }))
     )
-    eq(tagsOutsideHover, 0)
+    const expected = categories.map((c) => ({
+      label: c.label,
+      links: Object.entries(c.entries).map(([slug, { title }]) => `#${slug} ${title}`),
+    }))
+    eq(JSON.stringify(shown), JSON.stringify(expected))
+    const total = expected.reduce((n, c) => n + c.links.length, 0)
+    eq(total, Object.keys(registry).length, "every registry entry sits in a category")
+    eq(await page.locator(".pg-hd-all h2").textContent(), `All ${total} components`)
+  })
 
-    // …and the full list moved into the footer trigger's hover card.
-    const more = cards.first().locator(".pg-home-cat-more")
-    const total = Number((await more.textContent()).match(/\d+/)[0])
-    eq(total > 0, true, "trigger names the component count")
-    eq(await more.getAttribute("data-state"), "closed")
-    eq(await page.locator(".pg-home-cat-hover:popover-open").count(), 0)
+  await test("every home index link names a route that has a page, and one opens it", async () => {
+    const slugs = await page.locator(".pg-hd-all a").evaluateAll((links) => links.map((a) => a.hash.slice(1)))
+    const unresolved = slugs.filter((slug) => typeof registry[slug]?.page !== "object")
+    eq(unresolved.join(", "), "", "links without a page")
 
-    await more.hover()
-    const hover = page.locator(".pg-home-cat-hover:popover-open")
-    await hover.waitFor()
-    // The hover card holds the complete list, every entry a link.
-    eq(await hover.locator(".pg-home-cat-tags a.badge").count(), total)
-    eq(
-      (await hover.locator(".pg-home-cat-hover-title").textContent()).endsWith(
-        `${total} components`
-      ),
-      true,
-    )
-
-    await page.mouse.move(0, 0)
-    await page.waitForFunction(
-      () => document.querySelectorAll(".pg-home-cat-hover:popover-open").length === 0
-    )
+    await page.locator('.pg-hd-all a[href="#tabs"]').click()
+    await page.waitForSelector('.pg-main > h2:text-is("Tabs")')
+    eq(await page.locator(".pg-hd-all").count(), 0, "home index gone after the click")
+    await page.goto(`${baseUrl}/#home`)
+    await page.waitForSelector(".pg-hd-all-grid")
   })
 
   await test("closed hover cards stay display:none, so nothing shadows the topnav", async () => {
-    // Regression: `.pg-home-cat-hover`'s display:grid used to beat the UA's
-    // closed-popover display:none, parking every closed card over the
-    // viewport's top-left corner where it swallowed the nav menu's hovers.
-    // The card closed by the previous test is still exit-fading (allow-discrete
-    // keeps display through the transition), so wait for the settled state.
+    // A closed card whose own display beats the UA's closed-popover
+    // display:none sits over the viewport's top-left corner and swallows the
+    // nav menu's hovers.
+    await page.waitForSelector(".pg-sl .hover-card", { state: "attached" })
     await page.waitForFunction(() =>
       [...document.querySelectorAll(".hover-card")].every(
         (el) => el.matches(":popover-open") || getComputedStyle(el).display === "none"
@@ -259,6 +247,49 @@ export default async function run({ page, baseUrl, test, eq }) {
       return t.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
     })
     eq(reachable, true, "topnav trigger not hit-testable at its own centre")
+  })
+
+  await test("the shell does not scroll sideways on a docs page from 390px up", async () => {
+    await page.goto(`${baseUrl}/#button`)
+    await page.waitForSelector('.pg-main > h2:text-is("Button")')
+    try {
+      for (const width of [390, 720, 721, 768, 769, 1024, 1440]) {
+        await page.setViewportSize({ width, height: 900 })
+        await page.waitForTimeout(150)
+        const shell = await page.evaluate(() => ({
+          scroll: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          menu: getComputedStyle(document.querySelector(".pg-topnav-menu")).display !== "none",
+          search: document.querySelector('[data-pg="search-trigger"]').getBoundingClientRect().width > 0,
+          hint: getComputedStyle(document.querySelector(".pg-search-kbd")).display !== "none",
+        }))
+        eq(shell.scroll, 0, `${width}: sideways scroll`)
+        eq(shell.search, true, `${width}: search shown`)
+        // The shortcut hint goes at 48rem, the menu triggers at 45rem; search still reaches every page.
+        eq(shell.hint, width > 768, `${width}: shortcut hint shown`)
+        eq(shell.menu, width > 720, `${width}: menu triggers shown`)
+      }
+    } finally {
+      await page.setViewportSize({ width: 1280, height: 720 })
+    }
+  })
+
+  // CI's Linux fonts set the same words wider than macOS's do, so a bar that
+  // fits only on narrow metrics passes here and scrolls sideways there.
+  // Letter-spacing widens every face alike, so this fails on any platform.
+  await test("the shell does not scroll sideways from 390px up when its text runs wider", async () => {
+    await page.goto(`${baseUrl}/#button`)
+    await page.waitForSelector('.pg-main > h2:text-is("Button")')
+    await page.addStyleTag({ content: "* { letter-spacing: 0.06em !important; }" })
+    try {
+      for (const width of [390, 720, 721, 768, 769, 1024, 1440]) {
+        await page.setViewportSize({ width, height: 900 })
+        await page.waitForTimeout(150)
+        const scroll = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+        eq(scroll, 0, `${width}: sideways scroll with wide text`)
+      }
+    } finally {
+      await page.setViewportSize({ width: 1280, height: 720 })
+    }
   })
 
   await test("rail TOC tracks scroll position", async () => {

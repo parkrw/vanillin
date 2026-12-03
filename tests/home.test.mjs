@@ -1,0 +1,305 @@
+const SECTIONS = [".pg-sb", ".pg-ss", ".pg-sd", ".pg-sl"]
+
+export default async function run({ page, baseUrl, test, eq }) {
+  const { categories } = await import(new URL("../site/registry.js", import.meta.url))
+  const total = categories.reduce((n, c) => n + Object.keys(c.entries).length, 0)
+
+  const openHome = async (width = 1440) => {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto(`${baseUrl}/#home`)
+    for (const section of SECTIONS) await page.locator(section).waitFor()
+  }
+  const settleFrames = () => page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+
+  await test("the hero, the four sections and the index run down the page in that order", async () => {
+    await openHome()
+    const headings = await page.evaluate(() =>
+      [".pg-hd-circuit-hero h1", ".pg-sb h2", ".pg-ss h2", ".pg-sd h2", ".pg-sl h2", ".pg-hd-all h2"].map((selector) => {
+        const el = document.querySelector(selector)
+        return { text: el.innerText.replace(/\n/g, " "), top: el.getBoundingClientRect().top }
+      }),
+    )
+    eq(
+      headings.map((h) => h.text).join(" | "),
+      `Components, wired into your repo. | Plug in a part | Make it yours before you install it | One dataset. Every way to look at it. | Press a key | All ${total} components`,
+    )
+    for (let i = 1; i < headings.length; i++) {
+      eq(headings[i].top > headings[i - 1].top, true, `"${headings[i].text}" at ${headings[i].top} sits below "${headings[i - 1].text}" at ${headings[i - 1].top}`)
+    }
+  })
+
+  await test("one toaster serves the page, and a toast lands in it", async () => {
+    eq(await page.locator(".toaster").count(), 1, "toasters")
+    await page.locator(".pg-sl-key--live", { hasText: "Toast" }).click()
+    await page.locator(".toaster .toast").first().waitFor()
+    eq(await page.locator(".toast").count(), await page.locator(".toaster .toast").count(), "every toast sits in the one toaster")
+  })
+
+  await test("a launcher key does nothing while its section is off screen, and opens its layer once it is in view", async () => {
+    await openHome()
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await settleFrames()
+    const below = await page.evaluate(() => document.querySelector(".pg-sl").getBoundingClientRect().top - innerHeight)
+    eq(below > 0, true, `precondition: the launcher starts ${below}px below the fold`)
+    await page.keyboard.press("k")
+    await page.waitForTimeout(300)
+    eq(await page.locator("dialog[open]").count(), 0, "dialogs open after k in the hero")
+
+    await page.locator(".pg-sl-keyboard").scrollIntoViewIfNeeded()
+    await settleFrames()
+    await page.keyboard.press("k")
+    const command = page.locator("dialog[open]", { has: page.getByPlaceholder("Type a command or search…") })
+    await command.waitFor()
+    await page.keyboard.press("Escape")
+    await page.waitForFunction(() => !document.querySelector("dialog[open]"))
+  })
+
+  await test("#home-1 no longer renders the hero", async () => {
+    await page.goto(`${baseUrl}/#home-1`)
+    await page.waitForFunction(() => document.querySelector("main.pg-main")?.textContent.includes("Not built yet."))
+    eq(await page.locator(".pg-hd-circuit-hero").count(), 0)
+  })
+
+  await test("with the CPU slowed 4x, the index heading holds its place while the sections load", async () => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto("about:blank")
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send("Page.enable")
+    // Samples every frame from the first one, so the skeletons' first paint is
+    // on record however fast the chunks arrive.
+    const { identifier } = await cdp.send("Page.addScriptToEvaluateOnNewDocument", {
+      source: `window.__indexTops = []
+        const sample = () => {
+          const heading = document.querySelector(".pg-hd-all h2")
+          const skeletons = document.querySelectorAll(".pg-hd-skeleton").length
+          if (heading) window.__indexTops.push({ top: heading.getBoundingClientRect().top + scrollY, skeletons })
+          if (!(heading && skeletons === 0)) requestAnimationFrame(sample)
+        }
+        requestAnimationFrame(sample)`,
+    })
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 })
+    // Cached chunks arrive inside React's fallback throttle and the skeletons
+    // never paint, so hold each section back, one after another, to put every
+    // in-between state on screen.
+    const held = /\/pages\/home\/showcase-(board|studio|data|launcher)\.jsx/
+    const holdMs = { board: 400, studio: 800, data: 1200, launcher: 1600 }
+    const hold = async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, holdMs[route.request().url().match(held)[1]]))
+      await route.continue()
+    }
+    await page.route(held, hold)
+    try {
+      await page.goto(`${baseUrl}/#home`)
+      for (const section of SECTIONS) await page.locator(section).waitFor({ timeout: 30000 })
+      await page.waitForTimeout(800)
+      const { samples, settled } = await page.evaluate(() => ({
+        samples: window.__indexTops,
+        settled: document.querySelector(".pg-hd-all h2").getBoundingClientRect().top + scrollY,
+      }))
+      const withSkeletons = samples.filter((s) => s.skeletons > 0)
+      eq(withSkeletons.length > 0, true, "precondition: a frame painted the skeletons")
+      eq(withSkeletons[0].skeletons, 4, "skeletons in the first frame")
+      eq(new Set(withSkeletons.map((s) => s.skeletons)).size, 4, "frames with 4, 3, 2 and 1 skeletons")
+      const first = withSkeletons[0].top
+      const worst = Math.max(...samples.map((s) => Math.abs(s.top - first)), Math.abs(settled - first))
+      eq(worst < 8, true, `index heading moved up to ${worst.toFixed(1)}px from ${first.toFixed(1)}`)
+    } finally {
+      await page.unroute(held, hold)
+      await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 })
+      await cdp.send("Page.removeScriptToEvaluateOnNewDocument", { identifier })
+      await cdp.detach()
+    }
+  })
+
+  await test("the index puts each category on one row at 1440 and stacks it at 390", async () => {
+    await openHome()
+    const wide = await page.evaluate(() => {
+      const label = document.querySelector(".pg-hd-all-label").getBoundingClientRect()
+      const list = document.querySelector(".pg-hd-all-cat ul").getBoundingClientRect()
+      return { height: document.querySelector(".pg-hd-all").getBoundingClientRect().height, labelLeft: label.left, labelTop: label.top, listLeft: list.left, listTop: list.top }
+    })
+    eq(wide.height < 650, true, `index height ${wide.height}`)
+    eq(wide.listLeft > wide.labelLeft + 100, true, `first list at ${wide.listLeft}, label at ${wide.labelLeft}`)
+    eq(Math.abs(wide.listTop - wide.labelTop) < 1, true, `label top ${wide.labelTop}, first list top ${wide.listTop}`)
+
+    // The category wrapper is display: contents; each heading must still be
+    // followed by its own list.
+    const tree = (await page.locator(".pg-hd-all-grid").ariaSnapshot()).split("\n").filter((line) => line.startsWith("- "))
+    eq(
+      tree.join("\n"),
+      categories.flatMap((c) => [`- heading "${c.label}" [level=3]`, "- list:"]).join("\n"),
+    )
+
+    await page.setViewportSize({ width: 390, height: 900 })
+    await page.waitForTimeout(150)
+    const narrow = await page.evaluate(() => ({
+      viewport: document.documentElement.clientWidth,
+      past: [...document.querySelectorAll(".pg-hd-all a")].filter((a) => a.getBoundingClientRect().right > document.documentElement.clientWidth + 1).map((a) => a.textContent),
+      misplaced: [...document.querySelectorAll(".pg-hd-all-cat")]
+        .filter((cat) => cat.querySelector("h3").getBoundingClientRect().bottom > cat.querySelector("a").getBoundingClientRect().top)
+        .map((cat) => cat.querySelector("h3").textContent),
+    }))
+    eq(narrow.past.join(", "), "", `links past the ${narrow.viewport}px viewport`)
+    eq(narrow.misplaced.join(", "), "", "labels not above their first link")
+  })
+
+  await test("board chips: arrows move the selection, focus and stage, and the narrow row scrolls to the chip", async () => {
+    await openHome()
+    const left = page.locator('.pg-sb-chips[data-side="left"]')
+    const selected = left.locator('[role="tab"][aria-selected="true"]')
+    for (const side of ["left", "right"]) {
+      eq(await page.locator(`.pg-sb-chips[data-side="${side}"] [role="tab"][tabindex="0"]`).count(), 1, `${side} tab stops`)
+    }
+    eq(await left.getAttribute("aria-orientation"), "vertical", "1440 orientation")
+    eq(await selected.textContent(), "<Calendar />", "precondition: first chip selected")
+
+    await selected.focus()
+    await page.keyboard.press("ArrowDown")
+    await page.waitForFunction(() => document.querySelector(".pg-sb-stage h3")?.textContent === "Candlestick")
+    eq(await selected.textContent(), "<CandlestickChart />", "selected after ArrowDown")
+    eq(await page.evaluate(() => document.activeElement.textContent), "<CandlestickChart />", "focused after ArrowDown")
+
+    await page.setViewportSize({ width: 390, height: 900 })
+    await page.waitForFunction(() => document.querySelector('.pg-sb-chips[data-side="left"]').getAttribute("aria-orientation") === "horizontal")
+    const lastChip = left.locator('[role="tab"]').last()
+    const inRow = () =>
+      lastChip.evaluate((chip) => {
+        const row = chip.parentElement.getBoundingClientRect()
+        const box = chip.getBoundingClientRect()
+        return { scrolls: chip.parentElement.scrollWidth > chip.parentElement.clientWidth, inside: box.left >= row.left - 1 && box.right <= row.right + 1 }
+      })
+    const before = await inRow()
+    eq(before.scrolls, true, "precondition: the narrow row scrolls")
+    eq(before.inside, false, "precondition: the last chip starts out of view")
+    await selected.focus()
+    for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowRight")
+    await page.waitForFunction(() => document.querySelector(".pg-sb-stage h3")?.textContent === "Carousel")
+    eq(await lastChip.getAttribute("aria-selected"), "true", "last chip selected")
+    eq((await inRow()).inside, true, "last chip scrolled into the row")
+  })
+
+  await test("a hover moves the chips' tab stop with the selection, so Tab lands without swapping the stage", async () => {
+    await openHome()
+    await page.locator('.pg-sb-chip', { hasText: "<Slider />" }).hover()
+    await page.waitForFunction(() => document.querySelector(".pg-sb-stage h3")?.textContent === "Slider")
+    const stops = await page.evaluate(() =>
+      [...document.querySelectorAll(".pg-sb-chips")].map((list) => `${list.dataset.side} ${list.querySelector('[tabindex="0"]').textContent}`).join(" | "),
+    )
+    eq(stops, "left <Calendar /> | right <Slider />")
+    await page.locator('.pg-sb-stage [role="slider"]').last().focus()
+    await page.keyboard.press("Tab")
+    eq(await page.evaluate(() => document.activeElement.textContent), "<Slider />", "focus after Tab out of the stage")
+    eq(await page.locator(".pg-sb-stage h3").textContent(), "Slider", "stage after Tab")
+  })
+
+  await test("an open menu keeps its typeahead letters, and a keydown with no key throws nothing", async () => {
+    await openHome()
+    await page.locator(".pg-sl-keyboard").scrollIntoViewIfNeeded()
+    await settleFrames()
+    const errors = []
+    const onError = (err) => errors.push(err.message)
+    page.on("pageerror", onError)
+    try {
+      await page.evaluate(() => document.body.dispatchEvent(new Event("keydown", { bubbles: true })))
+      await page.locator(".pg-sl-pointer button", { hasText: "Dropdown Menu" }).click()
+      await page.waitForFunction(() => document.activeElement?.closest('[role="menu"]'))
+      await page.keyboard.press("s")
+      await page.waitForTimeout(300)
+      eq(await page.locator("dialog[open]").count(), 0, "dialogs open after s in the menu")
+      await page.keyboard.press("Escape")
+      await page.waitForFunction(() => !document.activeElement?.closest('[role="menu"]'))
+    } finally {
+      page.off("pageerror", onError)
+    }
+    eq(errors.join(" | "), "", "page errors")
+  })
+
+  await test("light: the accent's small text reaches 4.5:1 on its background", async () => {
+    await openHome()
+    eq(await page.evaluate(() => document.documentElement.classList.contains("dark")), false, "precondition: light scheme")
+    const low = await page.evaluate(() => {
+      const ctx = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true })
+      const rgba = (c) => {
+        ctx.clearRect(0, 0, 1, 1)
+        ctx.fillStyle = c
+        ctx.fillRect(0, 0, 1, 1)
+        const d = ctx.getImageData(0, 0, 1, 1).data
+        return [d[0], d[1], d[2], d[3]]
+      }
+      const lum = ([r, g, b]) => {
+        const f = (v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+        return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b)
+      }
+      const backdrop = (el) => {
+        for (let p = el; p; p = p.parentElement) {
+          const c = rgba(getComputedStyle(p).backgroundColor)
+          if (c[3] === 255) return c
+        }
+        return [255, 255, 255, 255]
+      }
+      const targets = [...document.querySelectorAll(".pg-hd-all-label, .pg-sl-key--live:nth-of-type(even) kbd, .pg-sb-stage-foot .pg-hd-pill-prompt")]
+      return {
+        count: targets.length,
+        low: targets
+          .map((el) => {
+            const [a, b] = [lum(rgba(getComputedStyle(el).color)), lum(backdrop(el))].sort((x, y) => y - x)
+            return { text: el.textContent, ratio: (a + 0.05) / (b + 0.05) }
+          })
+          .filter((t) => t.ratio < 4.5)
+          .map((t) => `${t.text} ${t.ratio.toFixed(2)}`),
+      }
+    })
+    eq(low.count > 8, true, `precondition: probed ${low.count} elements`)
+    eq(low.low.join(", "), "", "below 4.5:1")
+  })
+
+  await test("switching the region re-folds all nine data views, and All regions brings them back", async () => {
+    await page.emulateMedia({ reducedMotion: "reduce" })
+    try {
+      await openHome()
+      await page.locator(".pg-sd").scrollIntoViewIfNeeded()
+      // Each view's text and its shapes' geometry, read until two reads 300ms apart agree.
+      const views = async () => {
+        const read = () =>
+          page.evaluate(() =>
+            [...document.querySelectorAll(".pg-sd-kpi, .pg-sd-view")].map((view) => {
+              const shapes = [...view.querySelectorAll("svg path, svg rect, svg circle")]
+                .map((el) => ["d", "x", "y", "width", "height", "r"].map((a) => el.getAttribute(a) ?? "").join(","))
+                .join(";")
+              return `${view.innerText}|${shapes}`
+            }),
+          )
+        let last = await read()
+        for (let i = 0; i < 20; i++) {
+          await page.waitForTimeout(300)
+          const next = await read()
+          if (next.join("\n") === last.join("\n")) return next
+          last = next
+        }
+        return last
+      }
+      const region = (label) => page.locator('.pg-sd-head [role="radiogroup"][aria-label="Region"]').getByText(label, { exact: true }).click()
+
+      const all = await views()
+      eq(all.length, 9, "views")
+      const others = await page.locator('.pg-sd-head [role="radiogroup"][aria-label="Region"] [role="radio"]').allTextContents()
+      // A single view can match All regions by coincidence (Americas' quota
+      // attainment is 96%, the same as the whole), so each view must change
+      // under some region, and the revenue KPI under every one.
+      const changed = new Set()
+      for (const label of others.filter((t) => t !== "All regions")) {
+        await region(label)
+        const one = await views()
+        one.forEach((v, i) => v !== all[i] && changed.add(i))
+        eq(one[0] !== all[0], true, `${label}: revenue KPI re-folds`)
+      }
+      eq(all.map((_, i) => i).filter((i) => !changed.has(i)).join(","), "", "views no region changed")
+      await region("All regions")
+      eq((await views()).join("\n"), all.join("\n"), "All regions restores every view")
+    } finally {
+      await page.emulateMedia({ reducedMotion: null })
+    }
+  })
+
+  await page.setViewportSize({ width: 1280, height: 720 })
+}

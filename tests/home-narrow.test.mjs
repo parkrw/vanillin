@@ -1,0 +1,109 @@
+const SECTIONS = [".pg-sb", ".pg-ss", ".pg-sd", ".pg-sl", ".pg-hd-all"]
+const WIDTHS = [390, 768, 1024, 1440]
+
+export default async function run({ page, baseUrl, test, eq }) {
+  // Elements inside the home page whose right edge passes the viewport, outside
+  // any sideways-scrolling container: names the culprit when the page scrolls.
+  const escapes = () =>
+    page.evaluate(() => {
+      const viewport = document.documentElement.clientWidth
+      const inScroller = (el) => {
+        for (let p = el.parentElement; p; p = p.parentElement) {
+          if (["auto", "scroll"].includes(getComputedStyle(p).overflowX)) return true
+        }
+        return false
+      }
+      return [...document.querySelectorAll(".pg-hd *")]
+        .filter((el) => {
+          const rect = el.getBoundingClientRect()
+          return rect.width > 1 && rect.right > viewport + 1 && !inScroller(el)
+        })
+        .slice(0, 5)
+        .map((el) => `${el.tagName.toLowerCase()}.${String(el.className?.baseVal ?? el.className).split(" ")[0]} +${Math.round(el.getBoundingClientRect().right - viewport)}`)
+    })
+
+  // Text cut short with an ellipsis: the narrow layout squeezed it. The hero's
+  // copy pill ellipsizes its command on purpose and is left out.
+  const truncated = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll(":is(.pg-sb, .pg-ss, .pg-sd, .pg-sl, .pg-hd-all) *")]
+        .filter((el) => getComputedStyle(el).textOverflow === "ellipsis" && el.scrollWidth > el.clientWidth + 1)
+        .slice(0, 5)
+        .map((el) => `${el.tagName.toLowerCase()}.${String(el.className?.baseVal ?? el.className).split(" ")[0]} "${el.textContent}"`),
+    )
+
+  await test("#home: the page never scrolls sideways, and nothing passes the viewport or truncates, at 390, 768, 1024 and 1440", async () => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto(`${baseUrl}/#home`)
+    for (const section of SECTIONS) await page.locator(section).waitFor()
+    for (const width of WIDTHS) {
+      await page.setViewportSize({ width, height: 900 })
+      await page.waitForTimeout(250)
+      eq(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0, `${width}: sideways scroll`)
+      for (const section of SECTIONS) {
+        const box = await page.locator(section).evaluate((el) => {
+          const r = el.getBoundingClientRect()
+          return { height: r.height, right: r.right }
+        })
+        eq(box.height > 200, true, `${width}: ${section} height ${box.height}`)
+        eq(box.right <= width + 1, true, `${width}: ${section} right edge ${box.right}`)
+      }
+      eq((await escapes()).join(" | "), "", `${width}: escapes`)
+      eq((await truncated()).join(" | "), "", `${width}: truncated`)
+    }
+  })
+
+  await test("hero buttons stay above the install command where the circuit shows", async () => {
+    await page.goto(`${baseUrl}/#home`)
+    // The circuit drops out at 64rem and below, and the pill moves under the buttons.
+    for (const width of [1040, 1200]) {
+      await page.setViewportSize({ width, height: 900 })
+      await page.waitForTimeout(150)
+      eq(await page.locator(".pg-hd-circuit").evaluate((el) => getComputedStyle(el).display), "block", `${width}: precondition: circuit shown`)
+      const ctas = await page.locator(".pg-hd-ctas").boundingBox()
+      const pill = await page.locator(".pg-hd-circuit-bus").boundingBox()
+      eq(ctas.y + ctas.height < pill.y, true, `${width}: buttons end ${ctas.y + ctas.height}, command starts ${pill.y}`)
+    }
+  })
+
+  const liveKeysHold = async (wideText) => {
+    await page.goto(`${baseUrl}/#home`)
+    await page.locator(".pg-sl-keyboard").waitFor()
+    if (wideText) await page.addStyleTag({ content: "* { letter-spacing: 0.06em !important; }" })
+    for (const width of WIDTHS) {
+      await page.setViewportSize({ width, height: 900 })
+      await page.waitForTimeout(150)
+      const keys = await page.locator(".pg-sl-key--live").evaluateAll((els) =>
+        els.map((key) => {
+          const label = key.querySelector("span")
+          const keyRect = key.getBoundingClientRect()
+          const labelRect = label.getBoundingClientRect()
+          return {
+            name: label.textContent,
+            w: keyRect.width,
+            h: keyRect.height,
+            shown: labelRect.width > 1,
+            inside: labelRect.right <= keyRect.right - parseFloat(getComputedStyle(key).borderRightWidth) + 0.5,
+            accessibleText: key.textContent,
+          }
+        }),
+      )
+      eq(keys.length, 5, `${width}: live keys`)
+      for (const key of keys) {
+        eq(key.w >= 24 && key.h >= 24, true, `${width}: ${key.name} key ${key.w}x${key.h}`)
+        eq(!key.shown || key.inside, true, `${width}: ${key.name} label inside its key`)
+        eq(key.accessibleText.includes(key.name), true, `${width}: ${key.name} keeps its name`)
+      }
+      // Labels show from 768 up; below that the letter stands alone.
+      eq(keys.every((key) => key.shown), width >= 768, `${width}: labels shown`)
+    }
+  }
+
+  await test("the five live keys are at least 24px square and a shown label stays inside its key", () => liveKeysHold(false))
+
+  // CI's Linux fonts set "Command" wider than macOS's do; letter-spacing widens
+  // every face alike, so a label that fits only on narrow metrics fails here too.
+  await test("a shown key label stays inside its key when its text runs wider", () => liveKeysHold(true))
+
+  await page.setViewportSize({ width: 1280, height: 720 })
+}
