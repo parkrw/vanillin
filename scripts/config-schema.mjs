@@ -58,7 +58,13 @@ export const PATH_DEFAULTS = { ui: "ui", lib: "lib", styles: "styles", css: "sty
  */
 export const FRAMEWORKS = new Set(["next-app", "next-pages", "vite", "remix", "astro", "unknown"])
 
-const TOP_LEVEL_KEYS = new Set(["$schema", "theme", "components", "paths", "framework", "rsc"])
+const TOP_LEVEL_KEYS = new Set(["$schema", "schemaVersion", "theme", "components", "paths", "framework", "rsc"])
+
+/** The van.config.json format this kit reads and writes. Absent means 1. */
+export const CONFIG_SCHEMA_VERSION = 1
+
+/** The install line a refusal tells the consumer to run. */
+export const KIT_INSTALL = "npm i -D github:parkrw/vanillin"
 
 /** Shorthand token names -> CSS property names. */
 const PROPERTY_SHORTHANDS = {
@@ -120,6 +126,21 @@ export function pathError(v) {
   if (v.startsWith("/") || /^[A-Za-z]:/.test(v)) return "must be project-relative, not absolute"
   if (v.split("/").includes("..")) return 'must not contain ".."'
   return null
+}
+
+/**
+ * Why an artifact's `schemaVersion` is unreadable, or null if this kit reads
+ * it. Absent is 1: every artifact written before the field existed. Anything
+ * but an integer from 1 to `known` is refused rather than guessed at, so a CLI
+ * never acts on a format whose rules it does not have.
+ */
+export function schemaVersionError(value, known) {
+  if (value === undefined) return null
+  if (Number.isInteger(value) && value >= 1 && value <= known) return null
+  return (
+    `has schemaVersion ${JSON.stringify(value)}, a format this van does not know (it reads up to ${known}). ` +
+    `It was written by a newer van; update the kit: ${KIT_INSTALL}`
+  )
 }
 
 // ---------------------------------------------------------------------------
@@ -189,6 +210,9 @@ export function validate(config, { colorTokens, knownComponents } = {}) {
       errors.push(`unknown top-level key "${k}"`)
     }
   }
+
+  const versionError = schemaVersionError(config.schemaVersion, CONFIG_SCHEMA_VERSION)
+  if (versionError) errors.push(`van.config.json ${versionError}`)
 
   // --- framework / rsc -----------------------------------------------------
   if (config.framework !== undefined) {
@@ -536,4 +560,169 @@ export function validate(config, { colorTokens, knownComponents } = {}) {
   }
 
   return { ok: errors.length === 0, errors, config: out }
+}
+
+// ---------------------------------------------------------------------------
+// JSON Schema
+// ---------------------------------------------------------------------------
+
+/**
+ * The editor-facing JSON Schema for van.config.json, built from the same
+ * constants `validate` checks against. Here rather than in gen-schema.mjs
+ * because `van init` writes it into the consumer's project, and this module
+ * ships with the CLI while gen-schema.mjs does not.
+ */
+export function configJsonSchema() {
+  const cssPropertyMap = {
+    type: "object",
+    additionalProperties: { type: "string" },
+  }
+
+  const componentDef = {
+    type: "object",
+    additionalProperties: false,
+    properties: {},
+  }
+  for (const key of COMPONENT_SECTION_KEYS) {
+    if (key === "tokens") {
+      componentDef.properties[key] = { ...cssPropertyMap }
+    } else {
+      componentDef.properties[key] = {
+        type: "object",
+        additionalProperties: { ...cssPropertyMap },
+      }
+    }
+  }
+
+  const pathProps = {}
+  for (const key of PATH_KEYS) {
+    pathProps[key] = { type: "string", default: PATH_DEFAULTS[key] }
+  }
+
+  const brandKeyProps = {}
+  for (const key of BRAND_KEYS) {
+    brandKeyProps[key] = { type: "string" }
+  }
+
+  const motionProps = {}
+  for (const key of MOTION_KEYS) {
+    if (key === "scale") {
+      motionProps[key] = {
+        type: "number",
+        minimum: MOTION_SCALE_RANGE[0],
+        maximum: MOTION_SCALE_RANGE[1],
+      }
+    } else {
+      motionProps[key] = { type: "string" }
+    }
+  }
+
+  const fontProps = {}
+  for (const key of FONT_KEYS) {
+    fontProps[key] = { type: "string" }
+  }
+
+  const themeProps = {}
+  for (const key of THEME_KEYS) {
+    switch (key) {
+      case "brand":
+        themeProps.brand = {
+          oneOf: [
+            { type: "string", description: "oklch colour (shorthand for { primary })" },
+            {
+              type: "object",
+              additionalProperties: false,
+              properties: brandKeyProps,
+            },
+          ],
+        }
+        break
+      case "radius":
+        themeProps.radius = { type: "string" }
+        break
+      case "density":
+        themeProps.density = {
+          oneOf: [
+            { type: "string", enum: Object.keys(DENSITY_PRESETS) },
+            { type: "number", minimum: DENSITY_RANGE[0], maximum: DENSITY_RANGE[1] },
+          ],
+        }
+        break
+      case "motion":
+        themeProps.motion = {
+          type: "object",
+          additionalProperties: false,
+          properties: motionProps,
+        }
+        break
+      case "font":
+        themeProps.font = {
+          type: "object",
+          additionalProperties: false,
+          properties: fontProps,
+        }
+        break
+      case "typeset": {
+        const typesetFontProps = {}
+        for (const k of TYPESET_FONT_KEYS) {
+          typesetFontProps[k] = { type: "string" }
+        }
+        const presetRhythm = {
+          type: "object",
+          additionalProperties: false,
+          properties: {
+            size: { type: "string" },
+            leading: { type: "number", minimum: TYPESET_LEADING_RANGE[0], maximum: TYPESET_LEADING_RANGE[1] },
+            flow: { type: "string" },
+          },
+        }
+        themeProps.typeset = {
+          type: "object",
+          additionalProperties: false,
+          properties: {
+            size: { type: "string", description: "Base font-size (e.g. \"1rem\")" },
+            leading: { type: "number", minimum: TYPESET_LEADING_RANGE[0], maximum: TYPESET_LEADING_RANGE[1], description: "Base line-height multiplier" },
+            flow: { type: "string", description: "Block spacing (e.g. \"1.5rem\")" },
+            font: { type: "object", additionalProperties: false, properties: typesetFontProps },
+            presets: { type: "object", additionalProperties: presetRhythm },
+          },
+        }
+        break
+      }
+      case "light":
+      case "dark":
+        themeProps[key] = {
+          type: "object",
+          additionalProperties: { type: "string" },
+        }
+        break
+    }
+  }
+
+  return {
+    $schema: "http://json-schema.org/draft-07/schema#",
+    title: "vanillin Config",
+    type: "object",
+    additionalProperties: false,
+    properties: {
+      $schema: { type: "string" },
+      schemaVersion: { type: "integer", minimum: 1, maximum: CONFIG_SCHEMA_VERSION },
+      framework: { type: "string", enum: [...FRAMEWORKS] },
+      rsc: { type: "boolean" },
+      paths: {
+        type: "object",
+        additionalProperties: false,
+        properties: pathProps,
+      },
+      theme: {
+        type: "object",
+        additionalProperties: false,
+        properties: themeProps,
+      },
+      components: {
+        type: "object",
+        additionalProperties: componentDef,
+      },
+    },
+  }
 }

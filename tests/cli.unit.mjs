@@ -1544,6 +1544,171 @@ test("a conflict in one file still records the sibling and the release", (dir) =
   assert.match(readFileSync(first, "utf8"), /<<<<<<</)
 })
 
+// ── format versions ─────────────────────────────────────────────────
+
+const NEWER = /newer van; update the kit: npm i -D github:parkrw\/vanillin/
+
+/** Rewrite one key of a JSON file in place. */
+function setKey(path, key, value) {
+  const json = JSON.parse(readFileSync(path, "utf8"))
+  if (value === undefined) delete json[key]
+  else json[key] = value
+  writeFileSync(path, JSON.stringify(json, null, 2) + "\n")
+}
+
+/**
+ * badge and button installed, with badge.css made upstream-changed: an update
+ * that ran would rewrite it, and badge comes before button, so a refusal found
+ * only when button's turn came would arrive after badge was already written.
+ */
+function pendingUpdate(dir) {
+  project(dir)
+  assert.equal(van(dir, "add", "badge", "button").code, 0)
+  const target = join(dir, "ui/badge/badge.css")
+  writeFileSync(target, "/* an older kit copy */\n")
+  recordHash(dir, "ui/badge", "badge.css", hashFile(target))
+  return target
+}
+
+test("add writes schemaVersion 1 as the first key of every sidecar", (dir) => {
+  project(dir)
+  assert.equal(van(dir, "add", "dialog").code, 0)
+  for (const sub of ["ui/dialog", "lib"]) {
+    const keys = Object.keys(JSON.parse(readFileSync(join(dir, sub, ".van.json"), "utf8")))
+    assert.equal(keys[0], "schemaVersion", `${sub}/.van.json`)
+    assert.equal(readManifest(join(dir, sub)).schemaVersion, 1)
+  }
+})
+
+test("a sidecar from a newer van stops diff, update and add before anything is written", (dir) => {
+  const target = pendingUpdate(dir)
+  const sidecar = join(dir, "ui/button/.van.json")
+  setKey(sidecar, "schemaVersion", 99)
+  const before = readFileSync(sidecar, "utf8")
+
+  for (const args of [["diff"], ["update"], ["update", "badge"], ["add", "card"]]) {
+    const r = van(dir, ...args)
+    assert.equal(r.code, 1, `${args.join(" ")}: ${r.all}`)
+    assert.match(r.err, /ui\/button\/\.van\.json has schemaVersion 99/, args.join(" "))
+    assert.match(r.err, NEWER, args.join(" "))
+  }
+  assert.equal(readFileSync(target, "utf8"), "/* an older kit copy */\n", "badge.css was rewritten")
+  assert.equal(readFileSync(sidecar, "utf8"), before, "the newer sidecar was rewritten")
+  assert.ok(!existsSync(join(dir, "ui/card")), "add installed a component")
+})
+
+test("a lib or styles sidecar from a newer van stops the update too", (dir) => {
+  for (const sub of ["lib", "styles"]) {
+    mkdirSync(join(dir, sub))
+    const target = pendingUpdate(join(dir, sub))
+    writeFileSync(join(dir, sub, sub, ".van.json"), JSON.stringify({ schemaVersion: 2, files: {} }) + "\n")
+    const r = van(join(dir, sub), "update")
+    assert.equal(r.code, 1, r.all)
+    assert.match(r.err, new RegExp(`${sub}/\\.van\\.json has schemaVersion 2`))
+    assert.equal(readFileSync(target, "utf8"), "/* an older kit copy */\n", `${sub}: badge.css was rewritten`)
+  }
+})
+
+test("a schemaVersion that is not a positive integer is refused like a newer one", (dir) => {
+  pendingUpdate(dir)
+  for (const v of ["1", 0, -1, 1.5]) {
+    setKey(join(dir, "ui/button/.van.json"), "schemaVersion", v)
+    const r = van(dir, "update")
+    assert.equal(r.code, 1, `${JSON.stringify(v)}: ${r.all}`)
+    assert.match(r.err, NEWER)
+  }
+})
+
+test("a sidecar with no schemaVersion reads as 1, beside one that has it", (dir) => {
+  const target = pendingUpdate(dir)
+  setKey(join(dir, "ui/badge/.van.json"), "schemaVersion", undefined)
+  setKey(join(dir, "lib/.van.json"), "schemaVersion", undefined)
+
+  const diff = van(dir, "diff")
+  assert.equal(diff.code, 1, diff.all)
+  assert.match(diff.out, /badge\.css — upstream changed/)
+  assert.doesNotMatch(diff.all, /schemaVersion/)
+
+  const r = van(dir, "update")
+  assert.equal(r.code, 0, r.all)
+  assert.equal(readFileSync(target, "utf8"), readFileSync(join(repoRoot, "ui/badge/badge.css"), "utf8"))
+  assert.equal(readManifest(join(dir, "ui/badge")).schemaVersion, 1, "a rewritten sidecar is stamped")
+  assert.equal(van(dir, "diff").code, 0)
+})
+
+test("a van.config.json from a newer van stops every command before it writes", (dir) => {
+  const target = pendingUpdate(dir)
+  setKey(join(dir, "van.config.json"), "schemaVersion", 99)
+  for (const cmd of ["diff", "update", "build", "add"]) {
+    const r = van(dir, cmd, ...(cmd === "add" ? ["card"] : []))
+    assert.equal(r.code, 1, `${cmd}: ${r.all}`)
+    assert.match(r.err, /van\.config\.json has schemaVersion 99/, cmd)
+    assert.match(r.err, NEWER, cmd)
+  }
+  assert.equal(readFileSync(target, "utf8"), "/* an older kit copy */\n")
+  assert.ok(!existsSync(join(dir, "styles/van.css")), "build wrote CSS")
+})
+
+test("a kit registry.json in a newer format stops the CLI", (dir) => {
+  const kit = makeKit("0.1.0", { widget: { "widget.jsx": "a\n" } })
+  project(dir)
+  assert.equal(kit.van(dir, "add", "widget").code, 0, "a registry with no schemaVersion reads as 1")
+  setKey(join(kit.root, "registry.json"), "schemaVersion", 99)
+  writeFileSync(join(dir, "ui/widget/widget.jsx"), "old\n")
+  recordHash(dir, "ui/widget", "widget.jsx", hashBytes(Buffer.from("old\n")))
+
+  for (const cmd of ["list", "diff", "update"]) {
+    const r = kit.van(dir, cmd)
+    assert.equal(r.code, 1, `${cmd}: ${r.all}`)
+    assert.match(r.err, /registry\.json has schemaVersion 99/, cmd)
+    assert.match(r.err, NEWER, cmd)
+  }
+  assert.equal(readFileSync(join(dir, "ui/widget/widget.jsx"), "utf8"), "old\n")
+})
+
+test("init writes the schema its $schema names, and a version-free van.css header", (dir) => {
+  assert.equal(van(dir, "init").code, 0)
+  const config = JSON.parse(readFileSync(join(dir, "van.config.json"), "utf8"))
+  assert.equal(config.schemaVersion, 1)
+  assert.equal(config.$schema, "./van.schema.json")
+  const schemaPath = join(dir, config.$schema)
+  assert.ok(existsSync(schemaPath), "$schema dangles")
+  assert.equal(readFileSync(schemaPath, "utf8"), readFileSync(join(repoRoot, "van.schema.json"), "utf8"))
+  assert.equal(JSON.parse(readFileSync(schemaPath, "utf8")).properties.schemaVersion.maximum, 1)
+  assert.equal(readManifest(join(dir, "styles")).schemaVersion, 1)
+  assert.equal(
+    readFileSync(join(dir, "styles/van.css"), "utf8").split("\n", 1)[0],
+    "/* Generated by van from van.config.json -- do not edit by hand. */",
+  )
+})
+
+test("update refreshes the schema $schema names, and only that one", (dir) => {
+  assert.equal(van(dir, "init").code, 0)
+  assert.equal(van(dir, "add", "badge").code, 0)
+  const schemaPath = join(dir, "van.schema.json")
+  const fresh = readFileSync(schemaPath, "utf8")
+  assert.match(van(dir, "update").out, /up to date/, "a fresh init has nothing to update")
+
+  writeFileSync(schemaPath, "{}\n")
+  const dry = van(dir, "update", "--dry-run")
+  assert.match(dry.out, /van\.schema\.json updated/)
+  assert.equal(readFileSync(schemaPath, "utf8"), "{}\n", "--dry-run wrote the schema")
+
+  const r = van(dir, "update")
+  assert.equal(r.code, 0, r.all)
+  assert.match(r.out, /van\.schema\.json updated/)
+  assert.equal(readFileSync(schemaPath, "utf8"), fresh)
+
+  rmSync(schemaPath)
+  assert.match(van(dir, "update").out, /van\.schema\.json new/)
+  assert.equal(readFileSync(schemaPath, "utf8"), fresh, "a dangling $schema is healed")
+
+  setKey(join(dir, "van.config.json"), "$schema", "https://example.com/schema.json")
+  rmSync(schemaPath)
+  assert.match(van(dir, "update").out, /up to date/)
+  assert.ok(!existsSync(schemaPath), "wrote a schema the config does not point at")
+})
+
 // ── summary ─────────────────────────────────────────────────────────
 
 rmSync(scratch, { recursive: true, force: true })

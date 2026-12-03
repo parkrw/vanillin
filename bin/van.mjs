@@ -29,14 +29,25 @@ import {
   hashBytes,
   generateDirManifest,
   STYLESHEETS,
+  MANIFEST_SCHEMA_VERSION,
 } from "../scripts/manifest.mjs"
-import { PATH_DEFAULTS, pathError } from "../scripts/config-schema.mjs"
-import { REGISTRY_FILE } from "../scripts/build-registry.mjs"
+import {
+  PATH_DEFAULTS,
+  pathError,
+  schemaVersionError,
+  configJsonSchema,
+  CONFIG_SCHEMA_VERSION,
+} from "../scripts/config-schema.mjs"
+import { REGISTRY_FILE, REGISTRY_SCHEMA_VERSION } from "../scripts/build-registry.mjs"
 
 /** The kit checkout this CLI was run from — the source of every copied file. */
 export const kitRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..")
 
 export const CONFIG_FILE = "van.config.json"
+
+/** The JSON Schema `init` writes beside the config, and the `$schema` naming it. */
+export const SCHEMA_FILE = "van.schema.json"
+const SCHEMA_REF = `./${SCHEMA_FILE}`
 
 // ── output ──────────────────────────────────────────────────────────
 
@@ -123,6 +134,8 @@ export function loadProject(cwd) {
     } catch (err) {
       throw new Error(`invalid JSON in ${CONFIG_FILE}: ${err.message}`)
     }
+    const versionError = schemaVersionError(config?.schemaVersion, CONFIG_SCHEMA_VERSION)
+    if (versionError) throw new Error(`${CONFIG_FILE} ${versionError}`)
   }
   const paths = { ...PATH_DEFAULTS, ...(config?.paths || {}) }
   for (const [k, v] of Object.entries(paths)) {
@@ -138,7 +151,39 @@ export function loadRegistry() {
   if (!existsSync(path)) {
     throw new Error(`${REGISTRY_FILE} missing from the kit — run \`npm run contracts\``)
   }
-  return JSON.parse(readFileSync(path, "utf8"))
+  const registry = JSON.parse(readFileSync(path, "utf8"))
+  const versionError = schemaVersionError(registry.schemaVersion, REGISTRY_SCHEMA_VERSION)
+  if (versionError) throw new Error(`the kit's ${REGISTRY_FILE} ${versionError}`)
+  return registry
+}
+
+/**
+ * Why the project holds a sidecar this CLI cannot read, or null.
+ *
+ * Checked once before any command runs, because commands read sidecars one
+ * component at a time: finding a newer format halfway through an update would
+ * leave the components before it already rewritten. A sidecar that does not
+ * parse is skipped here and left to the command, which already reports it.
+ */
+export function unreadableSidecar(project) {
+  const ui = join(project.root, project.paths.ui)
+  const dirs = [
+    ...[...installedSlugs(project)].map((slug) => join(ui, slug)),
+    join(project.root, project.paths.lib),
+    join(project.root, project.paths.styles),
+  ]
+  for (const dir of dirs) {
+    const path = join(dir, ".van.json")
+    let manifest
+    try {
+      manifest = JSON.parse(readFileSync(path, "utf8"))
+    } catch {
+      continue
+    }
+    const err = schemaVersionError(manifest?.schemaVersion, MANIFEST_SCHEMA_VERSION)
+    if (err) return `${relative(project.root, path)} ${err}`
+  }
+  return null
 }
 
 /** Slugs already present in the project's ui directory. */
@@ -392,6 +437,7 @@ export function recordSubstrate(dir, vouched, { kitVersion, source }) {
   mkdirSync(dir, { recursive: true })
   writeManifest(dir, {
     ...existing,
+    schemaVersion: MANIFEST_SCHEMA_VERSION,
     kitVersion,
     source,
     files: { ...existing.files, ...vouched },
@@ -559,7 +605,8 @@ export function initialConfig(layout, detected = { framework: "unknown", rsc: fa
     if (v !== PATH_DEFAULTS[k]) paths[k] = v
   }
   const config = {
-    $schema: "./van.schema.json",
+    $schema: SCHEMA_REF,
+    schemaVersion: CONFIG_SCHEMA_VERSION,
     framework: detected.framework,
     rsc: detected.rsc,
     paths,
@@ -589,6 +636,8 @@ function cmdInit(project) {
   const config = initialConfig(layout, detected)
   writeFileAtomic(project.configPath, JSON.stringify(config, null, 2) + "\n")
   say(`  ${green("+")} ${CONFIG_FILE}`)
+  writeFileAtomic(join(project.root, SCHEMA_FILE), configSchemaText())
+  say(`  ${green("+")} ${SCHEMA_FILE}`)
 
   // Stylesheets only: a component's lib/ deps come with `add`, not up front.
   const vouchedStyles = {}
@@ -630,6 +679,27 @@ function cmdInit(project) {
   say(`       import "./${layout.css}"`)
   say(`  2. van add button dialog        ${dim(`(${Object.keys(registry.components).length} components available)`)}`)
   say(`  3. edit ${CONFIG_FILE} and re-run van build to retheme`)
+}
+
+/** The editor schema for van.config.json, as `npm run schema` writes it. */
+function configSchemaText() {
+  return JSON.stringify(configJsonSchema(), null, 2) + "\n"
+}
+
+/**
+ * Keep the schema the config's `$schema` names in step with this kit. It is
+ * generated, like van.css, so it is replaced rather than merged; a config that
+ * points elsewhere, or nowhere, is the consumer's choice and left alone.
+ */
+function refreshConfigSchema(project) {
+  if (project.config?.$schema !== SCHEMA_REF) return 0
+  const to = join(project.root, SCHEMA_FILE)
+  const contents = configSchemaText()
+  const present = existsSync(to)
+  if (present && readFileSync(to, "utf8") === contents) return 0
+  if (!flags.dryRun) writeFileAtomic(to, contents)
+  say(`${green(present ? "~" : "+")} ${SCHEMA_FILE} ${dim(present ? "updated" : "new")}`)
+  return 1
 }
 
 /** Marker for one planned file, so dry-run and the real thing read alike. */
@@ -887,6 +957,7 @@ function cmdAdd(project, slugs) {
     const targetDir = join(project.root, project.paths.ui, comp.slug)
     mkdirSync(targetDir, { recursive: true })
     writeManifest(targetDir, {
+      schemaVersion: MANIFEST_SCHEMA_VERSION,
       name: comp.slug,
       kitVersion: registry.kitVersion,
       source: registry.source,
@@ -1417,6 +1488,7 @@ function cmdUpdate(project, slugs) {
         for (const rel of dropped) delete files[rel]
         writeManifest(targetDir, {
           ...manifest,
+          schemaVersion: MANIFEST_SCHEMA_VERSION,
           name: slug,
           kitVersion: resolved ? registry.kitVersion : (manifest.kitVersion ?? registry.kitVersion),
           source: registry.source,
@@ -1438,6 +1510,7 @@ function cmdUpdate(project, slugs) {
     updated += result.updated
     conflicted += result.conflicted
   }
+  updated += refreshConfigSchema(project)
 
   if (flags.dryRun) {
     if (updated || conflicted || failed) {
@@ -1550,6 +1623,8 @@ export function main(argv = process.argv.slice(2)) {
   } catch (err) {
     fail(err.message)
   }
+  const refusal = unreadableSidecar(project)
+  if (refusal) fail(refusal)
 
   switch (parsed.command) {
     case "add":

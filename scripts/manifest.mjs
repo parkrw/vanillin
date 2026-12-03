@@ -9,11 +9,15 @@ import { createHash } from "node:crypto"
 import { readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { basename, join, resolve, dirname } from "node:path"
 import { fileURLToPath } from "node:url"
+import { schemaVersionError } from "./config-schema.mjs"
+
+/** The .van.json format this kit reads and writes. Absent means 1. */
+export const MANIFEST_SCHEMA_VERSION = 1
 
 // Canonical key order for deterministic output. A substrate sidecar carries
-// only kitVersion/source/files, and writeManifest skips absent keys, so both
-// shapes order deterministically from this one list.
-const CANONICAL_KEYS = ["name", "kitVersion", "source", "requires", "files"]
+// only schemaVersion/kitVersion/source/files, and writeManifest skips absent
+// keys, so both shapes order deterministically from this one list.
+const CANONICAL_KEYS = ["schemaVersion", "name", "kitVersion", "source", "requires", "files"]
 
 /**
  * Stylesheets the kit ships to a consumer, in the order globals.css expects.
@@ -26,16 +30,21 @@ const CANONICAL_KEYS = ["name", "kitVersion", "source", "requires", "files"]
 export const STYLESHEETS = ["globals.css", "defaults.css", "forced-colors.css", "typeset.css"]
 
 /**
- * Read and parse the .van.json sidecar, or null if absent.
+ * Read and parse the .van.json sidecar, or null if absent. Throws on a
+ * schemaVersion this kit does not read, so no caller acts on a newer format.
  */
 export function readManifest(componentDir) {
   const p = join(componentDir, ".van.json")
+  let manifest
   try {
-    return JSON.parse(readFileSync(p, "utf8"))
+    manifest = JSON.parse(readFileSync(p, "utf8"))
   } catch (e) {
     if (e.code === "ENOENT") return null
     throw e
   }
+  const err = schemaVersionError(manifest?.schemaVersion, MANIFEST_SCHEMA_VERSION)
+  if (err) throw new Error(`${p} ${err}`)
+  return manifest
 }
 
 /**
@@ -177,6 +186,7 @@ export function generateManifest(componentDir, { kitVersion, source }) {
     files[file] = hashFile(join(componentDir, file))
   }
   return {
+    schemaVersion: MANIFEST_SCHEMA_VERSION,
     name,
     kitVersion,
     source,
@@ -218,7 +228,7 @@ export function listLibFiles(libDir) {
 export function generateDirManifest(dir, files, { kitVersion, source }) {
   const out = {}
   for (const file of [...files].sort()) out[file] = hashFile(join(dir, file))
-  return { kitVersion, source, files: out }
+  return { schemaVersion: MANIFEST_SCHEMA_VERSION, kitVersion, source, files: out }
 }
 
 /**
