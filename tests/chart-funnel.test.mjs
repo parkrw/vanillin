@@ -25,9 +25,16 @@ export default async function run({ page, baseUrl, test, eq: strictEq, near }) {
   const activeIndex = (name) =>
     page.locator(`${pg(name)} .chart-funnel-stage-group[data-active]`).evaluateAll((els) => els.map((el) => Number(el.dataset.index)))
   const tooltip = (name) => page.locator(`${pg(name)} .chart-tooltip`)
+  // getBoundingClientRect, not locator.boundingBox(): WebKit puts an SVG
+  // <text>'s box at the SVG's origin. A DOMRect serialises as {}, so copy it out.
+  const rect = (locator) =>
+    locator.evaluate((el) => {
+      const r = el.getBoundingClientRect()
+      return { x: r.x, y: r.y, width: r.width, height: r.height }
+    })
   const hoverStage = async (name, index) => {
     await page.locator(`${group(name, index)} .chart-funnel-stage`).evaluate((el) => el.scrollIntoView({ block: "center" }))
-    const b = await page.locator(`${group(name, index)} .chart-funnel-stage`).boundingBox()
+    const b = await rect(page.locator(`${group(name, index)} .chart-funnel-stage`))
     await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2)
   }
   const press = async (name, ...keys) => {
@@ -228,7 +235,7 @@ export default async function run({ page, baseUrl, test, eq: strictEq, near }) {
     const name = "funnel-default"
     const svg = page.locator(`${pg(name)} .chart-surface`)
     await svg.evaluate((el) => el.scrollIntoView({ block: "center" }))
-    const box = await svg.boundingBox()
+    const box = await rect(svg)
     const { step, row } = await layout(name)
     await page.mouse.move(0, 0)
     await page.mouse.move(box.x + box.width / 2, box.y + 2)
@@ -238,7 +245,7 @@ export default async function run({ page, baseUrl, test, eq: strictEq, near }) {
     await page.mouse.move(box.x + box.width / 2, box.y + box.height - 2)
     await page.waitForTimeout(50)
     eq(await activeIndex(name), [], "nor is the bottom margin")
-    const label = await page.locator(`${group(name, 2)} .chart-funnel-label`).boundingBox()
+    const label = await rect(page.locator(`${group(name, 2)} .chart-funnel-label`))
     await page.mouse.move(label.x + label.width / 2, label.y + label.height / 2)
     await page.waitForFunction(() => document.querySelector('[data-pg="funnel-default"] .chart-funnel-stage-group[data-active]')?.dataset.index === "2")
     eq(await activeIndex(name), [2], "hovering a label activates its stage")

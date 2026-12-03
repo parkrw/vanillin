@@ -6,6 +6,89 @@ export default async function run({ page, baseUrl, test, eq, near }) {
   const settle = (locator) =>
     locator.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
 
+  // Slow drags use Playwright's mouse API with explicit waits between steps.
+  // A drag whose outcome hangs on its speed declares its timestamps instead:
+  // Playwright stamps each event with wall-clock time, so a flick's px/ms
+  // would depend on how fast this machine completes four round-trips — 30px
+  // over 16–29ms dismisses, 30ms does not, and an idle run already measures
+  // 21–27ms (docs/ISSUES.md G2). use-swipe's velocity window reads
+  // event.timeStamp. Chromium carries CDP Input.dispatchMouseEvent's
+  // `timestamp` through to it. Other engines have no CDP, so there the gesture
+  // is dispatched as bubbling PointerEvents with timeStamp declared on each,
+  // which React's handlers on the dialog read the same way.
+  const cdp =
+    page.context().browser().browserType().name() === "chromium"
+      ? await page.context().newCDPSession(page)
+      : null
+
+  const cdpSender = (x, y) => {
+    const start = Date.now() / 1000
+    const types = { down: "mousePressed", move: "mouseMoved", up: "mouseReleased" }
+    return {
+      send: (kind, dy, ms) =>
+        cdp.send("Input.dispatchMouseEvent", {
+          type: types[kind],
+          x,
+          y: y + dy,
+          button: "left",
+          buttons: kind === "up" ? 0 : 1,
+          clickCount: kind === "move" ? 0 : 1,
+          timestamp: start + ms / 1000,
+        }),
+      done: async () => {},
+    }
+  }
+
+  const pointerEventSender = async (x, y) => {
+    const target = await page.evaluateHandle(([px, py]) => document.elementFromPoint(px, py), [x, y])
+    const start = await page.evaluate(() => performance.now())
+    return {
+      send: (kind, dy, ms) =>
+        target.evaluate(
+          (el, init) => {
+            const event = new PointerEvent(init.type, {
+              bubbles: true,
+              cancelable: true,
+              composed: true,
+              pointerId: 1,
+              pointerType: "mouse",
+              isPrimary: true,
+              button: 0,
+              buttons: init.buttons,
+              clientX: init.x,
+              clientY: init.y,
+            })
+            Object.defineProperty(event, "timeStamp", { value: init.timeStamp })
+            el.dispatchEvent(event)
+          },
+          { type: `pointer${kind}`, buttons: kind === "up" ? 0 : 1, x, y: y + dy, timeStamp: start + ms }
+        ),
+      done: () => target.dispose(),
+    }
+  }
+
+  // Press at (x, y), then one move per [dy, dtMs] entry — dy from the press
+  // point, dtMs since the previous event — and release `liftMs` after the last.
+  // `beforeLift` reads the drawer mid-gesture; its result is returned.
+  const timedDrag = async (x, y, moves, { liftMs = 2, beforeLift } = {}) => {
+    const { send, done } = cdp ? cdpSender(x, y) : await pointerEventSender(x, y)
+    let ms = 0
+    let dy = 0
+    try {
+      await send("down", dy, ms)
+      for (const [nextDy, dtMs] of moves) {
+        dy = nextDy
+        ms += dtMs
+        await send("move", dy, ms)
+      }
+      return await beforeLift?.()
+    } finally {
+      ms += liftMs
+      await send("up", dy, ms)
+      await done()
+    }
+  }
+
   await test("opens flush to the bottom edge by default", async () => {
     await page.locator('button:has-text("Open down")').click()
     await page.waitForSelector('.drawer[data-state="open"]')
@@ -70,15 +153,21 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     const box = await drawer.boundingBox()
     const x = box.x + box.width / 2
     const y = box.y + 10
-    await page.mouse.move(x, y)
-    await page.mouse.down()
-    await page.mouse.move(x, y + box.height * 0.1, { steps: 5 })
-    eq(await drawer.evaluate((el) => el.hasAttribute("data-swiping")), true, "swiping")
+    // A tenth of the height over 200ms, ~0.1 px/ms: under both the distance
+    // and the velocity thresholds on any engine. Driven by page.mouse, WebKit
+    // delivered the same drag inside 21ms, a flick, and dismissed it.
+    const dy = box.height * 0.1
+    const midDrag = await timedDrag(x, y, [1, 2, 3, 4, 5].map((step) => [(dy * step) / 5, 40]), {
+      beforeLift: () =>
+        drawer.evaluate((el) => ({
+          swiping: el.hasAttribute("data-swiping"),
+          transform: getComputedStyle(el).transform,
+        })),
+    })
+    eq(midDrag.swiping, true, "swiping")
     // "sprang back" is `transform: none`, which is equally true of a drawer the
     // drag never moved — so record that it was actually displaced first.
-    const midDrag = await drawer.evaluate((el) => getComputedStyle(el).transform)
-    eq(midDrag !== "none", true, `precondition: the drag displaced the drawer (${midDrag})`)
-    await page.mouse.up()
+    eq(midDrag.transform !== "none", true, `precondition: the drag displaced the drawer (${midDrag.transform})`)
     eq(await drawer.getAttribute("data-state"), "open", "stays open")
     await settle(drawer)
     eq(await drawer.evaluate((el) => getComputedStyle(el).transform), "none", "sprang back")
@@ -126,42 +215,6 @@ export default async function run({ page, baseUrl, test, eq, near }) {
   })
 
   // ── Swipe velocity tests ──────────────────────────────────────────
-  // The drawer is a modal <dialog> whose React handlers are unreachable
-  // via dispatchEvent, so these tests drive real input. Slow drags use
-  // Playwright's mouse API with explicit waits between steps. Flicks go
-  // through CDP with declared timestamps: Playwright stamps each event with
-  // wall-clock time, so a flick's px/ms would depend on how fast this machine
-  // completes four CDP round-trips — 30px over 16–29ms dismisses, 30ms does
-  // not, and an idle run already measures 21–27ms (docs/ISSUES.md G2). Chrome
-  // carries Input.dispatchMouseEvent's `timestamp` through to event.timeStamp,
-  // which is what use-swipe's velocity window reads.
-  const cdp = await page.context().newCDPSession(page)
-
-  // Press at (x, y), then one move per [dy, dtMs] entry — dy from the press
-  // point, dtMs since the previous event — and release `liftMs` after the last.
-  const timedDrag = async (x, y, moves, liftMs = 2) => {
-    let ts = Date.now() / 1000
-    let dy = 0
-    const send = (type, buttons) =>
-      cdp.send("Input.dispatchMouseEvent", {
-        type,
-        x,
-        y: y + dy,
-        button: "left",
-        buttons,
-        clickCount: type === "mouseMoved" ? 0 : 1,
-        timestamp: ts,
-      })
-    await send("mousePressed", 1)
-    for (const [nextDy, dtMs] of moves) {
-      dy = nextDy
-      ts += dtMs / 1000
-      await send("mouseMoved", 1)
-    }
-    ts += liftMs / 1000
-    await send("mouseReleased", 0)
-  }
-
   await test("fast short swipe (velocity) dismisses drawer", async () => {
     await page.locator('button:has-text("Open down")').click()
     await page.waitForSelector('.drawer[data-state="open"]')
@@ -285,5 +338,5 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     await page.waitForSelector(".drawer", { state: "detached" })
   })
 
-  await cdp.detach()
+  await cdp?.detach()
 }

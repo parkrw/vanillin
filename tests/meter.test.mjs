@@ -136,10 +136,40 @@ export default async function run({ page, baseUrl, test, eq }) {
     }
   })
 
-  // Playwright has no reducedTransparency option, so the media feature goes in
-  // through CDP.
+  // Playwright has no reducedTransparency option. Chromium takes the media
+  // feature through CDP. WebKit 26 does not implement the feature, so nothing
+  // can emulate it there; instead every `(prefers-reduced-transparency:
+  // reduce)` rule gains an `all` medium, which switches on what the feature
+  // would, and loses it again afterwards.
+  const reducedTransparency = async () => {
+    if (page.context().browser().browserType().name() === "chromium") {
+      const session = await page.context().newCDPSession(page)
+      const emulate = (value) =>
+        session.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-transparency", value }] })
+      await emulate("reduce")
+      return async () => {
+        await emulate("")
+        await session.detach()
+      }
+    }
+    const toggle = (on) =>
+      page.evaluate((on) => {
+        const walk = (rules) => {
+          for (const rule of rules) {
+            if (rule instanceof CSSMediaRule && rule.media.mediaText.includes("prefers-reduced-transparency: reduce")) {
+              if (on) rule.media.appendMedium("all")
+              else rule.media.deleteMedium("all")
+            }
+            if (rule.cssRules) walk(rule.cssRules)
+          }
+        }
+        for (const sheet of document.styleSheets) walk(sheet.cssRules)
+      }, on)
+    await toggle(true)
+    return () => toggle(false)
+  }
+
   await test("reduced transparency: every track is opaque, translucent without it", async () => {
-    const session = await page.context().newCDPSession(page)
     const alphas = () => page.locator(".meter").evaluateAll((els) => {
       const ctx = document.createElement("canvas").getContext("2d")
       return els.map((el) => {
@@ -150,7 +180,7 @@ export default async function run({ page, baseUrl, test, eq }) {
       })
     })
     eq((await alphas()).every((a) => a < 255), true, "precondition: translucent by default")
-    await session.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-transparency", value: "reduce" }] })
+    const restore = await reducedTransparency()
     try {
       eq((await alphas()).every((a) => a === 255), true)
       const [warning, plain] = await Promise.all([
@@ -159,8 +189,7 @@ export default async function run({ page, baseUrl, test, eq }) {
       ].map((l) => l.evaluate((el) => getComputedStyle(el).backgroundColor)))
       eq(warning !== plain, true, "the track keeps the tone's tint, not one flat colour")
     } finally {
-      await session.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-transparency", value: "" }] })
-      await session.detach()
+      await restore()
     }
   })
 
