@@ -435,6 +435,51 @@ await test("a submit in flight when reset runs neither submits nor marks submitt
   eq(control._formState.isValid, true, "reset's answer stands")
 })
 
+await test("a reset check that throws leaves the form invalid", async () => {
+  let rejected = null
+  const onRejection = (e) => (rejected = e)
+  process.on("unhandledRejection", onRejection)
+  try {
+    const control = createFormControl({
+      defaultValues: { email: "ok" },
+      resolver: async () => {
+        throw new Error("resolver down")
+      },
+    })
+    control.register("email")
+
+    control.reset()
+    await new Promise((r) => setImmediate(r))
+    eq(control._formState.isValid, false, "isValid after a throwing check")
+    eq(Object.keys(control._formState.errors).length, 0, "no errors written")
+    eq(rejected, null, "no unhandled rejection")
+  } finally {
+    process.off("unhandledRejection", onRejection)
+  }
+})
+
+await test("only the last of two quick resets sets isValid", async () => {
+  const gates = []
+  const control = createFormControl({ defaultValues: { code: "" } })
+  control.register("code", {
+    validate: async (v) => {
+      const g = gate()
+      gates.push(g)
+      await g.promise
+      return v === "ok" ? true : "Wrong code"
+    },
+  })
+
+  control.reset({ code: "ok" })
+  control.reset({ code: "nope" })
+  eq(gates.length, 2, "both checks started")
+
+  gates[1].release()
+  gates[0].release()
+  await new Promise((r) => setImmediate(r))
+  eq(control._formState.isValid, false, "first reset's pass dropped")
+})
+
 /* ------------------------------------------------------------------ */
 /*  Summary                                                           */
 /* ------------------------------------------------------------------ */
