@@ -30,9 +30,18 @@ export default async function run({ page, baseUrl, test, eq, near }) {
   await test("wheel-up releases follow", async () => {
     await viewport.hover()
     await page.mouse.wheel(0, -300)
-    await page.waitForFunction(
-      () => document.querySelector(".message-scroller").dataset.state === "released"
-    )
+    // The wheel listener flips the state; the scroll itself lands on a later
+    // compositor frame, which a loaded CI runner has delivered after the next
+    // test had already read scrollTop. Wait for both before moving on.
+    await page.waitForFunction(() => {
+      const el = document.querySelector(".message-scroller-viewport")
+      return (
+        document.querySelector(".message-scroller").dataset.state === "released" &&
+        el.scrollHeight - el.scrollTop - el.clientHeight > 2
+      )
+    })
+    await settle(page)
+    eq(await frame.getAttribute("data-state"), "released")
     eq((await distanceFromEnd()) > 2, true, "scrolled away")
   })
 
