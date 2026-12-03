@@ -265,6 +265,222 @@ await test("a slow built-in validate cannot overwrite a newer answer", async () 
 })
 
 /* ------------------------------------------------------------------ */
+/*  reset() recomputes isValid from the rules                          */
+/* ------------------------------------------------------------------ */
+
+/** Resolves once a state notification finds isValid settled to `want`. */
+function settledValid(control, want) {
+  return new Promise((resolve) => {
+    if (control._formState.isValid === want) return resolve()
+    const fn = () => {
+      if (control._formState.isValid !== want) return
+      control._stateListeners.delete(fn)
+      resolve()
+    }
+    control._stateListeners.add(fn)
+  })
+}
+
+await test("reset after a failed submit leaves an empty required form invalid", async () => {
+  const control = createFormControl({ defaultValues: { name: "" } })
+  control.register("name", { required: "Required" })
+
+  let invalid = 0
+  await control.handleSubmit(() => {}, () => invalid++)()
+  eq(invalid, 1, "submit failed")
+  ok(control._formState.errors.name, "required error shown before reset")
+
+  control.reset()
+  eq(control._formState.isValid, false, "isValid after reset")
+  eq(Object.keys(control._formState.errors).length, 0, "no errors after reset")
+  eq(control._formState.isSubmitted, false, "isSubmitted cleared")
+  eq(Object.keys(control._formState.touchedFields).length, 0, "nothing touched")
+})
+
+await test("reset to defaults that pass every rule makes the form valid", async () => {
+  const control = createFormControl({ defaultValues: { name: "Ada" } })
+  control.register("name", { required: "Required", minLength: 2 })
+
+  eq(control._formState.isValid, false, "unvalidated form starts invalid")
+  control.reset()
+  eq(control._formState.isValid, true, "isValid after reset")
+  eq(Object.keys(control._formState.errors).length, 0, "no errors written")
+})
+
+await test("reset(values) judges the values it was given", async () => {
+  const control = createFormControl({ defaultValues: { name: "Ada" } })
+  control.register("name", { required: "Required", minLength: 2 })
+
+  control.reset({ name: "A" })
+  eq(control._formState.isValid, false, "too-short value is invalid")
+  eq(control._formState.errors.name, undefined, "no error shown for it")
+
+  control.reset({ name: "Grace" })
+  eq(control._formState.isValid, true, "valid value is valid")
+})
+
+await test("reset with keepErrors stays invalid while the kept errors stand", async () => {
+  const control = createFormControl({ defaultValues: { name: "" } })
+  control.register("name", { required: "Required" })
+  await control.handleSubmit(() => {})()
+
+  control.setValue("name", "Ada")
+  control.reset({ name: "Ada" }, { keepErrors: true })
+  eq(control._formState.errors.name?.message, "Required", "error kept")
+  eq(control._formState.isValid, false, "kept error keeps the form invalid")
+})
+
+await test("reset on a form with no rules makes it valid", async () => {
+  const control = createFormControl({ defaultValues: { note: "" } })
+  control.register("note")
+
+  control.reset()
+  eq(control._formState.isValid, true, "isValid after reset")
+})
+
+await test("an async validate rule settles isValid after reset without errors", async () => {
+  const control = createFormControl({ defaultValues: { code: "" } })
+  control.register("code", {
+    validate: async (v) => (v === "ok" ? true : "Wrong code"),
+  })
+
+  control.reset({ code: "ok" })
+  eq(control._formState.isValid, false, "invalid until the rule answers")
+  await settledValid(control, true)
+  eq(control._formState.isValid, true, "valid once the rule passes")
+
+  control.reset({ code: "nope" })
+  await new Promise((r) => setImmediate(r))
+  eq(control._formState.isValid, false, "failing rule leaves it invalid")
+  eq(control._formState.errors.code, undefined, "no error shown")
+})
+
+await test("a trigger in flight when reset runs cannot overwrite the reset's answer", async () => {
+  const gates = []
+  const resolver = async (values) => {
+    const g = gate()
+    gates.push(g)
+    await g.promise
+    return values.email
+      ? { values, errors: {} }
+      : { values, errors: { email: { type: "required", message: "Required" } } }
+  }
+  const control = createFormControl({ defaultValues: { email: "" }, resolver })
+  control.register("email")
+
+  const triggered = control.trigger()
+  eq(gates.length, 1, "trigger's resolver run started")
+  control.reset({ email: "ada@example.com" })
+  eq(gates.length, 2, "reset's check started")
+
+  gates[1].release()
+  await settledValid(control, true)
+  eq(control._formState.isValid, true, "reset's values pass")
+
+  gates[0].release()
+  await triggered
+  eq(control._formState.isValid, true, "stale trigger answer dropped")
+  eq(control._formState.errors.email, undefined, "stale trigger error dropped")
+})
+
+await test("a validation started after reset supersedes the reset's check", async () => {
+  const gates = []
+  const resolver = async (values) => {
+    const g = gate()
+    gates.push(g)
+    await g.promise
+    return values.email
+      ? { values, errors: {} }
+      : { values, errors: { email: { type: "required", message: "Required" } } }
+  }
+  const control = createFormControl({ defaultValues: { email: "" }, resolver })
+  control.register("email")
+
+  control.reset({ email: "ada@example.com" })
+  control.setValue("email", "")
+  const triggered = control.trigger()
+  eq(gates.length, 2, "reset check and trigger both started")
+
+  gates[1].release()
+  await triggered
+  eq(control._formState.isValid, false, "trigger's answer applied")
+
+  gates[0].release()
+  await new Promise((r) => setImmediate(r))
+  eq(control._formState.isValid, false, "late reset check dropped")
+  eq(control._formState.errors.email?.message, "Required", "trigger error kept")
+})
+
+await test("a submit in flight when reset runs neither submits nor marks submitted", async () => {
+  const gates = []
+  const resolver = async (values) => {
+    const g = gate()
+    gates.push(g)
+    await g.promise
+    return { values, errors: {} }
+  }
+  const control = createFormControl({ defaultValues: { email: "old" }, resolver })
+  control.register("email")
+
+  let submitted = null
+  const submitting = control.handleSubmit((data) => (submitted = data))()
+  control.reset({ email: "new" })
+  gates.forEach((g) => g.release())
+  await submitting
+  await new Promise((r) => setImmediate(r))
+
+  eq(submitted, null, "stale values not submitted")
+  eq(control._formState.isSubmitted, false, "reset's isSubmitted kept")
+  eq(control._formState.isSubmitting, false, "submitting cleared")
+  eq(control._formState.isValid, true, "reset's answer stands")
+})
+
+await test("a reset check that throws leaves the form invalid", async () => {
+  let rejected = null
+  const onRejection = (e) => (rejected = e)
+  process.on("unhandledRejection", onRejection)
+  try {
+    const control = createFormControl({
+      defaultValues: { email: "ok" },
+      resolver: async () => {
+        throw new Error("resolver down")
+      },
+    })
+    control.register("email")
+
+    control.reset()
+    await new Promise((r) => setImmediate(r))
+    eq(control._formState.isValid, false, "isValid after a throwing check")
+    eq(Object.keys(control._formState.errors).length, 0, "no errors written")
+    eq(rejected, null, "no unhandled rejection")
+  } finally {
+    process.off("unhandledRejection", onRejection)
+  }
+})
+
+await test("only the last of two quick resets sets isValid", async () => {
+  const gates = []
+  const control = createFormControl({ defaultValues: { code: "" } })
+  control.register("code", {
+    validate: async (v) => {
+      const g = gate()
+      gates.push(g)
+      await g.promise
+      return v === "ok" ? true : "Wrong code"
+    },
+  })
+
+  control.reset({ code: "ok" })
+  control.reset({ code: "nope" })
+  eq(gates.length, 2, "both checks started")
+
+  gates[1].release()
+  gates[0].release()
+  await new Promise((r) => setImmediate(r))
+  eq(control._formState.isValid, false, "first reset's pass dropped")
+})
+
+/* ------------------------------------------------------------------ */
 /*  Summary                                                           */
 /* ------------------------------------------------------------------ */
 

@@ -804,6 +804,58 @@ function ValidationModes() {
 }
 
 /* ================================================================== */
+/*  Submit gated on isValid                                            */
+/* ================================================================== */
+
+function GatedSubmit() {
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { isValid },
+  } = useForm({ defaultValues: { name: "" }, mode: "onChange" })
+  return (
+    <section className="pg-section" data-pg="uf-gated">
+      <h3>Submit gated on isValid</h3>
+      <p style={{ margin: 0 }}>
+        The button stays disabled until every rule passes. Reset checks the
+        restored values against the rules, so an empty required field keeps
+        the button disabled.
+      </p>
+      <ComponentPreview code={`const { register, handleSubmit, reset, formState: { isValid } } =
+  useForm({ defaultValues: { name: "" }, mode: "onChange" })
+
+<form onSubmit={handleSubmit(() => {})}>
+  <input {...register("name", { required: "Required" })} />
+  <Button type="submit" disabled={!isValid}>Submit</Button>
+  <Button type="button" variant="outline" onClick={() => reset()}>Reset</Button>
+</form>`}>
+        <form onSubmit={handleSubmit(() => {})}>
+          <input
+            data-pg="uf-gated-field"
+            aria-label="Name"
+            {...register("name", { required: "Required" })}
+          />
+          <div style={{ display: "flex", gap: "0.5rem", marginBlockStart: "0.5rem" }}>
+            <Button type="submit" data-pg="uf-gated-submit" disabled={!isValid}>
+              Submit
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              data-pg="uf-gated-reset"
+              onClick={() => reset()}
+            >
+              Reset
+            </Button>
+          </div>
+        </form>
+      </ComponentPreview>
+    </section>
+  )
+}
+
+/* ================================================================== */
 /*  Docs                                                               */
 /* ================================================================== */
 
@@ -918,6 +970,7 @@ const { register, handleSubmit } = useForm({
       <NestedPaths />
       <ResolverDemo />
       <ValidationModes />
+      <GatedSubmit />
 
       <ApiReference title="useForm" props={[
         { name: "defaultValues", type: "object", description: "Initial field values" },
