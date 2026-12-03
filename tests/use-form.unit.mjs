@@ -403,6 +403,48 @@ await test("built-in rules: a field run started during trigger() beats it for th
   eq(control._formState.isValid, true, "isValid follows the field run")
 })
 
+await test("built-in rules: trigger() leaves isValid false while a field run that overtook it is pending", async () => {
+  const { gates, control } = gatedValidateForm()
+
+  control.setValue("a", "good")
+  const triggered = control.trigger()
+  control.setValue("a", "bad")
+  const field = control._validateField("a")
+  eq(gates.length, 2, "trigger and field runs started")
+
+  gates[0].release()
+  eq(await triggered, true, "trigger returns its own answer")
+  eq(control._formState.isValid, false, "validity unknown until the field run answers")
+
+  gates[1].release()
+  eq(await field, false, "field run answers")
+  eq(control._formState.errors.a?.message, "bad value", "field run's error applied")
+  eq(control._formState.isValid, false, "isValid follows the field run")
+})
+
+await test("built-in rules: a submit overtaken on a field hands onInvalid its own errors", async () => {
+  const { gates, control } = gatedValidateForm()
+
+  control.setValue("a", "bad")
+  let received = null
+  const submitting = control.handleSubmit(
+    () => (received = "valid"),
+    (errors) => (received = errors.a?.message ?? "no error")
+  )()
+  control.setValue("a", "good")
+  const field = control._validateField("a")
+  eq(gates.length, 2, "submit and field runs started")
+
+  gates[0].release()
+  await submitting
+  eq(received, "bad value", "onInvalid got the submit's own error")
+  eq(control._formState.isValid, false, "validity unknown until the field run answers")
+
+  gates[1].release()
+  eq(await field, true, "field run answers")
+  eq(control._formState.isValid, true, "isValid follows the field run")
+})
+
 /* ------------------------------------------------------------------ */
 /*  reset() recomputes isValid from the rules                          */
 /* ------------------------------------------------------------------ */
