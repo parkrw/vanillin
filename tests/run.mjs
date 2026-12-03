@@ -101,7 +101,7 @@ try {
   browser = await engines[engine]().catch((err) => {
     // Playwright's own hint for a missing build, `npx playwright install`,
     // fetches the `playwright` package, which this repo does not install.
-    if (engine === "chrome") throw err
+    if (engine === "chrome" || !err.message.includes("Executable doesn't exist")) throw err
     throw new Error(`${err.message.split("\n")[0]}\nfetch it with: npx playwright-core install ${engine}`)
   })
   console.log(`browser: ${engine} ${browser.version()}`)

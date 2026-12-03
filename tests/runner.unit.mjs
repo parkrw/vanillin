@@ -16,7 +16,7 @@ import { spawnSync } from "node:child_process"
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { createServer } from "node:net"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 
 const repoRoot = fileURLToPath(new URL("..", import.meta.url))
@@ -94,6 +94,13 @@ const badEngines = [
 const emptyBrowsers = mkdtempSync(join(tmpdir(), "vanillin-nobrowsers-"))
 const missingBuild = await runProbe(shardProbes, { VANILLIN_BROWSER: "webkit", PLAYWRIGHT_BROWSERS_PATH: emptyBrowsers })
 rmSync(emptyBrowsers, { recursive: true, force: true })
+const fakeBrowsers = mkdtempSync(join(tmpdir(), "vanillin-fakebrowsers-"))
+const fakeEnv = { VANILLIN_BROWSER: "webkit", PLAYWRIGHT_BROWSERS_PATH: fakeBrowsers, PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS: "1" }
+const exe = (await runProbe(shardProbes, fakeEnv)).stderr.match(/Executable doesn't exist at (\S+)/)[1]
+mkdirSync(dirname(exe), { recursive: true })
+writeFileSync(exe, '#!/bin/sh\necho "libprobe.so.1: cannot open shared object file" >&2\nexit 127\n', { mode: 0o755 })
+const crashedBuild = await runProbe(shardProbes, fakeEnv)
+rmSync(fakeBrowsers, { recursive: true, force: true })
 const timingsDir = mkdtempSync(join(tmpdir(), "vanillin-timings-"))
 const timingsPath = join(timingsDir, "weights.json")
 const timed = await runProbe(shardProbes, { VANILLIN_TEST_TIMINGS: timingsPath })
@@ -142,6 +149,12 @@ test("a missing WebKit build fails the run and names the playwright-core install
   assert.equal(missingBuild.status, 1, missingBuild.stdout + missingBuild.stderr)
   assert.match(missingBuild.stderr, /fetch it with: npx playwright-core install webkit/)
   assert.doesNotMatch(missingBuild.stdout, /^PASS/m)
+})
+
+test("an installed WebKit that fails to start keeps the browser's own reason", () => {
+  assert.equal(crashedBuild.status, 1, crashedBuild.stdout + crashedBuild.stderr)
+  assert.match(crashedBuild.stderr, /libprobe\.so\.1: cannot open shared object file/)
+  assert.doesNotMatch(crashedBuild.stderr, /fetch it with: npx playwright-core install webkit/)
 })
 
 test("a timed run writes each file's seconds to the weights file", () => {
