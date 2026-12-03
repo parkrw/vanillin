@@ -253,17 +253,19 @@ export default async function run({ page, baseUrl, test, eq }) {
     await page.goto(`${baseUrl}/#button`)
     await page.waitForSelector('.pg-main > h2:text-is("Button")')
     try {
-      for (const width of [390, 768, 1024, 1440]) {
+      for (const width of [390, 720, 721, 768, 769, 1024, 1440]) {
         await page.setViewportSize({ width, height: 900 })
         await page.waitForTimeout(150)
         const shell = await page.evaluate(() => ({
           scroll: document.documentElement.scrollWidth - document.documentElement.clientWidth,
           menu: getComputedStyle(document.querySelector(".pg-topnav-menu")).display !== "none",
           search: document.querySelector('[data-pg="search-trigger"]').getBoundingClientRect().width > 0,
+          hint: getComputedStyle(document.querySelector(".pg-search-kbd")).display !== "none",
         }))
         eq(shell.scroll, 0, `${width}: sideways scroll`)
         eq(shell.search, true, `${width}: search shown`)
-        // The menu triggers give way first below 45rem; search still reaches every page.
+        // The shortcut hint goes at 48rem, the menu triggers at 45rem; search still reaches every page.
+        eq(shell.hint, width > 768, `${width}: shortcut hint shown`)
         eq(shell.menu, width > 720, `${width}: menu triggers shown`)
       }
     } finally {

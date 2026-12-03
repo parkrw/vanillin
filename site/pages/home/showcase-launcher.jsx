@@ -46,7 +46,9 @@ const TOASTS = [
   () => toast.error("Build failed", { description: "2 type errors in checkout.tsx" }),
 ]
 
-const typing = (el) => el?.closest?.("input, textarea, select, [contenteditable='true']")
+// Fields take the letters, and so do open menus and popovers, whose
+// typeahead jumps to an item.
+const keysTaken = (el) => el?.closest?.("input, textarea, select, [contenteditable='true'], [popover], [role='menu'], [role='menubar']")
 
 export function ShowcaseLauncher() {
   const [open, setOpen] = useState(null)
@@ -78,8 +80,9 @@ export function ShowcaseLauncher() {
   useEffect(() => {
     const down = (e) => {
       if (!inView.current) return
-      if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || typing(e.target)) return
-      const key = KEYS[e.key.toUpperCase()]
+      if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || keysTaken(e.target)) return
+      // Autofill dispatches keydown with no key.
+      const key = KEYS[e.key?.toUpperCase()]
       if (!key || document.querySelector("dialog[open]")) return
       e.preventDefault()
       setPressed(e.key.toUpperCase())

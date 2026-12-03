@@ -55,9 +55,11 @@ export default async function run({ page, baseUrl, test, eq }) {
 
   await test("hero buttons stay above the install command where the circuit shows", async () => {
     await page.goto(`${baseUrl}/#home`)
-    for (const width of [1024, 1200]) {
+    // The circuit drops out at 64rem and below, and the pill moves under the buttons.
+    for (const width of [1040, 1200]) {
       await page.setViewportSize({ width, height: 900 })
       await page.waitForTimeout(150)
+      eq(await page.locator(".pg-hd-circuit").evaluate((el) => getComputedStyle(el).display), "block", `${width}: precondition: circuit shown`)
       const ctas = await page.locator(".pg-hd-ctas").boundingBox()
       const pill = await page.locator(".pg-hd-circuit-bus").boundingBox()
       eq(ctas.y + ctas.height < pill.y, true, `${width}: buttons end ${ctas.y + ctas.height}, command starts ${pill.y}`)

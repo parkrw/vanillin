@@ -265,6 +265,9 @@ function Chips({ side, active, onPick, stageId, orientation }) {
   // Both arrow axes move, so the keys work whichever way the chips are laid out.
   useRovingFocus(ref, { orientation: "both", selector: '[role="tab"]' })
   const offset = side === "left" ? 0 : HALF
+  // The tab stop follows the selection, which a hover can move without focus;
+  // a side that does not hold it keeps its stop on its first chip.
+  const stop = active >= offset && active < offset + HALF ? active - offset : 0
   return (
     <div ref={ref} className="pg-sb-chips" data-side={side} role="tablist" aria-orientation={orientation} aria-label={`Components, ${side} side`}>
       {PARTS.slice(offset, offset + HALF).map((p, i) => (
@@ -272,6 +275,7 @@ function Chips({ side, active, onPick, stageId, orientation }) {
           key={p.slug}
           type="button"
           role="tab"
+          tabIndex={i === stop ? 0 : -1}
           aria-selected={offset + i === active}
           aria-controls={stageId}
           className="pg-sb-chip"

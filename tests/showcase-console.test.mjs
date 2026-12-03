@@ -129,9 +129,9 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     await page.keyboard.press("Escape")
     await page.waitForFunction(() => !document.querySelector("dialog.command-dialog[open]"))
 
-    // ⌘K belongs to the site palette alone. A second binding in the console
-    // once opened two dialogs stacked, and one Escape left the other over the
-    // page (#50).
+    // ⌘K belongs to the site palette alone: a second binding in the console
+    // would open two dialogs stacked, and one Escape would leave the other
+    // over the page (#50).
     await page.keyboard.press("ControlOrMeta+k")
     await page.locator("dialog.command-dialog[open]").waitFor()
     eq(await page.locator("dialog.command-dialog[open]").count(), 1, "one palette, not two")

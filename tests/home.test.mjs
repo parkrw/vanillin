@@ -71,8 +71,9 @@ export default async function run({ page, baseUrl, test, eq }) {
       source: `window.__indexTops = []
         const sample = () => {
           const heading = document.querySelector(".pg-hd-all h2")
-          if (heading) window.__indexTops.push({ top: heading.getBoundingClientRect().top + scrollY, skeletons: document.querySelectorAll(".pg-hd-skeleton").length })
-          if (window.__indexTops.length < 5000) requestAnimationFrame(sample)
+          const skeletons = document.querySelectorAll(".pg-hd-skeleton").length
+          if (heading) window.__indexTops.push({ top: heading.getBoundingClientRect().top + scrollY, skeletons })
+          if (!(heading && skeletons === 0)) requestAnimationFrame(sample)
         }
         requestAnimationFrame(sample)`,
     })
@@ -175,6 +176,81 @@ export default async function run({ page, baseUrl, test, eq }) {
     await page.waitForFunction(() => document.querySelector(".pg-sb-stage h3")?.textContent === "Carousel")
     eq(await lastChip.getAttribute("aria-selected"), "true", "last chip selected")
     eq((await inRow()).inside, true, "last chip scrolled into the row")
+  })
+
+  await test("a hover moves the chips' tab stop with the selection, so Tab lands without swapping the stage", async () => {
+    await openHome()
+    await page.locator('.pg-sb-chip', { hasText: "<Slider />" }).hover()
+    await page.waitForFunction(() => document.querySelector(".pg-sb-stage h3")?.textContent === "Slider")
+    const stops = await page.evaluate(() =>
+      [...document.querySelectorAll(".pg-sb-chips")].map((list) => `${list.dataset.side} ${list.querySelector('[tabindex="0"]').textContent}`).join(" | "),
+    )
+    eq(stops, "left <Calendar /> | right <Slider />")
+    await page.locator('.pg-sb-stage [role="slider"]').last().focus()
+    await page.keyboard.press("Tab")
+    eq(await page.evaluate(() => document.activeElement.textContent), "<Slider />", "focus after Tab out of the stage")
+    eq(await page.locator(".pg-sb-stage h3").textContent(), "Slider", "stage after Tab")
+  })
+
+  await test("an open menu keeps its typeahead letters, and a keydown with no key throws nothing", async () => {
+    await openHome()
+    await page.locator(".pg-sl-keyboard").scrollIntoViewIfNeeded()
+    await settleFrames()
+    const errors = []
+    const onError = (err) => errors.push(err.message)
+    page.on("pageerror", onError)
+    try {
+      await page.evaluate(() => document.body.dispatchEvent(new Event("keydown", { bubbles: true })))
+      await page.locator(".pg-sl-pointer button", { hasText: "Dropdown Menu" }).click()
+      await page.waitForFunction(() => document.activeElement?.closest('[role="menu"]'))
+      await page.keyboard.press("s")
+      await page.waitForTimeout(300)
+      eq(await page.locator("dialog[open]").count(), 0, "dialogs open after s in the menu")
+      await page.keyboard.press("Escape")
+      await page.waitForFunction(() => !document.activeElement?.closest('[role="menu"]'))
+    } finally {
+      page.off("pageerror", onError)
+    }
+    eq(errors.join(" | "), "", "page errors")
+  })
+
+  await test("light: the accent's small text reaches 4.5:1 on its background", async () => {
+    await openHome()
+    eq(await page.evaluate(() => document.documentElement.classList.contains("dark")), false, "precondition: light scheme")
+    const low = await page.evaluate(() => {
+      const ctx = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true })
+      const rgba = (c) => {
+        ctx.clearRect(0, 0, 1, 1)
+        ctx.fillStyle = c
+        ctx.fillRect(0, 0, 1, 1)
+        const d = ctx.getImageData(0, 0, 1, 1).data
+        return [d[0], d[1], d[2], d[3]]
+      }
+      const lum = ([r, g, b]) => {
+        const f = (v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+        return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b)
+      }
+      const backdrop = (el) => {
+        for (let p = el; p; p = p.parentElement) {
+          const c = rgba(getComputedStyle(p).backgroundColor)
+          if (c[3] === 255) return c
+        }
+        return [255, 255, 255, 255]
+      }
+      const targets = [...document.querySelectorAll(".pg-hd-all-label, .pg-sl-key--live:nth-of-type(even) kbd, .pg-sb-stage-foot .pg-hd-pill-prompt")]
+      return {
+        count: targets.length,
+        low: targets
+          .map((el) => {
+            const [a, b] = [lum(rgba(getComputedStyle(el).color)), lum(backdrop(el))].sort((x, y) => y - x)
+            return { text: el.textContent, ratio: (a + 0.05) / (b + 0.05) }
+          })
+          .filter((t) => t.ratio < 4.5)
+          .map((t) => `${t.text} ${t.ratio.toFixed(2)}`),
+      }
+    })
+    eq(low.count > 8, true, `precondition: probed ${low.count} elements`)
+    eq(low.low.join(", "), "", "below 4.5:1")
   })
 
   await page.setViewportSize({ width: 1280, height: 720 })

@@ -63,11 +63,11 @@ export default function ConsoleShowcase({ orderHref = "#order", paletteOpen, onP
     setView({ svc: svcId, page: page ?? svc?.pages[0] ?? "Dashboard" })
   }, [])
 
-  /* No ⌘K handler here on purpose, in any code path. A second binding on
-     `document` opened the site's palette and this one stacked (#50). On the
-     docs site the chord belongs to site/app.jsx and this palette opens from the
-     search button; a standalone host that wants the chord binds it itself and
-     drives `paletteOpen`. */
+  /* No ⌘K handler here on purpose, in any code path: a second binding on
+     `document` would open the site's palette and this one stacked (#50). On
+     the docs site the chord belongs to site/app.jsx and this palette opens from
+     the search button; a standalone host that wants the chord binds it itself
+     and drives `paletteOpen`. */
 
   useLayoutEffect(() => {
     const el = frameRef.current

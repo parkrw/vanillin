@@ -5,6 +5,9 @@
 .pg-hd {
   --pg-hd-a1: var(--pg-accent);
   --pg-hd-a2: light-dark(oklch(0.64 0.17 45), oklch(0.75 0.16 50));
+  /* The accent at text size: the light arm darkens until it reaches 4.5:1 on
+     white and on --pg-hd-surface; the dark arm already does. */
+  --pg-hd-a2-ink: light-dark(oklch(0.56 0.17 45), oklch(0.75 0.16 50));
   --pg-hd-deep: light-dark(oklch(0.38 0.08 195), oklch(0.36 0.08 195));
   --pg-hd-surface: light-dark(oklch(0.97 0 0), oklch(0.18 0 0));
   --pg-hd-hairline: light-dark(oklch(0.88 0.005 100), oklch(0.3 0.006 280));
@@ -31,7 +34,7 @@
 .pg-hd-num { font-variant-numeric: tabular-nums; }
 .pg-hd-caption { margin: 0.5rem 0 0; font-size: 1rem; color: var(--muted-foreground); }
 .pg-hd-tile-link { flex-shrink: 0; font-size: 0.8125rem; font-weight: 500; color: var(--pg-hd-a1); text-decoration: none; }
-.pg-hd-tile-link:hover { color: var(--pg-hd-a2); }
+.pg-hd-tile-link:hover { color: var(--pg-hd-a2-ink); }
 .pg-sc-head { margin-block-end: 2rem; }
 
 .pg-hd-ctas { display: flex; flex-wrap: wrap; gap: 0.75rem; justify-content: center; }
@@ -41,7 +44,7 @@
 
 .pg-hd-pill { display: flex; align-items: center; gap: 0.625rem; padding: 0.375rem 0.375rem 0.375rem 1rem; border: 1px solid var(--pg-hd-hairline); border-radius: 999px; background: var(--card); box-shadow: var(--shadow-md); font-family: var(--font-mono); font-size: 0.8125rem; white-space: nowrap; }
 .pg-hd-pill code { flex: 1; overflow: hidden; text-overflow: ellipsis; text-align: start; font: inherit; }
-.pg-hd-pill-prompt { color: var(--pg-hd-a2); font-family: var(--font-mono); }
+.pg-hd-pill-prompt { color: var(--pg-hd-a2-ink); font-family: var(--font-mono); }
 .pg-hd-pill-copy { padding: 0.3rem 0.75rem; border: 0; border-radius: 999px; background: var(--muted); color: var(--foreground); font: 500 0.75rem var(--font-sans); cursor: pointer; }
 .pg-hd-pill-copy:hover { background: var(--muted-hover); }
 
@@ -229,7 +232,7 @@
   .pg-sl-key--live span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 .pg-sl-key--live:nth-of-type(even) { border-color: var(--pg-hd-a2); box-shadow: 0 0 0 4px color-mix(in oklab, var(--pg-hd-a2) 12%, transparent); }
-.pg-sl-key--live:nth-of-type(even) kbd { color: var(--pg-hd-a2); }
+.pg-sl-key--live:nth-of-type(even) kbd { color: var(--pg-hd-a2-ink); }
 .pg-sl-key--live:is(:active, [data-pressed]) { transform: translateY(3px); border-block-end-width: 1px; }
 .pg-sl-pointer { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.75rem; margin-block-start: 1.5rem; }
 .pg-sl-pointer-label { font: 0.75rem var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted-foreground); }
@@ -250,7 +253,7 @@
    list are the grid's cells and share a row's height and hairline. */
 .pg-hd-all-grid { display: grid; grid-template-columns: 9rem minmax(0, 1fr); }
 .pg-hd-all-cat { display: contents; }
-.pg-hd-all-label { margin: 0; padding-block: 0.875rem; border-block-start: 1px solid var(--pg-hd-hairline); font: 600 0.75rem/1.5rem var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--pg-hd-a2); }
+.pg-hd-all-label { margin: 0; padding-block: 0.875rem; border-block-start: 1px solid var(--pg-hd-hairline); font: 600 0.75rem/1.5rem var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--pg-hd-a2-ink); }
 .pg-hd-all-cat ul { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; margin: 0; padding: 0.875rem 0; border-block-start: 1px solid var(--pg-hd-hairline); list-style: none; }
 .pg-hd-all-cat a { font-size: 0.875rem; line-height: 1.5rem; color: var(--foreground); text-decoration: none; }
 .pg-hd-all-cat a:hover { color: var(--pg-hd-a1); }
