@@ -79,6 +79,36 @@ export default async function run({ page, baseUrl, test, eq }) {
     eq(await page.locator('[data-pg="search-trigger"]').count(), 1)
   })
 
+  await test("topnav triggers are links to their section's first page", async () => {
+    const triggers = page.locator(".pg-topnav .navigation-menu-trigger")
+    eq((await triggers.allTextContents()).join("|"), "Get started|Components|Docs")
+    const links = await triggers.evaluateAll((els) =>
+      els.map((el) => `${el.tagName} ${el.getAttribute("href")}`)
+    )
+    eq(links.join("|"), "A #introduction|A #button|A #cli")
+  })
+
+  await test("clicking a topnav trigger navigates without opening its menu", async () => {
+    await page.goto(`${baseUrl}/#home`)
+    await page.waitForSelector(".pg-home")
+    const openPanels = page.locator('.pg-topnav .navigation-menu-content[data-state="open"]')
+    // page.click lands inside the 200ms hover delay, so a still-pending open
+    // timer would reopen the panel after navigation; wait past it.
+    await page.locator(".pg-topnav .navigation-menu-trigger", { hasText: "Docs" }).click()
+    await page.waitForSelector('.pg-main > h2:text-is("CLI")')
+    await page.waitForTimeout(500)
+    eq(await openPanels.count(), 0, "menu opened on click")
+
+    // Counter-precondition: hovering a trigger still opens its panel.
+    await page.locator(".pg-topnav .navigation-menu-trigger", { hasText: "Get started" }).hover()
+    await openPanels.waitFor()
+    eq(await openPanels.locator('a[href="#installation"]').count(), 1)
+    await page.mouse.move(0, 400)
+    await page.waitForFunction(
+      () => !document.querySelector('.pg-topnav .navigation-menu-content[data-state="open"]')
+    )
+  })
+
   await test("topnav turns opaque once the page scrolls", async () => {
     await page.goto(`${baseUrl}/#home`)
     await page.waitForSelector(".pg-home-cat-grid")

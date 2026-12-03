@@ -115,10 +115,29 @@ function useScrolled() {
   return scrolled
 }
 
-function DocsGroupItem({ group: { label, entries } }) {
+// A plain click navigates and closes the menu; preventDefault stops the
+// trigger's own click-to-toggle, so the panel opens on hover (or ArrowDown)
+// only. Modified clicks fall through to the browser for a new tab.
+function TopNavTrigger({ value, href, onNavigate, onLeave, children }) {
+  const onClick = (event) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    event.preventDefault()
+    onNavigate(value)
+    window.location.hash = href
+  }
+  return (
+    <NavigationMenuTrigger as="a" href={href} onClick={onClick} onPointerLeave={onLeave}>
+      {children}
+    </NavigationMenuTrigger>
+  )
+}
+
+function DocsGroupItem({ group: { label, entries }, menu }) {
   return (
     <NavigationMenuItem value={label}>
-      <NavigationMenuTrigger>{label}</NavigationMenuTrigger>
+      <TopNavTrigger value={label} href={`#${Object.keys(entries)[0]}`} {...menu}>
+        {label}
+      </TopNavTrigger>
       <NavigationMenuContent>
         <ul className="pg-menu-list">
           {Object.entries(entries).map(([slug, { title, desc, page }]) => (
@@ -137,16 +156,32 @@ function DocsGroupItem({ group: { label, entries } }) {
 
 function TopNav({ dark, onPaletteOpen }) {
   const scrolled = useScrolled()
+  const [openMenu, setOpenMenu] = useState("")
+  // A click inside the hover delay still has an open timer pending; without
+  // this the panel would pop open over the page the click just navigated to.
+  const suppressedRef = useRef("")
+  const onMenuChange = (next) => {
+    if (next === "" || next !== suppressedRef.current) setOpenMenu(next)
+  }
+  const menu = {
+    onNavigate: (value) => {
+      suppressedRef.current = value
+      setOpenMenu("")
+    },
+    onLeave: () => { suppressedRef.current = "" },
+  }
 
   return (
     <header className="pg-topnav" data-scrolled={scrolled}>
       <a href="#home" className="pg-logo" data-pg="logo">vanillin</a>
 
-      <NavigationMenu className="pg-topnav-menu">
+      <NavigationMenu className="pg-topnav-menu" value={openMenu} onValueChange={onMenuChange}>
         <NavigationMenuList>
-          <DocsGroupItem group={docsGroups[0]} />
+          <DocsGroupItem group={docsGroups[0]} menu={menu} />
           <NavigationMenuItem value="components">
-            <NavigationMenuTrigger>Components</NavigationMenuTrigger>
+            <TopNavTrigger value="components" href={`#${Object.keys(categories[0].entries)[0]}`} {...menu}>
+              Components
+            </TopNavTrigger>
             <NavigationMenuContent>
               <ul className="pg-menu-list pg-menu-list--grid">
                 {categories.map(({ label, desc, entries }) => (
@@ -166,7 +201,7 @@ function TopNav({ dark, onPaletteOpen }) {
               </ul>
             </NavigationMenuContent>
           </NavigationMenuItem>
-          <DocsGroupItem group={docsGroups[1]} />
+          <DocsGroupItem group={docsGroups[1]} menu={menu} />
         </NavigationMenuList>
         <NavigationMenuViewport />
       </NavigationMenu>
