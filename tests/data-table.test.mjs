@@ -2006,6 +2006,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
         }
         const warnCount = () => captured.filter((m) => m.includes("<DataTableRowActions> has no label")).length
         const settle = () => new Promise((resolve) => setTimeout(resolve, 60))
+        let clicks = 0
 
         const probe = async (props, { dir = "ltr", rerender = false } = {}) => {
           const before = warnCount()
@@ -2029,6 +2030,8 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
             name: trigger.getAttribute("aria-label"),
             align: menu.dataset.align,
             open: menu.matches(":popover-open"),
+            classes: trigger.className,
+            dataProbe: trigger.getAttribute("data-probe"),
           }
           root.unmount()
           host.remove()
@@ -2047,6 +2050,16 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
             named: await probe({ label: "Actions for Probe" }),
             blank: await probe({ label: "   " }),
             labelledby: await probe({ "aria-labelledby": "row-actions-probe-name" }),
+            ariaLabel: await probe({ "aria-label": "Probe row actions" }),
+            passThrough: await probe({
+              label: "x",
+              className: "probe-extra",
+              "data-probe": "kept",
+              onClick: () => {
+                clicks += 1
+              },
+            }),
+            clicks,
             ltrStart: await probe({ label: "x", align: "start" }),
             rtlEnd: await probe({ label: "x" }, { dir: "rtl" }),
             rtlStart: await probe({ label: "x", align: "start" }, { dir: "rtl" }),
@@ -2071,6 +2084,17 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     eq(probes.named.name, "Actions for Probe", "label: becomes the accessible name")
     eq(probes.blank.warned, 1, "blank label: warned once")
     eq(probes.labelledby.warned, 0, "aria-labelledby: silent")
+    eq(probes.ariaLabel.warned, 0, "aria-label prop: silent")
+    eq(probes.ariaLabel.name, "Probe row actions", "aria-label prop: names the trigger")
+
+    eq(
+      probes.passThrough.classes,
+      "data-table-row-actions data-table-actions-trigger probe-extra",
+      "className joins the part and trigger classes"
+    )
+    eq(probes.passThrough.dataProbe, "kept", "other props land on the trigger")
+    eq(probes.clicks, 1, "the caller's onClick runs once")
+    eq(probes.passThrough.open, true, "and the menu still opens")
 
     eq(probes.named.align, "end", "ltr default: end")
     eq(probes.ltrStart.align, "start", "ltr start: start")

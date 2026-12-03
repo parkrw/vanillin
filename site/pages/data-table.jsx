@@ -1438,21 +1438,41 @@ const table = useDataTable({ data, columns })
         <ComponentPreview code={`import { DataTableRowActions } from "./ui/data-table/data-table"
 import { DropdownMenuItem, DropdownMenuSeparator } from "./ui/dropdown-menu/dropdown-menu"
 
+const [lastAction, setLastAction] = useState("No action yet.")
 const columns = [
+  {
+    id: "select",
+    header: …, // as in Row selection
+    cell: ({ row }) => (
+      <Checkbox
+        checked={row.getIsSelected()}
+        onCheckedChange={(value) => row.toggleSelected(!!value)}
+        onClick={(e) => e.stopPropagation()}
+        aria-label={\`Select \${row.original.name}\`}
+      />
+    ),
+  },
   { accessorKey: "name", header: "Name" },
+  { accessorKey: "role", header: "Role" },
   {
     id: "actions",
     header: "Actions",
     cell: ({ row }) => (
       <DataTableRowActions label={\`Actions for \${row.original.name}\`}>
-        <DropdownMenuItem onSelect={() => edit(row.original)}>Edit</DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => duplicate(row.original)}>Duplicate</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => setLastAction(\`Edit: \${row.original.name}\`)}>Edit</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => setLastAction(\`Duplicate: \${row.original.name}\`)}>Duplicate</DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={() => archive(row.original)}>Archive</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => setLastAction(\`Archive: \${row.original.name}\`)}>Archive</DropdownMenuItem>
       </DataTableRowActions>
     ),
   },
-]`}>
+]
+
+// A click anywhere else on a row toggles its selection.
+<TableRow
+  data-selected={row.getIsSelected() ? "true" : undefined}
+  onClick={() => row.toggleSelected()}
+>`}>
           <RowActionsDemo pgId="dt-row-actions" />
         </ComponentPreview>
         <p>
@@ -1469,7 +1489,7 @@ const columns = [
           click anywhere else on a row toggles its selection.
         </p>
         <ComponentPreview code={`<DirectionProvider dir="rtl">
-  <Table>…</Table>
+  {/* the table above, unchanged */}
 </DirectionProvider>`}>
           <DirectionProvider dir="rtl">
             <RowActionsDemo pgId="dt-row-actions-rtl" />
