@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Orientation for coding agents. Everything here is what you cannot learn from a single file. `README.md` covers the consumer story and component API conventions; `docs/QUIRKS.md` carries the traps, `docs/DECISIONS.md` the settled calls. Don't duplicate any of them here. Current state lives in GitHub issues — the issue you are working from and its comments — never in a standing document. `docs/TODO/taskNN-*.md`, `docs/TODO/README.md` and `docs/ISSUES.md` are archival: read them for history, never add to them.
+Orientation for coding agents. Everything here is what you cannot learn from a single file. `README.md` covers the consumer story and component API conventions; `docs/QUIRKS.md` carries the traps, `docs/DECISIONS.md` the settled calls. Don't duplicate any of them here. Current state lives in GitHub issues — the issue you are working from and its comments — never in a standing document. `docs/TODO/taskNN-*.md`, `docs/TODO/README.md`, `docs/TODO/LOG.md` and `docs/ISSUES.md` are archival: read them for history, never add to them.
 
 ## Commands
 
@@ -94,7 +94,7 @@ Spawning parallel workers in git worktrees works; the job is coordination.
 | anything non-trivial | `docs/QUIRKS.md` — the traps, CSS through git |
 | about to argue for a different design | `docs/DECISIONS.md` — settled, with the reasoning |
 | planning, or picking up work | GitHub issues — the [phase 3 epic](https://github.com/parkrw/vanillin/issues/11) and the `cycle-tracker` issues; state lives in issue comments |
-| asking why a past task went that way | `docs/TODO/LOG.md` — append here when a task lands, not to the TODO README |
+| asking why a past task went that way | the task's issue and PR; `docs/TODO/LOG.md` for work before 2026-12 |
 | touching bugs or flakes | GitHub issues (`bug`, `ci`); file new ones there. `docs/ISSUES.md` is the archive — re-verify its line numbers, they drift |
 
 ## Hard rules
