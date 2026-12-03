@@ -686,8 +686,7 @@ Promoted to rows 92–104 on 2026-08-27. Nothing is left here; new ideas go stra
 
 - **Measuring colour (contrast, computed styles, dark mode): `docs/TODO/notes/measuring-colour.md`.** Read before writing anything that reads a computed colour — oklch parsing, alpha compositing, and why a green axe run is not an accessibility result.
 - **Sweep tools:** `node scripts/sweep-pages.mjs` (all 79 pages, light + dark) and `node scripts/contrast-nontext.mjs` (non-text contrast). Measuring instruments — they exit non-zero on harness errors, not on findings.
-- **Per-task decisions, deviations and gotchas: `docs/TODO/LOG.md`.** Append
-  there when a task lands — not to this file. This index stays scannable.
+- **Per-task decisions, deviations and gotchas: `docs/TODO/LOG.md`.** Archival since 2026-12-03; new work records them in its issue and PR.
 - Planning is **just-in-time**: the rows above are durable, task files are written when a task is picked up. Task files exist for every task except 22–29 (landed before the convention) and the unstarted 94–104 (written at spawn time).
 - **New CSS convention from 39:** an element never matches an `@container` query
   against a container it declares itself — the query resolves against the

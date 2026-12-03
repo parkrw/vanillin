@@ -115,10 +115,38 @@ function useScrolled() {
   return scrolled
 }
 
-function DocsGroupItem({ group: { label, entries } }) {
+// The panel opens on hover or ArrowDown only, never on click. A plain click
+// navigates and closes the menu; preventDefault stops the trigger's own
+// click-to-toggle. A modified click is left to the browser for a new tab, so
+// its toggle runs, and the suppression drops the open it would cause.
+function TopNavTrigger({ value, href, menu, children }) {
+  const onClick = (event) => {
+    menu.suppress(value)
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    event.preventDefault()
+    menu.close()
+    window.location.hash = href
+  }
+  return (
+    <NavigationMenuTrigger
+      as="a"
+      href={href}
+      onClick={onClick}
+      onPointerEnter={menu.release}
+      onPointerLeave={menu.release}
+      onKeyDown={menu.release}
+    >
+      {children}
+    </NavigationMenuTrigger>
+  )
+}
+
+function DocsGroupItem({ group: { label, entries }, menu }) {
   return (
     <NavigationMenuItem value={label}>
-      <NavigationMenuTrigger>{label}</NavigationMenuTrigger>
+      <TopNavTrigger value={label} href={`#${Object.keys(entries)[0]}`} menu={menu}>
+        {label}
+      </TopNavTrigger>
       <NavigationMenuContent>
         <ul className="pg-menu-list">
           {Object.entries(entries).map(([slug, { title, desc, page }]) => (
@@ -137,16 +165,32 @@ function DocsGroupItem({ group: { label, entries } }) {
 
 function TopNav({ dark, onPaletteOpen }) {
   const scrolled = useScrolled()
+  const [openMenu, setOpenMenu] = useState("")
+  // A click inside the hover delay still has an open timer pending; without
+  // this the panel would pop open over the page the click just navigated to.
+  // The next pointer or key event on a trigger releases it, so hover and
+  // ArrowDown open the panel again.
+  const suppressedRef = useRef("")
+  const onMenuChange = (next) => {
+    if (next === "" || next !== suppressedRef.current) setOpenMenu(next)
+  }
+  const menu = {
+    suppress: (value) => { suppressedRef.current = value },
+    release: () => { suppressedRef.current = "" },
+    close: () => setOpenMenu(""),
+  }
 
   return (
     <header className="pg-topnav" data-scrolled={scrolled}>
       <a href="#home" className="pg-logo" data-pg="logo">vanillin</a>
 
-      <NavigationMenu className="pg-topnav-menu">
+      <NavigationMenu className="pg-topnav-menu" value={openMenu} onValueChange={onMenuChange}>
         <NavigationMenuList>
-          <DocsGroupItem group={docsGroups[0]} />
+          <DocsGroupItem group={docsGroups[0]} menu={menu} />
           <NavigationMenuItem value="components">
-            <NavigationMenuTrigger>Components</NavigationMenuTrigger>
+            <TopNavTrigger value="components" href={`#${Object.keys(categories[0].entries)[0]}`} menu={menu}>
+              Components
+            </TopNavTrigger>
             <NavigationMenuContent>
               <ul className="pg-menu-list pg-menu-list--grid">
                 {categories.map(({ label, desc, entries }) => (
@@ -166,7 +210,7 @@ function TopNav({ dark, onPaletteOpen }) {
               </ul>
             </NavigationMenuContent>
           </NavigationMenuItem>
-          <DocsGroupItem group={docsGroups[1]} />
+          <DocsGroupItem group={docsGroups[1]} menu={menu} />
         </NavigationMenuList>
         <NavigationMenuViewport />
       </NavigationMenu>
