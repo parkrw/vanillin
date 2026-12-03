@@ -87,6 +87,10 @@ const shards = [
   await runProbe(shardProbes, { VANILLIN_TEST_SHARD: "2/2" }),
 ]
 const badShard = await runProbe(shardProbes, { VANILLIN_TEST_SHARD: "3/2" })
+const badEngines = [
+  await runProbe(shardProbes, { VANILLIN_BROWSER: "lynx" }),
+  await runProbe(shardProbes, { VANILLIN_BROWSER: "constructor" }),
+]
 const timingsDir = mkdtempSync(join(tmpdir(), "vanillin-timings-"))
 const timingsPath = join(timingsDir, "weights.json")
 const timed = await runProbe(shardProbes, { VANILLIN_TEST_TIMINGS: timingsPath })
@@ -121,6 +125,14 @@ test("shards split the files so each runs exactly once", () => {
 test("an out-of-range shard fails the run instead of running nothing", () => {
   assert.equal(badShard.status, 1)
   assert.match(badShard.stderr, /VANILLIN_TEST_SHARD must be i\/n/)
+})
+
+test("an unknown VANILLIN_BROWSER fails the run before any suite, naming the engines", () => {
+  for (const run of badEngines) {
+    assert.equal(run.status, 1, run.stdout + run.stderr)
+    assert.match(run.stderr, /use chrome, webkit, firefox/)
+    assert.doesNotMatch(run.stdout, /^PASS/m)
+  }
 })
 
 test("a timed run writes each file's seconds to the weights file", () => {
