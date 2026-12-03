@@ -85,4 +85,25 @@ export default async function run({ page, baseUrl, test, eq }) {
     })
     eq(hits.every((hit) => hit === "chip"), true, `hits ${[...new Set(hits)].join(",")}`)
   })
+
+  await test("the copy button puts the shown install command on the clipboard, says Copied, then Copy again", async () => {
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: baseUrl })
+    // A read that matches only proves a write if the clipboard held something else first.
+    const sentinel = "__clipboard-not-written__"
+    await page.evaluate((s) => navigator.clipboard.writeText(s), sentinel)
+    eq(await page.evaluate(() => navigator.clipboard.readText()), sentinel, "precondition: clipboard holds the sentinel")
+
+    const button = page.locator(".pg-hd-pill-copy")
+    const labelled = (want) =>
+      page.waitForFunction((w) => document.querySelector(".pg-hd-pill-copy").getAttribute("aria-label") === w, want, { timeout: 5000 })
+    eq(await button.getAttribute("aria-label"), "Copy command")
+    await button.click()
+    await labelled("Copied")
+    eq(await button.textContent(), "Copied")
+    const shown = await page.locator(".pg-hd-pill code").textContent()
+    eq(shown.startsWith("npx van add "), true, `precondition: pill shows a command, got ${shown}`)
+    eq(await page.evaluate(() => navigator.clipboard.readText()), shown)
+    await labelled("Copy command")
+    eq(await button.textContent(), "Copy")
+  })
 }
