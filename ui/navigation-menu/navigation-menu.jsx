@@ -6,7 +6,6 @@ import { createPortal } from "react-dom"
 import { cn } from "../../lib/cn.js"
 import { useControllableState } from "../../lib/use-controllable-state.js"
 import { useAnchorPosition } from "../../lib/use-anchor-position.js"
-import { useDismissableLayer } from "../../lib/use-dismissable-layer.js"
 import { useDirection } from "../../lib/direction.jsx"
 
 const NavigationMenuContext = createContext(null)
@@ -96,6 +95,19 @@ export function NavigationMenu({
     prevValueRef.current = current
   }, [current])
 
+  // --- Light-dismiss for viewport mode (no popover = no native dismiss) ---
+  useEffect(() => {
+    if (!useViewport || current === "") return
+    const handler = (e) => {
+      if (!navRef.current?.contains(e.target)) {
+        clearTimeout(timerRef.current)
+        setValueRef.current("")
+      }
+    }
+    document.addEventListener("pointerdown", handler)
+    return () => document.removeEventListener("pointerdown", handler)
+  }, [useViewport, current])
+
   const cancelSchedule = useCallback(() => {
     clearTimeout(timerRef.current)
   }, [])
@@ -122,10 +134,20 @@ export function NavigationMenu({
     setValueRef.current("")
   }, [])
 
-  // Viewport mode has no popover, so no native light dismiss. Escape is taken
-  // at the document, not on the trigger: a click does not focus the trigger
-  // in Safari, and focus then sits on <body>.
-  useDismissableLayer(navRef, { enabled: useViewport && current !== "", onDismiss: closeNow })
+  // Escape normally reaches the trigger or content handler below. A click does
+  // not focus the trigger in Safari, so it can arrive at <body>, where neither
+  // hears it. A popover or dialog open inside the menu is innermost and takes
+  // that Escape itself.
+  useEffect(() => {
+    if (!useViewport || current === "") return
+    const handler = (e) => {
+      if (e.key !== "Escape" || e.target !== document.body) return
+      if (navRef.current?.querySelector(":popover-open, dialog[open]")) return
+      closeNow()
+    }
+    document.addEventListener("keydown", handler, true)
+    return () => document.removeEventListener("keydown", handler, true)
+  }, [useViewport, current, closeNow])
 
   useEffect(() => () => clearTimeout(timerRef.current), [])
 

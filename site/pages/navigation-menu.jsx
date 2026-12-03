@@ -27,6 +27,7 @@ const components = [
 
 export default function NavigationMenuPage() {
   const [value, setValue] = useState("")
+  const [changes, setChanges] = useState(0)
 
   return (
     <>
@@ -173,7 +174,15 @@ import "./ui/navigation-menu/navigation-menu.css"
 
       <section className="pg-section">
         <h3>Controlled</h3>
-        <NavigationMenu value={value} onValueChange={setValue} delayDuration={100} closeDelay={100}>
+        <NavigationMenu
+          value={value}
+          onValueChange={(next) => {
+            setValue(next)
+            setChanges((n) => n + 1)
+          }}
+          delayDuration={100}
+          closeDelay={100}
+        >
           <NavigationMenuList>
             <NavigationMenuItem value="one">
               <NavigationMenuTrigger data-pg="nm-ctrl-trigger">Menu one</NavigationMenuTrigger>
@@ -193,7 +202,7 @@ import "./ui/navigation-menu/navigation-menu.css"
           <NavigationMenuViewport />
         </NavigationMenu>
         <p>
-          Open item: <span data-pg="nm-ctrl-state">{value === "" ? "none" : value}</span>
+          Open item: <span data-pg="nm-ctrl-state">{value === "" ? "none" : value}</span>, changed <span data-pg="nm-ctrl-changes">{changes}</span> times
         </p>
       </section>
 

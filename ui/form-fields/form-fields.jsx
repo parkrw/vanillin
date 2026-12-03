@@ -207,8 +207,10 @@ export function SelectField({
           onOpenChange={(open) => {
             // The trigger's blur, as the listbox takes focus, is what touches
             // the field, so that onTouched revalidates the pick. A click does
-            // not focus the trigger in Safari, so no blur comes.
-            if (open && document.activeElement?.id !== formItemId) field.onBlur()
+            // not focus the trigger in Safari, so no blur comes. A caller's
+            // id wins over formItemId on the trigger, as FormControl spreads it.
+            const triggerId = props.id ?? formItemId
+            if (open && document.activeElement?.id !== triggerId) field.onBlur()
           }}
         >
           <FormControl as={SelectTrigger} onBlur={field.onBlur} {...props}>

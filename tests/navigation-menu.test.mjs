@@ -31,6 +31,8 @@ export default async function run({ page, baseUrl, test, eq, near }) {
   }
 
   const learnTrigger = page.locator('[data-pg="nm-trigger-learn"]')
+  const ctrlChanges = () =>
+    page.evaluate(() => Number(document.querySelector('[data-pg="nm-ctrl-changes"]').textContent))
   const componentsTrigger = page.locator('[data-pg="nm-trigger-components"]')
 
   await test("hovering a second trigger switches with a single panel open", async () => {
@@ -160,10 +162,12 @@ export default async function run({ page, baseUrl, test, eq, near }) {
       () => document.querySelector('[data-pg="nm-ctrl-state"]').textContent === "one"
     )
     eq(await bodyFocused(), true, "viewport: precondition: <body> holds focus")
+    const before = await ctrlChanges()
     await page.keyboard.press("Escape")
     await page.waitForFunction(
       () => document.querySelector('[data-pg="nm-ctrl-state"]').textContent === "none"
     )
+    eq((await ctrlChanges()) - before, 1, "viewport: one onValueChange for the Escape")
 
     await page.waitForTimeout(350)
     await learnTrigger.click()
@@ -171,6 +175,25 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     eq(await bodyFocused(), true, "per-item: precondition: <body> holds focus")
     await page.keyboard.press("Escape")
     await waitAllClosed()
+    await cleanup()
+  })
+
+  await test("Escape on the trigger reports one onValueChange", async () => {
+    // The trigger's own handler closes it; the document listener must not
+    // close it a second time.
+    const trigger = page.locator('[data-pg="nm-ctrl-trigger"]')
+    await page.waitForTimeout(350)
+    await trigger.click()
+    await page.waitForFunction(
+      () => document.querySelector('[data-pg="nm-ctrl-state"]').textContent === "one"
+    )
+    await trigger.focus()
+    const before = await ctrlChanges()
+    await page.keyboard.press("Escape")
+    await page.waitForFunction(
+      () => document.querySelector('[data-pg="nm-ctrl-state"]').textContent === "none"
+    )
+    eq((await ctrlChanges()) - before, 1, "one onValueChange for the Escape")
     await cleanup()
   })
 

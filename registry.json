@@ -632,8 +632,7 @@
         "cn.js",
         "direction.jsx",
         "use-anchor-position.js",
-        "use-controllable-state.js",
-        "use-dismissable-layer.js"
+        "use-controllable-state.js"
       ]
     },
     "pagination": {
