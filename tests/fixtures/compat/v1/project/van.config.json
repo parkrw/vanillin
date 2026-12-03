@@ -1,0 +1,15 @@
+{
+  "$schema": "./van.schema.json",
+  "schemaVersion": 1,
+  "framework": "unknown",
+  "rsc": false,
+  "paths": {
+    "ui": "components/ui",
+    "lib": "components/lib"
+  },
+  "theme": {
+    "brand": "oklch(0.55 0.2 265)",
+    "radius": "0.75rem",
+    "density": "comfortable"
+  }
+}

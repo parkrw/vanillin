@@ -1,0 +1,3 @@
+feat(chart): SVG charts under the Recharts names
+
+`ui/chart` draws bar, line, area, scatter and composed charts on a cartesian root and pie, radar and radial charts on a polar root, with tooltips, legends, reference lines, areas and dots, and `syncId`. Funnel, candlestick, Sankey, treemap, heatmap, box plot, gauge and bullet charts are families in the same import. `accessibilityLayer` adds keyboard steps through the data, a generated summary and `ChartDataTable` serve screen readers, and series take pattern fills drawn in system colours under forced colours. The layout math is in `lib/chart-math.js`, `lib/chart-stats.js`, `lib/chart-treemap.js` and `lib/chart-sankey.js`.

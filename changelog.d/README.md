@@ -1,0 +1,29 @@
+# changelog fragments
+
+Each pull request that changes what a consumer copies adds one file here instead of editing `CHANGELOG.md`. Two PRs that each add their own file never touch the same lines.
+
+A fragment is `changelog.d/<slug>.md`, the slug short kebab-case for the change, prefixed by the issue number when there is one: `26-v1-compat-policy.md`.
+
+Its first line has the shape of the PR title it travels with, `type(scope): summary`, and says what a consumer can now do or rely on. Keep it under 50 characters. The scope is the component slug, `lib`, `cli`, `theme` or `css`; leave it off for a change with no single home. Detail that does not fit, such as what an upgrader has to do, goes in one or more paragraphs after a blank line. Write each paragraph as one line, with no list markers.
+
+The type picks the heading the release files the entry under:
+
+| Type | Heading |
+|---|---|
+| `feat` | Added |
+| `fix` | Fixed |
+| `deprecate` | Deprecated |
+| `remove` | Removed |
+| `security` | Security |
+| any other (`change`, `perf`, `refactor`, …) | Changed |
+
+A change that breaks something [docs/COMPAT.md](../docs/COMPAT.md) covers says so in its first words, and says what to do instead.
+
+At release, bump `package.json`'s version, run `npm run contracts`, then `npm run changelog`: it folds every fragment into a `## [<version>] - <date>` section at the top of `CHANGELOG.md` and deletes them. `npm run changelog -- --check` prints that section and changes nothing.
+
+CI runs `npm run changelog:guard` on every pull request. It fails when:
+
+- a fragment's first line is not `type(scope): summary`, or detail follows it without a blank line;
+- the PR touches `ui/`, `lib/`, `styles/` or `bin/` and adds no fragment, unless it is a release;
+- `package.json`'s version has no `## [<version>]` section in `CHANGELOG.md`, or a release leaves fragments behind;
+- `CHANGELOG.md` differs from what `npm run changelog` writes from the fragments the PR deletes.

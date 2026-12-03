@@ -1,0 +1,369 @@
+/*
+ * vanillin — project-wide design token machinery.
+ *
+ * Split by kind, not by file:
+ *
+ *  - Token *values* are generated. `van.defaults.json` → `styles/defaults.css`
+ *    (`npm run theme:defaults`, and automatically before vite runs). That
+ *    generated `:root` is the single authoritative set of token values — the
+ *    kit's own theme is generator output, so the defaults and the demo are the
+ *    same artifact and cannot drift. Retheme by editing van.defaults.json.
+ *  - Token *machinery* is hand-written and lives below. It is not themeable:
+ *    @property registrations (`initial-value` must be computationally
+ *    independent — no `var()`, no `rem`), the ramps derived from a generated
+ *    root, the relative-colour hover derivations, the `[data-density]`
+ *    `--space-*` re-declaration block and the touch-target floor.
+ *
+ * Cascade order — nothing here uses @layer, deliberately. Layered styles lose
+ * to unlayered ones, so emitting the generated tokens into `@layer
+ * vanillin.config` would make them lose to every rule in this file. Everything
+ * is unlayered and plain source order decides:
+ *
+ *   1. defaults.css       generated token values
+ *   2. forced-colors.css  repair layer — must be able to override (1), which
+ *                         is why it is imported second
+ *   3. this file          machinery and base element styles
+ *   4. component CSS      imported per component
+ *   5. your own van.css   imported after globals.css by your app entry
+ *
+ * No token name is declared in more than one of (1) and (3); tokens/*.test.mjs
+ * asserts it. That disjointness is the whole point of the split — two :root
+ * blocks setting the same token is the bug this replaced.
+ *
+ * Modern features used:
+ *  - @property: typed tokens; invalid values fall back to initial-value.
+ *  - light-dark(): one declaration per token; .dark flips color-scheme.
+ *  - Relative color syntax: derived interaction states from base families.
+ */
+
+@import "./defaults.css";
+@import "./forced-colors.css";
+
+/* ---- Browser floor marker ----
+ *
+ * light-dark() is a hard requirement here, not a progressive enhancement:
+ * every colour token in defaults.css is a bare light-dark() with no preceding
+ * plain declaration, so an engine without it gets *no* colours rather than
+ * degraded ones. Firefox <120 (ESR 115 included) and Safari <17.5 are below
+ * the floor; see the support table in README.md. The floor is accepted
+ * deliberately — see docs/DECISIONS.md.
+ *
+ * Nothing below repairs that. It only makes the failure identifiable instead
+ * of baffling: read --vanillin-unsupported off :root in devtools and get a
+ * name back rather than a kit that renders as unstyled text.
+ */
+@supports not (color: light-dark(#000, #fff)) {
+  :root {
+    --vanillin-unsupported: "light-dark";
+  }
+}
+
+/* ---- @property: colour tokens ---- */
+
+@property --background { syntax: "<color>"; inherits: true; initial-value: oklch(1 0 0); }
+@property --foreground { syntax: "<color>"; inherits: true; initial-value: oklch(0.145 0 0); }
+@property --card { syntax: "<color>"; inherits: true; initial-value: oklch(1 0 0); }
+@property --card-foreground { syntax: "<color>"; inherits: true; initial-value: oklch(0.145 0 0); }
+@property --popover { syntax: "<color>"; inherits: true; initial-value: oklch(1 0 0); }
+@property --popover-foreground { syntax: "<color>"; inherits: true; initial-value: oklch(0.145 0 0); }
+@property --primary { syntax: "<color>"; inherits: true; initial-value: oklch(0.205 0 0); }
+@property --primary-foreground { syntax: "<color>"; inherits: true; initial-value: oklch(0.985 0 0); }
+@property --secondary { syntax: "<color>"; inherits: true; initial-value: oklch(0.97 0 0); }
+@property --secondary-foreground { syntax: "<color>"; inherits: true; initial-value: oklch(0.205 0 0); }
+@property --muted { syntax: "<color>"; inherits: true; initial-value: oklch(0.97 0 0); }
+@property --muted-foreground { syntax: "<color>"; inherits: true; initial-value: oklch(0.54 0 0); }
+@property --accent { syntax: "<color>"; inherits: true; initial-value: oklch(0.97 0 0); }
+@property --accent-foreground { syntax: "<color>"; inherits: true; initial-value: oklch(0.205 0 0); }
+@property --destructive { syntax: "<color>"; inherits: true; initial-value: oklch(0.577 0.245 27.325); }
+@property --destructive-foreground { syntax: "<color>"; inherits: true; initial-value: oklch(0.985 0 0); }
+@property --border { syntax: "<color>"; inherits: true; initial-value: oklch(0.922 0 0); }
+@property --input { syntax: "<color>"; inherits: true; initial-value: oklch(0.65 0 0); }
+@property --input-background { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --ring { syntax: "<color>"; inherits: true; initial-value: oklch(0.65 0 0); }
+
+@property --success { syntax: "<color>"; inherits: true; initial-value: oklch(0.55 0.18 145); }
+@property --success-foreground { syntax: "<color>"; inherits: true; initial-value: oklch(0.3 0.1 145); }
+@property --success-background { syntax: "<color>"; inherits: true; initial-value: oklch(0.95 0.05 145); }
+@property --success-border { syntax: "<color>"; inherits: true; initial-value: oklch(0.8 0.12 145); }
+@property --warning { syntax: "<color>"; inherits: true; initial-value: oklch(0.75 0.18 65); }
+@property --warning-foreground { syntax: "<color>"; inherits: true; initial-value: oklch(0.35 0.1 65); }
+@property --warning-background { syntax: "<color>"; inherits: true; initial-value: oklch(0.95 0.05 85); }
+@property --warning-border { syntax: "<color>"; inherits: true; initial-value: oklch(0.85 0.1 85); }
+@property --info { syntax: "<color>"; inherits: true; initial-value: oklch(0.55 0.18 250); }
+@property --info-foreground { syntax: "<color>"; inherits: true; initial-value: oklch(0.3 0.1 250); }
+@property --info-background { syntax: "<color>"; inherits: true; initial-value: oklch(0.95 0.04 250); }
+@property --info-border { syntax: "<color>"; inherits: true; initial-value: oklch(0.8 0.1 250); }
+@property --destructive-background { syntax: "<color>"; inherits: true; initial-value: oklch(0.95 0.04 25); }
+@property --destructive-border { syntax: "<color>"; inherits: true; initial-value: oklch(0.8 0.1 25); }
+
+@property --chart-1 { syntax: "<color>"; inherits: true; initial-value: oklch(0.646 0.222 41.116); }
+@property --chart-2 { syntax: "<color>"; inherits: true; initial-value: oklch(0.6 0.118 184.704); }
+@property --chart-3 { syntax: "<color>"; inherits: true; initial-value: oklch(0.398 0.07 227.392); }
+@property --chart-4 { syntax: "<color>"; inherits: true; initial-value: oklch(0.66 0.135 84.429); }
+@property --chart-5 { syntax: "<color>"; inherits: true; initial-value: oklch(0.57 0.123 70.08); }
+
+@property --sidebar { syntax: "<color>"; inherits: true; initial-value: oklch(0.985 0 0); }
+@property --sidebar-foreground { syntax: "<color>"; inherits: true; initial-value: oklch(0.145 0 0); }
+@property --sidebar-primary { syntax: "<color>"; inherits: true; initial-value: oklch(0.205 0 0); }
+@property --sidebar-primary-foreground { syntax: "<color>"; inherits: true; initial-value: oklch(0.985 0 0); }
+@property --sidebar-accent { syntax: "<color>"; inherits: true; initial-value: oklch(0.97 0 0); }
+@property --sidebar-accent-foreground { syntax: "<color>"; inherits: true; initial-value: oklch(0.205 0 0); }
+@property --sidebar-border { syntax: "<color>"; inherits: true; initial-value: oklch(0.922 0 0); }
+@property --sidebar-ring { syntax: "<color>"; inherits: true; initial-value: oklch(0.65 0 0); }
+
+/* Derived interaction-state colours */
+@property --primary-hover { syntax: "<color>"; inherits: true; initial-value: oklch(0.155 0 0); }
+@property --secondary-hover { syntax: "<color>"; inherits: true; initial-value: oklch(0.92 0 0); }
+@property --accent-hover { syntax: "<color>"; inherits: true; initial-value: oklch(0.92 0 0); }
+@property --destructive-hover { syntax: "<color>"; inherits: true; initial-value: oklch(0.527 0.245 27.325); }
+@property --muted-hover { syntax: "<color>"; inherits: true; initial-value: oklch(0.92 0 0); }
+
+/* ---- @property: length tokens ---- */
+
+@property --radius { syntax: "<length>"; inherits: true; initial-value: 10px; }
+@property --radius-sm { syntax: "<length>"; inherits: true; initial-value: 6px; }
+@property --radius-md { syntax: "<length>"; inherits: true; initial-value: 8px; }
+@property --radius-lg { syntax: "<length>"; inherits: true; initial-value: 10px; }
+@property --radius-xl { syntax: "<length>"; inherits: true; initial-value: 14px; }
+
+/* ---- @property: number tokens ---- */
+
+@property --motion-scale { syntax: "<number>"; inherits: true; initial-value: 1; }
+@property --density-scale { syntax: "<number>"; inherits: true; initial-value: 1; }
+@property --typeset-leading { syntax: "<number>"; inherits: true; initial-value: 1.75; }
+
+/* ---- @property: typeset tokens ---- */
+
+/* px, not rem: an `initial-value` must be computationally independent, so a
+ * `rem` one makes the whole @property rule invalid and the browser drops it —
+ * leaving the token with no type guard and no fallback at all, which is the
+ * silent state these two were in until task123 measured the accepted rules. */
+@property --typeset-size { syntax: "<length>"; inherits: true; initial-value: 16px; }
+@property --typeset-flow { syntax: "<length>"; inherits: true; initial-value: 24px; }
+
+/* A font stack is not a typed grammar, so `syntax: "*"` — and a `*`
+ * registration does NOT deliver the fallback its initial-value implies.
+ * Measured (task123): when one of these tokens goes missing, it reads back
+ * empty and every `font-family: var(…)` reading it goes
+ * invalid-at-computed-value-time, so the *inherited* font wins and the
+ * initial-value below is never reached. A typed registration such as
+ * `<color>` does fall back, which is what makes this easy to miss.
+ * `tests/tokens.test.mjs` pins the behaviour and docs/QUIRKS.md tracks the
+ * repair (a var() fallback at each of the 11 consumption sites). Values
+ * mirror `--font-sans`/`--font-mono` in defaults.css — literal, because an
+ * `initial-value` may not contain `var()`. */
+@property --typeset-font-body { syntax: "*"; inherits: true; initial-value: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+@property --typeset-font-heading { syntax: "*"; inherits: true; initial-value: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+@property --typeset-font-mono { syntax: "*"; inherits: true; initial-value: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace; }
+
+/* ---- Token machinery ----
+ *
+ * Every token *value* comes from defaults.css. What is left here either
+ * derives from one of those values or has no config surface at all — nothing
+ * below duplicates a declaration made there.
+ */
+
+:root {
+  /* .dark flips this; light-dark() in defaults.css resolves against it. */
+  color-scheme: light;
+
+  /* Radius ramp — rungs off the generated --radius (theme.radius). */
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  /* Shadows. Generator gap: van.config.json has no theme.shadow key, so
+     these have no config surface yet and stay hand-written. */
+  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+
+  /*
+   * Motion durations. --motion-scale (theme.motion.scale) is the smoothness
+   * knob: it multiplies every component duration (1 = snappy default; 1.5–2 =
+   * slower, smoother). --motion-ease (theme.motion.ease) sets the curve; try
+   * cubic-bezier(0.22, 1, 0.36, 1) for a softer landing. Override
+   * --motion-scale at :root — the duration tokens derive from it there. For a
+   * subtree-local tweak, override --motion-fast/--motion-medium directly.
+   */
+  --motion-fast: calc(150ms * var(--motion-scale));
+  --motion-medium: calc(200ms * var(--motion-scale));
+
+  /* Derived interaction states — relative color syntax.
+     These shift lightness by a fixed amount; because var(--primary) etc.
+     are already resolved per-mode by @property + light-dark(), the shift
+     works in both light and dark without separate declarations. Deriving
+     here rather than generating them is what lets any brand colour — the
+     kit's own or a consumer's van.css — get correct hovers for free. */
+  --primary-hover: oklch(from var(--primary) calc(l - 0.05) c h);
+  --secondary-hover: oklch(from var(--secondary) calc(l - 0.05) c h);
+  --accent-hover: oklch(from var(--accent) calc(l - 0.05) c h);
+  --destructive-hover: oklch(from var(--destructive) calc(l - 0.05) c h);
+  --muted-hover: oklch(from var(--muted) calc(l - 0.05) c h);
+
+  /* Spacing ramp — rungs off the generated --density-scale (theme.density).
+     Override --density-scale to tighten (0.875) or loosen (1.25) uniformly,
+     or use a [data-density] preset below. */
+  --space-1: calc(0.25rem * var(--density-scale));
+  --space-1-5: calc(0.375rem * var(--density-scale));
+  --space-2: calc(0.5rem * var(--density-scale));
+  --space-2-5: calc(0.625rem * var(--density-scale));
+  --space-3: calc(0.75rem * var(--density-scale));
+  --space-4: calc(1rem * var(--density-scale));
+  --space-6: calc(1.5rem * var(--density-scale));
+  --space-8: calc(2rem * var(--density-scale));
+}
+
+/* .dark flips color-scheme so every light-dark() token resolves to its
+   second (dark) argument. No per-token overrides needed. */
+.dark {
+  color-scheme: dark;
+}
+
+/* Base */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  border-width: 0;
+  border-style: solid;
+  border-color: var(--border);
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  tab-size: 4;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  background-color: var(--background);
+  color: var(--foreground);
+  -webkit-font-smoothing: antialiased;
+}
+
+img,
+svg,
+video {
+  display: block;
+  max-width: 100%;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* Cursor affordance — pointer for all interactive semantics so Tailwind v4's
+   preflight `cursor: default` on <button> doesn't suppress the hand. */
+
+button,
+summary,
+label[for],
+a[href],
+select,
+input[type="checkbox"],
+input[type="radio"],
+input[type="file"],
+input[type="submit"],
+input[type="button"],
+input[type="reset"],
+[role="button"],
+[role="menuitem"],
+[role="menuitemcheckbox"],
+[role="menuitemradio"],
+[role="option"],
+[role="tab"],
+[role="switch"],
+[role="radio"],
+[role="checkbox"],
+[role="link"] {
+  cursor: pointer;
+}
+
+/* Draggable thumb — matches .slider-thumb's grab affordance (F4). */
+input[type="range"] {
+  cursor: grab;
+}
+
+input[type="range"]:active {
+  cursor: grabbing;
+}
+
+/* CSS Custom Highlight API — search-match paint.
+   ::highlight() supports only color, background-color, text-decoration,
+   and text-shadow — no padding, no border-radius. Progressive enhancement:
+   browsers without CSS.highlights see no highlight; filtering still works. */
+
+::highlight(vanillin-search) {
+  background-color: color-mix(in oklab, var(--primary) 25%, transparent);
+  color: var(--foreground);
+}
+
+/* ---- Density modes ---- */
+
+/*
+ * Three named presets over the --density-scale / --space-* ramp.
+ * Scoped: a [data-density] inside another one wins because --density-scale
+ * is registered with inherits: true and --space-* tokens are unregistered
+ * custom properties (inherited as token streams, resolved at use-time with
+ * the element's own --density-scale).
+ *
+ * Font size is never scaled — density is spacing, not typography.
+ */
+
+[data-density="compact"]     { --density-scale: 0.875; }
+[data-density="comfortable"] { --density-scale: 1; }
+[data-density="spacious"]    { --density-scale: 1.25; }
+
+/*
+ * Re-declare the --space-* ramp inside [data-density].
+ *
+ * --space-* is set at :root, so descendants inherit already-resolved values
+ * (custom properties substitute var() at computed-value time on the declaring
+ * element). Setting --density-scale on a subtree alone would not re-resolve
+ * the ramp. This block re-declares them so they recompute using the
+ * element's own --density-scale.
+ */
+[data-density] {
+  --space-1: calc(0.25rem * var(--density-scale));
+  --space-1-5: calc(0.375rem * var(--density-scale));
+  --space-2: calc(0.5rem * var(--density-scale));
+  --space-2-5: calc(0.625rem * var(--density-scale));
+  --space-3: calc(0.75rem * var(--density-scale));
+  --space-4: calc(1rem * var(--density-scale));
+  --space-6: calc(1.5rem * var(--density-scale));
+  --space-8: calc(2rem * var(--density-scale));
+}
+
+/*
+ * Touch-target safety — WCAG 2.5.8.
+ * Interactive elements must not shrink below 24px in any density mode.
+ * This is a floor, not a preferred size; it is invisible at normal scales.
+ */
+[data-density] :is(
+  button,
+  [role="button"],
+  [role="switch"],
+  [role="checkbox"],
+  [role="radio"],
+  input:not([type="hidden"]),
+  select,
+  textarea
+) {
+  min-height: 24px;
+  min-width: 24px;
+}

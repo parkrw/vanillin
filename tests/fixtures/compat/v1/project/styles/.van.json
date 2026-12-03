@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "kitVersion": "1.0.0",
+  "source": "github:parkrw/vanillin@v1.0.0",
+  "files": {
+    "defaults.css": "sha256-2LQZD7rU9ZeLFK0yry0u3J6rwQwCT3Fep+SGwVcHSog=",
+    "forced-colors.css": "sha256-zp42Agy9WqxavVgUvpSwjRePsjPrLn7vFsBnUqhGIL0=",
+    "globals.css": "sha256-zwkNim5d2sBmNi8z/l8qgmshZBVBhEh8xudd+MmZF4A=",
+    "typeset.css": "sha256-9sm2ZtxbCAJcd5hs/pghvg2AGykqcEG2gx9LPPBP12c="
+  }
+}

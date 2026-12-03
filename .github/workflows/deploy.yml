@@ -15,14 +15,24 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        # Full history, so the changelog guard can diff a PR against its base.
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
       - run: npm ci
-      # Fail if a ui/ edit landed without regenerating the manifests/registry.
+      # Fail if a ui/ edit landed without regenerating the manifests, registry
+      # or inventory snapshot. contracts itself fails on a removed class.
       - run: npm run contracts
       - run: git diff --exit-code
+      # A kit change owes a changelog.d/ fragment, a version bump its
+      # CHANGELOG.md section (changelog.d/README.md). A push has no base, so
+      # only the tree itself is judged.
+      - run: npm run changelog:guard -- ${BASE_REF:+--base "origin/$BASE_REF"}
+        env:
+          BASE_REF: ${{ github.base_ref }}
       # Non-text contrast (WCAG 1.4.11), which axe cannot see. Its own vite
       # listens on 5197, clear of the suite's 5199.
       - run: npm run contrast -- --strict

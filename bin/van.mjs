@@ -1405,6 +1405,14 @@ function cmdDiff(project, slugs) {
   process.exit(1)
 }
 
+/** The installed kit's CHANGELOG.md, relative to the project when it sits inside it; null when the kit has none. */
+function kitChangelog(project) {
+  const path = join(kitRoot, "CHANGELOG.md")
+  if (!existsSync(path)) return null
+  const rel = relative(project.root, path)
+  return rel.startsWith("..") || isAbsolute(rel) ? path : rel
+}
+
 async function cmdUpdate(project, slugs) {
   const registry = loadRegistry()
   const installed = installedSlugs(project)
@@ -1633,6 +1641,8 @@ async function cmdUpdate(project, slugs) {
   if (updated) say(`${green("✓")} ${updated} file${updated === 1 ? "" : "s"} updated`)
   if (conflicted) {
     console.error(`${red(conflicted + " conflict" + (conflicted === 1 ? "" : "s"))} — resolve manually`)
+    const changelog = kitChangelog(project)
+    if (changelog) console.error(dim(`what changed in the kit, and why: ${changelog}`))
   }
   if (failed) {
     console.error(`${red(failed + " file" + (failed === 1 ? "" : "s") + " failed")} — see above`)

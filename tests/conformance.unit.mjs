@@ -18,6 +18,15 @@ import {
   listLibFiles,
   STYLESHEETS,
 } from "../scripts/manifest.mjs"
+import {
+  buildInventory,
+  readInventory,
+  diffInventory,
+  inventoryEntries,
+  INVENTORY_FILE,
+  REMOVAL_HELP,
+  ADDITION_HELP,
+} from "../scripts/inventory.mjs"
 
 const repoRoot = fileURLToPath(new URL("..", import.meta.url))
 const uiDir = join(repoRoot, "ui")
@@ -811,6 +820,64 @@ test("props-rest: exported function components destructure with ...rest", () => 
     }
   }
   assert.equal(errors.length, 0, "props-rest:\n  " + errors.join("\n  "))
+})
+
+// ── Rule 8: The covered surface (docs/COMPAT.md) ────────────────────
+
+test("inventory: every class and data-* value ui/ ships is in the snapshot, and none has left it", () => {
+  const snapshot = readInventory(repoRoot)
+  const fresh = buildInventory(repoRoot)
+  // Precondition: an empty walk or an unreadable snapshot would diff as clean.
+  assert.ok(inventoryEntries(fresh).size > 500, `the inventory walk found ${inventoryEntries(fresh).size} names — is ui/ where it should be?`)
+  assert.ok(inventoryEntries(snapshot).size > 500, `${INVENTORY_FILE} holds ${inventoryEntries(snapshot).size} names`)
+
+  const { added, removed } = diffInventory(snapshot, fresh)
+  const problems = []
+  if (removed.length) problems.push(`renamed or removed — breaking:\n    ${removed.join("\n    ")}\n  ${REMOVAL_HELP}`)
+  if (added.length) problems.push(`not in ${INVENTORY_FILE}:\n    ${added.join("\n    ")}\n  ${ADDITION_HELP}`)
+  assert.equal(problems.length, 0, "inventory:\n  " + problems.join("\n  "))
+})
+
+// Controller reads use-form's `_`-prefixed internals, and lives in the same
+// file, so the two always change together. Anything else reading them would
+// pin a private mutation model that docs/COMPAT.md leaves free to change.
+const CONTROL_INTERNALS = /\bcontrol\s*(?:\?\.|\.)\s*_\w|\bcontrol\s*\[\s*["'`]_/
+const USE_FORM = "lib/use-form.js"
+
+function sourceFiles(dir, rel = "") {
+  const out = []
+  for (const entry of readdirSync(join(dir, rel), { withFileTypes: true })) {
+    const path = rel ? `${rel}/${entry.name}` : entry.name
+    if (entry.isDirectory()) {
+      if (entry.name !== "dist" && entry.name !== "node_modules") out.push(...sourceFiles(dir, path))
+    } else if (/\.(jsx?|mjs)$/.test(entry.name)) {
+      out.push(path)
+    }
+  }
+  return out
+}
+
+test("use-form internals: only lib/use-form.js reads control._*", () => {
+  const own = stripJsComments(readFileSync(join(repoRoot, USE_FORM), "utf8"))
+  // Precondition: without a reader in use-form.js itself the pattern could be
+  // stale and pass everything.
+  assert.match(own, CONTROL_INTERNALS, `${USE_FORM} no longer reads control._* — update the pattern or drop this rule`)
+
+  const readers = []
+  for (const top of ["ui", "lib", "site"]) {
+    for (const rel of sourceFiles(repoRoot, top)) {
+      if (rel === USE_FORM) continue
+      const src = stripJsComments(readFileSync(join(repoRoot, rel), "utf8"))
+      const m = CONTROL_INTERNALS.exec(src)
+      if (m) readers.push(`${rel}:${src.slice(0, m.index).split("\n").length}: ${m[0]}`)
+    }
+  }
+  assert.equal(
+    readers.length,
+    0,
+    `use-form's _ internals are private (docs/COMPAT.md); read them only inside ${USE_FORM}, ` +
+      `or add a public API there:\n  ${readers.join("\n  ")}`,
+  )
 })
 
 // ── Run ─────────────────────────────────────────────────────────────
