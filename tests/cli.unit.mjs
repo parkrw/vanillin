@@ -11,7 +11,7 @@ import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, appendFileSync, symlinkSync, cpSync, chmodSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { join, basename } from "node:path"
 import { fileURLToPath } from "node:url"
 import { hashFile, hashBytes, readManifest, STYLESHEETS } from "../scripts/manifest.mjs"
 import { buildRegistry } from "../scripts/build-registry.mjs"
@@ -36,14 +36,51 @@ function test(name, fn) {
   }
 }
 
-/** Run van in `dir`. Colour is off so assertions can match plain strings. */
-function van(dir, ...args) {
-  const r = spawnSync(process.execPath, [VAN, ...args, "--cwd", dir], {
+// Preloaded into every spawned CLI in place of global fetch, so no test reaches
+// the network: with no answers given, every request fails as offline would.
+const FETCH_STUB = join(scratch, "fetch-stub.cjs")
+writeFileSync(
+  FETCH_STUB,
+  `const { readFileSync, appendFileSync } = require("node:fs")
+const { VAN_TEST_FETCH_PLAN: plan, VAN_TEST_FETCH_LOG: log } = process.env
+const answers = plan ? JSON.parse(readFileSync(plan, "utf8")) : []
+globalThis.fetch = async (url) => {
+  if (log) appendFileSync(log, url + "\\n")
+  const answer = answers.shift()
+  if (answer == null) {
+    throw new TypeError("fetch failed", { cause: new Error("getaddrinfo ENOTFOUND raw.githubusercontent.com") })
+  }
+  return typeof answer === "number" ? new Response(null, { status: answer }) : new Response(answer)
+}
+`,
+)
+
+/**
+ * Answers for the fetch stub, one per request in order: a string is a 200 with
+ * that body, a number a bare status, null a network failure, as is running
+ * out. `urls()` lists what was asked for.
+ */
+function fetchStub(dir, answers = []) {
+  const plan = join(dir, "fetch-plan.json")
+  const log = join(dir, "fetch-log.txt")
+  writeFileSync(plan, JSON.stringify(answers))
+  writeFileSync(log, "")
+  return {
+    env: { VAN_TEST_FETCH_PLAN: plan, VAN_TEST_FETCH_LOG: log },
+    urls: () => readFileSync(log, "utf8").split("\n").filter(Boolean),
+  }
+}
+
+/** Run the CLI at `bin` in `dir`. Colour is off so assertions can match plain strings. */
+function spawnVan(bin, dir, args, stub) {
+  const r = spawnSync(process.execPath, ["--require", FETCH_STUB, bin, ...args, "--cwd", dir], {
     encoding: "utf8",
-    env: { ...process.env, NO_COLOR: "1" },
+    env: { ...process.env, NO_COLOR: "1", ...stub?.env },
   })
   return { code: r.status, out: r.stdout, err: r.stderr, all: r.stdout + r.stderr }
 }
+
+const van = (dir, ...args) => spawnVan(VAN, dir, args)
 
 /** A project with a config written straight to disk, skipping init. */
 function project(dir, config = {}) {
@@ -1001,7 +1038,7 @@ let kitCount = 0
  * and a git history, so a test can publish a new version, rename or drop a file
  * and run the CLI against it. `publish` commits and tags each release.
  */
-function makeKit(version, components, { deprecated = {} } = {}) {
+function makeKit(version, components, { deprecated = {}, repo } = {}) {
   const root = join(scratch, `kit-${++kitCount}`)
   mkdirSync(root, { recursive: true })
   for (const d of ["bin", "scripts", "styles"]) cpSync(join(repoRoot, d), join(root, d), { recursive: true })
@@ -1019,13 +1056,8 @@ function makeKit(version, components, { deprecated = {} } = {}) {
 
   const kit = {
     root,
-    van(dir, ...args) {
-      const r = spawnSync(process.execPath, [join(root, "bin", "van.mjs"), ...args, "--cwd", dir], {
-        encoding: "utf8",
-        env: { ...process.env, NO_COLOR: "1" },
-      })
-      return { code: r.status, out: r.stdout, err: r.stderr, all: r.stdout + r.stderr }
-    },
+    bin: join(root, "bin", "van.mjs"),
+    van: (dir, ...args) => spawnVan(kit.bin, dir, args),
     /** Replace the whole ui/ tree and registry with `next`, then commit and tag. */
     publish(nextVersion, next, opts = {}) {
       rmSync(join(root, "ui"), { recursive: true, force: true })
@@ -1046,7 +1078,16 @@ function makeKit(version, components, { deprecated = {} } = {}) {
       writeFileSync(join(root, "package.json"), JSON.stringify({ name: "kit", version: nextVersion }) + "\n")
       writeFileSync(
         join(root, "registry.json"),
-        JSON.stringify({ kitVersion: nextVersion, source: `kit@v${nextVersion}`, components: entries, lib: {} }, null, 2) + "\n",
+        JSON.stringify(
+          {
+            kitVersion: nextVersion,
+            source: repo ? `github:${repo}@v${nextVersion}` : `kit@v${nextVersion}`,
+            components: entries,
+            lib: {},
+          },
+          null,
+          2,
+        ) + "\n",
       )
       git("add", "-A")
       git("commit", "-q", "-m", `v${nextVersion}`)
@@ -1412,6 +1453,241 @@ test("a recorded hash that matches no release is refused as no base", (dir) => {
   assert.equal(r.code, 1, r.all)
   assert.match(r.all, /w\.jsx.*no base at v0\.1\.0 matching the record/)
   assert.doesNotMatch(readFileSync(local, "utf8"), /kit 10/, "merged against a base that does not match")
+})
+
+// ── update: the merge base in an install ────────────────────────────
+
+/** The kit as npm or npx installs it: the same files at `at`, without `.git`. */
+function npmInstall(kit, at) {
+  cpSync(kit.root, at, { recursive: true, filter: (src) => basename(src) !== ".git" })
+  assert.ok(!existsSync(join(at, ".git")), "the install carries the kit's git history")
+  return join(at, "bin", "van.mjs")
+}
+
+/**
+ * A consumer that edited line 3 of w.jsx as installed from v0.1.0 of a kit
+ * published at github:acme/kit, after v0.2.0 changed line 10, with the kit
+ * installed the way npm does it. `v1` is v0.1.0's copy: the merge base.
+ */
+function divergedInstall(dir, { config = {}, body = lines(10) } = {}) {
+  const kit = makeKit("0.1.0", { widget: { "w.jsx": body } }, { repo: "acme/kit" })
+  project(dir, config)
+  kit.van(dir, "add", "widget")
+  const local = join(dir, "ui/widget/w.jsx")
+  writeFileSync(local, readFileSync(local, "utf8").replace("line 3\n", "mine 3\n"))
+  kit.publish("0.2.0", { widget: { "w.jsx": body.replace("line 10\n", "kit 10\n") } })
+  return {
+    kit,
+    local,
+    v1: body,
+    bin: npmInstall(kit, join(dir, "node_modules", "kit")),
+    url: "https://raw.githubusercontent.com/acme/kit/v0.1.0/ui/widget/w.jsx",
+  }
+}
+
+const NO_BASE = "diverged — no base at v0.1.0 matching the record"
+
+test("a kit clone merges from its own history and never fetches", (dir) => {
+  const { kit, local } = divergedInstall(dir)
+  const stub = fetchStub(dir)
+
+  const r = spawnVan(kit.bin, dir, ["update"], stub)
+  assert.equal(r.code, 0, r.all)
+  assert.match(r.out, /w\.jsx merged$/m)
+  const text = readFileSync(local, "utf8")
+  assert.match(text, /mine 3/)
+  assert.match(text, /kit 10/)
+  assert.deepEqual(stub.urls(), [], "fetched a base the kit's own history holds")
+})
+
+test("an install without .git merges against the release fetched from its source's repo", (dir) => {
+  const { bin, local, v1, url } = divergedInstall(dir)
+  const stub = fetchStub(dir, [v1])
+
+  const r = spawnVan(bin, dir, ["update"], stub)
+  assert.equal(r.code, 0, r.all)
+  assert.match(r.out, /w\.jsx merged$/m)
+  const text = readFileSync(local, "utf8")
+  assert.match(text, /mine 3/)
+  assert.match(text, /kit 10/)
+  assert.deepEqual(stub.urls(), [url])
+})
+
+test("a fetched base that does not hash to the record is never merged", (dir) => {
+  const { bin, local, v1 } = divergedInstall(dir)
+  const mine = readFileSync(local, "utf8")
+  const stub = fetchStub(dir, [v1.replace("line 5\n", "tampered 5\n")])
+
+  const r = spawnVan(bin, dir, ["update"], stub)
+  assert.equal(r.code, 1, r.all)
+  assert.ok(r.out.includes(`w.jsx ${NO_BASE} (GitHub v0.1.0: hash mismatch), use --overwrite`), r.out)
+  assert.equal(readFileSync(local, "utf8"), mine, "the file changed with no base to merge against")
+  assert.ok(!existsSync(`${local}.orig`))
+})
+
+test("offline, update retries once, then skips the file and names the cause", (dir) => {
+  const { bin, local, url } = divergedInstall(dir)
+  const mine = readFileSync(local, "utf8")
+  const stub = fetchStub(dir, [null, null])
+
+  const r = spawnVan(bin, dir, ["update"], stub)
+  assert.equal(r.code, 1, r.all)
+  assert.ok(
+    r.out
+      .split("\n")
+      .includes(
+        `  ! ui/widget/w.jsx ${NO_BASE} (GitHub v0.1.0: offline — getaddrinfo ENOTFOUND raw.githubusercontent.com), use --overwrite`,
+      ),
+    r.out,
+  )
+  assert.match(r.err, /1 conflict/)
+  assert.equal(readFileSync(local, "utf8"), mine)
+  assert.deepEqual(stub.urls(), [url, url])
+})
+
+test("a fetch that fails once is retried, and the retry's copy merges", (dir) => {
+  const { bin, local, v1, url } = divergedInstall(dir)
+  const stub = fetchStub(dir, [null, v1])
+
+  const r = spawnVan(bin, dir, ["update"], stub)
+  assert.equal(r.code, 0, r.all)
+  assert.match(readFileSync(local, "utf8"), /kit 10/)
+  assert.deepEqual(stub.urls(), [url, url])
+})
+
+test("a server error is retried once, and the retry's copy merges", (dir) => {
+  const { bin, local, v1, url } = divergedInstall(dir)
+  const stub = fetchStub(dir, [503, v1])
+
+  const r = spawnVan(bin, dir, ["update"], stub)
+  assert.equal(r.code, 0, r.all)
+  assert.match(readFileSync(local, "utf8"), /kit 10/)
+  assert.deepEqual(stub.urls(), [url, url])
+})
+
+test("a 404 is not retried, and the file is skipped with the status", (dir) => {
+  const { bin, local, url } = divergedInstall(dir)
+  const stub = fetchStub(dir, [404, "never asked for"])
+
+  const r = spawnVan(bin, dir, ["update"], stub)
+  assert.equal(r.code, 1, r.all)
+  assert.ok(r.out.includes(`w.jsx ${NO_BASE} (GitHub v0.1.0: HTTP 404), use --overwrite`), r.out)
+  assert.doesNotMatch(readFileSync(local, "utf8"), /kit 10/)
+  assert.deepEqual(stub.urls(), [url])
+})
+
+test("a sidecar with a missing or non-GitHub source never reaches the network", (dir) => {
+  for (const [name, source] of [["missing", undefined], ["foreign", "npm:kit@0.1.0"]]) {
+    const consumer = join(dir, name)
+    mkdirSync(consumer)
+    const { bin, v1 } = divergedInstall(consumer)
+    const sidecarPath = join(consumer, "ui/widget/.van.json")
+    const sidecar = JSON.parse(readFileSync(sidecarPath, "utf8"))
+    assert.equal(sidecar.source, "github:acme/kit@v0.1.0", "the fixture's source is not GitHub's to begin with")
+    sidecar.source = source
+    writeFileSync(sidecarPath, JSON.stringify(sidecar, null, 2) + "\n")
+    const stub = fetchStub(consumer, [v1])
+
+    const r = spawnVan(bin, consumer, ["update"], stub)
+    assert.equal(r.code, 1, `${name}: ${r.all}`)
+    assert.ok(r.out.includes(`w.jsx ${NO_BASE} (no GitHub source recorded), use --overwrite`), `${name}: ${r.out}`)
+    assert.deepEqual(stub.urls(), [], `${name}: fetched without a GitHub source`)
+  }
+})
+
+test("a fetched base takes the use client directive its record was hashed with", (dir) => {
+  const body = lines(10).replace("line 5\n", "useThing()\n")
+  const { bin, local, v1, url } = divergedInstall(dir, { config: { rsc: true }, body })
+  assert.match(readFileSync(local, "utf8"), /^"use client"/, "the install did not get the directive")
+  assert.doesNotMatch(v1, /use client/, "the release's copy already carries the directive")
+  const stub = fetchStub(dir, [v1])
+
+  const r = spawnVan(bin, dir, ["update"], stub)
+  assert.equal(r.code, 0, r.all)
+  const text = readFileSync(local, "utf8")
+  assert.match(text, /^"use client"/)
+  assert.match(text, /mine 3/)
+  assert.match(text, /kit 10/)
+  assert.deepEqual(stub.urls(), [url])
+})
+
+test("once GitHub is unreachable, the rest of the run stops asking", (dir) => {
+  const mine = lines(10).replace("line 3\n", "mine 3\n")
+  const next = lines(10).replace("line 10\n", "kit 10\n")
+  const kit = makeKit("0.1.0", { widget: { "a.jsx": lines(10), "b.jsx": lines(10) } }, { repo: "acme/kit" })
+  project(dir)
+  kit.van(dir, "add", "widget")
+  for (const f of ["a.jsx", "b.jsx"]) writeFileSync(join(dir, "ui/widget", f), mine)
+  kit.publish("0.2.0", { widget: { "a.jsx": next, "b.jsx": next } })
+  const bin = npmInstall(kit, join(dir, "node_modules", "kit"))
+  const stub = fetchStub(dir)
+
+  const r = spawnVan(bin, dir, ["update"], stub)
+  assert.equal(r.code, 1, r.all)
+  assert.match(r.out, /a\.jsx diverged .*offline — getaddrinfo ENOTFOUND/)
+  assert.match(r.out, /b\.jsx diverged .*offline — getaddrinfo ENOTFOUND/)
+  assert.match(r.err, /2 conflicts/)
+  const a = "https://raw.githubusercontent.com/acme/kit/v0.1.0/ui/widget/a.jsx"
+  assert.deepEqual(stub.urls(), [a, a], "b.jsx waited out its own retry")
+})
+
+test("a file that settled while kitVersion was held back finds its base at its source's release", (dir) => {
+  const v1 = lines(10)
+  const v2 = v1.replace("line 1\n", "kit 1\n")
+  const kit = makeKit("0.1.0", { widget: { "w.jsx": v1 } }, { repo: "acme/kit" })
+  kit.publish("0.2.0", { widget: { "w.jsx": v2 } })
+  project(dir)
+  kit.van(dir, "add", "widget")
+  // What update writes when a sibling stays unsettled: this file's record and
+  // the source move to v0.2.0, kitVersion stays behind.
+  const sidecarPath = join(dir, "ui/widget/.van.json")
+  const sidecar = JSON.parse(readFileSync(sidecarPath, "utf8"))
+  assert.equal(sidecar.source, "github:acme/kit@v0.2.0")
+  sidecar.kitVersion = "0.1.0"
+  writeFileSync(sidecarPath, JSON.stringify(sidecar, null, 2) + "\n")
+  const local = join(dir, "ui/widget/w.jsx")
+  writeFileSync(local, v2.replace("line 3\n", "mine 3\n"))
+  kit.publish("0.3.0", { widget: { "w.jsx": v2.replace("line 10\n", "kit 10\n") } })
+  const bin = npmInstall(kit, join(dir, "node_modules", "kit"))
+  const stub = fetchStub(dir, [v1, v2])
+
+  const r = spawnVan(bin, dir, ["update"], stub)
+  assert.equal(r.code, 0, r.all)
+  const text = readFileSync(local, "utf8")
+  assert.match(text, /kit 1\n/, "merged against v0.1.0, which undoes v0.2.0's change")
+  assert.match(text, /mine 3/)
+  assert.match(text, /kit 10/)
+  const at = (v) => `https://raw.githubusercontent.com/acme/kit/v${v}/ui/widget/w.jsx`
+  assert.deepEqual(stub.urls(), [at("0.1.0"), at("0.2.0")])
+})
+
+test("an install inside the consumer's repo does not take the consumer's tags for kit history", (dir) => {
+  const { bin, local } = divergedInstall(dir)
+  // The consumer's own v0.1.0, holding their own copy at the kit's path.
+  const git = (...args) => assert.equal(spawnSync("git", args, { cwd: dir, encoding: "utf8" }).status, 0, args.join(" "))
+  git("init", "-q")
+  git("add", "ui/widget/w.jsx")
+  git("-c", "user.email=me@example.com", "-c", "user.name=me", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "mine")
+  git("tag", "v0.1.0")
+  const seen = spawnSync("git", ["show", "v0.1.0:ui/widget/w.jsx"], { cwd: join(dir, "node_modules", "kit"), encoding: "utf8" })
+  assert.equal(seen.stdout, readFileSync(local, "utf8"), "git in the install cannot see the consumer's repo")
+  const stub = fetchStub(dir, [404])
+
+  const r = spawnVan(bin, dir, ["update"], stub)
+  assert.equal(r.code, 1, r.all)
+  assert.ok(r.out.includes(`w.jsx ${NO_BASE} (GitHub v0.1.0: HTTP 404), use --overwrite`), r.out)
+})
+
+test("a diverged file left in conflict is reported without a fetch", (dir) => {
+  const { bin, local } = divergedInstall(dir)
+  writeFileSync(local, "<<<<<<< mine\nmine 3\n=======\nline 3\n>>>>>>> kit\n")
+  writeFileSync(`${local}.orig`, "mine\n")
+  const stub = fetchStub(dir)
+
+  const r = spawnVan(bin, dir, ["update"], stub)
+  assert.equal(r.code, 1, r.all)
+  assert.match(r.out, /w\.jsx unresolved conflict — resolve it, then delete w\.jsx\.orig/)
+  assert.deepEqual(stub.urls(), [])
 })
 
 test("a merge reads files past the default spawn buffer", (dir) => {
