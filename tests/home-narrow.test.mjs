@@ -66,9 +66,10 @@ export default async function run({ page, baseUrl, test, eq }) {
     }
   })
 
-  await test("the five live keys are at least 24px square and a shown label stays inside its key", async () => {
+  const liveKeysHold = async (wideText) => {
     await page.goto(`${baseUrl}/#home`)
     await page.locator(".pg-sl-keyboard").waitFor()
+    if (wideText) await page.addStyleTag({ content: "* { letter-spacing: 0.06em !important; }" })
     for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: 900 })
       await page.waitForTimeout(150)
@@ -96,7 +97,13 @@ export default async function run({ page, baseUrl, test, eq }) {
       // Labels show from 768 up; below that the letter stands alone.
       eq(keys.every((key) => key.shown), width >= 768, `${width}: labels shown`)
     }
-  })
+  }
+
+  await test("the five live keys are at least 24px square and a shown label stays inside its key", () => liveKeysHold(false))
+
+  // CI's Linux fonts set "Command" wider than macOS's do; letter-spacing widens
+  // every face alike, so a label that fits only on narrow metrics fails here too.
+  await test("a shown key label stays inside its key when its text runs wider", () => liveKeysHold(true))
 
   await page.setViewportSize({ width: 1280, height: 720 })
 }

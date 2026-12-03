@@ -273,6 +273,25 @@ export default async function run({ page, baseUrl, test, eq }) {
     }
   })
 
+  // CI's Linux fonts set the same words wider than macOS's do, so a bar that
+  // fits only on narrow metrics passes here and scrolls sideways there.
+  // Letter-spacing widens every face alike, so this fails on any platform.
+  await test("the shell does not scroll sideways from 390px up when its text runs wider", async () => {
+    await page.goto(`${baseUrl}/#button`)
+    await page.waitForSelector('.pg-main > h2:text-is("Button")')
+    await page.addStyleTag({ content: "* { letter-spacing: 0.06em !important; }" })
+    try {
+      for (const width of [390, 720, 721, 768, 769, 1024, 1440]) {
+        await page.setViewportSize({ width, height: 900 })
+        await page.waitForTimeout(150)
+        const scroll = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+        eq(scroll, 0, `${width}: sideways scroll with wide text`)
+      }
+    } finally {
+      await page.setViewportSize({ width: 1280, height: 720 })
+    }
+  })
+
   await test("rail TOC tracks scroll position", async () => {
     await page.goto(`${baseUrl}/#checkbox`)
     await page.waitForSelector(".pg-section > h3")

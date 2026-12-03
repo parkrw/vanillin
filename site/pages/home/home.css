@@ -200,8 +200,10 @@
   container-type: inline-size;
 }
 /* Keys scale with the keyboard so the ten-key top row always fits; at full
-   size they are 5.25rem. Below 38rem, where "Command" no longer fits its key,
-   the labels go visually hidden and stay in the button's name. */
+   size they are 5.25rem. Labels are monospace so "Command" measures the same
+   on every platform: a proportional face runs up to 10% wider on Linux and
+   spills out of the key. Below 38rem it no longer fits, so the labels go
+   visually hidden and stay in the button's name. */
 .pg-sl-row {
   --pg-sl-gap: clamp(0.125rem, 1cqi, 0.625rem);
   --pg-sl-key: min(5.25rem, (100cqi - 9 * var(--pg-sl-gap)) / 10);
@@ -227,7 +229,7 @@
 .pg-sl-key kbd { font: 600 clamp(0.75rem, var(--pg-sl-key) * 0.18, 0.875rem) var(--font-mono); }
 .pg-sl-key--live { color: var(--foreground); border-color: var(--pg-hd-a1); cursor: pointer; box-shadow: 0 0 0 4px color-mix(in oklab, var(--pg-hd-a1) 12%, transparent); transition: transform var(--motion-fast) var(--motion-ease), border-block-end-width var(--motion-fast) var(--motion-ease); }
 .pg-sl-key--live kbd { color: var(--pg-hd-a1); }
-.pg-sl-key--live span { font-size: clamp(0.625rem, var(--pg-sl-key) * 0.16, 0.8125rem); font-weight: 600; }
+.pg-sl-key--live span { font: 600 clamp(0.625rem, var(--pg-sl-key) * 0.16, 0.8125rem) var(--font-mono); }
 @container (max-width: 38rem) {
   .pg-sl-key--live span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
