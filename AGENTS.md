@@ -9,6 +9,7 @@ npm run dev                 # docs site, :5173 — visual QA only
 npm test                    # full suite (needs Google Chrome installed)
 CHROME_PATH=… npm test      # …or point it at any Chromium build
 node tests/run.mjs drawer   # subset: substring match on test filenames
+VANILLIN_TEST_SHARD=3/8 npm test   # one CI slice, to reproduce a shard's failure
 npm run build               # vite build → site/dist
 npm run contracts           # regenerate .van.json manifests + registry.json
 npm run theme               # van.config.json → styles/van.css
@@ -20,6 +21,7 @@ No linter is configured.
 - **`npm test` exits 1 when any test fails**, and `tests/runner.unit.mjs` fails if that stops being true — trust a non-zero exit. For detail, piping through `tail` discards the `FAIL` lines: use `npm test > out.txt 2>&1`, then grep `^FAIL`.
 - **Run `npm run contracts` after any `ui/` edit** or conformance fails on stale hashes.
 - **The dev server's `base` is `/` everywhere, CI included** — the Pages prefix applies to `vite build` only. The suite drives the server through root-absolute URLs, so a prefixed base 404s them; see `docs/QUIRKS.md`.
+- **CI runs the suite as eight parallel shards** (`tests/shards.mjs`), balanced by measured seconds in `tests/shard-weights.json`. A new suite gets the median weight; when one shard's job runs well past the others, refresh with `VANILLIN_TEST_TIMINGS=tests/shard-weights.json npm test` and commit the file. A failure that only shows up in one shard is the same downhill leak as below, from a different neighbour — reproduce it with that shard's `VANILLIN_TEST_SHARD`.
 - **`npm run contrast` (`scripts/contrast-nontext.mjs`) exits 0 whatever it prints** — measurement only, for interactive use. `--strict` exits 1 on any unexempted `FAIL`; CI runs that. A new 1.4.11 carve-out is an `{ exempt: "why" }` on the probe row, never a deleted row.
 
 ## Layers
@@ -102,4 +104,4 @@ Spawning parallel workers in git worktrees works; the job is coordination.
 - Stage diffs and stop. No AI attribution in commits — no `Co-Authored-By`, no trailers.
 - The ~500-net-line branch-size hook is advisory. Never split or restructure work because of it.
 - Every task ships its prose in the same PR as its code.
-- Pushing `main` deploys `site/dist` to GitHub Pages, **gated on the CI test job**: `npm run contracts` freshness, then `npm test`. PRs run the same job. A flaky timing test (issues labelled `ci`; older ones in `docs/ISSUES.md` §G) can block a deploy — re-run the job, don't weaken the gate.
+- Pushing `main` deploys `site/dist` to GitHub Pages, **gated on CI**: the `checks` job (`npm run contracts` freshness, `npm run contrast -- --strict`) and all eight `test` shards. PRs run the same jobs. A flaky timing test (issues labelled `ci`; older ones in `docs/ISSUES.md` §G) can block a deploy — re-run the job, don't weaken the gate.
