@@ -246,21 +246,19 @@ import "./ui/context-menu/context-menu.css"
 
       <section className="pg-section">
         <h3>Destructive item</h3>
-        <ComponentPreview code={`<ContextMenuItem
-  style={{ color: "var(--destructive)" }}
-  onSelect={() => remove()}
->
+        <ComponentPreview code={`<ContextMenuItem variant="destructive" onSelect={() => remove()}>
   Delete file
   <ContextMenuShortcut>Del</ContextMenuShortcut>
 </ContextMenuItem>`}>
           <ContextMenu>
-            <ContextMenuTrigger style={areaStyle}>Right click the file</ContextMenuTrigger>
-            <ContextMenuContent>
+            <ContextMenuTrigger data-pg="ctx-destructive-trigger" style={areaStyle}>Right click the file</ContextMenuTrigger>
+            <ContextMenuContent data-pg="ctx-destructive-menu">
               <ContextMenuItem onSelect={() => setLastAction("rename")}>Rename</ContextMenuItem>
               <ContextMenuItem onSelect={() => setLastAction("duplicate")}>Duplicate</ContextMenuItem>
               <ContextMenuSeparator />
               <ContextMenuItem
-                style={{ color: "var(--destructive)" }}
+                variant="destructive"
+                data-pg="ctx-destructive-item"
                 onSelect={() => setLastAction("delete")}
               >
                 Delete file
@@ -270,7 +268,7 @@ import "./ui/context-menu/context-menu.css"
           </ContextMenu>
         </ComponentPreview>
         <p className="pg-desc">
-          There is no destructive variant baked in. Separate the dangerous item and colour it with <code>--destructive</code> so it reads as the odd one out.
+          <code>variant="destructive"</code> colours the item with <code>--destructive</code>, and tints its highlight to match. Put a separator above it so it reads as the odd one out.
         </p>
       </section>
 
@@ -301,6 +299,7 @@ import "./ui/context-menu/context-menu.css"
       <ApiReference props={[
         { name: "disabled", type: "boolean", default: "false", description: "On ContextMenuTrigger, lets the native context menu through instead" },
         { name: "onSelect", type: "(event) => void", description: "On ContextMenuItem, fires on click or Enter; preventDefault keeps the menu open" },
+        { name: "variant", type: '"default" | "destructive"', default: '"default"', description: "On ContextMenuItem, destructive colours the item for an action that deletes or cannot be undone" },
         { name: "checked", type: "boolean", description: "On ContextMenuCheckboxItem, controlled checked state" },
         { name: "onCheckedChange", type: "(checked: boolean) => void", description: "On ContextMenuCheckboxItem, called when toggled" },
         { name: "value", type: "string", description: "On ContextMenuRadioGroup, the currently selected radio value" },

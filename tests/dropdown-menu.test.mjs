@@ -1,6 +1,8 @@
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
 import { firstFrame } from "./helpers/first-frame.mjs"
 
-export default async function run({ page, baseUrl, test, eq, near }) {
+export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
   await page.goto(`${baseUrl}/#dropdown-menu`)
   const { armFirstFrame, expectFirstFrameInPlace } = firstFrame({ page, eq, near })
 
@@ -831,5 +833,137 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     } finally {
       await restShift(false)
     }
+  })
+
+  /* ---- Destructive item ----
+     Computed colours come back as oklch()/oklab(), so they go through a canvas
+     to sRGB before the ratio is taken. --destructive is resolved on a probe
+     inside the menu, so the comparison sees the same theme the item does. */
+  const axeSource = readFileSync(join(repoRoot, "node_modules/axe-core/axe.min.js"), "utf-8")
+  const paintOf = (selector) =>
+    page.evaluate((selector) => {
+      const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true })
+      const rgb = (css) => {
+        ctx.clearRect(0, 0, 1, 1)
+        ctx.fillStyle = "rgba(0, 0, 0, 0)"
+        ctx.fillStyle = css
+        ctx.fillRect(0, 0, 1, 1)
+        const d = ctx.getImageData(0, 0, 1, 1).data
+        return [d[0], d[1], d[2], d[3] / 255]
+      }
+      const lum = (c) =>
+        c.slice(0, 3)
+          .map((v) => v / 255)
+          .map((s) => (s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4))
+          .reduce((sum, s, i) => sum + s * [0.2126, 0.7152, 0.0722][i], 0)
+      const el = document.querySelector(selector)
+      const resolve = (token) => {
+        const probe = document.createElement("span")
+        probe.style.color = `var(${token})`
+        el.parentElement.append(probe)
+        const value = getComputedStyle(probe).color
+        probe.remove()
+        return value
+      }
+      let surface = null
+      for (let node = el; node && !surface; node = node.parentElement) {
+        const c = rgb(getComputedStyle(node).backgroundColor)
+        if (c[3] > 0.99) surface = c
+      }
+      const style = getComputedStyle(el)
+      const [hi, lo] = [lum(rgb(style.color)), lum(surface)].sort((a, b) => b - a)
+      return {
+        color: style.color,
+        background: style.backgroundColor,
+        destructive: resolve("--destructive"),
+        muted: resolve("--muted-foreground"),
+        ratio: Math.round(((hi + 0.05) / (lo + 0.05)) * 100) / 100,
+      }
+    }, selector)
+  const axeContrast = (selector) =>
+    page.evaluate(async ({ selector, source }) => {
+      if (!window.axe) (0, eval)(source)
+      const results = await window.axe.run(document.querySelector(selector), { runOnly: ["color-contrast"] })
+      return results.violations.flatMap((v) => v.nodes.map((n) => n.html))
+    }, { selector, source: axeSource })
+  const openMenus = () =>
+    page.evaluate(() => [...document.querySelectorAll('[role="menu"]')].filter((el) => el.matches(":popover-open")).length)
+
+  for (const scheme of ["light", "dark"]) {
+    // The theme is read from prefers-color-scheme at import: emulate, then load.
+    await page.emulateMedia({ colorScheme: scheme })
+    await page.goto("about:blank")
+    await page.goto(`${baseUrl}/#dropdown-menu`)
+    await page.waitForSelector('[data-pg="destructive-item"]', { state: "attached" })
+
+    await test(`${scheme}: destructive item paints --destructive, its default siblings do not`, async () => {
+      await page.locator('[data-pg="destructive-trigger"]').click()
+      await page.waitForSelector('[data-pg="destructive-menu"]:popover-open')
+      await page.waitForFunction(() => document.querySelector('[data-pg="destructive-menu"]').getAnimations().length === 0)
+      const marked = await page.evaluate(() =>
+        [...document.querySelectorAll('[data-pg="destructive-menu"] [role="menuitem"]')].map((el) => ({
+          variant: el.getAttribute("data-variant"),
+          modifier: el.classList.contains("dropdown-menu-item--destructive"),
+          attr: el.hasAttribute("variant"),
+        }))
+      )
+      eq(marked.filter((m) => m.variant === "destructive").length, 1, "one item carries data-variant=destructive")
+      eq(marked.filter((m) => m.variant === null).length, marked.length - 1, "default items carry no data-variant")
+      eq(marked.map((m) => m.modifier).join(), marked.map((m) => m.variant === "destructive").join(), "the --destructive modifier class marks the same items")
+      eq(marked.some((m) => m.attr), false, "no variant attribute reaches the DOM")
+
+      await page.keyboard.press("Home")
+      const rest = await paintOf('[data-pg="destructive-item"]')
+      eq(rest.color, rest.destructive, "resting colour is the resolved --destructive")
+      const sibling = await paintOf('[data-pg="destructive-menu"] [role="menuitem"]:not([data-variant])')
+      eq(sibling.color === sibling.destructive, false, `default sibling is not --destructive (${sibling.color})`)
+      eq(rest.ratio >= 4.5, true, `resting ratio ${rest.ratio}:1 on the popover`)
+    })
+
+    await test(`${scheme}: highlighted destructive item keeps 4.5:1 on its tint, axe passes`, async () => {
+      await page.keyboard.press("End")
+      eq(await page.evaluate(() => document.activeElement?.getAttribute("data-variant")), "destructive", "precondition: destructive item focused")
+      const lit = await paintOf('[data-pg="destructive-item"]')
+      const rest = await paintOf('[data-pg="destructive-menu"] [role="menuitem"]:not([data-variant])')
+      eq(lit.color, lit.destructive, "highlighted colour stays --destructive")
+      eq(lit.background === rest.background, false, `highlight paints a tint (${lit.background})`)
+      eq(lit.ratio >= 4.5, true, `highlighted ratio ${lit.ratio}:1 on the tint`)
+      eq((await axeContrast('[data-pg="destructive-menu"]')).join(" | "), "", "no axe color-contrast violations")
+    })
+  }
+
+  await page.emulateMedia({ colorScheme: null })
+  await page.goto("about:blank")
+  await page.goto(`${baseUrl}/#dropdown-menu`)
+  await page.waitForSelector('[data-pg="destructive-item"]', { state: "attached" })
+
+  await test("a disabled destructive item paints muted, not --destructive", async () => {
+      await page.locator('[data-pg="destructive-trigger"]').click()
+      await page.waitForSelector('[data-pg="destructive-menu"]:popover-open')
+      await page.waitForFunction(() => document.querySelector('[data-pg="destructive-menu"]').getAnimations().length === 0)
+    await page.evaluate(() => document.querySelector('[data-pg="destructive-item"]').setAttribute("aria-disabled", "true"))
+    try {
+      const paint = await paintOf('[data-pg="destructive-item"]')
+      eq(paint.color, paint.muted, "disabled wins over the variant")
+      await page.evaluate(() => document.querySelector('[data-pg="destructive-item"]').focus())
+      eq(await page.evaluate(() => document.activeElement?.matches('[data-pg="destructive-item"]')), true, "precondition: disabled item focused")
+      const lit = await paintOf('[data-pg="destructive-item"]')
+      eq(lit.color, lit.muted, "disabled wins over the variant when focused")
+    } finally {
+      await page.evaluate(() => document.querySelector('[data-pg="destructive-item"]').removeAttribute("aria-disabled"))
+    }
+    await page.keyboard.press("Escape")
+    await page.waitForFunction(() => ![...document.querySelectorAll('[role="menu"]')].some((el) => el.matches(":popover-open")))
+  })
+
+  await test("selecting the destructive item runs onSelect and closes the menu", async () => {
+      await page.locator('[data-pg="destructive-trigger"]').click()
+      await page.waitForSelector('[data-pg="destructive-menu"]:popover-open')
+      await page.waitForFunction(() => document.querySelector('[data-pg="destructive-menu"]').getAnimations().length === 0)
+    await page.keyboard.press("End")
+    await page.keyboard.press("Enter")
+    await page.waitForFunction(() => ![...document.querySelectorAll('[role="menu"]')].some((el) => el.matches(":popover-open")))
+    eq(await openMenus(), 0, "menu closed")
+    eq(await page.locator('[data-pg="destructive-readout"]').textContent(), "delete", "onSelect ran")
   })
 }

@@ -252,6 +252,7 @@ export function DropdownMenuContent({
 
 export function DropdownMenuItem({
   as: Comp = "div",
+  variant = "default",
   disabled = false,
   onSelect,
   onClick,
@@ -310,11 +311,12 @@ export function DropdownMenuItem({
     <Comp
       role="menuitem"
       tabIndex={-1}
-      className={cn("dropdown-menu-item", className)}
+      className={cn("dropdown-menu-item", variant === "destructive" && "dropdown-menu-item--destructive", className)}
       onClick={handleClick}
       onKeyDown={handleKeyDown}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
+      {...(variant === "destructive" ? { "data-variant": "destructive" } : {})}
       {...(disabled ? { "aria-disabled": "true", "data-disabled": "" } : {})}
       {...props}
     >

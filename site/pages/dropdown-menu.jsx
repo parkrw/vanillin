@@ -178,6 +178,44 @@ import "./ui/dropdown-menu/dropdown-menu.css"
       </section>
 
       <section className="pg-section">
+        <h3>Destructive item</h3>
+        <ComponentPreview code={`<DropdownMenuContent>
+  <DropdownMenuItem onSelect={() => handleAction("edit")}>Edit</DropdownMenuItem>
+  <DropdownMenuItem onSelect={() => handleAction("duplicate")}>Duplicate</DropdownMenuItem>
+  <DropdownMenuSeparator />
+  <DropdownMenuItem variant="destructive" onSelect={() => handleAction("delete")}>
+    Delete
+    <DropdownMenuShortcut>Del</DropdownMenuShortcut>
+  </DropdownMenuItem>
+</DropdownMenuContent>`}>
+          <DropdownMenu>
+            <DropdownMenuTrigger as={Button} variant="outline" data-pg="destructive-trigger">
+              Project
+            </DropdownMenuTrigger>
+            <DropdownMenuContent data-pg="destructive-menu">
+              <DropdownMenuItem onSelect={() => setLastAction("edit")}>Edit</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setLastAction("duplicate")}>Duplicate</DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                variant="destructive"
+                data-pg="destructive-item"
+                onSelect={() => setLastAction("delete")}
+              >
+                Delete
+                <DropdownMenuShortcut>Del</DropdownMenuShortcut>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <p className="pg-desc">
+            Last action: <span data-pg="destructive-readout">{lastAction}</span>
+          </p>
+        </ComponentPreview>
+        <p className="pg-desc">
+          <code>variant="destructive"</code> colours the item with <code>--destructive</code>, and tints its highlight to match. Put a separator above it so it reads as the odd one out.
+        </p>
+      </section>
+
+      <section className="pg-section">
         <h3>Checkbox Items</h3>
         <ComponentPreview code={`<DropdownMenu>
   <DropdownMenuTrigger as={Button} variant="outline">View</DropdownMenuTrigger>
@@ -333,6 +371,7 @@ import "./ui/dropdown-menu/dropdown-menu.css"
       <ApiReference props={[
         { name: "onSelect", type: "(event) => void", description: "On DropdownMenuItem, fires on activation; preventDefault keeps the menu open" },
         { name: "disabled", type: "boolean", default: "false", description: "On DropdownMenuItem, skipped by arrow nav and not activatable" },
+        { name: "variant", type: '"default" | "destructive"', default: '"default"', description: "On DropdownMenuItem, destructive colours the item for an action that deletes or cannot be undone" },
         { name: "checked", type: "boolean", description: "On DropdownMenuCheckboxItem, controlled checked state" },
         { name: "onCheckedChange", type: "(checked: boolean) => void", description: "On DropdownMenuCheckboxItem, called when toggled" },
         { name: "value", type: "string", description: "On DropdownMenuRadioGroup, the currently selected radio value" },

@@ -347,6 +347,40 @@ import "./ui/menubar/menubar.css"
       </section>
 
       <section className="pg-section">
+        <h3>Destructive item</h3>
+        <ComponentPreview code={`<MenubarContent>
+  <MenubarItem onSelect={() => run("rename")}>Rename branch</MenubarItem>
+  <MenubarSeparator />
+  <MenubarItem variant="destructive" onSelect={() => run("delete")}>
+    Delete branch
+  </MenubarItem>
+</MenubarContent>`}>
+          <Menubar>
+            <MenubarMenu>
+              <MenubarTrigger data-pg="mb-trigger-branch">Branch</MenubarTrigger>
+              <MenubarContent data-pg="mb-menu-branch">
+                <MenubarItem onSelect={() => setLastAction("rename-branch")}>Rename branch</MenubarItem>
+                <MenubarSeparator />
+                <MenubarItem
+                  variant="destructive"
+                  data-pg="mb-destructive-item"
+                  onSelect={() => setLastAction("delete-branch")}
+                >
+                  Delete branch
+                </MenubarItem>
+              </MenubarContent>
+            </MenubarMenu>
+          </Menubar>
+          <p className="pg-desc">
+            Last action: <span data-pg="mb-destructive-readout">{lastAction}</span>
+          </p>
+        </ComponentPreview>
+        <p className="pg-desc">
+          <code>variant="destructive"</code> colours an item with <code>--destructive</code>, and tints its highlight to match. Keep it last, behind a separator.
+        </p>
+      </section>
+
+      <section className="pg-section">
         <h3>RTL</h3>
         <ComponentPreview code={`<DirectionProvider dir="rtl">
   <Menubar>
@@ -401,6 +435,7 @@ import "./ui/menubar/menubar.css"
         { name: "value", type: "string", description: "On MenubarMenu, a unique value identifying the menu" },
         { name: "onSelect", type: "(event) => void", description: "On MenubarItem, fires on activation" },
         { name: "disabled", type: "boolean", default: "false", description: "On MenubarItem, skipped by arrow nav and not activatable" },
+        { name: "variant", type: '"default" | "destructive"', default: '"default"', description: "On MenubarItem, destructive colours the item for an action that deletes or cannot be undone" },
         { name: "checked", type: "boolean", description: "On MenubarCheckboxItem, controlled checked state" },
         { name: "onCheckedChange", type: "(checked: boolean) => void", description: "On MenubarCheckboxItem, called when toggled" },
       ]} />
