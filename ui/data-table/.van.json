@@ -6,6 +6,7 @@
     "badge",
     "button",
     "command",
+    "dropdown-menu",
     "native-select",
     "popover",
     "scroll-area",
@@ -13,7 +14,7 @@
     "table"
   ],
   "files": {
-    "data-table.css": "sha256-DooY2GNVLuD4TwjOm7t7OREr/ZYHzQM2MLUZ4ABh/B8=",
-    "data-table.jsx": "sha256-ZX+eDan7xGLTFuBcXK8rTcpKJBXl3EViAWBEieG8j+Y="
+    "data-table.css": "sha256-hzQMgFD2NGaXl1vupDKxEw1GwekdrxEkOC/Wyhq4/w8=",
+    "data-table.jsx": "sha256-nR6V9/YJKKvdBJwsq8LIzImPi8XVQT706eHAvxdIGqI="
   }
 }

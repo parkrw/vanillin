@@ -199,13 +199,18 @@
   flex-wrap: wrap;
 }
 
-/* Actions cell — keep the trigger compact */
+/* Actions cell. The 2rem target is taller than a line of cell text; block
+   margins that shrink its layout box to one line height let it overhang the
+   cell padding instead of making the row taller. `top` keeps the line box at
+   that height, where baseline alignment would add the text's descent. */
 .data-table-actions-trigger {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 2rem;
   height: 2rem;
+  margin-block: calc((1lh - 2rem) / 2);
+  vertical-align: top;
   padding: 0;
   background: transparent;
   border: none;
