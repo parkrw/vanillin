@@ -366,7 +366,7 @@ function Sidebar({ route }) {
 }
 
 function PageBreadcrumb({ route }) {
-  if (route === "home" || route === "console" || route === "order") return null
+  if (route === "home" || route === "console" || route === "order" || isHomeDirection(route)) return null
 
   const inDocs = route in docs
   const category = !inDocs ? categoryForSlug(route) : null
@@ -432,7 +432,7 @@ export function App() {
     window.scrollTo(0, 0)
   }, [route])
 
-  const isHome = route === "home"
+  const isHome = route === "home" || isHomeDirection(route)
   const isConsole = route === "console"
   const isOrder = route === "order"
   const fullBleed = isHome || isConsole || isOrder
@@ -453,7 +453,7 @@ export function App() {
           <PageBreadcrumb route={route} />
           {isHome ? (
             <Suspense fallback={null}>
-              <HomePage />
+              {route === "home" ? <HomePage /> : <HomeDirections direction={route.slice(5)} />}
             </Suspense>
           ) : isConsole ? (
             <Suspense fallback={null}>
@@ -479,5 +479,7 @@ export function App() {
 }
 
 const HomePage = lazy(() => import("./pages/home.jsx"))
+const HomeDirections = lazy(() => import("./pages/home-directions/directions.jsx"))
+const isHomeDirection = (route) => /^home-[a-d]$/.test(route)
 const ConsolePage = lazy(() => import("./showcase/console/index.jsx"))
 const OrderPage = lazy(() => import("./showcase/order/index.jsx"))
