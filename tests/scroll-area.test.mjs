@@ -329,25 +329,33 @@ export default async function run({ page, baseUrl, test, eq, near }) {
       const x = Math.round(rect.left + rect.width / 2)
       const top = Math.round(rect.top + 20)
 
+      // Desktop WebKit cannot construct a Touch ("Illegal constructor"), and the
+      // squish listens for touch events, not pointer events. There the event is
+      // a plain Event carrying plain touch records: the listeners read only
+      // identifier and clientX/Y off e.touches.
+      let constructible = true
+      try {
+        new Touch({ identifier: 0, target: viewport })
+      } catch {
+        constructible = false
+      }
+
       const fire = (type, clientY) => {
-        const touch = new Touch({
-          identifier: 1,
-          target: viewport,
-          clientX: x,
-          clientY,
-          screenX: x,
-          screenY: clientY,
-        })
+        const init = { identifier: 1, target: viewport, clientX: x, clientY, screenX: x, screenY: clientY }
+        const touch = constructible ? new Touch(init) : init
         const ended = type === "touchend"
-        viewport.dispatchEvent(
-          new TouchEvent(type, {
-            bubbles: true,
-            cancelable: true,
-            touches: ended ? [] : [touch],
-            targetTouches: ended ? [] : [touch],
-            changedTouches: [touch],
-          })
-        )
+        const lists = {
+          touches: ended ? [] : [touch],
+          targetTouches: ended ? [] : [touch],
+          changedTouches: [touch],
+        }
+        const event = constructible
+          ? new TouchEvent(type, { bubbles: true, cancelable: true, ...lists })
+          : Object.defineProperties(
+              new Event(type, { bubbles: true, cancelable: true }),
+              Object.fromEntries(Object.entries(lists).map(([name, value]) => [name, { value }]))
+            )
+        viewport.dispatchEvent(event)
       }
 
       fire("touchstart", top)
@@ -397,9 +405,17 @@ export default async function run({ page, baseUrl, test, eq, near }) {
   await test("overscroll squish does not engage under prefers-reduced-motion", async () => {
     eq((await touchSquish()) !== "none", true, "precondition: the same touch squishes at no-preference")
 
+    let transform
     await page.emulateMedia({ reducedMotion: "reduce" })
-    const transform = await touchSquish()
-    await page.emulateMedia({ reducedMotion: "no-preference" })
+    try {
+      // WebKit refreshes the squish's long-lived MediaQueryList at the next
+      // rendering update, not when the emulation changes: a gesture in the same
+      // frame squished 5 times out of 5, one two frames later never did.
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+      transform = await touchSquish()
+    } finally {
+      await page.emulateMedia({ reducedMotion: "no-preference" })
+    }
 
     eq(transform, "none", "no transform under reduced motion")
   })

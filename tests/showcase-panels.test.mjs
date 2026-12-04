@@ -4,7 +4,40 @@
  * site/showcase/panels/fixture.html, a page vite's dev server serves and the
  * production build ignores (it takes only the entries vite.config.js names).
  */
-export default async function run({ page, baseUrl, test, eq }) {
+
+// Chromium takes the clipboard grants. WebKit knows neither permission, writes
+// to the machine's own pasteboard and refuses readText to a script, so there
+// an in-page stand-in holds what the kit wrote. Every later suite shares this
+// page, so the stand-in is removed when this one ends.
+const clipboardAccess = async (page, origin) => {
+  if (page.context().browser().browserType().name() === "chromium") {
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin })
+    return { dispose: async () => {} }
+  }
+  return page.addInitScript(() => {
+    let held = ""
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: async (text) => {
+          held = String(text)
+        },
+        readText: async () => held,
+      },
+    })
+  })
+}
+
+export default async function run(context) {
+  const clipboard = await clipboardAccess(context.page, context.baseUrl)
+  try {
+    await suite(context)
+  } finally {
+    await clipboard.dispose()
+  }
+}
+
+async function suite({ page, baseUrl, test, eq }) {
   const FIXTURE = `${baseUrl}/showcase/panels/fixture.html`
 
   const dismissToasts = async () => {
@@ -12,7 +45,6 @@ export default async function run({ page, baseUrl, test, eq }) {
     await page.waitForFunction(() => document.querySelectorAll(".toast").length === 0)
   }
 
-  await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: baseUrl })
   await page.goto(FIXTURE)
   await page.locator('[data-pg="panel-support"]').waitFor()
 

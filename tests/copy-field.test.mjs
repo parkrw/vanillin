@@ -9,10 +9,39 @@ const CONNECTION =
   "postgres://svc_reporting:s3cr3t@db-prod-eu-west-1.internal:5432/analytics"
 const SENTINEL = "__clipboard-not-written__"
 
-export default async function run({ page, baseUrl, test, eq }) {
-  await page.context().grantPermissions(["clipboard-read", "clipboard-write"], {
-    origin: baseUrl,
+// Chromium takes the clipboard grants. WebKit knows neither permission, writes
+// to the machine's own pasteboard and refuses readText to a script, so there
+// an in-page stand-in holds what the kit wrote. Every later suite shares this
+// page, so the stand-in is removed when this one ends.
+const clipboardAccess = async (page, origin) => {
+  if (page.context().browser().browserType().name() === "chromium") {
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin })
+    return { dispose: async () => {} }
+  }
+  return page.addInitScript(() => {
+    let held = ""
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: async (text) => {
+          held = String(text)
+        },
+        readText: async () => held,
+      },
+    })
   })
+}
+
+export default async function run(context) {
+  const clipboard = await clipboardAccess(context.page, context.baseUrl)
+  try {
+    await suite(context)
+  } finally {
+    await clipboard.dispose()
+  }
+}
+
+async function suite({ page, baseUrl, test, eq }) {
   await page.goto(`${baseUrl}/#copy-field`)
   await page.locator('[data-pg="cf-default"] .copy-field').waitFor()
 
