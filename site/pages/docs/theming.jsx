@@ -108,8 +108,8 @@ export default function ThemingPage() {
           <code>--radius-sm</code> through <code>--radius-xl</code>) and{" "}
           <code>--border-width</code>, the width of every outline and
           separator, and <code>--ring-width</code> and{" "}
-          <code>--ring-offset</code>, the thickness of every focus ring and
-          its gap from the control.
+          <code>--ring-offset</code>, the thickness of the box-shadow focus
+          rings and their gap from the control.
         </li>
         <li>
           <strong>Number</strong> (<code>{"syntax: \"<number>\""}</code>):
