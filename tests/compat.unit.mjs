@@ -674,6 +674,15 @@ test("guard: every change owes a fragment, kit or not", () => {
   pruned.git("rm", "-q", "changelog.d/old.md")
   assert.match(pruned.commit().guard().join("\n"), /adds no changelog\.d\/<slug>\.md fragment/, "deleting a fragment outside a release")
 
+  const reworded = changelogTree("1.0.0", { ...files, "changelog.d/old.md": "fix: old\n" }).branch().write("changelog.d/old.md", "fix: old, reworded\n").commit()
+  assert.match(reworded.guard().join("\n"), /adds no changelog\.d\/<slug>\.md fragment/, "editing a fragment is not adding one")
+
+  const onlyFragment = changelogTree("1.0.0", files).branch().write("changelog.d/n.md", "docs: a note\n").commit()
+  assert.deepEqual(onlyFragment.guard(), [], "a PR that only adds its fragment")
+
+  const handEdit = changelogTree("1.0.0", files).branch().write("CHANGELOG.md", RELEASED.replace("the first thing", "reworded")).write("changelog.d/h.md", "docs: reword\n").commit()
+  assert.match(handEdit.guard().join("\n"), /differs from what `npm run changelog` writes/, "a fragment does not excuse a hand edit")
+
   const unchanged = changelogTree("1.0.0", files).branch().commit()
   assert.deepEqual(unchanged.guard(), [], "a branch with no changed file")
 
