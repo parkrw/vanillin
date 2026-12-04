@@ -60,24 +60,28 @@ export default async function run({ page, baseUrl, test, eq }) {
     eq(await page.locator(".pg-hd-circuit-hero").count(), 0)
   })
 
-  await test("with the CPU slowed 4x, the index heading holds its place while the sections load", async () => {
+  await test("with the CPU slowed 4x where the engine can, the index heading holds its place while the sections load", async () => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.goto("about:blank")
-    const cdp = await page.context().newCDPSession(page)
-    await cdp.send("Page.enable")
     // Samples every frame from the first one, so the skeletons' first paint is
     // on record however fast the chunks arrive.
-    const { identifier } = await cdp.send("Page.addScriptToEvaluateOnNewDocument", {
-      source: `window.__indexTops = []
-        const sample = () => {
-          const heading = document.querySelector(".pg-hd-all h2")
-          const skeletons = document.querySelectorAll(".pg-hd-skeleton").length
-          if (heading) window.__indexTops.push({ top: heading.getBoundingClientRect().top + scrollY, skeletons })
-          if (!(heading && skeletons === 0)) requestAnimationFrame(sample)
-        }
-        requestAnimationFrame(sample)`,
+    const sampler = await page.addInitScript(() => {
+      window.__indexTops = []
+      const sample = () => {
+        const heading = document.querySelector(".pg-hd-all h2")
+        const skeletons = document.querySelectorAll(".pg-hd-skeleton").length
+        if (heading) window.__indexTops.push({ top: heading.getBoundingClientRect().top + scrollY, skeletons })
+        if (!(heading && skeletons === 0)) requestAnimationFrame(sample)
+      }
+      requestAnimationFrame(sample)
     })
-    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 })
+    // Only Chromium can slow its CPU. Elsewhere the held chunks below still put
+    // every in-between state on screen, at full speed.
+    const cdp =
+      page.context().browser().browserType().name() === "chromium"
+        ? await page.context().newCDPSession(page)
+        : null
+    await cdp?.send("Emulation.setCPUThrottlingRate", { rate: 4 })
     // Cached chunks arrive inside React's fallback throttle and the skeletons
     // never paint, so hold each section back, one after another, to put every
     // in-between state on screen.
@@ -105,9 +109,9 @@ export default async function run({ page, baseUrl, test, eq }) {
       eq(worst < 8, true, `index heading moved up to ${worst.toFixed(1)}px from ${first.toFixed(1)}`)
     } finally {
       await page.unroute(held, hold)
-      await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 })
-      await cdp.send("Page.removeScriptToEvaluateOnNewDocument", { identifier })
-      await cdp.detach()
+      await sampler.dispose()
+      await cdp?.send("Emulation.setCPUThrottlingRate", { rate: 1 })
+      await cdp?.detach()
     }
   })
 
@@ -162,12 +166,22 @@ export default async function run({ page, baseUrl, test, eq }) {
     await page.setViewportSize({ width: 390, height: 900 })
     await page.waitForFunction(() => document.querySelector('.pg-sb-chips[data-side="left"]').getAttribute("aria-orientation") === "horizontal")
     const lastChip = left.locator('[role="tab"]').last()
-    const inRow = () =>
-      lastChip.evaluate((chip) => {
-        const row = chip.parentElement.getBoundingClientRect()
-        const box = chip.getBoundingClientRect()
-        return { scrolls: chip.parentElement.scrollWidth > chip.parentElement.clientWidth, inside: box.left >= row.left - 1 && box.right <= row.right + 1 }
-      })
+    // WebKit scrolls a focused element into view at its next rendering update,
+    // not inside focus(), so a read can wait up to `frames` frames for the chip.
+    const inRow = (frames = 0) =>
+      lastChip.evaluate(async (chip, frames) => {
+        const read = () => {
+          const row = chip.parentElement.getBoundingClientRect()
+          const box = chip.getBoundingClientRect()
+          return { scrolls: chip.parentElement.scrollWidth > chip.parentElement.clientWidth, inside: box.left >= row.left - 1 && box.right <= row.right + 1 }
+        }
+        let state = read()
+        for (let i = 0; i < frames && !state.inside; i++) {
+          await new Promise((resolve) => requestAnimationFrame(resolve))
+          state = read()
+        }
+        return state
+      }, frames)
     const before = await inRow()
     eq(before.scrolls, true, "precondition: the narrow row scrolls")
     eq(before.inside, false, "precondition: the last chip starts out of view")
@@ -175,7 +189,7 @@ export default async function run({ page, baseUrl, test, eq }) {
     for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowRight")
     await page.waitForFunction(() => document.querySelector(".pg-sb-stage h3")?.textContent === "Carousel")
     eq(await lastChip.getAttribute("aria-selected"), "true", "last chip selected")
-    eq((await inRow()).inside, true, "last chip scrolled into the row")
+    eq((await inRow(30)).inside, true, "last chip scrolled into the row")
   })
 
   await test("a hover moves the chips' tab stop with the selection, so Tab lands without swapping the stage", async () => {
