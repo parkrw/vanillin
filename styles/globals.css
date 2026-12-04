@@ -111,6 +111,8 @@
 @property --sidebar-border { syntax: "<color>"; inherits: true; initial-value: oklch(0.922 0 0); }
 @property --sidebar-ring { syntax: "<color>"; inherits: true; initial-value: oklch(0.65 0 0); }
 
+@property --shadow-color { syntax: "<color>"; inherits: true; initial-value: oklch(0 0 0); }
+
 /* Derived interaction-state colours */
 @property --primary-hover { syntax: "<color>"; inherits: true; initial-value: oklch(0.155 0 0); }
 @property --secondary-hover { syntax: "<color>"; inherits: true; initial-value: oklch(0.92 0 0); }
@@ -130,6 +132,7 @@
 
 @property --motion-scale { syntax: "<number>"; inherits: true; initial-value: 1; }
 @property --density-scale { syntax: "<number>"; inherits: true; initial-value: 1; }
+@property --shadow-strength { syntax: "<number>"; inherits: true; initial-value: 1; }
 @property --typeset-leading { syntax: "<number>"; inherits: true; initial-value: 1.75; }
 
 /* ---- @property: typeset tokens ---- */
@@ -173,11 +176,18 @@
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
 
-  /* Shadows. Generator gap: van.config.json has no theme.shadow key, so
-     these have no config surface yet and stay hand-written. */
-  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
-  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
-  --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+  /* Shadow ramp — geometry here, colour and opacity off the generated
+     --shadow-color and --shadow-strength (theme.shadow). Each layer keeps its
+     own share of the colour's alpha, so strength 0 paints nothing and 2
+     doubles every layer. Like the radius ramp, these resolve at :root:
+     override the two inputs there, or a rung directly in a subtree. */
+  --shadow-sm: 0 1px 2px 0 oklch(from var(--shadow-color) l c h / calc(alpha * 0.05 * var(--shadow-strength)));
+  --shadow-md:
+    0 4px 6px -1px oklch(from var(--shadow-color) l c h / calc(alpha * 0.1 * var(--shadow-strength))),
+    0 2px 4px -2px oklch(from var(--shadow-color) l c h / calc(alpha * 0.1 * var(--shadow-strength)));
+  --shadow-lg:
+    0 10px 15px -3px oklch(from var(--shadow-color) l c h / calc(alpha * 0.1 * var(--shadow-strength))),
+    0 4px 6px -4px oklch(from var(--shadow-color) l c h / calc(alpha * 0.1 * var(--shadow-strength)));
 
   /*
    * Motion durations. --motion-scale (theme.motion.scale) is the smoothness
@@ -213,6 +223,18 @@
   --space-4: calc(1rem * var(--density-scale));
   --space-6: calc(1.5rem * var(--density-scale));
   --space-8: calc(2rem * var(--density-scale));
+}
+
+/* Below relative colour syntax (Firefox <128) the derived ramp is invalid at
+   computed-value time and every `box-shadow: var(--shadow-*)` would compute to
+   none. Unregistered tokens get no fallback, so restate the kit's default
+   shadows there; theme.shadow has no effect on those engines. */
+@supports not (color: oklch(from red l c h)) {
+  :root {
+    --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+    --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+    --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+  }
 }
 
 /* .dark flips color-scheme so every light-dark() token resolves to its

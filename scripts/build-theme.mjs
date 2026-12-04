@@ -522,6 +522,12 @@ export function generate(
       }
     }
 
+    // Shadow. The colour joins the light/dark overrides below as both modes'
+    // value, so a theme.dark.shadow-color replaces only the dark arm.
+    if (cfg.theme.shadow?.strength !== undefined) {
+      rootProps.set("--shadow-strength", String(cfg.theme.shadow.strength))
+    }
+
     // Font
     if (cfg.theme.font) {
       if (cfg.theme.font.sans) rootProps.set("--font-sans", cfg.theme.font.sans)
@@ -545,8 +551,9 @@ export function generate(
     // For each overridden token, we need both mode values to emit light-dark().
     // If only one mode is specified, the other comes from tokenSources --
     // unless requireBothModes refuses the guess outright.
-    const lightOverrides = cfg.theme.light || {}
-    const darkOverrides = cfg.theme.dark || {}
+    const shadowColor = cfg.theme.shadow?.color ? { "shadow-color": cfg.theme.shadow.color } : {}
+    const lightOverrides = { ...shadowColor, ...cfg.theme.light }
+    const darkOverrides = { ...shadowColor, ...cfg.theme.dark }
     const allOverriddenTokens = new Set([
       ...Object.keys(lightOverrides),
       ...Object.keys(darkOverrides),

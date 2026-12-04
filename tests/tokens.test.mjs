@@ -20,10 +20,16 @@ const SKIP_TOKENS = new Set([
   "--pg-accent",
 ])
 
-/** Tokens that are not colours or lengths — compare as raw strings. */
+/*
+ * Shadows derive their colour by relative-colour syntax, so the token text and
+ * the computed colour notation both differ from the flat snapshot values.
+ * Compare what box-shadow paints instead.
+ */
+const SHADOW_TOKENS = new Set(["--shadow-sm", "--shadow-md", "--shadow-lg"])
+
+/** Tokens that are not colours, lengths or shadows — compare as raw strings. */
 const STRING_TOKENS = new Set([
   "--font-sans", "--font-mono",
-  "--shadow-sm", "--shadow-md", "--shadow-lg",
   "--motion-ease", "--motion-fast", "--motion-medium",
   "--motion-scale",
 ])
@@ -107,6 +113,26 @@ export default async function run({ page, baseUrl, test, eq }) {
     }, value)
   }
 
+  /* Every colour in the computed box-shadow re-serialised in sRGB at the
+     8 bits a frame paints. Chrome keeps a legacy rgb() alpha in 8 bits
+     (0.05 reads back 0.0509804) and an oklch() alpha exact, so without the
+     rounding the same paint compares unequal. */
+  async function normaliseShadow(value) {
+    return page.evaluate((v) => {
+      const el = document.createElement("div")
+      el.style.boxShadow = v
+      document.body.appendChild(el)
+      const shadow = getComputedStyle(el).boxShadow
+      const result = shadow.replace(/(?:rgba?|oklch|oklab|lab|lch|color)\([^)]*\)/g, (c) => {
+        el.style.color = `color-mix(in srgb, ${c} 100%, transparent)`
+        const [r, g, b, a = 1] = getComputedStyle(el).color.match(/[\d.]+/g).map(Number)
+        return `srgb8(${[r, g, b, a].map((n) => Math.round(n * 255)).join(" ")})`
+      })
+      el.remove()
+      return result
+    }, value)
+  }
+
   async function normaliseLength(value) {
     return page.evaluate((v) => {
       const el = document.createElement("div")
@@ -150,6 +176,8 @@ export default async function run({ page, baseUrl, test, eq }) {
 
       if (STRING_TOKENS.has(name)) {
         eq(live, expected, `light ${name}`)
+      } else if (SHADOW_TOKENS.has(name)) {
+        eq(await normaliseShadow(live), await normaliseShadow(expected), `light ${name}`)
       } else if (LENGTH_TOKENS.has(name)) {
         const normLive = await normaliseLength(live)
         const normExpected = await normaliseLength(expected)
@@ -187,6 +215,8 @@ export default async function run({ page, baseUrl, test, eq }) {
 
       if (STRING_TOKENS.has(name)) {
         eq(live, expected, `dark ${name}`)
+      } else if (SHADOW_TOKENS.has(name)) {
+        eq(await normaliseShadow(live), await normaliseShadow(expected), `dark ${name}`)
       } else if (LENGTH_TOKENS.has(name)) {
         const normLive = await normaliseLength(live)
         const normExpected = await normaliseLength(expected)

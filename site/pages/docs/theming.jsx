@@ -52,18 +52,13 @@ export default function ThemingPage() {
         a generated root (<code>--radius-sm</code>…<code>--radius-xl</code>{" "}
         from <code>--radius</code>, <code>--space-*</code> from{" "}
         <code>--density-scale</code>, <code>--motion-fast</code>/
-        <code>--motion-medium</code> from <code>--motion-scale</code>), the{" "}
+        <code>--motion-medium</code> from <code>--motion-scale</code>,{" "}
+        <code>--shadow-sm</code>…<code>--shadow-lg</code> from{" "}
+        <code>--shadow-color</code> and <code>--shadow-strength</code>), the{" "}
         <code>-hover</code> relative-colour derivations, the{" "}
         <code>[data-density]</code> block, the forced-colors repair layer and
         the touch-target floor. Because the ramps derive, changing one
         generated root value moves the whole family.
-      </p>
-
-      <p>
-        Shadows are the one exception: <code>--shadow-sm</code>/
-        <code>-md</code>/<code>-lg</code> are flat values with no config key
-        yet, so they sit with the machinery until{" "}
-        <code>theme.shadow</code> exists.
       </p>
 
       <h3>Cascade order</h3>
@@ -104,7 +99,8 @@ export default function ThemingPage() {
           surfaces (<code>--background</code>, <code>--card</code>,{" "}
           <code>--popover</code>), borders/inputs, status families
           (<code>--success</code>, <code>--warning</code>,{" "}
-          <code>--info</code>), charts, and sidebar.
+          <code>--info</code>), charts, sidebar, and{" "}
+          <code>--shadow-color</code>.
         </li>
         <li>
           <strong>Length</strong> (<code>{"syntax: \"<length>\""}</code>):
@@ -113,8 +109,8 @@ export default function ThemingPage() {
         </li>
         <li>
           <strong>Number</strong> (<code>{"syntax: \"<number>\""}</code>):
-          scale factors: <code>--motion-scale</code> and{" "}
-          <code>--density-scale</code>.
+          scale factors: <code>--motion-scale</code>,{" "}
+          <code>--density-scale</code> and <code>--shadow-strength</code>.
         </li>
       </ul>
 
@@ -440,7 +436,11 @@ export default function ThemingPage() {
 
       <p>
         All three are safe to use without fallback. Browsers that lack them
-        are below the kit's support floor.
+        are below the kit&apos;s support floor. The shadow ramp is the one
+        exception: it derives by relative colour syntax and has no typed
+        fallback, so <code>globals.css</code> restates the default shadows
+        for engines without it, where <code>theme.shadow</code> has no
+        effect.
       </p>
 
       <h3>Cursor affordance</h3>
