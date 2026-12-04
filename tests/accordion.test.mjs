@@ -1,4 +1,4 @@
-export default async function run({ page, baseUrl, test, eq }) {
+export default async function run({ page, baseUrl, test, eq, near }) {
   await page.goto(`${baseUrl}/#accordion`)
   await page.waitForSelector(".accordion")
 
@@ -12,6 +12,131 @@ export default async function run({ page, baseUrl, test, eq }) {
     const content = page.locator(`#${contentId}`)
     eq(await content.getAttribute("role"), "region")
     eq(await content.isVisible(), true)
+  })
+
+  // Remounts the page through a hash route and reads the first frame that
+  // paints the open panels: open on first render means no opening animation.
+  // Pinned to no-preference, since reduced motion has no animation to skip.
+  await test("default value is open at first paint", async () => {
+    await page.emulateMedia({ reducedMotion: "no-preference" })
+    const panels = await page.evaluate(async () => {
+      const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
+      const until = async (ready) => {
+        while (!ready()) await frame()
+      }
+      location.hash = "#badge"
+      await until(() => !document.querySelector(".accordion"))
+      // WebKit applies an emulated media change at the next rendering update.
+      await frame()
+      await frame()
+      let panels = null
+      const sample = () => {
+        const contents = [...document.querySelectorAll(".accordion .accordion-content")]
+        if (!contents.length) return requestAnimationFrame(sample)
+        panels = contents.map((content) => ({
+          content: content.getBoundingClientRect().height,
+          inner: content.firstElementChild.getBoundingClientRect().height,
+        }))
+      }
+      requestAnimationFrame(sample)
+      location.hash = "#accordion"
+      await until(() => panels)
+      return panels
+    })
+    await page.emulateMedia({ reducedMotion: null })
+    // The single demo's first item and both of the multiple demo's.
+    eq(panels.length >= 3, true, `open panels at first paint (${panels.length})`)
+    panels.forEach(({ content, inner }, i) => {
+      eq(inner > 0, true, `panel ${i} has content (${inner}px)`)
+      near(content, inner, 0.51, `panel ${i} height at its first painted frame`)
+    })
+  })
+
+  // The skipped opening is a first-render matter only: once the panel has
+  // closed and unmounted, opening it again animates.
+  await test("a default-open panel animates when reopened", async () => {
+    await page.emulateMedia({ reducedMotion: "no-preference" })
+    const result = await page.evaluate(async () => {
+      const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
+      await frame()
+      await frame()
+      const root = document.querySelector(".accordion")
+      const trigger = [...root.querySelectorAll(".accordion-trigger")].find((t) =>
+        t.textContent.includes("Is it accessible?"),
+      )
+      const content = () => document.getElementById(trigger.getAttribute("aria-controls"))
+      const full = content().getBoundingClientRect().height
+      const deadline = performance.now() + 3000
+      trigger.click()
+      while (content() && performance.now() < deadline) await frame()
+      const unmounted = !content()
+      const heights = []
+      // A documented subtree override: a 1s opening leaves frames to sample
+      // even on a runner that paints every 50ms.
+      root.style.setProperty("--motion-medium", "1000ms")
+      trigger.click()
+      while (performance.now() < deadline) {
+        const node = content()
+        if (node) heights.push(node.getBoundingClientRect().height)
+        if (node && Math.abs(heights.at(-1) - full) < 0.5) break
+        await frame()
+      }
+      root.style.removeProperty("--motion-medium")
+      return { full, unmounted, heights }
+    })
+    await page.emulateMedia({ reducedMotion: null })
+    eq(result.full > 0, true, `panel was open (${result.full}px)`)
+    eq(result.unmounted, true, "panel unmounted after closing")
+    eq(
+      result.heights.some((h) => h > 0.5 && h < result.full - 0.5),
+      true,
+      `frames between closed and open heights (${result.heights.map((h) => h.toFixed(1))})`,
+    )
+  })
+
+  // A consumer's own infinite animation rides along on the content: skipping
+  // the kit's opening must leave it running and the mount intact.
+  await test("default value mounts with a consumer's infinite animation", async () => {
+    const result = await page.evaluate(async () => {
+      const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
+      const until = async (ready) => {
+        while (!ready()) await frame()
+      }
+      const style = document.createElement("style")
+      style.textContent = `
+        @keyframes probe-pulse { from { outline-color: rgb(255, 0, 0) } to { outline-color: rgb(0, 0, 255) } }
+        .accordion-content[data-state="open"] {
+          animation: accordion-down var(--motion-medium) var(--motion-ease),
+            probe-pulse 1s infinite;
+        }`
+      document.head.appendChild(style)
+      try {
+        location.hash = "#badge"
+        await until(() => !document.querySelector(".accordion"))
+        location.hash = "#accordion"
+        const deadline = performance.now() + 3000
+        const content = () => document.querySelector(".accordion .accordion-content")
+        await until(() => content() || performance.now() > deadline)
+        const node = content()
+        if (!node) return null
+        const result = {
+          content: node.getBoundingClientRect().height,
+          inner: node.firstElementChild.getBoundingClientRect().height,
+        }
+        const colours = new Set()
+        for (let i = 0; i < 6; i++) {
+          colours.add(getComputedStyle(node).outlineColor)
+          await new Promise((resolve) => setTimeout(resolve, 60))
+        }
+        return { ...result, colours: [...colours] }
+      } finally {
+        style.remove()
+      }
+    })
+    if (!result) throw new Error("default-open panel never mounted")
+    eq(result.colours.length > 1, true, `consumer animation moves (${result.colours})`)
+    eq(result.inner > 0, true, `panel has content (${result.inner}px)`)
+    near(result.content, result.inner, 0.51, "panel height with the consumer animation")
   })
 
   await test("other items start closed", async () => {

@@ -2,9 +2,14 @@
 // reports the two frames the animation does not control: the frame the content
 // mounts on, and the frame after it unmounts. Both must be layout no-ops — see
 // the spacing-contract tests at the bottom of this file.
-async function boundarySteps(page, index, triggerSelector) {
+//
+// Linux WebKit can start a new animation's clock before the first frame that
+// paints the node, so the mount frame reads part of the opening animation as
+// well as any residue. `holdClock` stretches --motion-medium to 1000s until the
+// node has painted once, which keeps that progress under 0.2px for a second.
+async function boundarySteps(page, index, triggerSelector, { holdClock = false } = {}) {
   return page.evaluate(
-    async ({ index, triggerSelector }) => {
+    async ({ index, triggerSelector, holdClock }) => {
       const root = document.querySelectorAll(".collapsible")[index]
       const content = () => root.querySelector(".collapsible-content")
       const frames = []
@@ -15,12 +20,15 @@ async function boundarySteps(page, index, triggerSelector) {
           root: root.getBoundingClientRect().height,
           content: node ? node.getBoundingClientRect().height : null,
         })
+        if (node) root.style.removeProperty("--motion-medium")
         raf = requestAnimationFrame(sample)
       }
+      if (holdClock) root.style.setProperty("--motion-medium", "1000s")
       sample()
       root.querySelector(triggerSelector).click()
       await new Promise((resolve) => setTimeout(resolve, 1400))
       cancelAnimationFrame(raf)
+      root.style.removeProperty("--motion-medium")
 
       const mounted = frames.flatMap((frame, i) => (frame.content === null ? [] : i))
       const first = mounted[0]
@@ -37,7 +45,7 @@ async function boundarySteps(page, index, triggerSelector) {
             : null,
       }
     },
-    { index, triggerSelector },
+    { index, triggerSelector, holdClock },
   )
 }
 
@@ -92,13 +100,119 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     eq(await second.locator(".collapsible-content").isVisible(), true)
   })
 
+  // Remounts the page through a hash route and reads the first frame that
+  // paints the open content: open on first render means no opening animation.
+  // Pinned to no-preference, since reduced motion has no animation to skip.
+  await test("defaultOpen is open at first paint", async () => {
+    await page.emulateMedia({ reducedMotion: "no-preference" })
+    const first = await page.evaluate(async () => {
+      const until = async (ready) => {
+        while (!ready()) await new Promise((resolve) => requestAnimationFrame(resolve))
+      }
+      location.hash = "#badge"
+      await until(() => !document.querySelector(".collapsible"))
+      // WebKit applies an emulated media change at the next rendering update.
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+      let frame = null
+      const sample = () => {
+        const content = document.querySelectorAll(".collapsible")[1]?.querySelector(".collapsible-content")
+        if (!content) return requestAnimationFrame(sample)
+        frame = {
+          content: content.getBoundingClientRect().height,
+          inner: content.firstElementChild.getBoundingClientRect().height,
+        }
+      }
+      requestAnimationFrame(sample)
+      location.hash = "#collapsible"
+      await until(() => frame)
+      return frame
+    })
+    eq(first.inner > 0, true, `content has a body (${first.inner}px)`)
+    near(first.content, first.inner, 0.51, "content height at its first painted frame")
+  })
+
+  // A consumer's own infinite animation rides along on the content: skipping
+  // the kit's opening must leave it running and the mount intact.
+  await test("defaultOpen mounts with a consumer's infinite animation", async () => {
+    const result = await page.evaluate(async () => {
+      const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
+      const until = async (ready) => {
+        while (!ready()) await frame()
+      }
+      const style = document.createElement("style")
+      style.textContent = `
+        @keyframes probe-pulse { from { outline-color: rgb(255, 0, 0) } to { outline-color: rgb(0, 0, 255) } }
+        .collapsible-content[data-state="open"] {
+          animation: collapsible-down var(--motion-medium) var(--motion-ease),
+            probe-pulse 1s infinite;
+        }`
+      document.head.appendChild(style)
+      try {
+        location.hash = "#badge"
+        await until(() => !document.querySelector(".collapsible"))
+        location.hash = "#collapsible"
+        const deadline = performance.now() + 3000
+        const content = () => document.querySelectorAll(".collapsible")[1]?.querySelector(".collapsible-content")
+        await until(() => content() || performance.now() > deadline)
+        const node = content()
+        if (!node) return null
+        const result = {
+          content: node.getBoundingClientRect().height,
+          inner: node.firstElementChild.getBoundingClientRect().height,
+        }
+        const colours = new Set()
+        for (let i = 0; i < 6; i++) {
+          colours.add(getComputedStyle(node).outlineColor)
+          await new Promise((resolve) => setTimeout(resolve, 60))
+        }
+        return { ...result, colours: [...colours] }
+      } finally {
+        style.remove()
+      }
+    })
+    if (!result) throw new Error("defaultOpen content never mounted")
+    eq(result.colours.length > 1, true, `consumer animation moves (${result.colours})`)
+    eq(result.inner > 0, true, `content has a body (${result.inner}px)`)
+    near(result.content, result.inner, 0.51, "content height with the consumer animation")
+  })
+
+  // The opening skipped at mount must leave the exit animation in place: the
+  // content shrinks through intermediate heights before it unmounts.
   await test("defaultOpen can be closed", async () => {
     const second = page.locator(".collapsible").nth(1)
     const t = second.locator(".collapsible-trigger")
     eq(await t.getAttribute("data-state"), "open")
-    await t.click()
+    await page.emulateMedia({ reducedMotion: "no-preference" })
+    const heights = await page.evaluate(async () => {
+      const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
+      // WebKit applies an emulated media change at the next rendering update.
+      await frame()
+      await frame()
+      const root = document.querySelectorAll(".collapsible")[1]
+      const full = root.querySelector(".collapsible-content").getBoundingClientRect().height
+      const heights = []
+      const deadline = performance.now() + 3000
+      // A documented subtree override: a 1s exit leaves frames to sample even
+      // on a runner that paints every 50ms.
+      root.style.setProperty("--motion-medium", "1000ms")
+      root.querySelector(".collapsible-trigger").click()
+      while (root.querySelector(".collapsible-content") && performance.now() < deadline) {
+        heights.push(root.querySelector(".collapsible-content").getBoundingClientRect().height)
+        await frame()
+      }
+      root.style.removeProperty("--motion-medium")
+      return {
+        full,
+        unmounted: !root.querySelector(".collapsible-content"),
+        between: heights.filter((h) => h > 0.5 && h < full - 0.5).length,
+      }
+    })
     eq(await t.getAttribute("aria-expanded"), "false")
     eq(await second.getAttribute("data-state"), "closed")
+    eq(heights.full > 0, true, `content was open (${heights.full}px)`)
+    eq(heights.unmounted, true, "content unmounts after its exit animation")
+    eq(heights.between > 0, true, "frames between open and closed heights")
   })
 
   // E2: the content used to carry its own padding and sit in a flex `gap`, so
@@ -117,7 +231,9 @@ export default async function run({ page, baseUrl, test, eq, near }) {
       await test(`${demo.label} ${direction}: no layout step at the presence boundary`, async () => {
         // Let the previous toggle's animation and unmount finish first.
         await page.waitForTimeout(700)
-        const { mount, unmount } = await boundarySteps(page, demo.index, demo.trigger)
+        const { mount, unmount } = await boundarySteps(page, demo.index, demo.trigger, {
+          holdClock: direction === "open",
+        })
         const boundary = direction === "open" ? mount : unmount
         if (!boundary) throw new Error(`no ${direction} boundary frame captured`)
         // The animation's own endpoint must be a genuinely zero-height box:
