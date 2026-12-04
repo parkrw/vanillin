@@ -40,6 +40,8 @@
   --ring: light-dark(oklch(0.65 0 0), oklch(0.556 0 0));
   --secondary: light-dark(oklch(0.97 0 0), oklch(0.269 0 0));
   --secondary-foreground: light-dark(oklch(0.205 0 0), oklch(0.985 0 0));
+  --shadow-color: light-dark(oklch(0 0 0), oklch(0 0 0));
+  --shadow-strength: 1;
   --sidebar: light-dark(oklch(0.985 0 0), oklch(0.205 0 0));
   --sidebar-accent: light-dark(oklch(0.97 0 0), oklch(0.269 0 0));
   --sidebar-accent-foreground: light-dark(oklch(0.205 0 0), oklch(0.985 0 0));

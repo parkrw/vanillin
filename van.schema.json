@@ -112,6 +112,35 @@
             }
           }
         },
+        "shadow": {
+          "oneOf": [
+            {
+              "type": "string",
+              "enum": [
+                "none",
+                "subtle",
+                "default",
+                "strong"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "color": {
+                  "type": "string",
+                  "description": "oklch colour the shadows are tinted with"
+                },
+                "strength": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 3,
+                  "description": "Multiplies every shadow's opacity (1 = the kit's default)"
+                }
+              }
+            }
+          ]
+        },
         "font": {
           "type": "object",
           "additionalProperties": false,

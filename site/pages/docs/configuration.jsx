@@ -46,7 +46,7 @@ export default function ConfigurationPage() {
 
       <ul>
         <li>
-          <code>theme</code>: colours, radius, density, motion, fonts,
+          <code>theme</code>: colours, radius, density, motion, shadows, fonts,
           typeset, and per-mode overrides
         </li>
         <li>
@@ -207,6 +207,43 @@ export default function ConfigurationPage() {
   "scale": 1,
   "ease": "ease-out"
 }`} />
+
+      <h3>theme.shadow</h3>
+
+      <p>
+        Sets every shadow in the kit at once. Either a preset name,{" "}
+        <code>none</code>, <code>subtle</code>, <code>default</code> or{" "}
+        <code>strong</code>, or an object with two keys:
+      </p>
+
+      <ul>
+        <li>
+          <code>strength</code>: number (0–3). Multiplies the opacity of every
+          shadow layer through <code>--shadow-strength</code>. 0 removes
+          shadows, 2 doubles them. The presets are 0, 0.6, 1 and 1.8.
+        </li>
+        <li>
+          <code>color</code>: an <code>oklch()</code> colour the shadows are
+          tinted with, in both light and dark mode. Sets{" "}
+          <code>--shadow-color</code>; a{" "}
+          <code>theme.dark["shadow-color"]</code> replaces it for dark mode
+          only.
+        </li>
+      </ul>
+
+      <CodeBlock language="json" code={`"shadow": "subtle"
+
+"shadow": {
+  "color": "oklch(0.3 0.05 265)",
+  "strength": 1.5
+}`} />
+
+      <p>
+        The three sizes, <code>--shadow-sm</code>, <code>--shadow-md</code>{" "}
+        and <code>--shadow-lg</code>, keep their offsets and blur and take
+        their colour and opacity from these two values, so they move
+        together. To change one size&apos;s shape, set it in your own CSS.
+      </p>
 
       <h3>theme.font</h3>
 

@@ -217,6 +217,60 @@ test("determinism: the defaults build is stable across two runs", () => {
 })
 
 // ---------------------------------------------------------------------------
+// Shadow: two root inputs, never the rungs
+// ---------------------------------------------------------------------------
+
+const SHADOW_GLOBALS = `
+@property --shadow-color { syntax: "<color>"; inherits: true; initial-value: oklch(0 0 0); }
+:root { --shadow-color: light-dark(oklch(0 0 0), oklch(0 0 0)); }
+`
+
+/** The declarations of the generated :root block, as name -> value. */
+function rootDecls(css) {
+  const block = css.match(/:root \{\n([\s\S]*?)\n\}/)
+  return Object.fromEntries([...(block ? block[1] : "").matchAll(/(--[\w-]+): ([^;]+);/g)].map((m) => [m[1], m[2]]))
+}
+
+test("shadow: a preset emits only --shadow-strength", () => {
+  const root = fixtureRoot({}, SHADOW_GLOBALS)
+  assert.deepEqual(rootDecls(generate({ theme: { shadow: "none" } }, { root })), { "--shadow-strength": "0" })
+  assert.deepEqual(rootDecls(generate({ theme: { shadow: "strong" } }, { root })), { "--shadow-strength": "1.8" })
+})
+
+test("shadow: a colour is emitted for both modes", () => {
+  const root = fixtureRoot({}, SHADOW_GLOBALS)
+  const css = generate({ theme: { shadow: { color: "oklch(0.3 0.05 265)" } } }, { root })
+  assert.deepEqual(rootDecls(css), { "--shadow-color": "light-dark(oklch(0.3 0.05 265), oklch(0.3 0.05 265))" })
+})
+
+test("shadow: theme.dark.shadow-color replaces only the dark arm of theme.shadow.color", () => {
+  const root = fixtureRoot({}, SHADOW_GLOBALS)
+  const config = { theme: { shadow: { color: "oklch(0.3 0.05 265)" }, dark: { "shadow-color": "oklch(0.1 0 0)" } } }
+  const css = generate(config, { root, tokenSources: ["styles/globals.css"] })
+  assert.equal(rootDecls(css)["--shadow-color"], "light-dark(oklch(0.3 0.05 265), oklch(0.1 0 0))")
+})
+
+test("shadow: theme.shadow.color satisfies requireBothModes on its own", () => {
+  const root = fixtureRoot({}, SHADOW_GLOBALS)
+  const css = generate({ theme: { shadow: { color: "oklch(0.3 0.05 265)" } } }, { root, requireBothModes: true })
+  assert.equal(rootDecls(css)["--shadow-color"], "light-dark(oklch(0.3 0.05 265), oklch(0.3 0.05 265))")
+})
+
+test("shadow: the rungs are machinery and never generated", () => {
+  const root = fixtureRoot({}, SHADOW_GLOBALS)
+  const css = generate({ theme: { shadow: { color: "oklch(0.3 0.05 265)", strength: 2 } } }, { root })
+  for (const rung of ["--shadow-sm", "--shadow-md", "--shadow-lg"]) {
+    assert.equal(css.includes(rung), false, rung)
+  }
+})
+
+test("shadow: the kit's defaults build emits strength 1 and a black shadow colour", () => {
+  const decls = rootDecls(buildDefaults({ root: ROOT }))
+  assert.equal(decls["--shadow-strength"], "1")
+  assert.equal(decls["--shadow-color"], "light-dark(oklch(0 0 0), oklch(0 0 0))")
+})
+
+// ---------------------------------------------------------------------------
 // Summary
 // ---------------------------------------------------------------------------
 

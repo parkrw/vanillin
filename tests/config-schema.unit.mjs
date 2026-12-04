@@ -16,6 +16,9 @@ import {
   DENSITY_PRESETS,
   DENSITY_RANGE,
   MOTION_SCALE_RANGE,
+  SHADOW_PRESETS,
+  SHADOW_STRENGTH_RANGE,
+  SHADOW_KEYS,
   FRAMEWORKS,
   PATH_KEYS,
   PATH_DEFAULTS,
@@ -386,6 +389,87 @@ test("validate: motion ease", () => {
 })
 
 // ---------------------------------------------------------------------------
+// validate: shadow
+// ---------------------------------------------------------------------------
+
+test("validate: every shadow preset resolves to its strength", () => {
+  for (const [name, strength] of Object.entries(SHADOW_PRESETS)) {
+    const r = validate({ theme: { shadow: name } })
+    assert.ok(r.ok, name)
+    assert.deepEqual(r.config.theme.shadow, { strength })
+  }
+})
+
+test("validate: shadow none is strength 0, so shadows paint nothing", () => {
+  assert.deepEqual(validate({ theme: { shadow: "none" } }).config.theme.shadow, { strength: 0 })
+})
+
+test("validate: unknown shadow preset errors with the preset list", () => {
+  const r = validate({ theme: { shadow: "huge" } })
+  assert.ok(!r.ok)
+  assert.ok(r.errors[0].includes('unknown preset "huge"'))
+  assert.ok(r.errors[0].includes("none, subtle, default, strong"))
+})
+
+test("validate: an Object.prototype name is not a shadow preset", () => {
+  for (const name of ["toString", "constructor", "__proto__"]) {
+    const r = validate({ theme: { shadow: name } })
+    assert.ok(!r.ok, name)
+  }
+})
+
+test("validate: shadow object with colour and strength", () => {
+  const r = validate({ theme: { shadow: { color: "oklch(0.3 0.05 265)", strength: 1.5 } } })
+  assert.ok(r.ok)
+  assert.deepEqual(r.config.theme.shadow, { color: "oklch(0.3 0.05 265)", strength: 1.5 })
+})
+
+test("validate: shadow strength clamps to its range", () => {
+  assert.equal(validate({ theme: { shadow: { strength: -1 } } }).config.theme.shadow.strength, SHADOW_STRENGTH_RANGE[0])
+  assert.equal(validate({ theme: { shadow: { strength: 9 } } }).config.theme.shadow.strength, SHADOW_STRENGTH_RANGE[1])
+})
+
+test("validate: shadow strength must be a number", () => {
+  const r = validate({ theme: { shadow: { strength: "2" } } })
+  assert.ok(!r.ok)
+  assert.ok(r.errors[0].includes("theme.shadow.strength must be a number"))
+})
+
+test("validate: shadow colour must be a simple oklch colour", () => {
+  for (const color of ["#000", "rgb(0 0 0)", "oklch(0 0 0 / 0.5)"]) {
+    const r = validate({ theme: { shadow: { color } } })
+    assert.ok(!r.ok, color)
+    assert.ok(r.errors[0].startsWith("theme.shadow.color"), color)
+  }
+})
+
+test("validate: shadow colour injection blocked", () => {
+  const r = validate({ theme: { shadow: { color: "oklch(0 0 0); } body { display: none" } } })
+  assert.ok(!r.ok)
+})
+
+test("validate: unknown shadow key errors, rungs included", () => {
+  for (const key of ["sm", "md", "lg", "blur"]) {
+    const r = validate({ theme: { shadow: { [key]: "0 1px 2px black" } } })
+    assert.ok(!r.ok, key)
+    assert.ok(r.errors[0].includes(`unknown key "${key}"`), key)
+  }
+})
+
+test("validate: shadow neither string nor object errors", () => {
+  for (const shadow of [1, true, null, ["none"]]) {
+    const r = validate({ theme: { shadow } })
+    assert.ok(!r.ok, JSON.stringify(shadow))
+  }
+})
+
+test("validate: shadow-color is a colour token for theme.light/dark", () => {
+  const colorTokens = parseColorTokens(readFileSync(resolve(ROOT, "styles/globals.css"), "utf-8"))
+  const r = validate({ theme: { dark: { "shadow-color": "oklch(0 0 0)" } } }, { colorTokens })
+  assert.ok(r.ok, r.errors.join("; "))
+})
+
+// ---------------------------------------------------------------------------
 // validate: light/dark overrides
 // ---------------------------------------------------------------------------
 
@@ -603,6 +687,16 @@ test("schema: motion.scale range matches MOTION_SCALE_RANGE", () => {
   const scale = schema.properties.theme.properties.motion.properties.scale
   assert.equal(scale.minimum, MOTION_SCALE_RANGE[0])
   assert.equal(scale.maximum, MOTION_SCALE_RANGE[1])
+})
+
+test("schema: shadow accepts preset names or an object of SHADOW_KEYS", () => {
+  const shadow = schema.properties.theme.properties.shadow
+  const strOption = shadow.oneOf.find((o) => o.type === "string")
+  const objOption = shadow.oneOf.find((o) => o.type === "object")
+  assert.deepEqual(new Set(strOption.enum), new Set(Object.keys(SHADOW_PRESETS)))
+  assert.deepEqual(new Set(Object.keys(objOption.properties)), SHADOW_KEYS)
+  assert.equal(objOption.properties.strength.minimum, SHADOW_STRENGTH_RANGE[0])
+  assert.equal(objOption.properties.strength.maximum, SHADOW_STRENGTH_RANGE[1])
 })
 
 test("schema: brand oneOf covers string and object with BRAND_KEYS", () => {

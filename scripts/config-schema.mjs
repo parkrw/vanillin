@@ -32,11 +32,15 @@ function isCSSPropertyName(name) {
 export const DENSITY_PRESETS = { compact: 0.875, comfortable: 1, spacious: 1.25 }
 export const DENSITY_RANGE = [0.75, 1.5]
 export const MOTION_SCALE_RANGE = [0, 3]
+/** theme.shadow preset names -> the --shadow-strength each resolves to. */
+export const SHADOW_PRESETS = { none: 0, subtle: 0.6, default: 1, strong: 1.8 }
+export const SHADOW_STRENGTH_RANGE = [0, 3]
 
-export const THEME_KEYS = new Set(["brand", "radius", "density", "motion", "font", "typeset", "light", "dark"])
+export const THEME_KEYS = new Set(["brand", "radius", "density", "motion", "shadow", "font", "typeset", "light", "dark"])
 /** Keys allowed in the object form of theme.brand. */
 export const BRAND_KEYS = new Set(["primary", "secondary", "accent", "neutral"])
 export const MOTION_KEYS = new Set(["scale", "ease"])
+export const SHADOW_KEYS = new Set(["color", "strength"])
 export const FONT_KEYS = new Set(["sans", "mono"])
 export const TYPESET_KEYS = new Set(["size", "leading", "flow", "font", "presets"])
 export const TYPESET_FONT_KEYS = new Set(["body", "heading", "mono"])
@@ -338,6 +342,39 @@ export function validate(config, { colorTokens, knownComponents } = {}) {
               out.theme.motion.ease = t.motion.ease
             }
           }
+        }
+      }
+
+      // shadow: a preset name (sugar for { strength }) or { color, strength }.
+      if (t.shadow !== undefined) {
+        if (typeof t.shadow === "string") {
+          if (!Object.hasOwn(SHADOW_PRESETS, t.shadow)) {
+            errors.push(
+              `theme.shadow: unknown preset "${t.shadow}", expected: ${Object.keys(SHADOW_PRESETS).join(", ")}`,
+            )
+          } else {
+            out.theme.shadow = { strength: SHADOW_PRESETS[t.shadow] }
+          }
+        } else if (isPlainObject(t.shadow)) {
+          out.theme.shadow = {}
+          for (const k of Object.keys(t.shadow)) {
+            if (!SHADOW_KEYS.has(k)) {
+              errors.push(`theme.shadow: unknown key "${k}", expected: ${[...SHADOW_KEYS].join(", ")}`)
+            }
+          }
+          if (t.shadow.color !== undefined) {
+            const v = validateBrandColor(t.shadow.color, "theme.shadow.color", errors)
+            if (v !== undefined) out.theme.shadow.color = v
+          }
+          if (t.shadow.strength !== undefined) {
+            if (typeof t.shadow.strength !== "number" || !Number.isFinite(t.shadow.strength)) {
+              errors.push("theme.shadow.strength must be a number")
+            } else {
+              out.theme.shadow.strength = clamp(t.shadow.strength, ...SHADOW_STRENGTH_RANGE)
+            }
+          }
+        } else {
+          errors.push("theme.shadow must be a preset name or an object")
         }
       }
 
@@ -653,6 +690,26 @@ export function configJsonSchema() {
           type: "object",
           additionalProperties: false,
           properties: motionProps,
+        }
+        break
+      case "shadow":
+        themeProps.shadow = {
+          oneOf: [
+            { type: "string", enum: Object.keys(SHADOW_PRESETS) },
+            {
+              type: "object",
+              additionalProperties: false,
+              properties: {
+                color: { type: "string", description: "oklch colour the shadows are tinted with" },
+                strength: {
+                  type: "number",
+                  minimum: SHADOW_STRENGTH_RANGE[0],
+                  maximum: SHADOW_STRENGTH_RANGE[1],
+                  description: "Multiplies every shadow's opacity (1 = the kit's default)",
+                },
+              },
+            },
+          ],
         }
         break
       case "font":
