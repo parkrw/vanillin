@@ -128,6 +128,8 @@
 @property --radius-lg { syntax: "<length>"; inherits: true; initial-value: 10px; }
 @property --radius-xl { syntax: "<length>"; inherits: true; initial-value: 14px; }
 @property --border-width { syntax: "<length>"; inherits: true; initial-value: 1px; }
+@property --ring-width { syntax: "<length>"; inherits: true; initial-value: 3px; }
+@property --ring-offset { syntax: "<length>"; inherits: true; initial-value: 0px; }
 
 /* ---- @property: number tokens ---- */
 

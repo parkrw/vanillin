@@ -38,7 +38,11 @@ function ListDetailDemo() {
   if (selected) {
     const item = items.find((i) => i.id === selected)
     return (
+      // Keyed apart from the list so React mounts a fresh node: a pending
+      // cleanup from the last Back click would otherwise land on this one and
+      // clear its name.
       <div
+        key="detail"
         className="pg-vt-detail"
         style={{ viewTransitionName: "shared-element" }}
       >
@@ -62,7 +66,7 @@ function ListDetailDemo() {
   }
 
   return (
-    <div className="pg-vt-list">
+    <div key="list" className="pg-vt-list">
       {items.map((item) => (
         <button
           key={item.id}

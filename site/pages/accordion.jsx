@@ -59,6 +59,9 @@ export default function AccordionPage() {
         <p className="pg-desc">
           <code>type="single"</code> closes the open panel when another opens. Adding <code>collapsible</code> also lets the reader close the last one, leaving nothing open.
         </p>
+        <p className="pg-desc">
+          A panel that is open when the accordion first renders is open at first paint. The height animation plays only when a panel is toggled.
+        </p>
       </section>
 
       <section className="pg-section">

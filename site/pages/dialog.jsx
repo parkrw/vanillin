@@ -220,7 +220,8 @@ import "./ui/dialog/dialog.css"
       <DialogDescription>Open state lives in the page.</DialogDescription>
     </DialogHeader>
   </DialogContent>
-</Dialog>`}>
+</Dialog>
+<Button variant="ghost" onClick={() => setOpen(true)}>Open from the page</Button>`}>
           <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger as={Button} variant="outline">
               Open controlled
@@ -232,10 +233,16 @@ import "./ui/dialog/dialog.css"
               </DialogHeader>
             </DialogContent>
           </Dialog>
+          <Button variant="ghost" data-pg="controlled-open" onClick={() => setOpen(true)}>
+            Open from the page
+          </Button>
           <p className="pg-desc">
             state: <span data-pg="controlled-state">{open ? "open" : "closed"}</span>
           </p>
         </ComponentPreview>
+        <p className="pg-desc">
+          Closing returns focus to whatever held it when the dialog opened. When that was nothing, as after a click in Safari, which does not focus the button it clicks, focus goes to the trigger that opened the dialog. A dialog opened from page state has no trigger, so focus stays where the browser puts it.
+        </p>
       </section>
 
       <section className="pg-section">

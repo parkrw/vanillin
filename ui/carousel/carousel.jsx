@@ -523,6 +523,7 @@ export function CarouselContent({ className, children, ...props }) {
       if (e.pointerType === "touch" || e.button !== 0) return
       const el = contentRef.current
       if (!el) return
+      cancelAnimationFrame(dragRef.current?.frame)
       dragRef.current = {
         x: e.clientX, y: e.clientY,
         scroll: vertical ? el.scrollTop : el.scrollLeft,
@@ -538,12 +539,20 @@ export function CarouselContent({ className, children, ...props }) {
     (e) => {
       const d = dragRef.current
       if (!d) return
+      const el = contentRef.current
       if (e.buttons === 0) {
-        if (d.active) delete contentRef.current?.dataset.dragging
+        // The pointerup went missing: end the drag here, or the track rests
+        // wherever it was dragged to, with snapping still off.
+        cancelAnimationFrame(d.frame)
         dragRef.current = null
+        if (d.active && el) {
+          delete el.dataset.dragging
+          el.style.scrollSnapType = ""
+          if (el.hasPointerCapture(d.pointerId)) el.releasePointerCapture(d.pointerId)
+          scrollToItem(d.startIndex)
+        }
         return
       }
-      const el = contentRef.current
       if (!el) return
 
       const delta = vertical ? e.clientY - d.y : e.clientX - d.x
@@ -556,10 +565,19 @@ export function CarouselContent({ className, children, ...props }) {
         el.dataset.dragging = ""
       }
 
-      if (vertical) el.scrollTop = d.scroll - (e.clientY - d.y)
-      else el.scrollLeft = d.scroll - (e.clientX - d.x)
+      // One scroll write per frame, never inside the pointermove: Linux WebKit
+      // stops delivering pointer events, pointerup included, from the second
+      // drag on when the handler itself scrolls an unsnapped track.
+      d.to = d.scroll - delta
+      if (!d.frame) {
+        d.frame = requestAnimationFrame(() => {
+          d.frame = 0
+          if (vertical) el.scrollTop = d.to
+          else el.scrollLeft = d.to
+        })
+      }
     },
-    [contentRef, vertical]
+    [contentRef, scrollToItem, vertical]
   )
 
   const onPointerUp = useCallback(
@@ -567,6 +585,7 @@ export function CarouselContent({ className, children, ...props }) {
       const drag = dragRef.current
       if (!drag) return
       dragRef.current = null
+      cancelAnimationFrame(drag.frame)
       const el = contentRef.current
       if (!el) return
 

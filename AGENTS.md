@@ -14,7 +14,7 @@ VANILLIN_BROWSER=webkit npm test   # Playwright's WebKit (or firefox); fetch it 
 npm run build               # vite build → site/dist
 npm run contracts           # regenerate .van.json manifests, registry.json + the inventory snapshot
 npm run changelog           # at release: fold changelog.d/ fragments into CHANGELOG.md
-npm run changelog:guard     # what CI checks: a kit change has its fragment, CHANGELOG.md is unedited
+npm run changelog:guard     # what CI checks: every PR adds its fragment, CHANGELOG.md is unedited
 npm run theme               # van.config.json → styles/van.css
 npm run theme:defaults      # van.defaults.json → styles/defaults.css
 ```

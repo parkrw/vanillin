@@ -65,7 +65,7 @@ From v0.1.0: a project set up by v0.1.0 has no `lib/.van.json` or `styles/.van.j
 
 - **Inventory.** `npm run contracts` writes every class and `data-*` value into `tests/fixtures/inventory.json`, and the conformance suite fails on any drift from it, so a rename is always a reviewed diff. `npm run contracts` records additions but refuses to drop a name; in a major release, `node scripts/inventory.mjs --write --breaking` records the removal.
 - **The frozen v1 project.** `tests/fixtures/compat/v1/` is a consumer's tree as v1 writes it, byte-frozen and never regenerated. `tests/compat.unit.mjs` runs the current CLI against a copy of it: `van build` succeeds, `van diff` tells its edits from the kit's, `van update` brings it forward without clobbering an edit, a later kit's change merges into an edited file, and a format newer than the CLI knows is refused before anything is written. A format bumped without a reader for v1 fails it.
-- **Changelog.** Every change to `ui/`, `lib/`, `styles/` or `bin/` adds a `changelog.d/` fragment, and a version bump without its `CHANGELOG.md` section fails CI; `changelog.d/README.md` has the rules.
+- **Changelog.** Every pull request adds a `changelog.d/` fragment, and a version bump without its `CHANGELOG.md` section fails CI; `changelog.d/README.md` has the rules.
 - **Gaps.** Component exports and props, token names, `lib/` signatures and CLI flags have no machine check yet. Review holds them, and a generated `.d.ts` would cover the first and third.
 
 ## Releasing

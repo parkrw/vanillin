@@ -47,7 +47,7 @@ export default function ConfigurationPage() {
       <ul>
         <li>
           <code>theme</code>: colours, radius, density, motion, shadows,
-          borders, fonts, typeset, and per-mode overrides
+          borders, focus rings, fonts, typeset, and per-mode overrides
         </li>
         <li>
           <code>components</code>: per-component token, variant, and size
@@ -261,8 +261,35 @@ export default function ConfigurationPage() {
 }`} />
 
       <p>
-        Focus rings and the lines that are part of a component&apos;s shape,
-        such as a slider track or chart gridlines, keep their own widths.
+        Focus rings have their own key, <code>theme.ring</code>. The lines
+        that are part of a component&apos;s shape, such as a slider track or
+        chart gridlines, keep their own widths.
+      </p>
+
+      <h3>theme.ring</h3>
+
+      <p>
+        An object with up to two keys, each a length in <code>px</code> or{" "}
+        <code>rem</code>. <code>width</code> sets <code>--ring-width</code>,
+        the thickness of the components&apos; box-shadow focus rings, the
+        destructive and invalid rings included; the default is <code>3px</code>, and
+        anything under <code>2px</code> (<code>0.125rem</code>) is refused,
+        because WCAG 2.4.13 asks for a focus indicator at least 2px thick.{" "}
+        <code>offset</code> sets <code>--ring-offset</code>, a gap in the page
+        background between the control and its ring; the default is{" "}
+        <code>0px</code>, and anything over <code>4px</code> is clamped to it.
+      </p>
+
+      <CodeBlock language="json" code={`"ring": {
+  "width": "2px",
+  "offset": "2px"
+}`} />
+
+      <p>
+        The ring&apos;s colour is <code>ring</code> in{" "}
+        <code>theme.light</code> and <code>theme.dark</code>. The slider thumb
+        and the components that draw focus with an outline keep their own
+        widths.
       </p>
 
       <h3>theme.font</h3>
