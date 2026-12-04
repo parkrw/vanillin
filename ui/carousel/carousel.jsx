@@ -539,6 +539,7 @@ export function CarouselContent({ className, children, ...props }) {
       const d = dragRef.current
       if (!d) return
       if (e.buttons === 0) {
+        cancelAnimationFrame(d.frame)
         if (d.active) delete contentRef.current?.dataset.dragging
         dragRef.current = null
         return
@@ -556,8 +557,17 @@ export function CarouselContent({ className, children, ...props }) {
         el.dataset.dragging = ""
       }
 
-      if (vertical) el.scrollTop = d.scroll - (e.clientY - d.y)
-      else el.scrollLeft = d.scroll - (e.clientX - d.x)
+      // One scroll write per frame, never inside the pointermove: Linux WebKit
+      // stops delivering pointer events, pointerup included, from the second
+      // drag on when the handler itself scrolls an unsnapped track.
+      d.to = d.scroll - delta
+      if (!d.frame) {
+        d.frame = requestAnimationFrame(() => {
+          d.frame = 0
+          if (vertical) el.scrollTop = d.to
+          else el.scrollLeft = d.to
+        })
+      }
     },
     [contentRef, vertical]
   )
@@ -567,6 +577,7 @@ export function CarouselContent({ className, children, ...props }) {
       const drag = dragRef.current
       if (!drag) return
       dragRef.current = null
+      cancelAnimationFrame(drag.frame)
       const el = contentRef.current
       if (!el) return
 

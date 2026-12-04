@@ -162,6 +162,28 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     near(scroll, 0, 5, "snapped back to start")
   })
 
+  await test("every small drag in a row takes hold, ends and snaps back", async () => {
+    const box = await el("c-basic", ".carousel-content").boundingBox()
+    const cx = box.x + box.width / 2
+    const cy = box.y + box.height / 2
+    const content = el("c-basic", ".carousel-content")
+
+    for (let i = 1; i <= 3; i++) {
+      await resetScroll("c-basic")
+      await page.mouse.move(cx, cy)
+      await page.mouse.down()
+      await page.mouse.move(cx - 20, cy, { steps: 3 })
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+      eq(await content.getAttribute("data-dragging"), "", `drag ${i} took hold`)
+      const held = await content.evaluate((c) => c.scrollLeft)
+      eq(held >= 10, true, `drag ${i} moved the track (scrollLeft=${held})`)
+      await page.mouse.up()
+      await waitForSnap("c-basic")
+      eq(await content.getAttribute("data-dragging"), null, `drag ${i} ended`)
+      near(await content.evaluate((c) => c.scrollLeft), 0, 2, `drag ${i} snapped back`)
+    }
+  })
+
   // ---- Vertical ----
 
   await test("vertical: ArrowDown advances, ArrowUp returns", async () => {
