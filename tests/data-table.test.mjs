@@ -1149,7 +1149,11 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
 
   await test("narrowed header clips its text instead of painting over the next header", async () => {
     await dtSized.waitFor()
-    // Status at its 40px minimum: "Status" is wider than the column.
+    // Status at its 40px minimum. "Status" alone is ~40px wide under Linux font
+    // metrics, so it may not overflow at all; a long label overflows 40px in
+    // any font. React leaves the text node alone while the header string is
+    // unchanged, so the swap holds until the finally block restores it.
+    const longLabel = "Status of the payment"
     const statusResizer = dtSized.locator(".data-table-resizer").nth(1)
     await statusResizer.focus()
     await page.keyboard.press("Home")
@@ -1161,8 +1165,21 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
 
     // Measure inside try/finally: the pinning tests below drive this same demo,
     // and a throw here must not leave the column at 40px.
-    let probe, ink
+    const swapLabel = (from, to) =>
+      dtSized.evaluate(
+        (root, [from, to]) => {
+          const head = root.querySelectorAll(".table-head")[2]
+          const node = [...head.childNodes].find(
+            (n) => n.nodeType === Node.TEXT_NODE && n.nodeValue === from
+          )
+          if (node) node.nodeValue = to
+          return Boolean(node)
+        },
+        [from, to]
+      )
+    let swapped, restored, probe, ink
     try {
+      swapped = await swapLabel("Status", longLabel)
       probe = await dtSized.evaluate((root) => {
         const heads = [...root.querySelectorAll(".table-head")]
         const narrowed = heads[2]
@@ -1227,10 +1244,13 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
         { png, ...probe }
       )
     } finally {
+      restored = await swapLabel(longLabel, "Status")
       await statusResizer.dblclick()
       await page.waitForTimeout(50)
     }
 
+    eq(swapped, true, "the Status header's own text node took the long label")
+    eq(restored, true, "the Status header got its own label back")
     eq(
       probe.textWidth > probe.clientWidth,
       true,
