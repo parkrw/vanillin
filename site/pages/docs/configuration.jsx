@@ -271,8 +271,8 @@ export default function ConfigurationPage() {
       <p>
         An object with up to two keys, each a length in <code>px</code> or{" "}
         <code>rem</code>. <code>width</code> sets <code>--ring-width</code>,
-        the thickness of every component&apos;s focus ring, the destructive
-        and invalid rings included; the default is <code>3px</code>, and
+        the thickness of the components&apos; box-shadow focus rings, the
+        destructive and invalid rings included; the default is <code>3px</code>, and
         anything under <code>2px</code> (<code>0.125rem</code>) is refused,
         because WCAG 2.4.13 asks for a focus indicator at least 2px thick.{" "}
         <code>offset</code> sets <code>--ring-offset</code>, a gap in the page
