@@ -7,8 +7,16 @@ export default async function run({ page, baseUrl, test, eq }) {
   const allToasts = () => page.locator(".toast")
   const firstToast = () => page.locator(".toast").first()
 
+  // At rest means nothing left running. A cancelled animation rejects
+  // `finished` with AbortError, and WebKit cancels the opacity transition that
+  // runs under the entry animation, so a rejection is not a failure here.
   const settle = (locator) =>
-    locator.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
+    locator.evaluate(async (el) => {
+      let running
+      while ((running = el.getAnimations().filter((a) => a.playState === "running")).length) {
+        await Promise.allSettled(running.map((a) => a.finished))
+      }
+    })
 
   /** Wait until a condition is met (polling, not fixed sleep). */
   const waitFor = async (fn, label = "", timeout = 5000) => {
@@ -42,6 +50,54 @@ export default async function run({ page, baseUrl, test, eq }) {
     } catch {}
     await page.waitForTimeout(100)
   }
+
+  /**
+   * Dispatch a pointer sequence on a toast with explicit timeStamp
+   * overrides so velocity is deterministic.  Each entry in `moves` is
+   * { dx, dt } — delta-X from the previous position, delta-time in ms.
+   * Resolves to whether the toast carried `data-swiping` just before the lift.
+   */
+  const pointerSequence = (el, startX, startY, moves) =>
+    page.evaluate(
+      ({ startX, startY, moves }) => {
+        const toast = document.querySelector(".toast")
+        if (!toast) throw new Error("no toast")
+
+        const fire = (type, x, y, time) => {
+          const e = new PointerEvent(type, {
+            clientX: x,
+            clientY: y,
+            pointerId: 1,
+            pointerType: "mouse",
+            bubbles: true,
+            cancelable: true,
+          })
+          Object.defineProperty(e, "timeStamp", { value: time })
+          toast.dispatchEvent(e)
+        }
+
+        // Prevent setPointerCapture from throwing on synthetic pointerId
+        const orig = Element.prototype.setPointerCapture
+        Element.prototype.setPointerCapture = function (id) {
+          try { orig.call(this, id) } catch {}
+        }
+
+        let x = startX
+        let t = 1000
+        fire("pointerdown", x, startY, t)
+        for (const { dx, dt } of moves) {
+          x += dx
+          t += dt
+          fire("pointermove", x, startY, t)
+        }
+        const swiping = toast.hasAttribute("data-swiping")
+        fire("pointerup", x, startY, t + 1)
+
+        Element.prototype.setPointerCapture = orig
+        return swiping
+      },
+      { startX, startY, moves }
+    )
 
   // -- Tests --
 
@@ -551,17 +607,16 @@ export default async function run({ page, baseUrl, test, eq }) {
     await settle(t)
 
     const box = await t.boundingBox()
-    const startX = box.x + 20
-    const y = box.y + box.height / 2
 
-    await page.mouse.move(startX, y)
-    await page.mouse.down()
-    // Swipe right only ~10% of width
-    await page.mouse.move(startX + box.width * 0.1, y, { steps: 5 })
-    eq(await t.evaluate((el) => el.hasAttribute("data-swiping")), true, "swiping attr set")
-    await page.mouse.up()
+    // ~10% of the width over 150ms, stamped: page.mouse moves land back to back
+    // on WebKit, and this distance read as a flick there.
+    const step = { dx: box.width * 0.02, dt: 30 }
+    const swiping = await pointerSequence(t, box.x + 20, box.y + box.height / 2, Array(5).fill(step))
+    eq(swiping, true, "swiping attr set")
+    eq(await t.evaluate((el) => el.hasAttribute("data-swiping")), false, "swiping attr cleared on lift")
 
     eq(await allToasts().count() > 0, true, "still visible")
+    eq(await t.evaluate((el) => el.classList.contains("toast--exit")), false, "not exiting")
     await settle(t)
     eq(
       await t.evaluate((el) => el.style.transform === "" || el.style.transform === "none"),
@@ -636,52 +691,6 @@ export default async function run({ page, baseUrl, test, eq }) {
   })
 
   // ── Swipe velocity tests ──────────────────────────────────────────
-
-  /**
-   * Dispatch a pointer sequence on a toast with explicit timeStamp
-   * overrides so velocity is deterministic.  Each entry in `moves` is
-   * { dx, dt } — delta-X from the previous position, delta-time in ms.
-   */
-  const pointerSequence = async (el, startX, startY, moves) => {
-    await page.evaluate(
-      ({ startX, startY, moves }) => {
-        const toast = document.querySelector(".toast")
-        if (!toast) throw new Error("no toast")
-
-        const fire = (type, x, y, time) => {
-          const e = new PointerEvent(type, {
-            clientX: x,
-            clientY: y,
-            pointerId: 1,
-            pointerType: "mouse",
-            bubbles: true,
-            cancelable: true,
-          })
-          Object.defineProperty(e, "timeStamp", { value: time })
-          toast.dispatchEvent(e)
-        }
-
-        // Prevent setPointerCapture from throwing on synthetic pointerId
-        const orig = Element.prototype.setPointerCapture
-        Element.prototype.setPointerCapture = function (id) {
-          try { orig.call(this, id) } catch {}
-        }
-
-        let x = startX
-        let t = 1000
-        fire("pointerdown", x, startY, t)
-        for (const { dx, dt } of moves) {
-          x += dx
-          t += dt
-          fire("pointermove", x, startY, t)
-        }
-        fire("pointerup", x, startY, t + 1)
-
-        Element.prototype.setPointerCapture = orig
-      },
-      { startX, startY, moves }
-    )
-  }
 
   await test("fast short swipe (velocity) dismisses", async () => {
     await page.mouse.move(0, 0)
