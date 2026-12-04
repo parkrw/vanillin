@@ -24,6 +24,8 @@ export default async function run({ page, baseUrl, test, eq, near }) {
   }
   const rect = (locator) => locator.evaluate((el) => el.getBoundingClientRect().toJSON())
   const style = (locator, prop) => locator.evaluate((el, p) => getComputedStyle(el)[p], prop)
+  // A drag that selects what it crosses makes WebKit's next press a native drag.
+  const selectedText = () => page.evaluate(() => getSelection().toString())
   // Kit controls transition their colours, so a colour read right after a
   // click is the transition's start value (docs/QUIRKS.md). Wait it out.
   const settled = () =>
@@ -352,12 +354,28 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     const tBox = await rect(console_.locator(".ck-table-wrap"))
     const y = Math.min(tBox.y + 40, sBox.y + sBox.height - 24)
     eq(y > tBox.y && y > sBox.y, true, `precondition: the table's first rows are on screen (${tBox.y} / ${sBox.y})`)
+    // WebKit animates a wheel scroll over ~300ms where Chromium lands it in
+    // one step, so the offset is read once it holds still for three frames,
+    // never on the first frame it moves.
+    const restingScrollTop = () =>
+      scroller.evaluate((el) => new Promise((resolve) => {
+        const deadline = performance.now() + 3000
+        let last = el.scrollTop
+        let still = 0
+        const frame = () => {
+          const now = el.scrollTop
+          still = now > 0 && now === last ? still + 1 : 0
+          last = now
+          if (still >= 3 || performance.now() > deadline) resolve(now)
+          else requestAnimationFrame(frame)
+        }
+        requestAnimationFrame(frame)
+      }))
     const wheelAt = async (x) => {
       await scroller.evaluate((el) => { el.scrollTop = 0 })
       await page.mouse.move(x, y)
       await page.mouse.wheel(0, 240)
-      await page.waitForFunction(() => document.querySelector(".ck-scroller").scrollTop > 0, null, { timeout: 3000 }).catch(() => {})
-      return scroller.evaluate((el) => el.scrollTop)
+      return restingScrollTop()
     }
     const beside = await wheelAt(sBox.x + 10)
     eq(beside > 0, true, `precondition: the wheel scrolls beside the table (${beside}px)`)
@@ -425,13 +443,24 @@ export default async function run({ page, baseUrl, test, eq, near }) {
       await page.mouse.move(box.x + box.width / 2 + dx, y, { steps: 6 })
       await page.mouse.up()
     }
+    await page.evaluate(() => getSelection().removeAllRanges())
     near(await railWidth(), 210, 1, "the primary rail opens at 210px")
     await drag(60)
     near(await railWidth(), 270, 2, "a 60px drag widens the rail by 60px")
+    eq(await selectedText(), "", "the drag selects nothing it crosses")
     await drag(-500)
     near(await railWidth(), 120, 1, "the rail stops at its 120px minimum")
     await drag(90)
     near(await railWidth(), 210, 2, "and grows again from there")
+    // Text the user selected some other way does not capture the press either.
+    await console_.evaluate((el) => getSelection().selectAllChildren(el))
+    await drag(-60)
+    const narrowed = await railWidth()
+    // Cleared before the assertion: all suites share one page.
+    await page.evaluate(() => getSelection().removeAllRanges())
+    near(narrowed, 150, 2, "a press inside a selection still drags the rail")
+    await drag(60)
+    near(await railWidth(), 210, 2, "and back")
     eq(await console_.locator(".ck-resize[data-dragging]").count(), 0, "the handle lets go on pointer up")
   })
 
@@ -956,9 +985,11 @@ export default async function run({ page, baseUrl, test, eq, near }) {
       await page.mouse.move(x, y + dy, { steps: 6 })
       await page.mouse.up()
     }
+    await page.evaluate(() => getSelection().removeAllRanges())
     near(await height(), 220, 1, "opens at 220px")
     await drag(-100)
     near(await height(), 320, 2, "100px up adds 100px")
+    eq(await selectedText(), "", "the drag selects nothing it crosses")
     await drag(300)
     near(await height(), 96, 1, "stops at the 96px floor")
     eq(await taskbar.getAttribute("data-dragging"), null, "the grip lets go on pointer up")

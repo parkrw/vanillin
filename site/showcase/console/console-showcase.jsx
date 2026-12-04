@@ -122,7 +122,15 @@ export default function ConsoleShowcase({ orderHref = "#order", paletteOpen, onP
       className="ck-resize"
       style={{ insetInlineStart: edge - 2 }}
       data-dragging={dragging?.rail === rail || undefined}
-      onPointerDown={(e) => setDragging({ rail, startX: e.clientX, startW, max: dragMax(rail) })}
+      onPointerDown={(e) => {
+        // The press must not start a text selection: the drag would stretch it
+        // across the rails, and WebKit turns the next press inside it into a
+        // native drag that ends the pointer stream, pointerup included. The
+        // drag effect's user-select lock on the body lands a render late, and
+        // WebKit ignores the unprefixed property anyway.
+        e.preventDefault()
+        setDragging({ rail, startX: e.clientX, startW, max: dragMax(rail) })
+      }}
       role="separator"
       aria-orientation="vertical"
       aria-label={rail === "pri" ? "Resize primary sidebar" : "Resize secondary sidebar"}
