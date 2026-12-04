@@ -107,7 +107,9 @@ export default function ThemingPage() {
           the radius ramp (<code>--radius</code> plus{" "}
           <code>--radius-sm</code> through <code>--radius-xl</code>) and{" "}
           <code>--border-width</code>, the width of every outline and
-          separator.
+          separator, and <code>--ring-width</code> and{" "}
+          <code>--ring-offset</code>, the thickness of the box-shadow focus
+          rings and their gap from the control.
         </li>
         <li>
           <strong>Number</strong> (<code>{"syntax: \"<number>\""}</code>):

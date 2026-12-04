@@ -153,6 +153,23 @@
             }
           }
         },
+        "ring": {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "width": {
+              "type": "string",
+              "pattern": "^(\\d+(\\.\\d+)?|\\.\\d+)(px|rem)$",
+              "description": "Focus ring thickness (--ring-width), at least 2px (WCAG 2.4.13)"
+            },
+            "offset": {
+              "type": "string",
+              "pattern": "^(\\d+(\\.\\d+)?|\\.\\d+)(px|rem)$",
+              "description": "Gap between a control and its focus ring (--ring-offset), clamped to 4px"
+            }
+          }
+        },
         "font": {
           "type": "object",
           "additionalProperties": false,

@@ -5,7 +5,7 @@
   "source": "github:parkrw/vanillin@v0.1.0",
   "requires": [],
   "files": {
-    "carousel.css": "sha256-xu/xjex0xrLbthiEPSnr25vXdSRhSvpWPkJ+vX8QYro=",
+    "carousel.css": "sha256-DXM+upk/RB0lCZR7H3HIINkIAtxoj+TJ0DCQmeDOAls=",
     "carousel.jsx": "sha256-OoxrRoisKRa3+F1X7J+OMwk6ZNa/XgIdL74HsSy336A=",
     "plugins/autoplay.js": "sha256-pcZUpMvFedj/iu1VnqZHGUjvHSZOE589w5QK04LetVU="
   }

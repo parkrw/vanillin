@@ -532,6 +532,9 @@ export function generate(
       rootProps.set("--border-width", cfg.theme.border.width)
     }
 
+    if (cfg.theme.ring?.width !== undefined) rootProps.set("--ring-width", cfg.theme.ring.width)
+    if (cfg.theme.ring?.offset !== undefined) rootProps.set("--ring-offset", cfg.theme.ring.offset)
+
     // Font
     if (cfg.theme.font) {
       if (cfg.theme.font.sans) rootProps.set("--font-sans", cfg.theme.font.sans)
