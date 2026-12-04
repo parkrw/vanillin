@@ -123,6 +123,11 @@ const INDETERMINATE_LOOPS = {
 // not an outline that theme.border.width should reach.
 const BORDER_WIDTH_ALLOWLIST = {}
 
+// Box-shadows allowed a literal ring spread instead of var(--ring-width).
+// Keyed "slug/file.css: value"; the value is the reason it is not a focus ring
+// that theme.ring should reach.
+const RING_WIDTH_ALLOWLIST = {}
+
 // Exported components that render only a context provider — no DOM node of
 // their own, so there is nothing to spread rest props onto. Select and
 // Combobox are NOT here: they forward leftover props to their trigger/input.
@@ -325,6 +330,26 @@ test("tokens-only: component borders are var(--border-width), never a literal 1p
     }
   }
   assert.equal(errors.length, 0, "tokens-only (border width):\n  " + errors.join("\n  "))
+})
+
+test("tokens-only: focus rings are var(--ring-width), never a literal 0 0 0 3px", () => {
+  const errors = []
+  for (const slug of listUiSlugs()) {
+    const dir = join(uiDir, slug)
+    for (const file of readdirSync(dir).filter((f) => f.endsWith(".css"))) {
+      const css = stripComments(readFileSync(join(dir, file), "utf8"))
+      for (const { value, line } of findDeclarations(css, ["box-shadow"])) {
+        if (!/(^|[\s,(])0 0 0 3px([\s,)]|$)/.test(value)) continue
+        if (`${slug}/${file}: ${value}` in RING_WIDTH_ALLOWLIST) continue
+        errors.push(
+          `${slug}/${file}:${line} — box-shadow: ${value}. Draw the ring as ` +
+            `0 0 0 var(--ring-offset) var(--background), 0 0 0 calc(var(--ring-offset) + var(--ring-width)) <colour>, ` +
+            `or add it to RING_WIDTH_ALLOWLIST with the reason it is not a focus ring.`,
+        )
+      }
+    }
+  }
+  assert.equal(errors.length, 0, "tokens-only (ring width):\n  " + errors.join("\n  "))
 })
 
 // ── Rule 2: Motion — no hard-coded durations/easings ────────────────

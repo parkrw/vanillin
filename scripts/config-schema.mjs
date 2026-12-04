@@ -41,13 +41,22 @@ export const SHADOW_STRENGTH_RANGE = [0, 3]
  * silently fall back to 1px, so the validator refuses them instead.
  */
 export const BORDER_WIDTH_PATTERN = "^(0|(\\d+(\\.\\d+)?|\\.\\d+)(px|rem|em|pt|ch|ex|vw|vh|vmin|vmax))$"
+/**
+ * theme.ring.width and .offset: an unsigned <number>px or <number>rem, the two
+ * units the floor and the clamp can compare without a layout (rem at 16px).
+ */
+export const RING_LENGTH_PATTERN = "^(\\d+(\\.\\d+)?|\\.\\d+)(px|rem)$"
+/** WCAG 2.4.13 Focus Appearance: an indicator at least 2 CSS px thick. */
+export const RING_WIDTH_MIN_PX = 2
+export const RING_OFFSET_MAX_PX = 4
 
-export const THEME_KEYS = new Set(["brand", "radius", "density", "motion", "shadow", "border", "font", "typeset", "light", "dark"])
+export const THEME_KEYS = new Set(["brand", "radius", "density", "motion", "shadow", "border", "ring", "font", "typeset", "light", "dark"])
 /** Keys allowed in the object form of theme.brand. */
 export const BRAND_KEYS = new Set(["primary", "secondary", "accent", "neutral"])
 export const MOTION_KEYS = new Set(["scale", "ease"])
 export const SHADOW_KEYS = new Set(["color", "strength"])
 export const BORDER_KEYS = new Set(["width"])
+export const RING_KEYS = new Set(["width", "offset"])
 export const FONT_KEYS = new Set(["sans", "mono"])
 export const TYPESET_KEYS = new Set(["size", "leading", "flow", "font", "presets"])
 export const TYPESET_FONT_KEYS = new Set(["body", "heading", "mono"])
@@ -412,6 +421,44 @@ export function validate(config, { colorTokens, knownComponents } = {}) {
         }
       }
 
+      // ring: width and offset, both <number>px|rem.
+      if (t.ring !== undefined) {
+        if (!isPlainObject(t.ring)) {
+          errors.push("theme.ring must be an object")
+        } else {
+          if (Object.keys(t.ring).length === 0) {
+            errors.push("theme.ring object must set at least one key")
+          }
+          out.theme.ring = {}
+          for (const k of Object.keys(t.ring)) {
+            if (!RING_KEYS.has(k)) {
+              errors.push(`theme.ring: unknown key "${k}", expected: ${[...RING_KEYS].join(", ")}`)
+            }
+          }
+          for (const k of RING_KEYS) {
+            const value = t.ring[k]
+            if (value === undefined) continue
+            const m = typeof value === "string" && value.match(new RegExp(RING_LENGTH_PATTERN))
+            if (!m) {
+              errors.push(`theme.ring.${k} must be a length in px or rem (e.g. "3px", "0.125rem")`)
+              continue
+            }
+            const pxPerUnit = m[3] === "rem" ? 16 : 1
+            const px = parseFloat(value) * pxPerUnit
+            if (k === "width" && px < RING_WIDTH_MIN_PX) {
+              errors.push(
+                `theme.ring.width must be at least ${RING_WIDTH_MIN_PX}px (${RING_WIDTH_MIN_PX / 16}rem): ` +
+                  `WCAG 2.4.13 Focus Appearance asks for a focus indicator at least 2 CSS pixels thick`,
+              )
+            } else if (k === "offset" && px > RING_OFFSET_MAX_PX) {
+              out.theme.ring.offset = `${RING_OFFSET_MAX_PX / pxPerUnit}${m[3]}`
+            } else {
+              out.theme.ring[k] = value
+            }
+          }
+        }
+      }
+
       // font
       if (t.font !== undefined) {
         if (!isPlainObject(t.font)) {
@@ -756,6 +803,25 @@ export function configJsonSchema() {
               type: "string",
               pattern: BORDER_WIDTH_PATTERN,
               description: "Width of every component outline and separator (--border-width)",
+            },
+          },
+        }
+        break
+      case "ring":
+        themeProps.ring = {
+          type: "object",
+          additionalProperties: false,
+          minProperties: 1,
+          properties: {
+            width: {
+              type: "string",
+              pattern: RING_LENGTH_PATTERN,
+              description: `Focus ring thickness (--ring-width), at least ${RING_WIDTH_MIN_PX}px (WCAG 2.4.13)`,
+            },
+            offset: {
+              type: "string",
+              pattern: RING_LENGTH_PATTERN,
+              description: `Gap between a control and its focus ring (--ring-offset), clamped to ${RING_OFFSET_MAX_PX}px`,
             },
           },
         }

@@ -99,6 +99,9 @@ import { Button } from "./ui/button/button"
 
       <section className="pg-section">
         <h3>Uncontrolled, default open</h3>
+        <p>
+          Content that is open when the collapsible first renders is open at first paint. The height animation plays only when it is toggled.
+        </p>
         <Collapsible defaultOpen style={{ maxWidth: "22rem" }}>
           <CollapsibleTrigger as={Button} variant="outline">
             Toggle details

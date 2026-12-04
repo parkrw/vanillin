@@ -520,6 +520,8 @@ test("a release files each fragment under the Keep a Changelog heading its type 
     parseFragment("remove(cli): an old flag"),
     parseFragment("security(lib): an escape"),
     parseFragment("fix: a fixed thing with no scope"),
+    parseFragment("perf(chart): faster draws"),
+    parseFragment("test(tabs): a new suite"),
   ])
   assert.equal(
     text,
@@ -534,6 +536,7 @@ test("a release files each fragment under the Keep a Changelog heading its type 
       "",
       "### Changed",
       "",
+      "- chart: faster draws",
       "- format: a changed default",
       "",
       "### Deprecated",
@@ -553,7 +556,19 @@ test("a release files each fragment under the Keep a Changelog heading its type 
       "",
       "- lib: an escape",
       "",
+      "### Internal",
+      "",
+      "- tabs: a new suite",
+      "",
     ].join("\n"),
+  )
+})
+
+test("test, ci, docs, chore and build fragments file under Internal, last", () => {
+  const text = renderSection("1.2.0", "2026-12-10", ["test", "ci", "docs", "chore", "build", "security"].map((type) => parseFragment(`${type}: a ${type} change`)))
+  assert.equal(
+    text,
+    "## [1.2.0] - 2026-12-10\n\n### Security\n\n- a security change\n\n### Internal\n\n- a build change\n- a chore change\n- a ci change\n- a docs change\n- a test change\n",
   )
 })
 
@@ -636,16 +651,43 @@ test("release refuses a malformed fragment, an empty changelog.d and a bad date,
   assert.throws(() => release({ root: empty.root, log: () => {} }), /no fragments/)
 })
 
-test("guard: a kit change owes a fragment; a site or test change does not", () => {
-  const files = { "CHANGELOG.md": RELEASED, "ui/x/x.css": ".x {}\n", "site/a.js": "1\n" }
-  for (const kitPath of ["ui/x/x.css", "lib/y.js", "styles/z.css", "bin/van.mjs"]) {
-    const t = changelogTree("1.0.0", files).branch().write(kitPath, "changed\n").commit()
-    assert.deepEqual(t.guard().length, 1, `${kitPath} with no fragment passed`)
-    assert.match(t.guard()[0], /adds no changelog\.d\/<slug>\.md fragment/)
-    t.write("changelog.d/x.md", "fix(x): x is fixed\n").commit()
-    assert.deepEqual(t.guard(), [], `${kitPath} with a fragment`)
+test("guard: every change owes a fragment, kit or not", () => {
+  const files = { "CHANGELOG.md": RELEASED, "ui/x/x.css": ".x {}\n", "site/a.js": "1\n", "tests/t.mjs": "1\n" }
+  for (const path of ["ui/x/x.css", "lib/y.js", "styles/z.css", "bin/van.mjs", "site/a.js", "tests/t.mjs", ".github/workflows/ci.yml", "docs/A.md"]) {
+    const t = changelogTree("1.0.0", files).branch().write(path, "changed\n").commit()
+    const problems = t.guard()
+    assert.equal(problems.length, 1, `${path} with no fragment passed`)
+    assert.match(problems[0], /adds no changelog\.d\/<slug>\.md fragment, and every pull request adds one/)
+    assert.match(problems[0], /changelog\.d\/README\.md/)
+    t.write("changelog.d/x.md", "test(x): x is covered\n").commit()
+    assert.deepEqual(t.guard(), [], `${path} with a fragment`)
   }
-  assert.deepEqual(changelogTree("1.0.0", files).branch().write("site/a.js", "2\n").write("tests/t.mjs", "3\n").commit().guard(), [])
+
+  const internal = changelogTree("1.0.0", files).branch().write("tests/t.mjs", "2\n").write("changelog.d/t.md", "test(tabs): a new suite\n").commit()
+  assert.deepEqual(internal.guard(), [])
+  const logs = []
+  const next = changelogTree("1.1.0", { "CHANGELOG.md": RELEASED, "changelog.d/t.md": "test(tabs): a new suite\n" })
+  release({ root: next.root, date: "2026-12-10", check: true, log: (s) => logs.push(s) })
+  assert.match(logs.join("\n"), /### Internal\n\n- tabs: a new suite/)
+
+  const pruned = changelogTree("1.0.0", { ...files, "changelog.d/old.md": "fix: old\n" }).branch()
+  pruned.git("rm", "-q", "changelog.d/old.md")
+  assert.match(pruned.commit().guard().join("\n"), /adds no changelog\.d\/<slug>\.md fragment/, "deleting a fragment outside a release")
+
+  const reworded = changelogTree("1.0.0", { ...files, "changelog.d/old.md": "fix: old\n" }).branch().write("changelog.d/old.md", "fix: old, reworded\n").commit()
+  assert.match(reworded.guard().join("\n"), /adds no changelog\.d\/<slug>\.md fragment/, "editing a fragment is not adding one")
+
+  const onlyFragment = changelogTree("1.0.0", files).branch().write("changelog.d/n.md", "docs: a note\n").commit()
+  assert.deepEqual(onlyFragment.guard(), [], "a PR that only adds its fragment")
+
+  const handEdit = changelogTree("1.0.0", files).branch().write("CHANGELOG.md", RELEASED.replace("the first thing", "reworded")).write("changelog.d/h.md", "docs: reword\n").commit()
+  assert.match(handEdit.guard().join("\n"), /differs from what `npm run changelog` writes/, "a fragment does not excuse a hand edit")
+
+  const unchanged = changelogTree("1.0.0", files).branch().commit()
+  assert.deepEqual(unchanged.guard(), [], "a branch with no changed file")
+
+  const noBase = changelogTree("1.0.0", files).branch().write("tests/t.mjs", "2\n").commit()
+  assert.deepEqual(guard({ root: noBase.root }), [], "without a base only the tree is judged")
 })
 
 test("guard: CHANGELOG.md changes only as a release writes it", () => {

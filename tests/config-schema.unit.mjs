@@ -20,6 +20,7 @@ import {
   SHADOW_STRENGTH_RANGE,
   SHADOW_KEYS,
   BORDER_KEYS,
+  RING_KEYS,
   FRAMEWORKS,
   PATH_KEYS,
   PATH_DEFAULTS,
@@ -531,6 +532,81 @@ test("validate: border that is not an object errors", () => {
   }
 })
 
+// ---------------------------------------------------------------------------
+// validate: ring
+// ---------------------------------------------------------------------------
+
+test("validate: ring width and offset accept px and rem", () => {
+  for (const ring of [
+    { width: "3px", offset: "0px" },
+    { width: "2px" },
+    { width: "2.5px", offset: "1.5px" },
+    { width: "0.125rem", offset: "0.25rem" },
+    { width: ".25rem", offset: ".1rem" },
+    { offset: "4px" },
+  ]) {
+    const r = validate({ theme: { ring } })
+    assert.ok(r.ok, JSON.stringify(ring))
+    assert.deepEqual(r.config.theme.ring, ring)
+  }
+})
+
+test("validate: ring width below 2px is an error that names WCAG 2.4.13", () => {
+  for (const width of ["1.5px", "1px", "0px", "0.1rem", "0.124rem"]) {
+    const r = validate({ theme: { ring: { width } } })
+    assert.ok(!r.ok, width)
+    assert.ok(r.errors[0].startsWith("theme.ring.width must be at least 2px"), width)
+    assert.ok(r.errors[0].includes("WCAG 2.4.13"), width)
+  }
+})
+
+test("validate: ring width at exactly 2px or 0.125rem passes the floor", () => {
+  for (const width of ["2px", "2.0px", "0.125rem"]) assert.ok(validate({ theme: { ring: { width } } }).ok, width)
+})
+
+test("validate: ring offset above 4px clamps to 4px in its own unit", () => {
+  assert.deepEqual(validate({ theme: { ring: { offset: "6px" } } }).config.theme.ring, { offset: "4px" })
+  assert.deepEqual(validate({ theme: { ring: { offset: "1rem" } } }).config.theme.ring, { offset: "0.25rem" })
+  assert.deepEqual(validate({ theme: { ring: { offset: "4.5px" } } }).config.theme.ring, { offset: "4px" })
+})
+
+test("validate: ring lengths outside <number>px or <number>rem are refused", () => {
+  for (const key of ["width", "offset"]) {
+    for (const value of ["3", "0", "3em", "50%", "-1px", "calc(2px + 1px)", "var(--x)", "thick", "3px 1px", "3.px", "", 3, null]) {
+      const r = validate({ theme: { ring: { [key]: value } } })
+      assert.ok(!r.ok, `${key} ${JSON.stringify(value)}`)
+      assert.ok(r.errors[0].startsWith(`theme.ring.${key} must be a length in px or rem`), `${key} ${JSON.stringify(value)}`)
+    }
+  }
+})
+
+test("validate: ring width injection blocked", () => {
+  assert.ok(!validate({ theme: { ring: { width: "3px; } body { display: none" } } }).ok)
+})
+
+test("validate: empty ring object errors", () => {
+  const r = validate({ theme: { ring: {} } })
+  assert.ok(!r.ok)
+  assert.ok(r.errors[0].includes("theme.ring object must set at least one key"))
+})
+
+test("validate: unknown ring key errors with the key list", () => {
+  for (const key of ["color", "style"]) {
+    const r = validate({ theme: { ring: { width: "3px", [key]: "x" } } })
+    assert.ok(!r.ok, key)
+    assert.ok(r.errors[0].includes(`unknown key "${key}"`), key)
+    assert.ok(r.errors[0].includes("expected: width, offset"), key)
+  }
+})
+
+test("validate: ring that is not an object errors", () => {
+  for (const ring of ["3px", 3, true, null, ["3px"]]) {
+    const r = validate({ theme: { ring } })
+    assert.ok(!r.ok, JSON.stringify(ring))
+    assert.ok(r.errors[0].includes("theme.ring must be an object"), JSON.stringify(ring))
+  }
+})
+
 test("validate: shadow-color is a colour token for theme.light/dark", () => {
   const colorTokens = parseColorTokens(readFileSync(resolve(ROOT, "styles/globals.css"), "utf-8"))
   const r = validate({ theme: { dark: { "shadow-color": "oklch(0 0 0)" } } }, { colorTokens })
@@ -775,6 +851,18 @@ test("schema: border is an object of BORDER_KEYS whose width pattern is the vali
   const pattern = new RegExp(border.properties.width.pattern)
   for (const width of ["1px", "0", "0.125rem"]) assert.ok(pattern.test(width), width)
   for (const width of ["1", "50%", "-1px"]) assert.ok(!pattern.test(width), width)
+})
+
+test("schema: ring is an object of RING_KEYS whose length pattern is the validator's", () => {
+  const ring = schema.properties.theme.properties.ring
+  assert.equal(ring.type, "object")
+  assert.equal(ring.additionalProperties, false)
+  assert.deepEqual(new Set(Object.keys(ring.properties)), RING_KEYS)
+  for (const key of RING_KEYS) {
+    const pattern = new RegExp(ring.properties[key].pattern)
+    for (const v of ["3px", "0px", "0.125rem", ".5rem"]) assert.ok(pattern.test(v), `${key} ${v}`)
+    for (const v of ["3", "0", "3em", "-1px", "calc(1px + 2px)"]) assert.ok(!pattern.test(v), `${key} ${v}`)
+  }
 })
 
 test("schema: brand oneOf covers string and object with BRAND_KEYS", () => {

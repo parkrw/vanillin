@@ -162,6 +162,23 @@ export default async function run({ page, baseUrl, test, eq }) {
     eq(namesAfter, 0, "names cleared after transition")
   })
 
+  await test("a card opened right after Back keeps its shared-element name", async () => {
+    const detailName = () =>
+      page.locator(".pg-vt-detail").evaluate((el) => getComputedStyle(el).viewTransitionName)
+    await page.locator(".pg-vt-card").first().click()
+    await page.waitForSelector(".pg-vt-detail")
+    await page.locator('[data-pg="vt-back"]').click()
+    await page.waitForSelector(".pg-vt-list")
+    await page.locator(".pg-vt-card").nth(1).click()
+    await page.waitForSelector(".pg-vt-detail")
+    eq(await detailName(), "shared-element", "named on open")
+    // Outlast the Back click's 500ms cleanup, which once cleared this node too.
+    await page.waitForTimeout(600)
+    eq(await detailName(), "shared-element", "still named after Back's cleanup ran")
+    await page.locator('[data-pg="vt-back"]').click()
+    await page.waitForSelector(".pg-vt-list")
+  })
+
   // -- Page structure --
 
   await test("page has exactly one h2", async () => {

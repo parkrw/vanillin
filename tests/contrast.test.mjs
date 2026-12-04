@@ -162,7 +162,9 @@ export default async function run({ page, baseUrl, test, eq }) {
         // box-shadow transitions over --motion-fast; let it settle.
         await new Promise((resolve) => setTimeout(resolve, 300))
         const shadow = getComputedStyle(el).boxShadow
-        const m = shadow.match(/^(rgba?\([^)]*\)|(?:oklch|oklab|color)\([^)]*\))/)
+        // The ring is the last layer; the one before it is the --ring-offset
+        // gap, painted in --background.
+        const m = shadow.match(/(rgba?\([^)]*\)|(?:oklch|oklab|color)\([^)]*\))[^,]*$/)
         if (!m) return NaN
         let bg = [255, 255, 255]
         for (let node = el.parentElement; node; node = node.parentElement) {

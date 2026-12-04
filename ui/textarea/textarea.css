@@ -20,7 +20,7 @@
 .textarea:focus-visible {
   outline: none;
   border-color: var(--ring);
-  box-shadow: 0 0 0 3px var(--ring);
+  box-shadow: 0 0 0 var(--ring-offset) var(--background), 0 0 0 calc(var(--ring-offset) + var(--ring-width)) var(--ring);
 }
 
 .textarea:disabled {
@@ -34,7 +34,7 @@
 }
 
 .textarea[aria-invalid="true"]:focus-visible {
-  box-shadow: 0 0 0 3px color-mix(in oklab, var(--destructive) 40%, transparent);
+  box-shadow: 0 0 0 var(--ring-offset) var(--background), 0 0 0 calc(var(--ring-offset) + var(--ring-width)) color-mix(in oklab, var(--destructive) 40%, transparent);
 }
 
 /* Auto-resize: grows with content via field-sizing: content.

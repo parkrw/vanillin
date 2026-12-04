@@ -649,8 +649,8 @@ const { size, dragging, handleProps } = useDragResize({
             </TableRow>
             <TableRow>
               <TableCell><code>useReturnFocus</code></TableCell>
-              <TableCell><code>{"(enabled)"}</code></TableCell>
-              <TableCell>Remembers the focused element on mount and restores focus when <code>enabled</code> turns false or on unmount.</TableCell>
+              <TableCell><code>{"(enabled, fallbackRef?)"}</code></TableCell>
+              <TableCell>Remembers the focused element on mount and restores focus when <code>enabled</code> turns false or on unmount. When that element was <code>{"<body>"}</code>, as after a click in Safari, or has left the document, focus goes to <code>fallbackRef</code>'s element, read on mount, instead.</TableCell>
             </TableRow>
             <TableRow>
               <TableCell><code>useDragResize</code></TableCell>

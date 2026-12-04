@@ -21,7 +21,7 @@
 .native-select:focus-visible {
   outline: none;
   border-color: var(--ring);
-  box-shadow: 0 0 0 3px var(--ring);
+  box-shadow: 0 0 0 var(--ring-offset) var(--background), 0 0 0 calc(var(--ring-offset) + var(--ring-width)) var(--ring);
 }
 
 .native-select:disabled {
@@ -31,7 +31,7 @@
 
 .native-select[aria-invalid="true"] {
   border-color: var(--destructive);
-  box-shadow: 0 0 0 3px color-mix(in oklab, var(--destructive) 20%, transparent);
+  box-shadow: 0 0 0 var(--ring-offset) var(--background), 0 0 0 calc(var(--ring-offset) + var(--ring-width)) color-mix(in oklab, var(--destructive) 20%, transparent);
 }
 
 .native-select option {
