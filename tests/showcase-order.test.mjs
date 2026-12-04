@@ -251,12 +251,24 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     near(jumpBox.right, actionsBox.right, 1, "Machines closes the row")
     // One size, and it follows Continue's label from step to step: a
     // shorter label narrows both, so equal widths are not a coincidence.
+    // The rendered labels set the expected change, and "Storage" is far
+    // shorter than "Infrastructure" in any font: "Backup & DR" is within
+    // 1px of it in Linux fonts.
     near(jumpBox.width, continueBox.width, 1, "Machines is as wide as Continue")
     near(jumpBox.height, continueBox.height, 1, "and as tall")
-    await goTab("Storage", "storage")
-    eq(await strip.locator(".ck-order-continue").textContent(), "Continue to Backup & DR")
+    const labelWidth = () =>
+      strip.locator(".ck-order-continue").evaluate((el) => {
+        const range = document.createRange()
+        range.selectNodeContents(el)
+        return range.getBoundingClientRect().width
+      })
+    const longLabel = await labelWidth()
+    await goTab("Infrastructure", "infrastructure")
+    eq(await strip.locator(".ck-order-continue").textContent(), "Continue to Storage")
+    const shortLabel = await labelWidth()
+    eq(shortLabel < longLabel - 20, true, `"Storage" is the shorter label (${shortLabel}px from ${longLabel}px)`)
     const [shortJump, shortContinue] = await Promise.all([".ck-order-jump", ".ck-order-continue"].map((s) => rect(strip.locator(s))))
-    eq(shortContinue.width < continueBox.width - 4, true, `the shorter label narrows Continue (${shortContinue.width}px from ${continueBox.width}px)`)
+    near(continueBox.width - shortContinue.width, longLabel - shortLabel, 1, `Continue narrows by what its label lost (${shortContinue.width}px from ${continueBox.width}px)`)
     near(shortJump.width, shortContinue.width, 1, "and Machines with it")
     await goTab("Location", "location")
     eq(await strip.locator(".ck-order-continue").textContent(), "Continue to Infrastructure")
@@ -1397,6 +1409,11 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     // at 40rem, and the card must still end inside the viewport.
     await page.setViewportSize({ width: 1280, height: 1000 })
     await reset()
+    // Two more storage tiers clear the cap by two lines, not by a font's
+    // line height: under Linux fonts the receipt without them fits.
+    await goTab("Storage", "storage")
+    await setSlider("storage-t3", 500)
+    await setSlider("storage-t4", 500)
     await goTab("Backup & DR", "bcdr")
     await order.locator('[data-section="protection"] .ck-option', { hasText: "Hot standby" }).click()
     await order.locator("#ck-order-backups").click()
@@ -1410,7 +1427,7 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     await card.waitFor()
     eq(await style(card, "overflowY"), "auto")
     const [scrollHeight, clientHeight] = await card.evaluate((el) => [el.scrollHeight, el.clientHeight])
-    eq(scrollHeight > clientHeight, true, `with protection, backups and three add-ons the receipt (${scrollHeight}px) should outgrow the 40rem cap (${clientHeight}px)`)
+    eq(scrollHeight > clientHeight, true, `with four storage tiers, protection, backups and three add-ons the receipt (${scrollHeight}px) should outgrow the 40rem cap (${clientHeight}px)`)
     near(clientHeight, 640, 2, "the cap is 40rem here, not the viewport")
     const tallBox = await rect(card)
     eq(tallBox.bottom <= 1000 - 8 && tallBox.top >= 8, true, `the bottom is never cut off (${tallBox.top}–${tallBox.bottom} in 1000)`)
