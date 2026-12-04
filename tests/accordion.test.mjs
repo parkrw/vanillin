@@ -1,4 +1,4 @@
-export default async function run({ page, baseUrl, test, eq }) {
+export default async function run({ page, baseUrl, test, eq, near }) {
   await page.goto(`${baseUrl}/#accordion`)
   await page.waitForSelector(".accordion")
 
@@ -12,6 +12,33 @@ export default async function run({ page, baseUrl, test, eq }) {
     const content = page.locator(`#${contentId}`)
     eq(await content.getAttribute("role"), "region")
     eq(await content.isVisible(), true)
+  })
+
+  // Remounts the page through a hash route and reads the first frame that
+  // paints the open panel: open on first render means no opening animation.
+  await test("default value is open at first paint", async () => {
+    const first = await page.evaluate(async () => {
+      const until = async (ready) => {
+        while (!ready()) await new Promise((resolve) => requestAnimationFrame(resolve))
+      }
+      location.hash = "#badge"
+      await until(() => !document.querySelector(".accordion"))
+      let frame = null
+      const sample = () => {
+        const content = document.querySelector(".accordion .accordion-content")
+        if (!content) return requestAnimationFrame(sample)
+        frame = {
+          content: content.getBoundingClientRect().height,
+          inner: content.firstElementChild.getBoundingClientRect().height,
+        }
+      }
+      requestAnimationFrame(sample)
+      location.hash = "#accordion"
+      await until(() => frame)
+      return frame
+    })
+    eq(first.inner > 0, true, `panel has content (${first.inner}px)`)
+    near(first.content, first.inner, 0.51, "panel height at its first painted frame")
   })
 
   await test("other items start closed", async () => {

@@ -56,6 +56,10 @@ export function CollapsibleContent({ className, ...props }) {
   const { open, contentId } = useContext(CollapsibleContext)
   const ref = useRef(null)
   const present = usePresence(open, ref)
+  // Content open on its first render is open at first paint: only a toggle
+  // animates it. Cleared on the first unmount rather than after one effect run,
+  // so a StrictMode re-run of the effect still skips the opening.
+  const openOnMount = useRef(open)
 
   // The open/close keyframes animate to/from the measured content height.
   // scrollHeight is integer-rounded, so fractional content lands the animation
@@ -63,12 +67,16 @@ export function CollapsibleContent({ className, ...props }) {
   // for the frame instead (layout effects run before paint, so nothing shows).
   useLayoutEffect(() => {
     const node = ref.current
-    if (!node) return
+    if (!node) {
+      openOnMount.current = false
+      return
+    }
     const prev = node.style.animation
     node.style.animation = "none"
     const height = node.getBoundingClientRect().height
     node.style.animation = prev
     node.style.setProperty("--collapsible-content-height", `${height}px`)
+    if (openOnMount.current) for (const animation of node.getAnimations()) animation.finish()
   }, [present])
 
   if (!present) return null
