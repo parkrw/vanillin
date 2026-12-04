@@ -161,8 +161,9 @@ export default async function run({ page, baseUrl, test, eq }) {
         el.focus()
         // box-shadow transitions over --motion-fast. A fixed sleep raced it on
         // Linux WebKit, whose timer fired before the frame that ends the
-        // transition and read a mid-flight 55%-alpha glow (1.7:1).
-        await Promise.all(el.getAnimations().map((a) => a.finished))
+        // transition and read a mid-flight 55%-alpha glow (1.7:1). A cancelled
+        // transition rejects `finished` and has no end to wait for.
+        await Promise.all(el.getAnimations().map((a) => a.finished.catch(() => {})))
         const focusVisible = el.matches(":focus-visible")
         const shadow = getComputedStyle(el).boxShadow
         // The ring is the last layer; the one before it is the --ring-offset
@@ -181,7 +182,7 @@ export default async function run({ page, baseUrl, test, eq }) {
         return { r: Math.round(((hi + 0.05) / (lo + 0.05)) * 100) / 100, focusVisible, alpha: c[3], shadow }
       })
       eq(focusVisible, true, ".btn did not match :focus-visible, so the glow was never applied")
-      eq(alpha, 1, `settled glow ${shadow} is translucent; D13 settled a solid ring`)
+      eq(alpha, 1, `settled glow "${shadow}" has alpha ${alpha}; D13 settled a solid ring`)
       eq(r >= 3, true, `.btn:focus-visible glow is ${r}:1`)
     })
   }
