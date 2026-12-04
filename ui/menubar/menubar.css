@@ -8,7 +8,7 @@
   align-items: center;
   gap: 0.25rem;
   inline-size: fit-content;
-  border: 1px solid var(--border);
+  border: var(--border-width) solid var(--border);
   border-radius: var(--radius-md);
   background-color: var(--background);
   padding: 0.25rem;

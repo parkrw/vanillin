@@ -100,11 +100,11 @@
 
 /* Bordered variant (default "sidebar" variant) */
 .sidebar--bordered.sidebar--left {
-  border-inline-end: 1px solid var(--sidebar-border);
+  border-inline-end: var(--border-width) solid var(--sidebar-border);
 }
 
 .sidebar--bordered.sidebar--right {
-  border-inline-start: 1px solid var(--sidebar-border);
+  border-inline-start: var(--border-width) solid var(--sidebar-border);
 }
 
 /* Inset / floating padding */
@@ -145,7 +145,7 @@
 
 .sidebar-inner--floating {
   border-radius: var(--radius-lg);
-  border: 1px solid var(--sidebar-border);
+  border: var(--border-width) solid var(--sidebar-border);
   box-shadow: var(--shadow-sm);
 }
 
@@ -555,13 +555,13 @@
 /* --- Outline variant --- */
 .sidebar-menu-button--outline {
   background: var(--background);
-  box-shadow: 0 0 0 1px var(--sidebar-border);
+  box-shadow: 0 0 0 var(--border-width) var(--sidebar-border);
 }
 
 .sidebar-menu-button--outline:hover {
   background: var(--sidebar-accent);
   color: var(--sidebar-accent-foreground);
-  box-shadow: 0 0 0 1px var(--sidebar-accent);
+  box-shadow: 0 0 0 var(--border-width) var(--sidebar-accent);
 }
 
 /* ===================================================================
@@ -678,7 +678,7 @@
   min-width: 0;
   flex-direction: column;
   gap: 0.25rem;
-  border-inline-start: 1px solid var(--sidebar-border);
+  border-inline-start: var(--border-width) solid var(--sidebar-border);
   padding-inline-start: 0.625rem;
   padding-block: 0.125rem;
   list-style: none;

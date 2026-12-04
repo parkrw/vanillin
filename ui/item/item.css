@@ -24,7 +24,7 @@ button.item:hover {
 /* Variants */
 
 .item--outline {
-  border: 1px solid var(--border);
+  border: var(--border-width) solid var(--border);
 }
 
 .item--muted {
@@ -128,7 +128,7 @@ button.item:hover {
 .item-group {
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--border);
+  border: var(--border-width) solid var(--border);
   border-radius: var(--radius-lg);
   overflow: hidden;
 }
@@ -141,7 +141,7 @@ button.item:hover {
 /* Separator */
 
 .item-separator {
-  height: 1px;
+  height: var(--border-width);
   background-color: var(--border);
   flex-shrink: 0;
 }
@@ -159,5 +159,5 @@ button.item:hover {
   padding: 0.75rem;
   font-size: 0.8125rem;
   color: var(--muted-foreground);
-  border-top: 1px solid var(--border);
+  border-top: var(--border-width) solid var(--border);
 }

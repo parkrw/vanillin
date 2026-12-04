@@ -5,7 +5,7 @@
   "source": "github:parkrw/vanillin@v0.1.0",
   "requires": [],
   "files": {
-    "slider.css": "sha256-rFBlgwBGDvnZbXm+2mfAm3aRB0L9VNyjYD5JPGU2VDM=",
+    "slider.css": "sha256-ud5ACYoXCv1mGC36I62PCk5ts/zr74r+igW4XT6cYxc=",
     "slider.jsx": "sha256-d9lzt4xV6yS4Ir9UE2gaTlDhMMSc61Z+A96S9UMPrkc="
   }
 }

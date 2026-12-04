@@ -35,12 +35,19 @@ export const MOTION_SCALE_RANGE = [0, 3]
 /** theme.shadow preset names -> the --shadow-strength each resolves to. */
 export const SHADOW_PRESETS = { none: 0, subtle: 0.6, default: 1, strong: 1.8 }
 export const SHADOW_STRENGTH_RANGE = [0, 3]
+/**
+ * theme.border.width: one unsigned length with a unit, or a bare 0. A unitless
+ * number or a percentage would fail --border-width's <length> registration and
+ * silently fall back to 1px, so the validator refuses them instead.
+ */
+export const BORDER_WIDTH_PATTERN = "^(0|(\\d+(\\.\\d+)?|\\.\\d+)(px|rem|em|pt|ch|ex|vw|vh|vmin|vmax))$"
 
-export const THEME_KEYS = new Set(["brand", "radius", "density", "motion", "shadow", "font", "typeset", "light", "dark"])
+export const THEME_KEYS = new Set(["brand", "radius", "density", "motion", "shadow", "border", "font", "typeset", "light", "dark"])
 /** Keys allowed in the object form of theme.brand. */
 export const BRAND_KEYS = new Set(["primary", "secondary", "accent", "neutral"])
 export const MOTION_KEYS = new Set(["scale", "ease"])
 export const SHADOW_KEYS = new Set(["color", "strength"])
+export const BORDER_KEYS = new Set(["width"])
 export const FONT_KEYS = new Set(["sans", "mono"])
 export const TYPESET_KEYS = new Set(["size", "leading", "flow", "font", "presets"])
 export const TYPESET_FONT_KEYS = new Set(["body", "heading", "mono"])
@@ -381,6 +388,30 @@ export function validate(config, { colorTokens, knownComponents } = {}) {
         }
       }
 
+      // border: an object, so a later style key extends it without a reshape.
+      if (t.border !== undefined) {
+        if (!isPlainObject(t.border)) {
+          errors.push("theme.border must be an object")
+        } else {
+          if (Object.keys(t.border).length === 0) {
+            errors.push("theme.border object must set at least one key")
+          }
+          out.theme.border = {}
+          for (const k of Object.keys(t.border)) {
+            if (!BORDER_KEYS.has(k)) {
+              errors.push(`theme.border: unknown key "${k}", expected: ${[...BORDER_KEYS].join(", ")}`)
+            }
+          }
+          if (t.border.width !== undefined) {
+            if (typeof t.border.width !== "string" || !new RegExp(BORDER_WIDTH_PATTERN).test(t.border.width)) {
+              errors.push(`theme.border.width must be a CSS length with a unit (e.g. "1px", "0.125rem") or "0"`)
+            } else {
+              out.theme.border.width = t.border.width
+            }
+          }
+        }
+      }
+
       // font
       if (t.font !== undefined) {
         if (!isPlainObject(t.font)) {
@@ -713,6 +744,20 @@ export function configJsonSchema() {
               },
             },
           ],
+        }
+        break
+      case "border":
+        themeProps.border = {
+          type: "object",
+          additionalProperties: false,
+          minProperties: 1,
+          properties: {
+            width: {
+              type: "string",
+              pattern: BORDER_WIDTH_PATTERN,
+              description: "Width of every component outline and separator (--border-width)",
+            },
+          },
         }
         break
       case "font":

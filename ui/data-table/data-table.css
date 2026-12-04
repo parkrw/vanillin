@@ -162,7 +162,7 @@
   height: 1rem;
   flex-shrink: 0;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--primary);
+  border: var(--border-width) solid var(--primary);
   margin-inline-end: 0.5rem;
   opacity: 0.5;
 }
@@ -296,7 +296,7 @@
 
 /* Visual separator between groups */
 .table-body .data-table-group-row:not(:first-child) {
-  border-block-start: 1px solid var(--border);
+  border-block-start: var(--border-width) solid var(--border);
 }
 
 .data-table-group-toggle {

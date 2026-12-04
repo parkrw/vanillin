@@ -5,7 +5,7 @@
   "source": "github:parkrw/vanillin@v0.1.0",
   "requires": [],
   "files": {
-    "badge.css": "sha256-s6BrKtxq6SMGq8qDaS4o0gB8kUcneU880WwdUa11ETA=",
+    "badge.css": "sha256-rd1kmjVtFl315idwZI5Rxhz6a40rCfF59pDR0GvyD9c=",
     "badge.jsx": "sha256-kZ9mZmyJxPVd8eJaF3cywO6xJaV08HRIzFFolR5W0vU="
   }
 }

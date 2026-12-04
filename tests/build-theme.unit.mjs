@@ -278,6 +278,25 @@ test("shadow: the kit's defaults build emits strength 1 and a black shadow colou
 })
 
 // ---------------------------------------------------------------------------
+// Border: one root length
+// ---------------------------------------------------------------------------
+
+test("border: theme.border.width emits only --border-width", () => {
+  const root = fixtureRoot({})
+  assert.deepEqual(rootDecls(generate({ theme: { border: { width: "2px" } } }, { root })), { "--border-width": "2px" })
+  assert.deepEqual(rootDecls(generate({ theme: { border: { width: "0" } } }, { root })), { "--border-width": "0" })
+})
+
+test("border: no theme.border emits no --border-width", () => {
+  const root = fixtureRoot({})
+  assert.equal(generate({ theme: { radius: "1rem" } }, { root }).includes("--border-width"), false)
+})
+
+test("border: the kit's defaults build emits a 1px border width", () => {
+  assert.equal(rootDecls(buildDefaults({ root: ROOT }))["--border-width"], "1px")
+})
+
+// ---------------------------------------------------------------------------
 // Summary
 // ---------------------------------------------------------------------------
 

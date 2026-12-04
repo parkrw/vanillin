@@ -118,6 +118,11 @@ const INDETERMINATE_LOOPS = {
   toast: [{ selector: ".toast-loading-spinner", duration: "1s" }],
 }
 
+// Border declarations allowed a literal 1px instead of var(--border-width).
+// Keyed "slug/file.css prop: value"; the value is the reason it is geometry,
+// not an outline that theme.border.width should reach.
+const BORDER_WIDTH_ALLOWLIST = {}
+
 // Exported components that render only a context provider — no DOM node of
 // their own, so there is nothing to spread rest props onto. Select and
 // Combobox are NOT here: they forward leftover props to their trigger/input.
@@ -300,6 +305,26 @@ test("tokens-only: no --shadow-xs anywhere in ui/", () => {
     }
   }
   assert.equal(errors.length, 0, "tokens-only (--shadow-xs):\n  " + errors.join("\n  "))
+})
+
+test("tokens-only: component borders are var(--border-width), never a literal 1px", () => {
+  const props = ["border(?:-(?:top|right|bottom|left|block|inline)(?:-(?:start|end))?)?(?:-width)?"]
+  const errors = []
+  for (const slug of listUiSlugs()) {
+    const dir = join(uiDir, slug)
+    for (const file of readdirSync(dir).filter((f) => f.endsWith(".css"))) {
+      const css = stripComments(readFileSync(join(dir, file), "utf8"))
+      for (const { prop, value, line } of findDeclarations(css, props)) {
+        if (!/(^|[\s,(])1px([\s,)]|$)/.test(value)) continue
+        if (`${slug}/${file} ${prop}: ${value}` in BORDER_WIDTH_ALLOWLIST) continue
+        errors.push(
+          `${slug}/${file}:${line} — ${prop}: ${value}. Use var(--border-width), ` +
+            `or add it to BORDER_WIDTH_ALLOWLIST with the reason its 1px is geometry.`,
+        )
+      }
+    }
+  }
+  assert.equal(errors.length, 0, "tokens-only (border width):\n  " + errors.join("\n  "))
 })
 
 // ── Rule 2: Motion — no hard-coded durations/easings ────────────────

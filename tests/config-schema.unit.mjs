@@ -19,6 +19,7 @@ import {
   SHADOW_PRESETS,
   SHADOW_STRENGTH_RANGE,
   SHADOW_KEYS,
+  BORDER_KEYS,
   FRAMEWORKS,
   PATH_KEYS,
   PATH_DEFAULTS,
@@ -475,6 +476,61 @@ test("validate: shadow neither string nor object errors", () => {
   }
 })
 
+// ---------------------------------------------------------------------------
+// validate: border
+// ---------------------------------------------------------------------------
+
+test("validate: border width accepts a length with a unit, and a bare 0", () => {
+  for (const width of ["1px", "2px", "0.5px", ".5px", "0.125rem", "1em", "0", "0px"]) {
+    const r = validate({ theme: { border: { width } } })
+    assert.ok(r.ok, width)
+    assert.deepEqual(r.config.theme.border, { width })
+  }
+})
+
+test("validate: border width without a length unit is refused", () => {
+  for (const width of ["1", "2", "1.5", "50%", "-1px", "thin", "1px solid", "calc(1px + 1px)", "1.px", ""]) {
+    const r = validate({ theme: { border: { width } } })
+    assert.ok(!r.ok, width)
+    assert.ok(r.errors[0].startsWith("theme.border.width must be a CSS length"), width)
+  }
+})
+
+test("validate: border width must be a string", () => {
+  for (const width of [1, 0, null, true]) {
+    const r = validate({ theme: { border: { width } } })
+    assert.ok(!r.ok, JSON.stringify(width))
+  }
+})
+
+test("validate: border width injection blocked", () => {
+  const r = validate({ theme: { border: { width: "1px; } body { display: none" } } })
+  assert.ok(!r.ok)
+})
+
+test("validate: empty border object errors", () => {
+  const r = validate({ theme: { border: {} } })
+  assert.ok(!r.ok)
+  assert.ok(r.errors[0].includes("theme.border object must set at least one key"))
+})
+
+test("validate: unknown border key errors with the key list", () => {
+  for (const key of ["style", "color", "radius"]) {
+    const r = validate({ theme: { border: { width: "1px", [key]: "x" } } })
+    assert.ok(!r.ok, key)
+    assert.ok(r.errors[0].includes(`unknown key "${key}"`), key)
+    assert.ok(r.errors[0].includes("expected: width"), key)
+  }
+})
+
+test("validate: border that is not an object errors", () => {
+  for (const border of ["1px", 1, true, null, ["1px"]]) {
+    const r = validate({ theme: { border } })
+    assert.ok(!r.ok, JSON.stringify(border))
+    assert.ok(r.errors[0].includes("theme.border must be an object"), JSON.stringify(border))
+  }
+})
+
 test("validate: shadow-color is a colour token for theme.light/dark", () => {
   const colorTokens = parseColorTokens(readFileSync(resolve(ROOT, "styles/globals.css"), "utf-8"))
   const r = validate({ theme: { dark: { "shadow-color": "oklch(0 0 0)" } } }, { colorTokens })
@@ -709,6 +765,16 @@ test("schema: shadow accepts preset names or an object of SHADOW_KEYS", () => {
   assert.deepEqual(new Set(Object.keys(objOption.properties)), SHADOW_KEYS)
   assert.equal(objOption.properties.strength.minimum, SHADOW_STRENGTH_RANGE[0])
   assert.equal(objOption.properties.strength.maximum, SHADOW_STRENGTH_RANGE[1])
+})
+
+test("schema: border is an object of BORDER_KEYS whose width pattern is the validator's", () => {
+  const border = schema.properties.theme.properties.border
+  assert.equal(border.type, "object")
+  assert.equal(border.additionalProperties, false)
+  assert.deepEqual(new Set(Object.keys(border.properties)), BORDER_KEYS)
+  const pattern = new RegExp(border.properties.width.pattern)
+  for (const width of ["1px", "0", "0.125rem"]) assert.ok(pattern.test(width), width)
+  for (const width of ["1", "50%", "-1px"]) assert.ok(!pattern.test(width), width)
 })
 
 test("schema: brand oneOf covers string and object with BRAND_KEYS", () => {

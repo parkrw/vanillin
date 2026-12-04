@@ -104,8 +104,10 @@ export default function ThemingPage() {
         </li>
         <li>
           <strong>Length</strong> (<code>{"syntax: \"<length>\""}</code>):
-          the radius ramp: <code>--radius</code> plus{" "}
-          <code>--radius-sm</code> through <code>--radius-xl</code>.
+          the radius ramp (<code>--radius</code> plus{" "}
+          <code>--radius-sm</code> through <code>--radius-xl</code>) and{" "}
+          <code>--border-width</code>, the width of every outline and
+          separator.
         </li>
         <li>
           <strong>Number</strong> (<code>{"syntax: \"<number>\""}</code>):

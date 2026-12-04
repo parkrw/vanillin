@@ -4,7 +4,7 @@
   height: 2.25rem;
   padding: var(--space-1-5) var(--space-3);
   border-radius: var(--radius-md);
-  border: 1px solid var(--input);
+  border: var(--border-width) solid var(--input);
   background-color: var(--input-background);
   font-size: 0.875rem;
   line-height: 1.25rem;
