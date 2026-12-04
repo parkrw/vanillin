@@ -455,8 +455,10 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     // Text the user selected some other way does not capture the press either.
     await console_.evaluate((el) => getSelection().selectAllChildren(el))
     await drag(-60)
-    near(await railWidth(), 150, 2, "a press inside a selection still drags the rail")
+    const narrowed = await railWidth()
+    // Cleared before the assertion: all suites share one page.
     await page.evaluate(() => getSelection().removeAllRanges())
+    near(narrowed, 150, 2, "a press inside a selection still drags the rail")
     await drag(60)
     near(await railWidth(), 210, 2, "and back")
     eq(await console_.locator(".ck-resize[data-dragging]").count(), 0, "the handle lets go on pointer up")
