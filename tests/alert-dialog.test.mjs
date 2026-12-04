@@ -4,6 +4,25 @@ export default async function run({ page, baseUrl, test, eq }) {
   const trigger = page.locator('button:has-text("Delete account")')
   const dialog = page.locator(".alert-dialog")
 
+  // Safari does not focus a clicked button, so the dialog opens while <body>
+  // holds focus. element.click() opens it the same way in Chrome.
+  const clickWithBodyFocused = (button) =>
+    button.evaluate((el) => {
+      document.activeElement?.blur()
+      const bodyHeld = document.activeElement === document.body
+      let focused = false
+      const onFocus = () => { focused = true }
+      el.addEventListener("focus", onFocus)
+      el.click()
+      el.removeEventListener("focus", onFocus)
+      return { bodyHeld, focused }
+    })
+  const focusNow = () =>
+    page.evaluate(() => ({
+      onBody: document.activeElement === document.body,
+      text: document.activeElement?.textContent.trim() ?? null,
+    }))
+
   await test("opens with alertdialog role and no X button", async () => {
     await trigger.click()
     await page.waitForSelector('.alert-dialog[data-state="open"]')
@@ -49,4 +68,21 @@ export default async function run({ page, baseUrl, test, eq }) {
     await dialog.locator('button:has-text("Continue")').click()
     await page.waitForSelector(".alert-dialog", { state: "detached" })
   })
+
+  for (const [how, close] of [
+    ["Escape", () => page.keyboard.press("Escape")],
+    ["Cancel", () => dialog.locator('button:has-text("Cancel")').click()],
+  ]) {
+    await test(`${how} returns focus to the trigger when opening left focus on <body>`, async () => {
+      const opened = await clickWithBodyFocused(trigger)
+      await page.waitForSelector('.alert-dialog[data-state="open"]')
+      eq(opened.bodyHeld, true, "precondition: <body> held focus as it opened")
+      eq(opened.focused, false, "precondition: the click did not focus the trigger")
+      await close()
+      await page.waitForSelector(".alert-dialog", { state: "detached" })
+      const after = await focusNow()
+      eq(after.onBody, false, "focus did not drop to <body>")
+      eq(after.text, "Delete account", "focus returned to the trigger")
+    })
+  }
 }

@@ -3,6 +3,25 @@ export default async function run({ page, baseUrl, test, eq, near }) {
 
   const sheet = page.locator(".sheet")
 
+  // Safari does not focus a clicked button, so the dialog opens while <body>
+  // holds focus. element.click() opens it the same way in Chrome.
+  const clickWithBodyFocused = (button) =>
+    button.evaluate((el) => {
+      document.activeElement?.blur()
+      const bodyHeld = document.activeElement === document.body
+      let focused = false
+      const onFocus = () => { focused = true }
+      el.addEventListener("focus", onFocus)
+      el.click()
+      el.removeEventListener("focus", onFocus)
+      return { bodyHeld, focused }
+    })
+  const focusNow = () =>
+    page.evaluate(() => ({
+      onBody: document.activeElement === document.body,
+      text: document.activeElement?.textContent.trim() ?? null,
+    }))
+
   const settle = (locator) =>
     locator.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
 
@@ -56,4 +75,21 @@ export default async function run({ page, baseUrl, test, eq, near }) {
       await page.waitForSelector(".sheet", { state: "detached" })
     }
   })
+
+  for (const [how, close] of [
+    ["Escape", () => page.keyboard.press("Escape")],
+    ["the X button", () => sheet.locator(".dialog-close").click()],
+  ]) {
+    await test(`${how} returns focus to the trigger when opening left focus on <body>`, async () => {
+      const opened = await clickWithBodyFocused(page.locator('button:has-text("Open right")'))
+      await page.waitForSelector('.sheet[data-state="open"]')
+      eq(opened.bodyHeld, true, "precondition: <body> held focus as it opened")
+      eq(opened.focused, false, "precondition: the click did not focus the trigger")
+      await close()
+      await page.waitForSelector(".sheet", { state: "detached" })
+      const after = await focusNow()
+      eq(after.onBody, false, "focus did not drop to <body>")
+      eq(after.text, "Open right", "focus returned to the trigger")
+    })
+  }
 }
