@@ -27,7 +27,7 @@ jobs:
       # or inventory snapshot. contracts itself fails on a removed class.
       - run: npm run contracts
       - run: git diff --exit-code
-      # A kit change owes a changelog.d/ fragment, a version bump its
+      # Every pull request owes a changelog.d/ fragment, a version bump its
       # CHANGELOG.md section (changelog.d/README.md). A push has no base, so
       # only the tree itself is judged.
       - run: npm run changelog:guard -- ${BASE_REF:+--base "origin/$BASE_REF"}
