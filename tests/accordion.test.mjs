@@ -104,7 +104,7 @@ export default async function run({ page, baseUrl, test, eq, near }) {
       }
       const style = document.createElement("style")
       style.textContent = `
-        @keyframes probe-pulse { to { outline-color: transparent } }
+        @keyframes probe-pulse { from { outline-color: rgb(255, 0, 0) } to { outline-color: rgb(0, 0, 255) } }
         .accordion-content[data-state="open"] {
           animation: accordion-down var(--motion-medium) var(--motion-ease),
             probe-pulse 1s infinite;
@@ -117,16 +117,24 @@ export default async function run({ page, baseUrl, test, eq, near }) {
       const content = () => document.querySelector(".accordion .accordion-content")
       await until(() => content() || performance.now() > deadline)
       const node = content()
-      const result = node && {
+      if (!node) {
+        style.remove()
+        return null
+      }
+      const result = {
         content: node.getBoundingClientRect().height,
         inner: node.firstElementChild.getBoundingClientRect().height,
-        running: node.getAnimations().map((a) => `${a.animationName}:${a.playState}`),
+      }
+      const colours = new Set()
+      for (let i = 0; i < 6; i++) {
+        colours.add(getComputedStyle(node).outlineColor)
+        await new Promise((resolve) => setTimeout(resolve, 60))
       }
       style.remove()
-      return result
+      return { ...result, colours: [...colours] }
     })
     if (!result) throw new Error("default-open panel never mounted")
-    eq(result.running.includes("probe-pulse:running"), true, `animations ${result.running}`)
+    eq(result.colours.length > 1, true, `consumer animation moves (${result.colours})`)
     eq(result.inner > 0, true, `panel has content (${result.inner}px)`)
     near(result.content, result.inner, 0.51, "panel height with the consumer animation")
   })
