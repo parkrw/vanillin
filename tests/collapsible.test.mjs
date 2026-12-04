@@ -148,28 +148,28 @@ export default async function run({ page, baseUrl, test, eq, near }) {
             probe-pulse 1s infinite;
         }`
       document.head.appendChild(style)
-      location.hash = "#badge"
-      await until(() => !document.querySelector(".collapsible"))
-      location.hash = "#collapsible"
-      const deadline = performance.now() + 3000
-      const content = () => document.querySelectorAll(".collapsible")[1]?.querySelector(".collapsible-content")
-      await until(() => content() || performance.now() > deadline)
-      const node = content()
-      if (!node) {
+      try {
+        location.hash = "#badge"
+        await until(() => !document.querySelector(".collapsible"))
+        location.hash = "#collapsible"
+        const deadline = performance.now() + 3000
+        const content = () => document.querySelectorAll(".collapsible")[1]?.querySelector(".collapsible-content")
+        await until(() => content() || performance.now() > deadline)
+        const node = content()
+        if (!node) return null
+        const result = {
+          content: node.getBoundingClientRect().height,
+          inner: node.firstElementChild.getBoundingClientRect().height,
+        }
+        const colours = new Set()
+        for (let i = 0; i < 6; i++) {
+          colours.add(getComputedStyle(node).outlineColor)
+          await new Promise((resolve) => setTimeout(resolve, 60))
+        }
+        return { ...result, colours: [...colours] }
+      } finally {
         style.remove()
-        return null
       }
-      const result = {
-        content: node.getBoundingClientRect().height,
-        inner: node.firstElementChild.getBoundingClientRect().height,
-      }
-      const colours = new Set()
-      for (let i = 0; i < 6; i++) {
-        colours.add(getComputedStyle(node).outlineColor)
-        await new Promise((resolve) => setTimeout(resolve, 60))
-      }
-      style.remove()
-      return { ...result, colours: [...colours] }
     })
     if (!result) throw new Error("defaultOpen content never mounted")
     eq(result.colours.length > 1, true, `consumer animation moves (${result.colours})`)
