@@ -4,6 +4,25 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
   const trigger = page.locator('button:has-text("Open dialog")')
   const dialog = page.locator(".dialog")
 
+  // Safari does not focus a clicked button, so the dialog opens while <body>
+  // holds focus. element.click() opens it the same way in Chrome.
+  const clickWithBodyFocused = (button) =>
+    button.evaluate((el) => {
+      document.activeElement?.blur()
+      const bodyHeld = document.activeElement === document.body
+      let focused = false
+      const onFocus = () => { focused = true }
+      el.addEventListener("focus", onFocus)
+      el.click()
+      el.removeEventListener("focus", onFocus)
+      return { bodyHeld, focused }
+    })
+  const focusNow = () =>
+    page.evaluate(() => ({
+      onBody: document.activeElement === document.body,
+      text: document.activeElement?.textContent.trim() ?? null,
+    }))
+
   await test("trigger opens a modal dialog", async () => {
     await trigger.click()
     await page.waitForSelector('.dialog[data-state="open"]')
@@ -82,6 +101,42 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
     await page.keyboard.press("Escape")
     await page.waitForSelector(".dialog", { state: "detached" })
     eq(await readout.textContent(), "closed")
+  })
+
+  for (const [how, close] of [
+    ["Escape", () => page.keyboard.press("Escape")],
+    ["the X button", () => dialog.locator(".dialog-close").click()],
+    ["DialogClose", () => dialog.locator('button:has-text("Cancel")').click()],
+  ]) {
+    await test(`${how} returns focus to the trigger when opening left focus on <body>`, async () => {
+      const opened = await clickWithBodyFocused(trigger)
+      await page.waitForSelector('.dialog[data-state="open"]')
+      eq(opened.bodyHeld, true, "precondition: <body> held focus as it opened")
+      eq(opened.focused, false, "precondition: the click did not focus the trigger")
+      await close()
+      await page.waitForSelector(".dialog", { state: "detached" })
+      const after = await focusNow()
+      eq(after.onBody, false, "focus did not drop to <body>")
+      eq(after.text, "Open dialog", "focus returned to the trigger")
+    })
+  }
+
+  await test("a dialog opened from page state leaves focus where the browser puts it", async () => {
+    // The trigger opens it once first, so a trigger remembered past its close
+    // would show up here as focus landing on it.
+    const controlledTrigger = page.locator('button:has-text("Open controlled")')
+    await clickWithBodyFocused(controlledTrigger)
+    await page.waitForSelector('.dialog[data-state="open"]')
+    await page.keyboard.press("Escape")
+    await page.waitForSelector(".dialog", { state: "detached" })
+    eq((await focusNow()).text, "Open controlled", "precondition: the trigger opener got focus back")
+
+    const opened = await clickWithBodyFocused(page.locator('[data-pg="controlled-open"]'))
+    await page.waitForSelector('.dialog[data-state="open"]')
+    eq(opened.bodyHeld, true, "precondition: <body> held focus as it opened")
+    await page.keyboard.press("Escape")
+    await page.waitForSelector(".dialog", { state: "detached" })
+    eq((await focusNow()).onBody, true, "focus stayed on <body>, not on the trigger")
   })
 
   await test("container query flips layout between wide and narrow", async () => {

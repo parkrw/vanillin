@@ -34,13 +34,22 @@ export function Dialog({ open, defaultOpen = false, onOpenChange, children }) {
     defaultValue: defaultOpen,
     onChange: onOpenChange,
   })
+  // The trigger that opened the dialog, so focus can return to it when it
+  // never took focus. Cleared on close: a later open from page state has no
+  // trigger and must not return to this one.
+  const openerRef = useRef(null)
+  useEffect(() => {
+    if (!isOpen) openerRef.current = null
+  }, [isOpen])
   return (
-    <DialogContext.Provider value={{ open: isOpen, setOpen }}>{children}</DialogContext.Provider>
+    <DialogContext.Provider value={{ open: isOpen, setOpen, openerRef }}>
+      {children}
+    </DialogContext.Provider>
   )
 }
 
 export function DialogTrigger({ as: Comp = "button", onClick, ...props }) {
-  const { open, setOpen } = useContext(DialogContext)
+  const { open, setOpen, openerRef } = useContext(DialogContext)
   return (
     <Comp
       type={Comp === "button" ? "button" : undefined}
@@ -48,7 +57,9 @@ export function DialogTrigger({ as: Comp = "button", onClick, ...props }) {
       data-state={open ? "open" : "closed"}
       onClick={(event) => {
         onClick?.(event)
-        if (!event.defaultPrevented) setOpen(true)
+        if (event.defaultPrevented) return
+        openerRef.current = event.currentTarget
+        setOpen(true)
       }}
       {...props}
     />
@@ -72,14 +83,14 @@ export function DialogContent({
   children,
   ...props
 }) {
-  const { open, setOpen } = useContext(DialogContext)
+  const { open, setOpen, openerRef } = useContext(DialogContext)
   const baseId = useId()
   const titleId = `${baseId}-title`
   const descriptionId = `${baseId}-description`
   const ref = useRef(null)
   const present = usePresence(open, ref)
   useScrollLock(present)
-  useReturnFocus(present)
+  useReturnFocus(present, openerRef)
 
   // A dangling aria-labelledby is worse than none: it suppresses the fallback
   // naming chain, so an untitled dialog announces as unnamed instead of
