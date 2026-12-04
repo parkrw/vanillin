@@ -5,7 +5,7 @@
   "source": "github:parkrw/vanillin@v0.1.0",
   "requires": [],
   "files": {
-    "button-group.css": "sha256-JTwITO9jWzjmaFaC1SfB3DlZjjT0j2oZuMPT5sIZ5tQ=",
+    "button-group.css": "sha256-UfRfTjrJhj+Qgm2LRvs1VfUzD0auajJQSqi4Q1HH/6s=",
     "button-group.jsx": "sha256-VciMDJn0SNHHpdXLY8PV4wvX0SHbT4dKLw/NBX2SXKI="
   }
 }

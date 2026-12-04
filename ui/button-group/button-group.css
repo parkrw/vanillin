@@ -12,7 +12,7 @@
 .btn-group:not(.btn-group--vertical) > *:not(:first-child) {
   border-start-start-radius: 0;
   border-end-start-radius: 0;
-  margin-inline-start: -1px;
+  margin-inline-start: calc(-1 * var(--border-width));
 }
 
 /* Vertical */
@@ -30,13 +30,13 @@
 .btn-group--vertical > *:not(:first-child) {
   border-top-left-radius: 0;
   border-top-right-radius: 0;
-  margin-top: -1px;
+  margin-top: calc(-1 * var(--border-width));
 }
 
 /* Separator */
 
 .btn-group-separator {
-  width: 1px;
+  width: var(--border-width);
   align-self: stretch;
   background-color: var(--border);
   flex-shrink: 0;
@@ -44,7 +44,7 @@
 
 .btn-group-separator--horizontal {
   width: auto;
-  height: 1px;
+  height: var(--border-width);
   align-self: auto;
 }
 

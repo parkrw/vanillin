@@ -130,7 +130,7 @@
 
 .field-separator {
   position: relative;
-  height: 1px;
+  height: var(--border-width);
   margin-block: var(--space-1);
   background-color: var(--border);
   flex-shrink: 0;

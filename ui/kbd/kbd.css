@@ -6,7 +6,7 @@
   height: 1.25rem;
   padding: 0 0.3rem;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
+  border: var(--border-width) solid var(--border);
   background-color: var(--muted);
   color: var(--muted-foreground);
   font-family: var(--font-mono);

@@ -6,7 +6,7 @@
   gap: 0;
   height: 2.25rem;
   border-radius: var(--radius-md);
-  border: 1px solid var(--input);
+  border: var(--border-width) solid var(--input);
   background-color: var(--input-background);
   padding-inline: 0.25rem;
   transition: border-color var(--motion-fast) var(--motion-ease),

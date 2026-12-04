@@ -6,7 +6,7 @@
   width: 2.25rem;
   border-radius: var(--radius-md);
   background-color: transparent;
-  border: 1px solid transparent;
+  border: var(--border-width) solid transparent;
   color: var(--foreground);
   cursor: pointer;
   user-select: none;

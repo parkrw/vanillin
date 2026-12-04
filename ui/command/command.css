@@ -16,7 +16,7 @@
 /* Standalone (non-dialog) palettes: the inline form adds a border and
    shadow on the root — a variant here so pages stay class-only. */
 .command--bordered {
-  border: 1px solid var(--border);
+  border: var(--border-width) solid var(--border);
   box-shadow: var(--shadow-md);
 }
 
@@ -25,7 +25,7 @@
   align-items: center;
   gap: 0.5rem;
   padding-inline: 0.75rem;
-  border-block-end: 1px solid var(--border);
+  border-block-end: var(--border-width) solid var(--border);
 }
 
 .command-input-wrapper > svg {
@@ -111,7 +111,7 @@
 .command-separator {
   margin-block: 0.25rem;
   margin-inline: -0.25rem;
-  block-size: 1px;
+  block-size: var(--border-width);
   background-color: var(--border);
 }
 
