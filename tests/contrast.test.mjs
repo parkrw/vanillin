@@ -139,7 +139,7 @@ export default async function run({ page, baseUrl, test, eq }) {
       // The glow is the button's only focus indicator, so its box-shadow
       // colour is the compliance surface (settled: solid var(--ring), not
       // 50% alpha — see D13 in docs/ISSUES.md).
-      const r = await page.evaluate(async () => {
+      const { r, focusVisible, alpha, shadow } = await page.evaluate(async () => {
         const ctx2d = document.createElement("canvas").getContext("2d", { willReadFrequently: true })
         const parse = (css) => {
           ctx2d.clearRect(0, 0, 1, 1)
@@ -159,24 +159,29 @@ export default async function run({ page, baseUrl, test, eq }) {
         }
         const el = document.querySelector(".btn")
         el.focus()
-        // box-shadow transitions over --motion-fast; let it settle.
-        await new Promise((resolve) => setTimeout(resolve, 300))
+        // box-shadow transitions over --motion-fast. A fixed sleep raced it on
+        // Linux WebKit, whose timer fired before the frame that ends the
+        // transition and read a mid-flight 55%-alpha glow (1.7:1).
+        await Promise.all(el.getAnimations().map((a) => a.finished))
+        const focusVisible = el.matches(":focus-visible")
         const shadow = getComputedStyle(el).boxShadow
         // The ring is the last layer; the one before it is the --ring-offset
         // gap, painted in --background.
         const m = shadow.match(/(rgba?\([^)]*\)|(?:oklch|oklab|color)\([^)]*\))[^,]*$/)
-        if (!m) return NaN
+        if (!m) return { r: NaN, focusVisible, alpha: NaN, shadow }
         let bg = [255, 255, 255]
         for (let node = el.parentElement; node; node = node.parentElement) {
           const c = parse(getComputedStyle(node).backgroundColor)
           if (c.length >= 3 && c[3] > 0.9) { bg = c.slice(0, 3); break }
         }
         const c = parse(m[1])
-        if (c.length < 3 || c[3] === 0) return NaN
+        if (c.length < 3 || c[3] === 0) return { r: NaN, focusVisible, alpha: c[3] ?? NaN, shadow }
         const over = c[3] >= 1 ? c.slice(0, 3) : [0, 1, 2].map((i) => Math.round(c[i] * c[3] + bg[i] * (1 - c[3])))
         const [hi, lo] = [lum(over), lum(bg)].sort((x, y) => y - x)
-        return Math.round(((hi + 0.05) / (lo + 0.05)) * 100) / 100
+        return { r: Math.round(((hi + 0.05) / (lo + 0.05)) * 100) / 100, focusVisible, alpha: c[3], shadow }
       })
+      eq(focusVisible, true, ".btn did not match :focus-visible, so the glow was never applied")
+      eq(alpha, 1, `settled glow ${shadow} is translucent; D13 settled a solid ring`)
       eq(r >= 3, true, `.btn:focus-visible glow is ${r}:1`)
     })
   }
