@@ -1,6 +1,6 @@
 /**
  * theme.ring: --ring-width and --ring-offset, set on the root where theme.ring
- * lands, size every component's focus ring. Each ring is two layers: an
+ * lands, size the components' box-shadow focus rings. Each is two layers: an
  * offset gap in --background, then the ring itself, spread offset + width.
  */
 
