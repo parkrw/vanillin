@@ -15,30 +15,83 @@ export default async function run({ page, baseUrl, test, eq, near }) {
   })
 
   // Remounts the page through a hash route and reads the first frame that
-  // paints the open panel: open on first render means no opening animation.
+  // paints the open panels: open on first render means no opening animation.
+  // Pinned to no-preference, since reduced motion has no animation to skip.
   await test("default value is open at first paint", async () => {
-    const first = await page.evaluate(async () => {
+    await page.emulateMedia({ reducedMotion: "no-preference" })
+    const panels = await page.evaluate(async () => {
+      const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
       const until = async (ready) => {
-        while (!ready()) await new Promise((resolve) => requestAnimationFrame(resolve))
+        while (!ready()) await frame()
       }
       location.hash = "#badge"
       await until(() => !document.querySelector(".accordion"))
-      let frame = null
+      // WebKit applies an emulated media change at the next rendering update.
+      await frame()
+      await frame()
+      let panels = null
       const sample = () => {
-        const content = document.querySelector(".accordion .accordion-content")
-        if (!content) return requestAnimationFrame(sample)
-        frame = {
+        const contents = [...document.querySelectorAll(".accordion .accordion-content")]
+        if (!contents.length) return requestAnimationFrame(sample)
+        panels = contents.map((content) => ({
           content: content.getBoundingClientRect().height,
           inner: content.firstElementChild.getBoundingClientRect().height,
-        }
+        }))
       }
       requestAnimationFrame(sample)
       location.hash = "#accordion"
-      await until(() => frame)
-      return frame
+      await until(() => panels)
+      return panels
     })
-    eq(first.inner > 0, true, `panel has content (${first.inner}px)`)
-    near(first.content, first.inner, 0.51, "panel height at its first painted frame")
+    await page.emulateMedia({ reducedMotion: null })
+    // The single demo's first item and both of the multiple demo's.
+    eq(panels.length >= 3, true, `open panels at first paint (${panels.length})`)
+    panels.forEach(({ content, inner }, i) => {
+      eq(inner > 0, true, `panel ${i} has content (${inner}px)`)
+      near(content, inner, 0.51, `panel ${i} height at its first painted frame`)
+    })
+  })
+
+  // The skipped opening is a first-render matter only: once the panel has
+  // closed and unmounted, opening it again animates.
+  await test("a default-open panel animates when reopened", async () => {
+    await page.emulateMedia({ reducedMotion: "no-preference" })
+    const result = await page.evaluate(async () => {
+      const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
+      await frame()
+      await frame()
+      const root = document.querySelector(".accordion")
+      const trigger = [...root.querySelectorAll(".accordion-trigger")].find((t) =>
+        t.textContent.includes("Is it accessible?"),
+      )
+      const content = () => document.getElementById(trigger.getAttribute("aria-controls"))
+      const full = content().getBoundingClientRect().height
+      const deadline = performance.now() + 3000
+      trigger.click()
+      while (content() && performance.now() < deadline) await frame()
+      const unmounted = !content()
+      const heights = []
+      // A documented subtree override: a 1s opening leaves frames to sample
+      // even on a runner that paints every 50ms.
+      root.style.setProperty("--motion-medium", "1000ms")
+      trigger.click()
+      while (performance.now() < deadline) {
+        const node = content()
+        if (node) heights.push(node.getBoundingClientRect().height)
+        if (node && Math.abs(heights.at(-1) - full) < 0.5) break
+        await frame()
+      }
+      root.style.removeProperty("--motion-medium")
+      return { full, unmounted, heights }
+    })
+    await page.emulateMedia({ reducedMotion: null })
+    eq(result.full > 0, true, `panel was open (${result.full}px)`)
+    eq(result.unmounted, true, "panel unmounted after closing")
+    eq(
+      result.heights.some((h) => h > 0.5 && h < result.full - 0.5),
+      true,
+      `frames between closed and open heights (${result.heights.map((h) => h.toFixed(1))})`,
+    )
   })
 
   await test("other items start closed", async () => {

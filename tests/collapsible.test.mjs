@@ -28,6 +28,7 @@ async function boundarySteps(page, index, triggerSelector, { holdClock = false }
       root.querySelector(triggerSelector).click()
       await new Promise((resolve) => setTimeout(resolve, 1400))
       cancelAnimationFrame(raf)
+      root.style.removeProperty("--motion-medium")
 
       const mounted = frames.flatMap((frame, i) => (frame.content === null ? [] : i))
       const first = mounted[0]
@@ -101,13 +102,18 @@ export default async function run({ page, baseUrl, test, eq, near }) {
 
   // Remounts the page through a hash route and reads the first frame that
   // paints the open content: open on first render means no opening animation.
+  // Pinned to no-preference, since reduced motion has no animation to skip.
   await test("defaultOpen is open at first paint", async () => {
+    await page.emulateMedia({ reducedMotion: "no-preference" })
     const first = await page.evaluate(async () => {
       const until = async (ready) => {
         while (!ready()) await new Promise((resolve) => requestAnimationFrame(resolve))
       }
       location.hash = "#badge"
       await until(() => !document.querySelector(".collapsible"))
+      // WebKit applies an emulated media change at the next rendering update.
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+      await new Promise((resolve) => requestAnimationFrame(resolve))
       let frame = null
       const sample = () => {
         const content = document.querySelectorAll(".collapsible")[1]?.querySelector(".collapsible-content")
@@ -126,6 +132,43 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     near(first.content, first.inner, 0.51, "content height at its first painted frame")
   })
 
+  // A consumer's own infinite animation rides along on the content: skipping
+  // the kit's opening must leave it running and the mount intact.
+  await test("defaultOpen mounts with a consumer's infinite animation", async () => {
+    const result = await page.evaluate(async () => {
+      const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
+      const until = async (ready) => {
+        while (!ready()) await frame()
+      }
+      const style = document.createElement("style")
+      style.textContent = `
+        @keyframes probe-pulse { to { outline-color: transparent } }
+        .collapsible-content[data-state="open"] {
+          animation: collapsible-down var(--motion-medium) var(--motion-ease),
+            probe-pulse 1s infinite;
+        }`
+      document.head.appendChild(style)
+      location.hash = "#badge"
+      await until(() => !document.querySelector(".collapsible"))
+      location.hash = "#collapsible"
+      const deadline = performance.now() + 3000
+      const content = () => document.querySelectorAll(".collapsible")[1]?.querySelector(".collapsible-content")
+      await until(() => content() || performance.now() > deadline)
+      const node = content()
+      const result = node && {
+        content: node.getBoundingClientRect().height,
+        inner: node.firstElementChild.getBoundingClientRect().height,
+        running: node.getAnimations().map((a) => `${a.animationName}:${a.playState}`),
+      }
+      style.remove()
+      return result
+    })
+    if (!result) throw new Error("defaultOpen content never mounted")
+    eq(result.running.includes("probe-pulse:running"), true, `animations ${result.running}`)
+    eq(result.inner > 0, true, `content has a body (${result.inner}px)`)
+    near(result.content, result.inner, 0.51, "content height with the consumer animation")
+  })
+
   // The opening skipped at mount must leave the exit animation in place: the
   // content shrinks through intermediate heights before it unmounts.
   await test("defaultOpen can be closed", async () => {
@@ -142,11 +185,15 @@ export default async function run({ page, baseUrl, test, eq, near }) {
       const full = root.querySelector(".collapsible-content").getBoundingClientRect().height
       const heights = []
       const deadline = performance.now() + 3000
+      // A documented subtree override: a 1s exit leaves frames to sample even
+      // on a runner that paints every 50ms.
+      root.style.setProperty("--motion-medium", "1000ms")
       root.querySelector(".collapsible-trigger").click()
       while (root.querySelector(".collapsible-content") && performance.now() < deadline) {
         heights.push(root.querySelector(".collapsible-content").getBoundingClientRect().height)
         await frame()
       }
+      root.style.removeProperty("--motion-medium")
       return {
         full,
         unmounted: !root.querySelector(".collapsible-content"),

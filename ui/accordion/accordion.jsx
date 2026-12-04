@@ -155,7 +155,11 @@ export function AccordionContent({ className, children, ...props }) {
     const height = node.getBoundingClientRect().height
     node.style.animation = prev
     node.style.setProperty("--accordion-content-height", `${height}px`)
-    if (openOnMount.current) for (const animation of node.getAnimations()) animation.finish()
+    // Only the kit's own keyframes: finish() throws on an infinite animation a
+    // consumer adds through className or style.
+    if (openOnMount.current)
+      for (const animation of node.getAnimations())
+        if (animation.animationName === "accordion-down") animation.finish()
   }, [present])
 
   if (!present) return null
