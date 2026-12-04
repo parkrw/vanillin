@@ -209,13 +209,16 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
 
   await test("unmounting mid-drag clears the cursor and removes the window listeners", async () => {
     const { snapshots } = await harness({ min: 0, max: 100, defaultSize: 50 }, [
+      { snap: "before" },
       { down: true, move: 10, snap: "during" },
       { unmount: true, snap: "unmounted" },
       { move: 30, snap: "after" },
     ])
     eq(snapshots.during.cursor, "col-resize", "precondition: drag began")
     eq(snapshots.during.changes.join(), "60", "precondition: the drag reports changes")
+    eq(snapshots.during.selectLock, "none", "precondition: selection locked")
     eq(snapshots.unmounted.cursor, "", "cursor cleared on unmount")
+    eq(snapshots.unmounted.selectLock, snapshots.before.selectLock, "selection lock cleared on unmount")
     eq(snapshots.after.changes.join(), "60", "no change reported after unmount")
   })
 
