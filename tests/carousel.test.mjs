@@ -184,6 +184,30 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     }
   })
 
+  await test("a drag whose pointerup never arrives ends on the next buttonless move and snaps back", async () => {
+    await resetScroll("c-basic")
+    const box = await el("c-basic", ".carousel-content").boundingBox()
+    const cx = box.x + box.width / 2
+    const cy = box.y + box.height / 2
+    const content = el("c-basic", ".carousel-content")
+
+    await page.mouse.move(cx, cy)
+    await page.mouse.down()
+    await page.mouse.move(cx - 20, cy, { steps: 3 })
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+    eq(await content.getAttribute("data-dragging"), "", "drag took hold")
+    eq(await content.evaluate((c) => c.style.scrollSnapType), "none", "snapping off mid-drag")
+
+    await content.evaluate((c, x) => {
+      c.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerType: "mouse", buttons: 0, clientX: x }))
+    }, cx - 20)
+    await waitForSnap("c-basic")
+    eq(await content.getAttribute("data-dragging"), null, "drag ended")
+    eq(await content.evaluate((c) => c.style.scrollSnapType), "", "snapping restored")
+    near(await content.evaluate((c) => c.scrollLeft), 0, 2, "snapped back to start")
+    await page.mouse.up()
+  })
+
   // ---- Vertical ----
 
   await test("vertical: ArrowDown advances, ArrowUp returns", async () => {

@@ -523,6 +523,7 @@ export function CarouselContent({ className, children, ...props }) {
       if (e.pointerType === "touch" || e.button !== 0) return
       const el = contentRef.current
       if (!el) return
+      cancelAnimationFrame(dragRef.current?.frame)
       dragRef.current = {
         x: e.clientX, y: e.clientY,
         scroll: vertical ? el.scrollTop : el.scrollLeft,
@@ -538,13 +539,20 @@ export function CarouselContent({ className, children, ...props }) {
     (e) => {
       const d = dragRef.current
       if (!d) return
+      const el = contentRef.current
       if (e.buttons === 0) {
+        // The pointerup went missing: end the drag here, or the track rests
+        // wherever it was dragged to, with snapping still off.
         cancelAnimationFrame(d.frame)
-        if (d.active) delete contentRef.current?.dataset.dragging
         dragRef.current = null
+        if (d.active && el) {
+          delete el.dataset.dragging
+          el.style.scrollSnapType = ""
+          if (el.hasPointerCapture(d.pointerId)) el.releasePointerCapture(d.pointerId)
+          scrollToItem(d.startIndex)
+        }
         return
       }
-      const el = contentRef.current
       if (!el) return
 
       const delta = vertical ? e.clientY - d.y : e.clientX - d.x
@@ -569,7 +577,7 @@ export function CarouselContent({ className, children, ...props }) {
         })
       }
     },
-    [contentRef, vertical]
+    [contentRef, scrollToItem, vertical]
   )
 
   const onPointerUp = useCallback(
