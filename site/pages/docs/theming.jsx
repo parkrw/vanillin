@@ -439,8 +439,8 @@ export default function ThemingPage() {
         are below the kit&apos;s support floor. The shadow ramp is the one
         exception: it derives by relative colour syntax and has no typed
         fallback, so <code>globals.css</code> restates the default shadows
-        for engines without it, where <code>theme.shadow</code> has no
-        effect.
+        for engines without it, or without <code>calc()</code> over its
+        alpha channel, where <code>theme.shadow</code> has no effect.
       </p>
 
       <h3>Cursor affordance</h3>

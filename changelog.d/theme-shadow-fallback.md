@@ -1,3 +1,3 @@
-fix(theme): shadows fall back on engines without calc() over relative-colour alpha
+fix(theme): shadow fallback covers alpha calc()
 
 The default `--shadow-*` values now apply wherever the derived ramp cannot parse, not only where relative colour is missing altogether.
