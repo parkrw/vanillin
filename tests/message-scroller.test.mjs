@@ -29,19 +29,22 @@ export default async function run({ page, baseUrl, test, eq, near }) {
 
   await test("wheel-up releases follow", async () => {
     await viewport.hover()
+    const landing = Math.max(0, (await viewport.evaluate((el) => el.scrollTop)) - 300)
     await page.mouse.wheel(0, -300)
-    // The wheel listener flips the state; the scroll itself lands on a later
-    // compositor frame, which a loaded CI runner has delivered after the next
-    // test had already read scrollTop. Wait for both before moving on.
-    await page.waitForFunction(() => {
+    // The wheel listener flips the state at once; the scroll lands later. On
+    // WebKit it is a smooth scroll of about 200ms, so leaving the end is not
+    // landing: the next test read scrollTop mid-glide on CI. Wait for the
+    // whole 300px, which Chrome and both WebKits move.
+    await page.waitForFunction((landing) => {
       const el = document.querySelector(".message-scroller-viewport")
       return (
         document.querySelector(".message-scroller").dataset.state === "released" &&
-        el.scrollHeight - el.scrollTop - el.clientHeight > 2
+        Math.abs(el.scrollTop - landing) < 1
       )
-    })
+    }, landing)
     await settle(page)
     eq(await frame.getAttribute("data-state"), "released")
+    near(await viewport.evaluate((el) => el.scrollTop), landing, 1, "landed 300px up")
     eq((await distanceFromEnd()) > 2, true, "scrolled away")
   })
 
