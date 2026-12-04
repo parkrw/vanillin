@@ -141,6 +141,18 @@
             }
           ]
         },
+        "border": {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "width": {
+              "type": "string",
+              "pattern": "^(0|(\\d+(\\.\\d+)?|\\.\\d+)(px|rem|em|pt|ch|ex|vw|vh|vmin|vmax))$",
+              "description": "Width of every component outline and separator (--border-width)"
+            }
+          }
+        },
         "font": {
           "type": "object",
           "additionalProperties": false,

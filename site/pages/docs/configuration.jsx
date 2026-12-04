@@ -46,8 +46,8 @@ export default function ConfigurationPage() {
 
       <ul>
         <li>
-          <code>theme</code>: colours, radius, density, motion, shadows, fonts,
-          typeset, and per-mode overrides
+          <code>theme</code>: colours, radius, density, motion, shadows,
+          borders, fonts, typeset, and per-mode overrides
         </li>
         <li>
           <code>components</code>: per-component token, variant, and size
@@ -243,6 +243,26 @@ export default function ConfigurationPage() {
         and <code>--shadow-lg</code>, keep their offsets and blur and take
         their colour and opacity from these two values, so they move
         together. To change one size&apos;s shape, set it in your own CSS.
+      </p>
+
+      <h3>theme.border</h3>
+
+      <p>
+        An object with one key, <code>width</code>: a CSS length with a unit,
+        such as <code>&quot;2px&quot;</code> or <code>&quot;0.125rem&quot;</code>,
+        or <code>&quot;0&quot;</code>. It sets <code>--border-width</code>,
+        which every component outline, divider and separator line is drawn
+        with, the inner parts of a component included. The default is{" "}
+        <code>1px</code>. A number without a unit or a percentage is refused.
+      </p>
+
+      <CodeBlock language="json" code={`"border": {
+  "width": "2px"
+}`} />
+
+      <p>
+        Focus rings and the lines that are part of a component&apos;s shape,
+        such as a slider track or chart gridlines, keep their own widths.
       </p>
 
       <h3>theme.font</h3>

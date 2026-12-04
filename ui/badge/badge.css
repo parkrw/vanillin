@@ -10,7 +10,7 @@
   white-space: nowrap;
   background-color: var(--primary);
   color: var(--primary-foreground);
-  border: 1px solid transparent;
+  border: var(--border-width) solid transparent;
   transition: background-color var(--motion-fast) var(--motion-ease), color var(--motion-fast) var(--motion-ease), border-color var(--motion-fast) var(--motion-ease);
 }
 

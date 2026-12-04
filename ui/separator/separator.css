@@ -1,12 +1,12 @@
 .separator {
   flex-shrink: 0;
   background-color: var(--border);
-  height: 1px;
+  height: var(--border-width);
   width: 100%;
 }
 
 .separator--vertical {
   height: auto;
-  width: 1px;
+  width: var(--border-width);
   align-self: stretch;
 }

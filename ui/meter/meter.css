@@ -47,7 +47,7 @@
 @media (forced-colors: active) {
   .meter {
     forced-color-adjust: none;
-    border: 1px solid CanvasText;
+    border: var(--border-width) solid CanvasText;
   }
 
   .meter-indicator {

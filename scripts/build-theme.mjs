@@ -528,6 +528,10 @@ export function generate(
       rootProps.set("--shadow-strength", String(cfg.theme.shadow.strength))
     }
 
+    if (cfg.theme.border?.width !== undefined) {
+      rootProps.set("--border-width", cfg.theme.border.width)
+    }
+
     // Font
     if (cfg.theme.font) {
       if (cfg.theme.font.sans) rootProps.set("--font-sans", cfg.theme.font.sans)

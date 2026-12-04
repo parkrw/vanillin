@@ -28,7 +28,7 @@
   width: 20rem;
   max-width: calc(100% - 3rem);
   height: 100%;
-  border-inline-start: 1px solid var(--border);
+  border-inline-start: var(--border-width) solid var(--border);
 }
 
 .sheet--left {
@@ -37,21 +37,21 @@
   width: 20rem;
   max-width: calc(100% - 3rem);
   height: 100%;
-  border-inline-end: 1px solid var(--border);
+  border-inline-end: var(--border-width) solid var(--border);
 }
 
 .sheet--top {
   inset-block: 0 auto;
   inset-inline: 0;
   width: 100%;
-  border-block-end: 1px solid var(--border);
+  border-block-end: var(--border-width) solid var(--border);
 }
 
 .sheet--bottom {
   inset-block: auto 0;
   inset-inline: 0;
   width: 100%;
-  border-block-start: 1px solid var(--border);
+  border-block-start: var(--border-width) solid var(--border);
 }
 
 .sheet--right[data-state="open"] {

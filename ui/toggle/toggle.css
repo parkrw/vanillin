@@ -11,7 +11,7 @@
   font-weight: 500;
   white-space: nowrap;
   background-color: transparent;
-  border: 1px solid transparent;
+  border: var(--border-width) solid transparent;
   color: var(--foreground);
   cursor: pointer;
   user-select: none;

@@ -6,7 +6,7 @@
   /* Reset UA popover defaults */
   position: fixed;
   margin: 0;
-  border: 1px solid var(--border);
+  border: var(--border-width) solid var(--border);
   border-radius: var(--radius-md);
   background-color: var(--popover);
   color: var(--popover-foreground);
@@ -177,7 +177,7 @@
 .dropdown-menu-separator {
   margin-block: 0.25rem;
   margin-inline: -0.25rem;
-  block-size: 1px;
+  block-size: var(--border-width);
   background-color: var(--border);
 }
 

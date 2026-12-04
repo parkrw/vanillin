@@ -37,7 +37,7 @@ a.marker:hover {
   display: flex;
   width: 100%;
   padding-bottom: 0.5rem;
-  border-bottom: 1px solid var(--border);
+  border-bottom: var(--border-width) solid var(--border);
 }
 
 .marker--separator {
@@ -51,6 +51,6 @@ a.marker:hover {
 .marker--separator::after {
   content: "";
   flex: 1;
-  height: 1px;
+  height: var(--border-width);
   background-color: var(--border);
 }
