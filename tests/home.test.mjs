@@ -77,9 +77,11 @@ export default async function run({ page, baseUrl, test, eq }) {
     })
     // Cached chunks arrive inside React's fallback throttle and the skeletons
     // never paint, so hold each section back, one after another, to put every
-    // in-between state on screen.
+    // in-between state on screen. A section paints 300-360ms after its chunk on
+    // Linux WebKit (React's 300ms reveal throttle plus the render), so a 400ms
+    // step let the data and launcher reveals land in one commit.
     const held = /\/pages\/home\/showcase-(board|studio|data|launcher)\.jsx/
-    const holdMs = { board: 400, studio: 800, data: 1200, launcher: 1600 }
+    const holdMs = { board: 400, studio: 1200, data: 2000, launcher: 2800 }
     const hold = async (route) => {
       await new Promise((resolve) => setTimeout(resolve, holdMs[route.request().url().match(held)[1]]))
       await route.continue()
