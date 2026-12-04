@@ -2155,7 +2155,7 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     const chroma = Math.max(r, g, b) - Math.min(r, g, b)
     eq(chroma > 60, true, `bar paints in colour under forced-colors, got rgb(${r},${g},${b})`)
     await page.emulateMedia({ forcedColors: null })
-  })
+  }, { unsupported: { webkit: "no forced-color-adjust" } })
 
   await test("forced-colors: a pattern is drawn in system ink on the canvas, not as a flat fill", async () => {
     await page.emulateMedia({ forcedColors: "active" })

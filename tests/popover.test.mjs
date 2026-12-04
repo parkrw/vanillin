@@ -172,7 +172,7 @@ export default async function run({ page, baseUrl, test, eq, near, repoRoot }) {
     eq(animating, true, "exit animation running")
 
     await waitClosed()
-  })
+  }, { unsupported: { webkit: "no overlay: the panel leaves the top layer before its exit plays" } })
 
   await test("anchored position survives dir=rtl on the root", async () => {
     // The [popover] UA sheet sets inset: 0. With a definite width that

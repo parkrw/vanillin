@@ -494,7 +494,7 @@ export default async function run({ page, baseUrl, test, eq: strictEq, near }) {
     } finally {
       await page.emulateMedia({ forcedColors: null })
     }
-  })
+  }, { unsupported: { webkit: "no forced-color-adjust" } })
 
   await test("bullet: a line is drawn on each interior band boundary, in both layouts", async () => {
     const h = "bullet-horizontal"
