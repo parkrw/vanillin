@@ -1,4 +1,36 @@
-export default async function run({ page, baseUrl, test, eq }) {
+// Chromium takes the clipboard grants. WebKit knows neither permission, writes
+// to the machine's own pasteboard and refuses readText to a script, so there
+// an in-page stand-in holds what the kit wrote. Every later suite shares this
+// page, so the stand-in is removed when this one ends.
+const clipboardAccess = async (page, origin) => {
+  if (page.context().browser().browserType().name() === "chromium") {
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin })
+    return { dispose: async () => {} }
+  }
+  return page.addInitScript(() => {
+    let held = ""
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: async (text) => {
+          held = String(text)
+        },
+        readText: async () => held,
+      },
+    })
+  })
+}
+
+export default async function run(context) {
+  const clipboard = await clipboardAccess(context.page, context.baseUrl)
+  try {
+    await suite(context)
+  } finally {
+    await clipboard.dispose()
+  }
+}
+
+async function suite({ page, baseUrl, test, eq }) {
   // The beads only render when motion is allowed; pin it so the host's setting
   // cannot turn this suite into a no-op.
   await page.emulateMedia({ reducedMotion: "no-preference" })
@@ -87,7 +119,6 @@ export default async function run({ page, baseUrl, test, eq }) {
   })
 
   await test("the copy button puts the shown install command on the clipboard, says Copied, then Copy again", async () => {
-    await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: baseUrl })
     // A read that matches only proves a write if the clipboard held something else first.
     const sentinel = "__clipboard-not-written__"
     await page.evaluate((s) => navigator.clipboard.writeText(s), sentinel)
