@@ -75,13 +75,6 @@ export default async function run({ page, baseUrl, test, eq }) {
       }
       requestAnimationFrame(sample)
     })
-    // Only Chromium can slow its CPU. Elsewhere the held chunks below still put
-    // every in-between state on screen, at full speed.
-    const cdp =
-      page.context().browser().browserType().name() === "chromium"
-        ? await page.context().newCDPSession(page)
-        : null
-    await cdp?.send("Emulation.setCPUThrottlingRate", { rate: 4 })
     // Cached chunks arrive inside React's fallback throttle and the skeletons
     // never paint, so hold each section back, one after another, to put every
     // in-between state on screen.
@@ -91,8 +84,15 @@ export default async function run({ page, baseUrl, test, eq }) {
       await new Promise((resolve) => setTimeout(resolve, holdMs[route.request().url().match(held)[1]]))
       await route.continue()
     }
-    await page.route(held, hold)
+    let cdp = null
     try {
+      // Only Chromium can slow its CPU. Elsewhere the held chunks still put
+      // every in-between state on screen, at full speed.
+      if (page.context().browser().browserType().name() === "chromium") {
+        cdp = await page.context().newCDPSession(page)
+        await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 })
+      }
+      await page.route(held, hold)
       await page.goto(`${baseUrl}/#home`)
       for (const section of SECTIONS) await page.locator(section).waitFor({ timeout: 30000 })
       await page.waitForTimeout(800)
@@ -108,10 +108,10 @@ export default async function run({ page, baseUrl, test, eq }) {
       const worst = Math.max(...samples.map((s) => Math.abs(s.top - first)), Math.abs(settled - first))
       eq(worst < 8, true, `index heading moved up to ${worst.toFixed(1)}px from ${first.toFixed(1)}`)
     } finally {
-      await page.unroute(held, hold)
-      await sampler.dispose()
       await cdp?.send("Emulation.setCPUThrottlingRate", { rate: 1 })
       await cdp?.detach()
+      await page.unroute(held, hold)
+      await sampler.dispose()
     }
   })
 
