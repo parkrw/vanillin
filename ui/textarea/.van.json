@@ -5,7 +5,7 @@
   "source": "github:parkrw/vanillin@v0.1.0",
   "requires": [],
   "files": {
-    "textarea.css": "sha256-dZFa68ZlifZjpiKcvyZKrlW84LDXOJkOXC8JBu9A8UE=",
+    "textarea.css": "sha256-LarfVeZBBQoLUOIahOYJd1NwvCxZ1POLEUeL5ZhqIUM=",
     "textarea.jsx": "sha256-GZqk7AfVviAIcuM47g2X1/betqLh7lfcK7mUr62BMEc="
   }
 }

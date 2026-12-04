@@ -5,7 +5,7 @@
   "source": "github:parkrw/vanillin@v0.1.0",
   "requires": [],
   "files": {
-    "checkbox.css": "sha256-AwuJM7AAmXvb8eN3Ec7heOtw0y/CBHMYI4TW0MHZgqo=",
+    "checkbox.css": "sha256-huSi+GZTbY2eLmTG2gqQ4eW2tMCAqFmJhUywbfwwpVo=",
     "checkbox.jsx": "sha256-XR5EVDLEYwnLQai9YOMPX3Y2Bql8Xw5CezCwNX03+ek="
   }
 }

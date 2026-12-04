@@ -114,7 +114,7 @@
 
 .data-table-sort-btn:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 3px var(--ring);
+  box-shadow: 0 0 0 var(--ring-offset) var(--background), 0 0 0 calc(var(--ring-offset) + var(--ring-width)) var(--ring);
 }
 
 .data-table-sort-btn > svg {
@@ -226,7 +226,7 @@
 
 .data-table-actions-trigger:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 3px var(--ring);
+  box-shadow: 0 0 0 var(--ring-offset) var(--background), 0 0 0 calc(var(--ring-offset) + var(--ring-width)) var(--ring);
 }
 
 .data-table-actions-trigger > svg {
@@ -318,7 +318,7 @@
 
 .data-table-group-toggle:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 3px var(--ring);
+  box-shadow: 0 0 0 var(--ring-offset) var(--background), 0 0 0 calc(var(--ring-offset) + var(--ring-width)) var(--ring);
 }
 
 .data-table-group-toggle > svg {

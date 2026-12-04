@@ -297,6 +297,32 @@ test("border: the kit's defaults build emits a 1px border width", () => {
 })
 
 // ---------------------------------------------------------------------------
+// Ring: two root lengths
+// ---------------------------------------------------------------------------
+
+test("ring: theme.ring emits --ring-width and --ring-offset, each only when set", () => {
+  const root = fixtureRoot({})
+  assert.deepEqual(rootDecls(generate({ theme: { ring: { width: "2px", offset: "2px" } } }, { root })), {
+    "--ring-width": "2px",
+    "--ring-offset": "2px",
+  })
+  assert.deepEqual(rootDecls(generate({ theme: { ring: { width: "0.125rem" } } }, { root })), { "--ring-width": "0.125rem" })
+  assert.deepEqual(rootDecls(generate({ theme: { ring: { offset: "6px" } } }, { root })), { "--ring-offset": "4px" })
+})
+
+test("ring: no theme.ring emits no ring length", () => {
+  const css = generate({ theme: { radius: "1rem" } }, { root: fixtureRoot({}) })
+  assert.equal(css.includes("--ring-width"), false)
+  assert.equal(css.includes("--ring-offset"), false)
+})
+
+test("ring: the kit's defaults build emits a 3px ring at offset 0px", () => {
+  const decls = rootDecls(buildDefaults({ root: ROOT }))
+  assert.equal(decls["--ring-width"], "3px")
+  assert.equal(decls["--ring-offset"], "0px")
+})
+
+// ---------------------------------------------------------------------------
 // Summary
 // ---------------------------------------------------------------------------
 

@@ -5,7 +5,7 @@
   "source": "github:parkrw/vanillin@v0.1.0",
   "requires": [],
   "files": {
-    "switch.css": "sha256-YKFOIfsx+AsBHatVeioHm5ge1GOI5OSyTW0MMtE8aTc=",
+    "switch.css": "sha256-Ie2XczewoepOIJxjBtJcb7znBodaTVL3Nft6eNMOuVc=",
     "switch.jsx": "sha256-ohq0NYX49WbmUvsn5UZW1VH0atvL68zXoyYpPjj0Wfo="
   }
 }
