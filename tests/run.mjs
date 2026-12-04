@@ -173,7 +173,15 @@ try {
     const label = file.replace(".test.mjs", "")
     const started = Date.now()
     await resetPage()
-    const test = async (name, fn) => {
+    // `unsupported: { webkit: "no forced-color-adjust" }` is for a feature the
+    // engine lacks, never for a flake: the test does not run there, and its
+    // SKIP line carries the reason. tests/conformance.unit.mjs requires every
+    // key to be an engine this runner launches and every reason to be filled.
+    const test = async (name, fn, { unsupported = {} } = {}) => {
+      if (Object.hasOwn(unsupported, engine)) {
+        results.push(["SKIP", `${label}: ${name} — ${unsupported[engine]}`])
+        return
+      }
       try {
         await fn()
         results.push(["PASS", `${label}: ${name}`])
@@ -187,7 +195,7 @@ try {
       const { default: run } = await import(`./${file}`)
       if (typeof run !== "function")
         throw new Error("no default export — pure-node tests belong in *.unit.mjs")
-      await run({ page, baseUrl, repoRoot, test, eq, near })
+      await run({ page, baseUrl, repoRoot, engine, test, eq, near })
     } catch (err) {
       results.push(["FAIL", `${label}: suite aborted — ${err.message.split("\n")[0]}`])
     }
@@ -202,10 +210,13 @@ try {
 // shard weights from this run, keeping entries for files it did not run.
 if (process.env.VANILLIN_TEST_TIMINGS) writeWeights(process.env.VANILLIN_TEST_TIMINGS, elapsedMs)
 
-let failed = 0
-for (const [status, name] of results) {
-  if (status === "FAIL") failed++
-  console.log(`${status}  ${name}`)
-}
-console.log(`\n${results.length - failed}/${results.length} passed`)
+for (const [status, name] of results) console.log(`${status}  ${name}`)
+const count = (status) => results.filter(([s]) => s === status).length
+const failed = count("FAIL")
+const skipped = count("SKIP")
+const ran = results.length - skipped
+console.log(`\n${ran - failed}/${ran} passed`)
+// Its own line: CI's WebKit job tells a finished run from a crashed one by a
+// line that is exactly `N/M passed`.
+if (skipped) console.log(`${skipped} skipped`)
 process.exit(failed ? 1 : 0)

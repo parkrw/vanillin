@@ -271,7 +271,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     eq(animating, true, "exit animation running")
 
     await waitClosed()
-  })
+  }, { unsupported: { webkit: "no overlay: the menu leaves the top layer before its exit plays" } })
 
   await test("Space on item fires onSelect and closes menu", async () => {
     await trigger.click()

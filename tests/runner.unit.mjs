@@ -116,6 +116,20 @@ try {
   rmSync(timingsDir, { recursive: true, force: true })
 }
 
+// The probe suites run in the outer run's engine, so each names it literally.
+const engine = process.env.VANILLIN_BROWSER || "chrome"
+const otherEngine = ["chrome", "webkit"].find((name) => name !== engine)
+const skipProbe = (extra) => `export default async ({ engine, test }) => {
+  await test("suite receives engine " + engine, async () => {})
+  await test("needs a missing feature", async () => { throw new Error("ran on an engine it lists") }, { unsupported: { ${JSON.stringify(engine)}: "no probe feature" } })
+  await test("listed for another engine only", async () => {}, { unsupported: { ${JSON.stringify(otherEngine)}: "no probe feature there" } })
+${extra}}
+`
+const skipping = await runProbe({ "zzprobe.test.mjs": skipProbe("") })
+const skippingAndFailing = await runProbe({
+  "zzprobe.test.mjs": skipProbe('  await test("fails", async () => { throw new Error("on purpose") })\n'),
+})
+
 test("a failing suite makes the runner exit 1", () => {
   assert.match(failing.stdout, /^FAIL {2}zzprobe/m, `precondition: the probe ran and failed\n${failing.stdout}${failing.stderr}`)
   assert.match(failing.stdout, /^0\/1 passed$/m)
@@ -123,7 +137,6 @@ test("a failing suite makes the runner exit 1", () => {
 })
 
 test("a run names its engine and version on its first line", () => {
-  const engine = process.env.VANILLIN_BROWSER || "chrome"
   assert.match(passing.stdout.split("\n")[0], new RegExp(`^browser: ${engine} \\d+(\\.\\d+)*$`), passing.stdout)
 })
 
@@ -171,6 +184,27 @@ test("a timed run writes each file's seconds to the weights file", () => {
   assert.ok(!(written instanceof Error), `weights file was written: ${written?.message}`)
   assert.deepEqual(Object.keys(written), ["probe-a.unit.mjs", "probe-b.unit.mjs", "probe-c.unit.mjs"])
   assert.ok(Object.values(written).every((seconds) => typeof seconds === "number" && seconds >= 0))
+})
+
+test("a test listing this engine as unsupported does not run, prints SKIP with its reason, and exits 0", () => {
+  assert.match(skipping.stdout, new RegExp(`^PASS {2}zzprobe: suite receives engine ${engine}$`, "m"), `precondition: the probe ran\n${skipping.stdout}${skipping.stderr}`)
+  assert.match(skipping.stdout, /^SKIP {2}zzprobe: needs a missing feature — no probe feature$/m)
+  assert.doesNotMatch(skipping.stdout, /ran on an engine it lists/)
+  assert.match(skipping.stdout, /^PASS {2}zzprobe: listed for another engine only$/m)
+  assert.equal(skipping.status, 0)
+})
+
+test("skips stay out of the N/M passed line CI matches, and get a count line of their own", () => {
+  assert.match(skipping.stdout, /^2\/2 passed$/m)
+  assert.match(skipping.stdout, /^1 skipped$/m)
+  assert.doesNotMatch(passing.stdout, /skipped/, "a run with no skips prints no count")
+})
+
+test("a skip does not hide a failure: the run still exits 1", () => {
+  assert.match(skippingAndFailing.stdout, /^SKIP {2}zzprobe: needs a missing feature/m, skippingAndFailing.stdout + skippingAndFailing.stderr)
+  assert.match(skippingAndFailing.stdout, /^FAIL {2}zzprobe: fails — on purpose$/m)
+  assert.match(skippingAndFailing.stdout, /^2\/3 passed$/m)
+  assert.equal(skippingAndFailing.status, 1)
 })
 
 console.log(`runner: ${passed} passed, ${failed} failed`)

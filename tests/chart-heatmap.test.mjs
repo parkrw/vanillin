@@ -452,7 +452,7 @@ export default async function run({ page, baseUrl, test, eq: strictEq, near }) {
     } finally {
       await page.emulateMedia({ forcedColors: null })
     }
-  })
+  }, { unsupported: { webkit: "no forced-color-adjust" } })
 
   await test("heatmap: new data redraws the grid; a null domain end comes from the data", async () => {
     const live = "heatmap-live"

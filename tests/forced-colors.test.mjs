@@ -151,7 +151,7 @@ export default async function run({ page, baseUrl, test, eq }) {
       return getComputedStyle(el).forcedColorAdjust
     })
     eq(val, "none", `forced-color-adjust is "${val}"`)
-  })
+  }, { unsupported: { webkit: "no forced-color-adjust" } })
 
   await test("forced-colors: status-dot warning is diamond (border-radius near 0)", async () => {
     const r = await page.locator('.status-dot[data-status="warning"]').first().evaluate((el) => {
@@ -182,7 +182,7 @@ export default async function run({ page, baseUrl, test, eq }) {
       return getComputedStyle(el).forcedColorAdjust
     })
     eq(val, "none", `forced-color-adjust is "${val}"`)
-  })
+  }, { unsupported: { webkit: "no forced-color-adjust" } })
 
   await test("forced-colors: progress has visible border", async () => {
     const border = await page.locator(".progress").first().evaluate((el) => {
@@ -199,7 +199,7 @@ export default async function run({ page, baseUrl, test, eq }) {
       return getComputedStyle(el).forcedColorAdjust
     })
     eq(val, "none", `forced-color-adjust is "${val}"`)
-  })
+  }, { unsupported: { webkit: "no forced-color-adjust" } })
 
   await test("forced-colors: slider-track has visible border", async () => {
     const border = await page.locator(".slider-track").first().evaluate((el) => {

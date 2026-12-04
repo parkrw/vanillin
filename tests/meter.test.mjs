@@ -134,7 +134,7 @@ export default async function run({ page, baseUrl, test, eq }) {
     } finally {
       await page.emulateMedia({ forcedColors: "none" })
     }
-  })
+  }, { unsupported: { webkit: "no forced-color-adjust" } })
 
   // Playwright has no reducedTransparency option. Chromium takes the media
   // feature through CDP. WebKit 26 does not implement the feature, so nothing

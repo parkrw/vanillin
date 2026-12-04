@@ -559,6 +559,74 @@ test("test-presence: every .test.mjs has export default", () => {
   assert.equal(errors.length, 0, "test-presence (export default):\n  " + errors.join("\n  "))
 })
 
+// ── Rule 5b: Engine skips name a launchable engine and a reason ─────
+
+/** The keys of tests/run.mjs's `engines` object: the engines VANILLIN_BROWSER can launch. */
+function runnerEngines(src) {
+  const body = /^const engines = \{\n([\s\S]*?)^\}/m.exec(src)?.[1] ?? ""
+  return [...body.matchAll(/^ {2}(\w+):/gm)].map((m) => m[1])
+}
+
+// Only an inline object of string literals is readable here, so any other
+// form of the option is a problem rather than a pass. The raw source is
+// scanned: stripJsComments would also eat a line's tail after a "//" in a URL.
+function engineSkipProblems(src, engines) {
+  const problems = []
+  for (const m of src.matchAll(/\bunsupported\b["'`]?\s*\]?\s*:|[{,]\s*unsupported\s*[,}]/g)) {
+    const at = `${src.slice(0, m.index).split("\n").length}: `
+    const option = m[0].startsWith("unsupported") && /^unsupported\s*:\s*\{([^{}]*)\}/.exec(src.slice(m.index))
+    if (!option) {
+      problems.push(`${at}write unsupported as { <engine>: "<missing feature>" } inline`)
+      continue
+    }
+    const entry = /\s*(\w+)\s*:\s*("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')\s*(?:,|$)/y
+    let entries = 0
+    while (entry.lastIndex < option[1].length) {
+      const start = entry.lastIndex
+      const e = entry.exec(option[1])
+      if (!e) {
+        if (option[1].slice(start).trim()) problems.push(`${at}each reason must be a string literal`)
+        break
+      }
+      entries++
+      const [, key, reason] = e
+      if (!engines.includes(key)) problems.push(`${at}${key} is not an engine tests/run.mjs launches (${engines.join(", ")})`)
+      if (!reason.slice(1, -1).trim()) problems.push(`${at}${key}'s reason is empty; name the missing feature`)
+    }
+    if (!entries && !option[1].trim()) problems.push(`${at}unsupported lists no engine`)
+  }
+  return problems
+}
+
+test("engine-skip: every unsupported engine is one tests/run.mjs launches, with a reason", () => {
+  const engines = runnerEngines(readFileSync(join(testsDir, "run.mjs"), "utf8"))
+  // Precondition: a reshaped engines object would yield no names and fail every skip.
+  assert.ok(engines.includes("chrome") && engines.includes("webkit"), `tests/run.mjs's engines read as ${JSON.stringify(engines)} — update runnerEngines`)
+  const sample = (option) => `await test("t", async () => {}, ${option})`
+  for (const ok of ['{ unsupported: { webkit: "no forced-color-adjust" } }', `{ unsupported: { webkit: 'a, b', firefox: "c" } }`]) {
+    assert.deepEqual(engineSkipProblems(sample(ok), engines), [], `the rule flags ${ok}`)
+  }
+  for (const [bad, problem] of [
+    ['{ unsupported: { webkit: "" } }', /webkit's reason is empty/],
+    ['{ unsupported: { webkit: "  " } }', /webkit's reason is empty/],
+    ['{ unsupported: { safari: "no forced-color-adjust" } }', /safari is not an engine/],
+    ['{ unsupported: { webkit: reason } }', /must be a string literal/],
+    ["{ unsupported: reasons }", /write unsupported as/],
+    ["{ unsupported }", /write unsupported as/],
+    ['{ "unsupported": { webkit: "" } }', /write unsupported as/],
+    ['{ ["unsupported"]: { safari: "x" } }', /write unsupported as/],
+    ["{ unsupported: {} }", /lists no engine/],
+  ]) {
+    assert.match(engineSkipProblems(sample(bad), engines).join("\n"), problem, `the rule misses ${bad}`)
+  }
+
+  const errors = []
+  for (const file of readdirSync(testsDir).filter((f) => f.endsWith(".test.mjs"))) {
+    for (const problem of engineSkipProblems(readFileSync(join(testsDir, file), "utf8"), engines)) errors.push(`tests/${file}:${problem}`)
+  }
+  assert.equal(errors.length, 0, "engine-skip:\n  " + errors.join("\n  "))
+})
+
 // ── Rule 6: Manifest freshness + import graph ───────────────────────
 
 test("manifest: every ui/ dir has .van.json", () => {

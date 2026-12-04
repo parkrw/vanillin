@@ -60,7 +60,7 @@ Theming is likewise generated, never hand-edited: `scripts/build-theme.mjs` + `s
 
 The extension picks the runner:
 
-- `tests/<slug>.test.mjs` — browser suite, default-exports `async ({ page, baseUrl, repoRoot, test, eq, near })`.
+- `tests/<slug>.test.mjs` — browser suite, default-exports `async ({ page, baseUrl, repoRoot, engine, test, eq, near })`. A test an engine cannot pass because the engine lacks the feature takes `test(name, fn, { unsupported: { webkit: "<missing feature>" } })`: on that engine it prints `SKIP` with the reason and never fails the run. Never use it for a flake.
 - `tests/*.unit.mjs` — pure Node, run as child processes first. `conformance.unit.mjs` enforces the conventions statically; new exceptions go in its allowlists **with a reason**, never by weakening a rule.
 
 `tests/run.mjs` self-hosts vite on :5199 (`VANILLIN_TEST_PORT`) and drives locally installed Chrome via `playwright-core`. **All suites share one page**, so state leaks downhill in alphabetical order — read that file's comments before chasing a failure that only appears in a full run.
