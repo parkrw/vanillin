@@ -46,6 +46,8 @@ export function ConsoleTaskbar() {
   const failed = TASKS.filter((t) => t.status === "Failed").length
 
   const onGripDown = (e) => {
+    // As the rails' handles: no text selection for the next press to drag.
+    e.preventDefault()
     drag.current = { startY: e.clientY, startH: height }
     e.currentTarget.setPointerCapture(e.pointerId)
     setDragging(true)
