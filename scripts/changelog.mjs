@@ -20,14 +20,22 @@ import { fileURLToPath } from "node:url"
 export const CHANGELOG = "CHANGELOG.md"
 export const FRAGMENT_DIR = "changelog.d"
 
-/** Keep a Changelog's headings, in its order. */
-export const SECTIONS = ["Added", "Changed", "Deprecated", "Removed", "Fixed", "Security"]
+/** Keep a Changelog's headings, in its order, then Internal last so a consumer can stop reading there. */
+export const SECTIONS = ["Added", "Changed", "Deprecated", "Removed", "Fixed", "Security", "Internal"]
 
 /** A fragment's type picks its heading; any type not listed here is a change. */
-export const TYPE_SECTION = { feat: "Added", fix: "Fixed", deprecate: "Deprecated", remove: "Removed", security: "Security" }
-
-/** The paths a consumer copies. A change under them owes a fragment. */
-export const KIT_PATHS = /^(ui|lib|styles|bin)\//
+export const TYPE_SECTION = {
+  feat: "Added",
+  fix: "Fixed",
+  deprecate: "Deprecated",
+  remove: "Removed",
+  security: "Security",
+  test: "Internal",
+  ci: "Internal",
+  docs: "Internal",
+  chore: "Internal",
+  build: "Internal",
+}
 
 export const HEADER = `# Changelog
 
@@ -163,8 +171,8 @@ export function release({ root, date = today(), check = false, log = console.log
 /**
  * Every rule changelog.d/README.md states that a tree can break, as a list of
  * problems; empty means pass. Without `base` only the tree itself is judged.
- * With it, the commits since `base` are too: a kit change owes a fragment, a
- * version bump consumes them all, and CHANGELOG.md changes only as the release
+ * With it, the commits since `base` are too: every change owes a fragment, a
+ * release consumes them all, and CHANGELOG.md changes only as the release
  * step writes it.
  */
 export function guard({ root, base }) {
@@ -201,15 +209,17 @@ export function guard({ root, base }) {
   const added = names("A").filter(isFragment)
   const deleted = names("D").filter(isFragment)
   const bumped = readVersion(at(mergeBase, "package.json")) !== version
+  const before = at(mergeBase, CHANGELOG)
+  // Seeding CHANGELOG.md folds fragments without a bump, so it counts as a release.
+  const released = bumped || (before === null && after !== null)
 
-  if (!bumped && !added.length && changed.some((p) => KIT_PATHS.test(p))) {
-    problems.push(`this change touches ui/, lib/, styles/ or bin/ but adds no ${FRAGMENT_DIR}/<slug>.md fragment. Add one saying what a consumer can now do or rely on; see ${FRAGMENT_DIR}/README.md.`)
+  if (!released && !added.length && changed.length) {
+    problems.push(`this change adds no ${FRAGMENT_DIR}/<slug>.md fragment, and every pull request adds one. Say what a consumer can now do or rely on, or use a test, ci, docs, chore or build type for internal work; see ${FRAGMENT_DIR}/README.md.`)
   }
   if (bumped && fragmentNames(root).length) {
     problems.push(`package.json moved to ${version} but ${FRAGMENT_DIR}/ still holds fragments. Run \`npm run changelog\`.`)
   }
 
-  const before = at(mergeBase, CHANGELOG)
   // The first CHANGELOG.md is the one file with nothing to have been assembled onto.
   if (before !== null && before !== after) {
     let expected = null
