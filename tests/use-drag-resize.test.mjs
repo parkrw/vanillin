@@ -107,6 +107,31 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
     eq(await aria("drag-y", "aria-orientation"), "horizontal", "y axis separator is horizontal")
   })
 
+  // WebKit turns a press inside a text selection into a native drag that ends
+  // the pointer stream before pointerup (docs/QUIRKS.md).
+  await test("a drag selects nothing, and a press inside a selection still drags and lets go", async () => {
+    const selected = () => page.evaluate(() => getSelection().toString())
+    await page.evaluate(() => getSelection().removeAllRanges())
+    await drag("drag-x", -30, 0)
+    await drag("drag-x", 30, 0)
+    eq(await selected(), "", "the drags select nothing they cross")
+    // From the keyboard test: drag-x sits at its 240 max, drag-y at its 80 min.
+    for (const [id, dx, dy, prop, delta] of [["drag-x", -30, 0, "width", -30], ["drag-y", 0, -30, "height", 30]]) {
+      const start = await panelSize(id, prop)
+      await page.evaluate(() => getSelection().selectAllChildren(document.body))
+      const precondition = (await selected()).length
+      await drag(id, dx, dy)
+      const size = await panelSize(id, prop)
+      const dragging = await aria(id, "data-dragging")
+      const cursor = await bodyCursor()
+      await page.evaluate(() => getSelection().removeAllRanges())
+      eq(precondition > 0, true, `${id}: precondition: the page is selected`)
+      eq(size, start + delta, `${id}: the press inside the selection resized`)
+      eq(dragging, null, `${id}: the drag let go on pointer up`)
+      eq(cursor, "", `${id}: the cursor cleared`)
+    }
+  })
+
   // A bare harness: disabled, controlled and unbounded modes have no demo.
   const harness = (options, steps) =>
     page.evaluate(
@@ -158,7 +183,11 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
           if (step.snap) {
             out.snapshots[step.snap] = {
               cursor: document.body.style.cursor,
-              userSelect: document.body.style.userSelect,
+              // Computed, not the inline value: WebKit reads back an
+              // unprefixed userSelect it never applies.
+              selectLock: (({ userSelect, webkitUserSelect }) => userSelect ?? webkitUserSelect)(
+                getComputedStyle(document.body)
+              ),
               changes: changes.slice(),
               attrs: el()
                 ? {
@@ -206,13 +235,15 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
 
   await test("pointercancel ends the drag and clears the cursor and selection lock", async () => {
     const { snapshots } = await harness({ min: 0, max: 100, defaultSize: 50 }, [
+      { snap: "before" },
       { down: true, move: 10, snap: "during" },
       { cancel: true, snap: "cancelled" },
       { move: 25, snap: "after" },
     ])
-    eq(snapshots.during.userSelect, "none", "selection locked while dragging")
+    eq(snapshots.before.selectLock === "none", false, "precondition: no lock before the drag")
+    eq(snapshots.during.selectLock, "none", "selection locked while dragging")
     eq(snapshots.cancelled.cursor, "", "cursor cleared")
-    eq(snapshots.cancelled.userSelect, "", "selection lock cleared")
+    eq(snapshots.cancelled.selectLock, snapshots.before.selectLock, "selection lock cleared")
     eq(snapshots.after.changes.join(), "60", "no tracking after cancel")
   })
 
