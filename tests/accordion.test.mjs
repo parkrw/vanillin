@@ -94,6 +94,43 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     )
   })
 
+  // A consumer's own infinite animation rides along on the content: skipping
+  // the kit's opening must leave it running and the mount intact.
+  await test("default value mounts with a consumer's infinite animation", async () => {
+    const result = await page.evaluate(async () => {
+      const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
+      const until = async (ready) => {
+        while (!ready()) await frame()
+      }
+      const style = document.createElement("style")
+      style.textContent = `
+        @keyframes probe-pulse { to { outline-color: transparent } }
+        .accordion-content[data-state="open"] {
+          animation: accordion-down var(--motion-medium) var(--motion-ease),
+            probe-pulse 1s infinite;
+        }`
+      document.head.appendChild(style)
+      location.hash = "#badge"
+      await until(() => !document.querySelector(".accordion"))
+      location.hash = "#accordion"
+      const deadline = performance.now() + 3000
+      const content = () => document.querySelector(".accordion .accordion-content")
+      await until(() => content() || performance.now() > deadline)
+      const node = content()
+      const result = node && {
+        content: node.getBoundingClientRect().height,
+        inner: node.firstElementChild.getBoundingClientRect().height,
+        running: node.getAnimations().map((a) => `${a.animationName}:${a.playState}`),
+      }
+      style.remove()
+      return result
+    })
+    if (!result) throw new Error("default-open panel never mounted")
+    eq(result.running.includes("probe-pulse:running"), true, `animations ${result.running}`)
+    eq(result.inner > 0, true, `panel has content (${result.inner}px)`)
+    near(result.content, result.inner, 0.51, "panel height with the consumer animation")
+  })
+
   await test("other items start closed", async () => {
     const trigger = single.locator('.accordion-trigger:has-text("Is it styled?")')
     eq(await trigger.getAttribute("aria-expanded"), "false")
