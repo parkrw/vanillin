@@ -572,7 +572,7 @@ function runnerEngines(src) {
 // scanned: stripJsComments would also eat a line's tail after a "//" in a URL.
 function engineSkipProblems(src, engines) {
   const problems = []
-  for (const m of src.matchAll(/\bunsupported\s*:|[{,]\s*unsupported\s*[,}]/g)) {
+  for (const m of src.matchAll(/\bunsupported\b["'`]?\s*\]?\s*:|[{,]\s*unsupported\s*[,}]/g)) {
     const at = `${src.slice(0, m.index).split("\n").length}: `
     const option = m[0].startsWith("unsupported") && /^unsupported\s*:\s*\{([^{}]*)\}/.exec(src.slice(m.index))
     if (!option) {
@@ -613,6 +613,8 @@ test("engine-skip: every unsupported engine is one tests/run.mjs launches, with 
     ['{ unsupported: { webkit: reason } }', /must be a string literal/],
     ["{ unsupported: reasons }", /write unsupported as/],
     ["{ unsupported }", /write unsupported as/],
+    ['{ "unsupported": { webkit: "" } }', /write unsupported as/],
+    ['{ ["unsupported"]: { safari: "x" } }', /write unsupported as/],
     ["{ unsupported: {} }", /lists no engine/],
   ]) {
     assert.match(engineSkipProblems(sample(bad), engines).join("\n"), problem, `the rule misses ${bad}`)
