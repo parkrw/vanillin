@@ -315,7 +315,7 @@ test("tokens-only: component borders are var(--border-width), never a literal 1p
     for (const file of readdirSync(dir).filter((f) => f.endsWith(".css"))) {
       const css = stripComments(readFileSync(join(dir, file), "utf8"))
       for (const { prop, value, line } of findDeclarations(css, props)) {
-        if (!/(^|\s)1px(\s|$)/.test(value)) continue
+        if (!/(^|[\s,(])1px([\s,)]|$)/.test(value)) continue
         if (`${slug}/${file} ${prop}: ${value}` in BORDER_WIDTH_ALLOWLIST) continue
         errors.push(
           `${slug}/${file}:${line} — ${prop}: ${value}. Use var(--border-width), ` +
