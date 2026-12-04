@@ -62,7 +62,7 @@
 .btn--outline {
   background-color: var(--background);
   color: var(--foreground);
-  border: 1px solid var(--input);
+  border: var(--border-width) solid var(--input);
 }
 
 /* dark keeps the input-style lift instead of the page background

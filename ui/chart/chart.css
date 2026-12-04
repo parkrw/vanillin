@@ -115,7 +115,7 @@
   gap: var(--space-1-5);
   min-inline-size: 8rem;
   padding: var(--space-1-5) var(--space-2-5);
-  border: 1px solid color-mix(in oklab, var(--border) 50%, transparent);
+  border: var(--border-width) solid color-mix(in oklab, var(--border) 50%, transparent);
   border-radius: var(--radius-lg);
   background: var(--background);
   color: var(--foreground);
@@ -353,7 +353,7 @@ button.chart-legend-item {
 .chart-data-table td {
   padding: var(--space-1-5) var(--space-2-5);
   text-align: start;
-  border-block-end: 1px solid var(--border);
+  border-block-end: var(--border-width) solid var(--border);
 }
 
 .chart-data-table thead th {
@@ -1004,6 +1004,6 @@ button.chart-legend-item {
 
   .chart-treemap-legend-ramp {
     forced-color-adjust: none;
-    border: 1px solid CanvasText;
+    border: var(--border-width) solid CanvasText;
   }
 }

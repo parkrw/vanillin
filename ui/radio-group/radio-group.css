@@ -12,7 +12,7 @@
   flex-shrink: 0;
   aspect-ratio: 1;
   border-radius: 9999px;
-  border: 1px solid var(--input);
+  border: var(--border-width) solid var(--input);
   background-color: var(--input-background);
   padding: 0;
   cursor: pointer;
@@ -91,8 +91,8 @@
   color: var(--accent-foreground);
 }
 
-/* Each item overlaps the one before by 1px, so the checked and focused items
-   are raised to keep their own edge on top of a neighbour's. */
+/* Each item overlaps the one before by one border width, so the checked and
+   focused items are raised to keep their own edge on top of a neighbour's. */
 .radio-group--segmented > .radio-group-item[data-state="checked"] {
   z-index: 1;
   border-color: var(--primary);
@@ -125,7 +125,7 @@
 .radio-group--segmented > .radio-group-item:not(:first-child) {
   border-start-start-radius: 0;
   border-end-start-radius: 0;
-  margin-inline-start: -1px;
+  margin-inline-start: calc(-1 * var(--border-width));
 }
 
 .radio-group--segmented > .radio-group-item svg {

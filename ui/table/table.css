@@ -19,7 +19,7 @@
 }
 
 .table-row {
-  border-bottom: 1px solid var(--border);
+  border-bottom: var(--border-width) solid var(--border);
   transition: background-color var(--motion-fast) var(--motion-ease);
 }
 
@@ -36,7 +36,7 @@
 }
 
 .table-footer {
-  border-top: 1px solid var(--border);
+  border-top: var(--border-width) solid var(--border);
   background-color: color-mix(in oklab, var(--muted) 50%, transparent);
   font-weight: 500;
 }
@@ -102,14 +102,14 @@
   .table--stack .table-row {
     display: block;
     padding: var(--space-2);
-    border: 1px solid var(--border);
+    border: var(--border-width) solid var(--border);
     border-radius: var(--radius-md);
   }
 
   /* Base CSS drops the last row's border to avoid doubling against the
      container edge; a stacked row is a standalone card and keeps all four. */
   .table--stack .table-body .table-row:last-child {
-    border-bottom: 1px solid var(--border);
+    border-bottom: var(--border-width) solid var(--border);
   }
 
   .table--stack .table-row + .table-row {

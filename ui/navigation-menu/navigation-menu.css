@@ -83,7 +83,7 @@
   /* Reset UA popover defaults */
   position: fixed;
   margin: 0;
-  border: 1px solid var(--border);
+  border: var(--border-width) solid var(--border);
   border-radius: var(--radius-md);
   background-color: var(--popover);
   color: var(--popover-foreground);
@@ -153,7 +153,7 @@
   position: relative;
   overflow: hidden;
   margin-block-start: 0.375rem;
-  border: 1px solid var(--border);
+  border: var(--border-width) solid var(--border);
   border-radius: var(--radius-md);
   background-color: var(--popover);
   color: var(--popover-foreground);

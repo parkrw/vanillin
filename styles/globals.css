@@ -127,6 +127,7 @@
 @property --radius-md { syntax: "<length>"; inherits: true; initial-value: 8px; }
 @property --radius-lg { syntax: "<length>"; inherits: true; initial-value: 10px; }
 @property --radius-xl { syntax: "<length>"; inherits: true; initial-value: 14px; }
+@property --border-width { syntax: "<length>"; inherits: true; initial-value: 1px; }
 
 /* ---- @property: number tokens ---- */
 

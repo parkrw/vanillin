@@ -57,7 +57,7 @@
   height: var(--slider-thumb-size);
   flex-shrink: 0;
   border-radius: 9999px;
-  border: 1px solid var(--primary);
+  border: var(--border-width) solid var(--primary);
   background-color: var(--background);
   box-shadow: var(--shadow-sm);
   transition: box-shadow var(--motion-fast) var(--motion-ease);
@@ -95,7 +95,7 @@
 @media (forced-colors: active) {
   .slider-track {
     forced-color-adjust: none;
-    border: 1px solid CanvasText;
+    border: var(--border-width) solid CanvasText;
   }
 
   .slider-thumb {

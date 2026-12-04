@@ -79,11 +79,11 @@
      forced-colors replaces all fills with Canvas, losing the edge. */
 
   .tooltip {
-    border: 1px solid CanvasText;
+    border: var(--border-width) solid CanvasText;
   }
 
   .tabs-list {
-    border: 1px solid CanvasText;
+    border: var(--border-width) solid CanvasText;
   }
 
   .badge {
@@ -95,33 +95,33 @@
   }
 
   .skeleton {
-    border: 1px solid GrayText;
+    border: var(--border-width) solid GrayText;
   }
 
   .kbd {
-    border: 1px solid CanvasText;
+    border: var(--border-width) solid CanvasText;
   }
 
   .drawer-handle {
-    border: 1px solid CanvasText;
+    border: var(--border-width) solid CanvasText;
   }
 
   .avatar-fallback {
-    border: 1px solid CanvasText;
+    border: var(--border-width) solid CanvasText;
   }
 
   .empty-icon {
-    border: 1px solid CanvasText;
+    border: var(--border-width) solid CanvasText;
   }
 
   /* Sidebar edge -- forced-colors loses the bg distinction between
      sidebar and main content. */
   .sidebar:not(.sidebar--bordered) {
-    border-inline-end: 1px solid CanvasText;
+    border-inline-end: var(--border-width) solid CanvasText;
   }
   .sidebar--right:not(.sidebar--bordered) {
     border-inline-end: 0;
-    border-inline-start: 1px solid CanvasText;
+    border-inline-start: var(--border-width) solid CanvasText;
   }
 
   /* ---- States: selected, highlighted, active, disabled ----
@@ -182,10 +182,10 @@
     color: HighlightText;
   }
   .calendar-day-button[data-today] {
-    border: 1px solid CanvasText;
+    border: var(--border-width) solid CanvasText;
   }
   .calendar-day-button[data-range-middle="true"] {
-    border-block: 1px solid Highlight;
+    border-block: var(--border-width) solid Highlight;
   }
 
   /* Table selected row */

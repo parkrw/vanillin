@@ -5,7 +5,7 @@
   "source": "github:parkrw/vanillin@v0.1.0",
   "requires": [],
   "files": {
-    "progress.css": "sha256-Efjn9boiHprrKhs5ND+oCapOEKUBydyO2nc7D3/nF8o=",
+    "progress.css": "sha256-HUoknxFvehDUZP9nMLAhqcyRZB3L7sDAPphEqagD1sY=",
     "progress.jsx": "sha256-w4sVWeHACD7VaE38Q49cM53EzX5YkoOtSFjbDRq3pmU="
   }
 }

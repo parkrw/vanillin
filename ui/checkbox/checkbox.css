@@ -6,7 +6,7 @@
   height: 1rem;
   flex-shrink: 0;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--input);
+  border: var(--border-width) solid var(--input);
   background-color: var(--input-background);
   color: var(--primary-foreground);
   padding: 0;

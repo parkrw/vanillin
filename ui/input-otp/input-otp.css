@@ -52,7 +52,7 @@
   justify-content: center;
   inline-size: 2.25rem;
   block-size: 2.25rem;
-  border: 1px solid var(--input);
+  border: var(--border-width) solid var(--input);
   border-inline-start-width: 0;
   background-color: var(--input-background);
   font-size: 0.875rem;
@@ -64,7 +64,7 @@
 }
 
 .input-otp-slot:first-child {
-  border-inline-start-width: 1px;
+  border-inline-start-width: var(--border-width);
   border-start-start-radius: var(--radius-md);
   border-end-start-radius: var(--radius-md);
 }
