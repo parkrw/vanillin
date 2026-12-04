@@ -90,10 +90,10 @@ Two features are load-bearing; the rest degrade to something usable.
 
 | Feature | Used for | Chrome | Safari | Firefox | Below the floor |
 |---|---|---|---|---|---|
-| `light-dark()` | all 47 colour tokens, in `styles/defaults.css` | 123 | 17.5 | 120 | **Hard fail** — every colour is invalid and components render unstyled |
+| `light-dark()` | every colour token, in `styles/defaults.css` | 123 | 17.5 | 120 | **Hard fail** — every colour is invalid and components render unstyled |
 | Popover API | select, combobox, dropdown, context menu, hover card, tooltip, navigation menu | 114 | 17 | 125 | **Hard fail** — those overlays never open |
 | `@property` | typed, animatable tokens | 85 | 16.4 | 128 | Degrades — values still apply, transitions between them snap |
-| `oklch(from …)` | the five `--*-hover` shades | 119 | 16.4 | 128 | Degrades — hover falls back to each token's registered default |
+| `oklch(from …)` | the five `--*-hover` shades, the shadow ramp | 119 | 16.4 | 128 | Degrades — hover falls back to each token's registered default; shadows keep the kit's defaults and ignore `theme.shadow` |
 | `@starting-style` + `transition-behavior: allow-discrete` | overlay enter/exit transitions | 117 | 17.5 | 129 | Degrades — overlays appear and vanish instantly |
 
 Firefox 125–128 renders and behaves correctly; it just loses overlay transitions, and 125–127 also lose token interpolation. Firefox 129 is the floor for full fidelity. Nothing here is polyfillable in CSS, so treat the baseline as a hard requirement rather than a target.

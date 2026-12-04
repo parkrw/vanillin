@@ -250,6 +250,13 @@ test("shadow: theme.dark.shadow-color replaces only the dark arm of theme.shadow
   assert.equal(rootDecls(css)["--shadow-color"], "light-dark(oklch(0.3 0.05 265), oklch(0.1 0 0))")
 })
 
+test("shadow: theme.light.shadow-color replaces only the light arm of theme.shadow.color", () => {
+  const root = fixtureRoot({}, SHADOW_GLOBALS)
+  const config = { theme: { shadow: { color: "oklch(0.3 0.05 265)" }, light: { "shadow-color": "oklch(0.1 0 0)" } } }
+  const css = generate(config, { root, tokenSources: ["styles/globals.css"] })
+  assert.equal(rootDecls(css)["--shadow-color"], "light-dark(oklch(0.1 0 0), oklch(0.3 0.05 265))")
+})
+
 test("shadow: theme.shadow.color satisfies requireBothModes on its own", () => {
   const root = fixtureRoot({}, SHADOW_GLOBALS)
   const css = generate({ theme: { shadow: { color: "oklch(0.3 0.05 265)" } } }, { root, requireBothModes: true })

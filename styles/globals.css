@@ -225,6 +225,18 @@
   --space-8: calc(2rem * var(--density-scale));
 }
 
+/* Below relative colour syntax (Firefox <128) the derived ramp is invalid at
+   computed-value time and every `box-shadow: var(--shadow-*)` would compute to
+   none. Unregistered tokens get no fallback, so restate the kit's default
+   shadows there; theme.shadow has no effect on those engines. */
+@supports not (color: oklch(from red l c h)) {
+  :root {
+    --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+    --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+    --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+  }
+}
+
 /* .dark flips color-scheme so every light-dark() token resolves to its
    second (dark) argument. No per-token overrides needed. */
 .dark {

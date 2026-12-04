@@ -436,7 +436,11 @@ export default function ThemingPage() {
 
       <p>
         All three are safe to use without fallback. Browsers that lack them
-        are below the kit's support floor.
+        are below the kit&apos;s support floor. The shadow ramp is the one
+        exception: it derives by relative colour syntax and has no typed
+        fallback, so <code>globals.css</code> restates the default shadows
+        for engines without it, where <code>theme.shadow</code> has no
+        effect.
       </p>
 
       <h3>Cursor affordance</h3>

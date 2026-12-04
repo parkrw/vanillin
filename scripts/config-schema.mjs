@@ -356,6 +356,9 @@ export function validate(config, { colorTokens, knownComponents } = {}) {
             out.theme.shadow = { strength: SHADOW_PRESETS[t.shadow] }
           }
         } else if (isPlainObject(t.shadow)) {
+          if (Object.keys(t.shadow).length === 0) {
+            errors.push("theme.shadow object must set at least one key")
+          }
           out.theme.shadow = {}
           for (const k of Object.keys(t.shadow)) {
             if (!SHADOW_KEYS.has(k)) {

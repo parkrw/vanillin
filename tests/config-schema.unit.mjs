@@ -429,6 +429,18 @@ test("validate: shadow strength clamps to its range", () => {
   assert.equal(validate({ theme: { shadow: { strength: 9 } } }).config.theme.shadow.strength, SHADOW_STRENGTH_RANGE[1])
 })
 
+test("validate: shadow strength keeps its range ends unchanged", () => {
+  for (const strength of SHADOW_STRENGTH_RANGE) {
+    assert.equal(validate({ theme: { shadow: { strength } } }).config.theme.shadow.strength, strength)
+  }
+})
+
+test("validate: empty shadow object errors, as an empty brand object does", () => {
+  const r = validate({ theme: { shadow: {} } })
+  assert.ok(!r.ok)
+  assert.ok(r.errors[0].includes("theme.shadow object must set at least one key"))
+})
+
 test("validate: shadow strength must be a number", () => {
   const r = validate({ theme: { shadow: { strength: "2" } } })
   assert.ok(!r.ok)
