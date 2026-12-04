@@ -69,14 +69,15 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
 
   await test("the fallback for engines without relative colour paints the defaults", async () => {
     const globals = readFileSync(resolve(repoRoot, "styles/globals.css"), "utf-8")
-    const block = globals.match(/@supports not \(color: oklch\(from red l c h\)\) \{([\s\S]*?)\n\}/)
+    const block = globals.match(/@supports not \((color: oklch\(from [^\n]*)\) \{([\s\S]*?)\n\}/)
     eq(block !== null, true, "globals.css has the relative-colour fallback")
-    const fallback = Object.fromEntries([...block[1].matchAll(/(--shadow-\w+):\s*([^;]+);/g)].map((m) => [m[1], m[2]]))
+    eq(block[1].includes("calc(alpha *"), true, "the condition tests calc() over alpha, as the ramp uses")
+    const fallback = Object.fromEntries([...block[2].matchAll(/(--shadow-\w+):\s*([^;]+);/g)].map((m) => [m[1], m[2]]))
     eq(Object.keys(fallback).sort().join(), Object.keys(BEFORE).sort().join(), "every rung restated")
     for (const [rung, value] of Object.entries(fallback)) {
       eq(await paint(value), await paint(`var(${rung})`), `${rung} fallback vs ramp`)
     }
-    const applied = await page.evaluate(() => CSS.supports("color", "oklch(from red l c h)"))
+    const applied = await page.evaluate((cond) => CSS.supports(`(${cond})`), block[1])
     eq(applied, true, "this engine takes the derived ramp, not the fallback")
   })
 
