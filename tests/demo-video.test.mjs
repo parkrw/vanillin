@@ -147,7 +147,11 @@ async function suite({ page, baseUrl, test, eq, requested, pageErrors, setServe 
   })
 
   await test("ArrowDown on Demo opens its panel on the video item, and Enter there opens the video and hands focus back to Demo", async () => {
+    // The last test left the pointer on Demo, and Chrome on Linux hovers it
+    // once the dialog is gone. ArrowDown moves focus only as it opens a panel,
+    // so start from a closed one.
     await page.mouse.move(0, page.viewportSize().height - 1)
+    await page.waitForFunction(() => !document.querySelector('.pg-topnav .navigation-menu-trigger[data-state="open"], .pg-topnav .navigation-menu-content[data-state="open"]'))
     await page.locator('[data-pg="demo-nav"]').focus()
     await page.keyboard.press("ArrowDown")
     await page.waitForFunction(() => document.activeElement?.getAttribute("data-pg") === "demo-menu-video")
