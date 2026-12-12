@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { Button } from "../../../ui/button/button.jsx"
 import { Circuit } from "./circuit.jsx"
+import { openDemoVideo } from "../../demo-video.jsx"
 
 import "../../../ui/button/button.css"
 
@@ -33,6 +34,10 @@ export function Hero() {
         <div className="pg-hd-ctas">
           <Button as="a" href="#installation" size="lg" className="pg-hd-wash">Get started</Button>
           <Button as="a" href="#data-table" variant="outline" size="lg" className="pg-hd-cta-wide">Browse components</Button>
+          <Button variant="ghost" size="lg" onClick={openDemoVideo} data-pg="demo-hero">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" /></svg>
+            Watch the demo
+          </Button>
         </div>
       </div>
       <CopyPill className="pg-hd-circuit-bus" />

@@ -28,6 +28,7 @@ import {
 } from "../ui/command/command.jsx"
 import { Button } from "../ui/button/button.jsx"
 import { setSiteDark, useSiteDark } from "./color-scheme.js"
+import { DemoVideoDialog, openDemoVideo } from "./demo-video.jsx"
 import { docs, docsGroups, categories, registry } from "./registry.js"
 
 import "../ui/mode-toggle/mode-toggle.css"
@@ -211,6 +212,11 @@ function TopNav({ dark, onPaletteOpen }) {
             </NavigationMenuContent>
           </NavigationMenuItem>
           <DocsGroupItem group={docsGroups[1]} menu={menu} />
+          <NavigationMenuItem>
+            <NavigationMenuLink as="button" type="button" className="pg-topnav-demo" onClick={openDemoVideo} data-pg="demo-nav">
+              Demo
+            </NavigationMenuLink>
+          </NavigationMenuItem>
         </NavigationMenuList>
         <NavigationMenuViewport />
       </NavigationMenu>
@@ -474,6 +480,7 @@ export function App() {
         {!fullBleed && <TableOfContents route={route} />}
       </div>
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
+      <DemoVideoDialog />
     </div>
   )
 }

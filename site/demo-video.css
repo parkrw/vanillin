@@ -1,0 +1,32 @@
+/* The third term sizes the dialog from the viewport's height, so the 16:9
+   frame, the title row and the padding all fit on a short screen. */
+.dialog.pg-demo-dialog {
+  max-width: min(72rem, calc(100% - 2rem), calc((100dvh - 10rem) * 16 / 9));
+}
+
+.pg-demo-frame {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: oklch(0.15 0 0);
+}
+
+.pg-demo-video {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.pg-demo-missing {
+  margin: 0;
+  padding: var(--space-4);
+  color: oklch(0.92 0 0);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+.pg-demo-missing a {
+  color: inherit;
+}

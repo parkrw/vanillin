@@ -3,3 +3,4 @@ dist/
 .sweep/
 *.log
 .DS_Store
+site/public/demo.mp4
