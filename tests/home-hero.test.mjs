@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs"
+
 // Chromium takes the clipboard grants. WebKit knows neither permission, writes
 // to the machine's own pasteboard and refuses readText to a script, so there
 // an in-page stand-in holds what the kit wrote. Every later suite shares this
@@ -118,23 +120,29 @@ async function suite({ page, baseUrl, test, eq }) {
     eq(hits.every((hit) => hit === "chip"), true, `hits ${[...new Set(hits)].join(",")}`)
   })
 
-  await test("the copy button puts the shown install command on the clipboard, says Copied, then Copy again", async () => {
+  await test("the install field below the buttons copies the README's install command, says Copied, then Copy again", async () => {
     // A read that matches only proves a write if the clipboard held something else first.
     const sentinel = "__clipboard-not-written__"
     await page.evaluate((s) => navigator.clipboard.writeText(s), sentinel)
     eq(await page.evaluate(() => navigator.clipboard.readText()), sentinel, "precondition: clipboard holds the sentinel")
 
-    const button = page.locator(".pg-hd-pill-copy")
+    const field = page.locator(".pg-hd-install")
+    const ctas = await page.locator(".pg-hd-ctas").boundingBox()
+    const box = await field.boundingBox()
+    eq(box.y > ctas.y + ctas.height, true, `field starts ${box.y}, buttons end ${ctas.y + ctas.height}`)
+    eq(await field.evaluate((el) => el.classList.contains("copy-field")), true, "the kit's CopyField")
+
+    const shown = await field.locator(".copy-field-value").textContent()
+    const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8")
+    eq(readme.includes(`\n${shown}`), true, `README installs with ${shown}`)
+
+    const button = field.locator(".copy-field-btn")
     const labelled = (want) =>
-      page.waitForFunction((w) => document.querySelector(".pg-hd-pill-copy").getAttribute("aria-label") === w, want, { timeout: 5000 })
-    eq(await button.getAttribute("aria-label"), "Copy command")
+      page.waitForFunction((w) => document.querySelector(".pg-hd-install .copy-field-btn").getAttribute("aria-label") === w, want, { timeout: 5000 })
+    eq(await button.getAttribute("aria-label"), "Copy install command")
     await button.click()
     await labelled("Copied")
-    eq(await button.textContent(), "Copied")
-    const shown = await page.locator(".pg-hd-pill code").textContent()
-    eq(shown.startsWith("van add "), true, `precondition: pill shows a command, got ${shown}`)
     eq(await page.evaluate(() => navigator.clipboard.readText()), shown)
-    await labelled("Copy command")
-    eq(await button.textContent(), "Copy")
+    await labelled("Copy install command")
   })
 }
