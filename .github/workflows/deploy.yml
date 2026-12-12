@@ -132,6 +132,10 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      # Too large for git, so the site's demo video lives on the release. Vite
+      # copies site/public into the build.
+      - name: Fetch the demo video from the v0.1.0 release
+        run: curl --fail --location --retry 3 --output site/public/demo.mp4 https://github.com/parkrw/vanillin/releases/download/v0.1.0/vanillin-demo-v4.mp4
       - run: npm run build
       - uses: actions/upload-pages-artifact@v3
         with:

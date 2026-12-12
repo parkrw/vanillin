@@ -155,6 +155,33 @@
   flex-shrink: 0;
 }
 
+/* A main item with no panel. ui/navigation-menu styles a bare link for the
+   inside of a panel, so this one takes the trigger's box and focus ring to sit
+   level with the three beside it. */
+.pg-topnav .pg-topnav-demo {
+  display: inline-flex;
+  align-items: center;
+  block-size: 2.25rem;
+  padding: 0.5rem 1rem;
+  border: none;
+  border-radius: var(--radius-md);
+  background: none;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25;
+  cursor: pointer;
+}
+
+.pg-topnav .pg-topnav-demo:hover {
+  background-color: var(--accent);
+}
+
+.pg-topnav .pg-topnav-demo:focus-visible {
+  background: none;
+  box-shadow: 0 0 0 var(--ring-offset) var(--background), 0 0 0 calc(var(--ring-offset) + var(--ring-width)) var(--ring);
+}
+
 .pg-topnav-actions {
   display: flex;
   align-items: center;
