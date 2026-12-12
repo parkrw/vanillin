@@ -44,6 +44,17 @@ export const docsGroups = [
         desc: "Manifests and hashes — how van diff tells kit changes from yours.",
         page: lazy(() => import("./pages/docs/contracts.jsx")),
       },
+    },
+  },
+  {
+    label: "Demo",
+    entries: {
+      // Not a page: it opens the video dialog wherever it is listed.
+      video: {
+        title: "Demo video",
+        desc: "Programmatic media generation with Claude Code.",
+        video: true,
+      },
       console: {
         title: "Console demo",
         desc: "The Acme Cloud showcase full screen: a working console built from kit components.",
@@ -59,7 +70,7 @@ export const docsGroups = [
 ]
 
 export const docs = Object.fromEntries(
-  docsGroups.flatMap(({ entries }) => Object.entries(entries))
+  docsGroups.flatMap(({ entries }) => Object.entries(entries).filter(([, entry]) => !entry.video))
 )
 
 export const categories = [

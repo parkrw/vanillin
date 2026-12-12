@@ -1,28 +1,12 @@
-import { useState } from "react"
 import { Button } from "../../../ui/button/button.jsx"
+import { CopyField } from "../../../ui/copy-field/copy-field.jsx"
 import { Circuit } from "./circuit.jsx"
 import { openDemoVideo } from "../../demo-video.jsx"
 
 import "../../../ui/button/button.css"
+import "../../../ui/copy-field/copy-field.css"
 
-const QUICK = "van add data-table chart command"
-
-function CopyPill({ code = QUICK, className = "" }) {
-  const [copied, setCopied] = useState(false)
-  const copy = () => navigator.clipboard?.writeText(code).then(() => {
-    setCopied(true)
-    setTimeout(() => setCopied(false), 1600)
-  })
-  return (
-    <div className={`pg-hd-pill ${className}`}>
-      <span className="pg-hd-pill-prompt" aria-hidden="true">$</span>
-      <code>{code}</code>
-      <button type="button" className="pg-hd-pill-copy" onClick={copy} aria-label={copied ? "Copied" : "Copy command"}>
-        {copied ? "Copied" : "Copy"}
-      </button>
-    </div>
-  )
-}
+const INSTALL = "npm i -D github:parkrw/vanillin"
 
 export function Hero() {
   return (
@@ -34,13 +18,18 @@ export function Hero() {
         <div className="pg-hd-ctas">
           <Button as="a" href="#installation" size="lg" className="pg-hd-wash">Get started</Button>
           <Button as="a" href="#data-table" variant="outline" size="lg" className="pg-hd-cta-wide">Browse components</Button>
-          <Button variant="ghost" size="lg" onClick={openDemoVideo} data-pg="demo-hero">
+          <Button variant="ghost" size="lg" onClick={(event) => openDemoVideo(event.currentTarget)} data-pg="demo-hero">
             <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" /></svg>
             Watch the demo
           </Button>
         </div>
       </div>
-      <CopyPill className="pg-hd-circuit-bus" />
+      <CopyField
+        value={INSTALL}
+        truncate="end"
+        copyLabel="Copy install command"
+        className="pg-hd-install pg-hd-circuit-bus"
+      />
     </section>
   )
 }

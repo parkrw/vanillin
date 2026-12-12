@@ -42,11 +42,10 @@
 .pg-hd .pg-hd-wash:hover { filter: brightness(1.12); }
 .pg-hd-cta-wide { min-inline-size: 13rem; }
 
-.pg-hd-pill { display: flex; align-items: center; gap: 0.625rem; padding: 0.375rem 0.375rem 0.375rem 1rem; border: 1px solid var(--pg-hd-hairline); border-radius: 999px; background: var(--card); box-shadow: var(--shadow-md); font-family: var(--font-mono); font-size: 0.8125rem; white-space: nowrap; }
-.pg-hd-pill code { flex: 1; overflow: hidden; text-overflow: ellipsis; text-align: start; font: inherit; }
+/* The kit's CopyField, framed as the board's bus: the card is the target the
+   beads run into, and the field inside it keeps its own look. */
+.pg-hd-install { padding-block: 0.25rem; padding-inline: 0.375rem; border: 1px solid var(--pg-hd-hairline); border-radius: var(--radius-lg); background: var(--card); box-shadow: var(--shadow-md); }
 .pg-hd-pill-prompt { color: var(--pg-hd-a2-ink); font-family: var(--font-mono); }
-.pg-hd-pill-copy { padding: 0.3rem 0.75rem; border: 0; border-radius: 999px; background: var(--muted); color: var(--foreground); font: 500 0.75rem var(--font-sans); cursor: pointer; }
-.pg-hd-pill-copy:hover { background: var(--muted-hover); }
 
 /* ── Circuit hero ─────────────────────────────────────────────────── */
 
@@ -261,6 +260,13 @@
 .pg-hd-all-cat a:hover { color: var(--pg-hd-a1); }
 
 /* ── Responsive ───────────────────────────────────────────────────── */
+
+/* The larger hero type needs the hero's full width: below 90rem the button
+   row wraps into the install command on the bus. */
+@media (min-width: 90rem) {
+  .pg-hd-title { font-size: 4.5rem; }
+  .pg-hd-sub { max-inline-size: 40rem; font-size: 1.40625rem; }
+}
 
 @media (max-width: 64rem) {
   .pg-hd-circuit-hero { aspect-ratio: auto; display: flex; flex-direction: column; gap: 2rem; padding-block: 3rem; }

@@ -76,6 +76,10 @@ function CommandPalette({ open, onOpenChange }) {
     window.location.hash = slug
     onOpenChange(false)
   }
+  const playVideo = () => {
+    onOpenChange(false)
+    openDemoVideo(document.querySelector('[data-pg="search-trigger"]'))
+  }
 
   return (
     <CommandDialog open={open} onOpenChange={onOpenChange} data-pg="cmd-palette">
@@ -84,8 +88,8 @@ function CommandPalette({ open, onOpenChange }) {
         <CommandEmpty>No results found.</CommandEmpty>
         {docsGroups.map(({ label, entries }) => (
           <CommandGroup key={label} heading={label}>
-            {Object.entries(entries).map(([slug, { title, page }]) => (
-              <CommandItem key={slug} value={title} disabled={!page} onSelect={() => navigate(slug)}>
+            {Object.entries(entries).map(([slug, { title, page, video }]) => (
+              <CommandItem key={slug} value={title} disabled={!page && !video} onSelect={video ? playVideo : () => navigate(slug)}>
                 {title}
               </CommandItem>
             ))}
@@ -117,42 +121,62 @@ function useScrolled() {
 }
 
 // The panel opens on hover or ArrowDown only, never on click. A plain click
-// navigates and closes the menu; preventDefault stops the trigger's own
-// click-to-toggle. A modified click is left to the browser for a new tab, so
-// its toggle runs, and the suppression drops the open it would cause.
-function TopNavTrigger({ value, href, menu, children }) {
+// navigates, or runs `onActivate` on a trigger with no page, and closes the
+// menu; preventDefault stops the trigger's own click-to-toggle. A modified
+// click on a link is left to the browser for a new tab, so its toggle runs,
+// and the suppression drops the open it would cause.
+function TopNavTrigger({ value, href, onActivate, menu, children, ...props }) {
   const onClick = (event) => {
     menu.suppress(value)
-    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    if (href && (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) return
     event.preventDefault()
     menu.close()
-    window.location.hash = href
+    if (onActivate) onActivate(event)
+    else window.location.hash = href
   }
   return (
     <NavigationMenuTrigger
-      as="a"
+      as={href ? "a" : "button"}
       href={href}
       onClick={onClick}
       onPointerEnter={menu.release}
       onPointerLeave={menu.release}
       onKeyDown={menu.release}
+      {...props}
     >
       {children}
     </NavigationMenuTrigger>
   )
 }
 
+// The panel hides as the video opens, and the dialog returns focus to
+// whatever held it at open, so the item hands focus to its trigger first.
+const openFromPanel = () => {
+  const trigger = document.querySelector('[data-pg="demo-nav"]')
+  trigger?.focus({ preventScroll: true })
+  openDemoVideo(trigger)
+}
+
 function DocsGroupItem({ group: { label, entries }, menu }) {
+  const [firstSlug, first] = Object.entries(entries)[0]
+  const target = first.video
+    ? { onActivate: (event) => openDemoVideo(event.currentTarget), "data-pg": "demo-nav" }
+    : { href: `#${firstSlug}` }
   return (
     <NavigationMenuItem value={label}>
-      <TopNavTrigger value={label} href={`#${Object.keys(entries)[0]}`} menu={menu}>
+      <TopNavTrigger value={label} menu={menu} {...target}>
         {label}
       </TopNavTrigger>
       <NavigationMenuContent>
         <ul className="pg-menu-list">
-          {Object.entries(entries).map(([slug, { title, desc, page }]) => (
+          {Object.entries(entries).map(([slug, { title, desc, page, video }]) => (
             <li key={slug}>
-              <NavigationMenuLink href={`#${slug}`} className="pg-menu-link" data-todo={!page}>
+              <NavigationMenuLink
+                {...(video
+                  ? { as: "button", type: "button", onClick: openFromPanel, "data-pg": "demo-menu-video" }
+                  : { href: `#${slug}`, "data-todo": !page })}
+                className="pg-menu-link"
+              >
                 <span className="pg-menu-link-title">{title}</span>
                 <span className="pg-menu-link-desc">{desc}</span>
               </NavigationMenuLink>
@@ -212,11 +236,7 @@ function TopNav({ dark, onPaletteOpen }) {
             </NavigationMenuContent>
           </NavigationMenuItem>
           <DocsGroupItem group={docsGroups[1]} menu={menu} />
-          <NavigationMenuItem>
-            <NavigationMenuLink as="button" type="button" className="pg-topnav-demo" onClick={openDemoVideo} data-pg="demo-nav">
-              Demo
-            </NavigationMenuLink>
-          </NavigationMenuItem>
+          <DocsGroupItem group={docsGroups[2]} menu={menu} />
         </NavigationMenuList>
         <NavigationMenuViewport />
       </NavigationMenu>
@@ -236,16 +256,27 @@ function TopNav({ dark, onPaletteOpen }) {
 function NavLinkList({ entries, route }) {
   return (
     <ul className="pg-nav-list">
-      {Object.entries(entries).map(([slug, { title, page }]) => (
+      {Object.entries(entries).map(([slug, { title, page, video }]) => (
         <li key={slug}>
-          <a
-            className="pg-nav-link"
-            href={`#${slug}`}
-            data-active={route === slug}
-            data-todo={!page}
-          >
-            {title}
-          </a>
+          {video ? (
+            <button
+              type="button"
+              className="pg-nav-link"
+              onClick={(event) => openDemoVideo(event.currentTarget)}
+              data-pg="demo-sidebar-video"
+            >
+              {title}
+            </button>
+          ) : (
+            <a
+              className="pg-nav-link"
+              href={`#${slug}`}
+              data-active={route === slug}
+              data-todo={!page}
+            >
+              {title}
+            </a>
+          )}
         </li>
       ))}
     </ul>
@@ -357,6 +388,11 @@ function Sidebar({ route }) {
         <section className="pg-nav-group" aria-label="Docs">
           <div className="pg-nav-label">Docs</div>
           <NavLinkList entries={docsGroups[1].entries} route={route} />
+        </section>
+
+        <section className="pg-nav-group" aria-label="Demo">
+          <div className="pg-nav-label">Demo</div>
+          <NavLinkList entries={docsGroups[2].entries} route={route} />
         </section>
       </nav>
       <div

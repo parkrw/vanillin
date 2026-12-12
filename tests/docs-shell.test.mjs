@@ -7,11 +7,11 @@ export default async function run({ page, baseUrl, test, eq }) {
     eq(await page.locator(".pg-home h1").innerText(), "Components,\nwired into your repo.")
   })
 
-  await test("sidebar shows all three groups on any docs page", async () => {
+  await test("sidebar shows all four groups on any docs page", async () => {
     await page.goto(`${baseUrl}/#introduction`)
     await page.waitForSelector(".pg-nav-group")
     const labels = await page.locator(".pg-nav-group > .pg-nav-label").allTextContents()
-    eq(labels.join("|"), "Get started|Components|Docs")
+    eq(labels.join("|"), "Get started|Components|Docs|Demo")
   })
 
   await test("docs links route to their pages", async () => {
@@ -82,11 +82,12 @@ export default async function run({ page, baseUrl, test, eq }) {
 
   await test("topnav triggers are links to their section's first page", async () => {
     const triggers = page.locator(".pg-topnav .navigation-menu-trigger")
-    eq((await triggers.allTextContents()).join("|"), "Get started|Components|Docs")
+    eq((await triggers.allTextContents()).join("|"), "Get started|Components|Docs|Demo")
     const links = await triggers.evaluateAll((els) =>
       els.map((el) => `${el.tagName} ${el.getAttribute("href")}`)
     )
-    eq(links.join("|"), "A #introduction|A #button|A #cli")
+    // Demo's first entry is the video, which has no page, so its trigger opens it.
+    eq(links.join("|"), "A #introduction|A #button|A #cli|BUTTON null")
   })
 
   await test("clicking a topnav trigger navigates without opening its menu", async () => {

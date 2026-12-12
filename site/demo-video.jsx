@@ -22,8 +22,9 @@ function setDemoVideoOpen(next) {
   for (const listener of listeners) listener()
 }
 
-export function openDemoVideo(event) {
-  opener = event?.currentTarget ?? null
+/** `returnTo` takes focus when the dialog closes. */
+export function openDemoVideo(returnTo = null) {
+  opener = returnTo
   setDemoVideoOpen(true)
 }
 

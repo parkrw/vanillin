@@ -12,7 +12,7 @@ const named = (load, name) => lazy(() => load().then((module) => ({ default: mod
    measured at 1440, so nothing below it moves when the section arrives. */
 const SECTIONS = [
   { id: "board", height: "44.5rem", View: named(() => import("./home/showcase-board.jsx"), "ShowcaseBoard") },
-  { id: "studio", height: "59.469rem", View: named(() => import("./home/showcase-studio.jsx"), "ShowcaseStudio") },
+  { id: "studio", height: "38.156rem", View: named(() => import("./home/showcase-studio.jsx"), "ShowcaseStudio") },
   { id: "data", height: "76.172rem", View: named(() => import("./home/showcase-data.jsx"), "ShowcaseData") },
   { id: "launcher", height: "32.875rem", View: named(() => import("./home/showcase-launcher.jsx"), "ShowcaseLauncher") },
 ]

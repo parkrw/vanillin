@@ -1000,10 +1000,10 @@ export default async function run({ page, baseUrl, test, eq, near }) {
   // Leave the shared page on the console's own landing view.
   await console_.locator(".ck-nav-overview").click()
 
-  await test("the topnav's Docs menu opens the full-viewport console route", async () => {
+  await test("the topnav's Demo menu opens the full-viewport console route", async () => {
     await page.goto(`${baseUrl}/#installation`)
     // A click on a trigger navigates to its section; hover opens the menu.
-    await page.locator(".pg-topnav .navigation-menu-trigger", { hasText: "Docs" }).hover()
+    await page.locator(".pg-topnav .navigation-menu-trigger", { hasText: "Demo" }).hover()
     await page.locator('.pg-topnav .navigation-menu-content[data-state="open"]').waitFor()
     await page.locator(".pg-menu-link", { hasText: "Console demo" }).click()
     await page.waitForFunction(() => window.location.hash === "#console")

@@ -23,7 +23,7 @@ export default async function run({ page, baseUrl, test, eq }) {
     })
 
   // Text cut short with an ellipsis: the narrow layout squeezed it. The hero's
-  // copy pill ellipsizes its command on purpose and is left out.
+  // install field may ellipsize its command and is left out; the hero test below holds it whole.
   const truncated = () =>
     page.evaluate(() =>
       [...document.querySelectorAll(":is(.pg-sb, .pg-ss, .pg-sd, .pg-sl, .pg-hd-all) *")]
@@ -55,14 +55,18 @@ export default async function run({ page, baseUrl, test, eq }) {
 
   await test("hero buttons stay above the install command where the circuit shows", async () => {
     await page.goto(`${baseUrl}/#home`)
-    // The circuit drops out at 64rem and below, and the pill moves under the buttons.
-    for (const width of [1040, 1200]) {
+    // The circuit drops out at 64rem and below, and the install command moves under the buttons.
+    // 1440 is where the larger hero type starts, and 1536 where the page stops widening.
+    for (const width of [1040, 1200, 1439, 1440, 1536, 1920]) {
       await page.setViewportSize({ width, height: 900 })
       await page.waitForTimeout(150)
       eq(await page.locator(".pg-hd-circuit").evaluate((el) => getComputedStyle(el).display), "block", `${width}: precondition: circuit shown`)
       const ctas = await page.locator(".pg-hd-ctas").boundingBox()
       const pill = await page.locator(".pg-hd-circuit-bus").boundingBox()
       eq(ctas.y + ctas.height < pill.y, true, `${width}: buttons end ${ctas.y + ctas.height}, command starts ${pill.y}`)
+      const text = await page.locator(".pg-hd-install .copy-field-text").evaluate((el) => `${el.scrollWidth}/${el.clientWidth}`)
+      const [full, shown] = text.split("/").map(Number)
+      eq(full <= shown, true, `${width}: install command cut short, ${text}`)
     }
   })
 
