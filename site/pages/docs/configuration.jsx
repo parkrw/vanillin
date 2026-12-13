@@ -47,7 +47,8 @@ export default function ConfigurationPage() {
       <ul>
         <li>
           <code>theme</code>: colours, radius, density, motion, shadows,
-          borders, focus rings, fonts, typeset, and per-mode overrides
+          borders, focus rings, text size, fonts, typeset, and per-mode
+          overrides
         </li>
         <li>
           <code>components</code>: per-component token, variant, and size
@@ -156,7 +157,8 @@ export default function ConfigurationPage() {
       <p>
         Numeric values are clamped to 0.75–1.5. The scale
         factor drives <code>--density-scale</code>, which multiplies
-        every <code>--space-*</code> token. Font size is never scaled.
+        every <code>--space-*</code> token. Font size is never scaled; text
+        size has its own key, <code>theme.text</code>.
       </p>
 
       <CodeBlock language="json" code={`"density": "compact"
@@ -290,6 +292,36 @@ export default function ConfigurationPage() {
         <code>theme.light</code> and <code>theme.dark</code>. The slider thumb
         and the components that draw focus with an outline keep their own
         widths.
+      </p>
+
+      <h3>theme.text</h3>
+
+      <p>
+        An object with one key, <code>scale</code>: a preset name or a number.
+        It sets <code>--text-scale</code>, which multiplies every component
+        font size and the fixed line heights beside them. Presets resolve to
+        scale factors:
+      </p>
+
+      <ul>
+        <li><code>"compact"</code>: 0.9375</li>
+        <li><code>"comfortable"</code>: 1 (default)</li>
+        <li><code>"large"</code>: 1.125</li>
+      </ul>
+
+      <p>
+        Numeric values are clamped to 0.75–1.5. Body text follows the scale
+        too, so a component that inherits its text size moves with it. Prose
+        inside <code>.typeset</code> keeps <code>theme.typeset.size</code>.
+      </p>
+
+      <CodeBlock language="json" code={`"text": { "scale": "large" }
+// or a raw number
+"text": { "scale": 1.1 }`} />
+
+      <p>
+        See <a href="#theming">Theming</a> for the seven text steps the
+        scale multiplies.
       </p>
 
       <h3>theme.font</h3>

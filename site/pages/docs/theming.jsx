@@ -54,7 +54,9 @@ export default function ThemingPage() {
         <code>--density-scale</code>, <code>--motion-fast</code>/
         <code>--motion-medium</code> from <code>--motion-scale</code>,{" "}
         <code>--shadow-sm</code>…<code>--shadow-lg</code> from{" "}
-        <code>--shadow-color</code> and <code>--shadow-strength</code>), the{" "}
+        <code>--shadow-color</code> and <code>--shadow-strength</code>,{" "}
+        <code>--text-2xs</code>…<code>--text-2xl</code> from{" "}
+        <code>--text-scale</code>), the{" "}
         <code>-hover</code> relative-colour derivations, the{" "}
         <code>[data-density]</code> block, the forced-colors repair layer and
         the touch-target floor. Because the ramps derive, changing one
@@ -114,7 +116,8 @@ export default function ThemingPage() {
         <li>
           <strong>Number</strong> (<code>{"syntax: \"<number>\""}</code>):
           scale factors: <code>--motion-scale</code>,{" "}
-          <code>--density-scale</code> and <code>--shadow-strength</code>.
+          <code>--density-scale</code>, <code>--shadow-strength</code> and{" "}
+          <code>--text-scale</code>.
         </li>
       </ul>
 
@@ -341,9 +344,8 @@ export default function ThemingPage() {
       </p>
 
       <p>
-        <strong>Font size is never scaled.</strong> Density is spacing.
-        Shrinking text below 14px fails accessibility and is why compact
-        modes usually look broken.
+        <strong>Font size is never scaled.</strong> Density is spacing;
+        text size is its own setting, below.
       </p>
 
       <p>
@@ -413,6 +415,43 @@ export default function ThemingPage() {
           </div>
         </div>
       </ComponentPreview>
+
+      <h3>Text size</h3>
+
+      <p>
+        Every component font size is one of seven steps, each a fixed size
+        multiplied by <code>--text-scale</code>, which{" "}
+        <code>theme.text.scale</code> sets:
+      </p>
+
+      <ul>
+        <li><code>--text-2xs</code>: 11px, the smallest labels</li>
+        <li><code>--text-xs</code>: 12px, small labels such as badges and hints</li>
+        <li><code>--text-sm</code>: 13px, secondary text in dense parts</li>
+        <li><code>--text-md</code>: 14px, body text and most controls</li>
+        <li><code>--text-base</code>: 16px, section titles</li>
+        <li><code>--text-lg</code>: 18px, dialog titles</li>
+        <li><code>--text-2xl</code>: 24px, display figures</li>
+      </ul>
+
+      <p>
+        The sizes are in <code>rem</code>, so they also follow the
+        reader&apos;s browser font size. Body text is{" "}
+        <code>--text-md</code>, so text a component inherits scales with the
+        rest. Line heights set in <code>rem</code> scale with their text;
+        unitless ones follow it already. Prose inside <code>.typeset</code>{" "}
+        sizes off <code>--typeset-size</code> and does not move.
+      </p>
+
+      <CodeBlock language="css" code={`:root {
+  --text-scale: 1.125;
+}`} />
+
+      <p>
+        Like the radius ramp, the steps resolve at the root: set{" "}
+        <code>--text-scale</code> there, or override one step directly in a
+        subtree.
+      </p>
 
       <h3>Browser support</h3>
 

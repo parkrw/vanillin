@@ -55,8 +55,8 @@
   border: var(--border-width) solid var(--input);
   border-inline-start-width: 0;
   background-color: var(--input-background);
-  font-size: 0.875rem;
-  line-height: 1.25rem;
+  font-size: var(--text-md);
+  line-height: calc(1.25rem * var(--text-scale));
   color: var(--foreground);
   transition:
     border-color var(--motion-fast) var(--motion-ease),

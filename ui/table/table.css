@@ -13,7 +13,7 @@
 .table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.875rem;
+  font-size: var(--text-md);
   text-align: left;
   caption-side: bottom;
 }
@@ -61,7 +61,7 @@
 
 .table-caption {
   margin-top: var(--space-4);
-  font-size: 0.875rem;
+  font-size: var(--text-md);
   color: var(--muted-foreground);
 }
 

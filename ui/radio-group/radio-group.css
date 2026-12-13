@@ -73,9 +73,9 @@
   border-color: var(--input);
   background-color: var(--background);
   color: var(--foreground);
-  font-size: 0.875rem;
+  font-size: var(--text-md);
   font-weight: 500;
-  line-height: 1.25rem;
+  line-height: calc(1.25rem * var(--text-scale));
   white-space: nowrap;
   user-select: none;
   transition: background-color var(--motion-fast) var(--motion-ease), color var(--motion-fast) var(--motion-ease), border-color var(--motion-fast) var(--motion-ease), box-shadow var(--motion-fast) var(--motion-ease);

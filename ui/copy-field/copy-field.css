@@ -28,9 +28,9 @@
 
 .copy-field-label {
   grid-column: 1 / -1;
-  font-size: 0.875rem;
+  font-size: var(--text-md);
   font-weight: 500;
-  line-height: 1.25rem;
+  line-height: calc(1.25rem * var(--text-scale));
   color: var(--foreground);
 }
 
@@ -45,8 +45,8 @@
   background-color: var(--muted);
   color: var(--foreground);
   font-family: var(--font-mono);
-  font-size: 0.8125rem;
-  line-height: 1.25rem;
+  font-size: var(--text-sm);
+  line-height: calc(1.25rem * var(--text-scale));
 }
 
 /* Head shrinks and ellipsises; tail is the distinguishing part and never does. */

@@ -7,7 +7,7 @@
   border: var(--border-width) solid var(--input);
   background-color: var(--input-background);
   padding: 0 var(--space-8) 0 var(--space-3);
-  font-size: 0.875rem;
+  font-size: var(--text-md);
   color: var(--foreground);
   box-shadow: var(--shadow-sm);
   cursor: pointer;

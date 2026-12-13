@@ -38,7 +38,7 @@
   padding-block: 0.5rem;
   padding-inline: 1rem;
   border-radius: var(--radius-md);
-  font-size: 0.875rem;
+  font-size: var(--text-md);
   font-weight: 500;
   line-height: 1.25;
   white-space: nowrap;
@@ -302,7 +302,7 @@
   display: block;
   padding: 0.5rem;
   border-radius: var(--radius-sm);
-  font-size: 0.875rem;
+  font-size: var(--text-md);
   color: inherit;
   text-decoration: none;
   outline: none;
@@ -330,7 +330,7 @@
 .navigation-menu-link > p {
   margin: 0;
   margin-block-start: 0.25rem;
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   line-height: 1.4;
   color: var(--muted-foreground);
 }

@@ -3,9 +3,9 @@
   "kitVersion": "0.1.0",
   "source": "github:parkrw/vanillin@v0.1.0",
   "files": {
-    "defaults.css": "sha256-TOuSlX5mpSlNSQN/RqFPqk1lemNB0Iet6OpoQkLzIVg=",
+    "defaults.css": "sha256-3DXuzkNrQq7GwtHr1QXg1QLkwOCyblHqIP8hSe7a7+E=",
     "forced-colors.css": "sha256-rYyAEuZX37p2lnseozVPcabgau8mAohYqTJR6K2TGd4=",
-    "globals.css": "sha256-Eo3DP+Z7VP5NzD2iq/JzoOCnemQ+mx8eJPYXbXC/yJQ=",
+    "globals.css": "sha256-J+fS2IuE9ZtGqAJRILCuDFceplo3geOnlxxp5idn1tY=",
     "typeset.css": "sha256-9sm2ZtxbCAJcd5hs/pghvg2AGykqcEG2gx9LPPBP12c="
   }
 }
