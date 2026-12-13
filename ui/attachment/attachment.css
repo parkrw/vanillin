@@ -165,8 +165,8 @@
 }
 
 .attachment-action {
-  inline-size: var(--control-height-2xs);
-  block-size: var(--control-height-2xs);
+  inline-size: max(24px, var(--control-height-2xs));
+  block-size: max(24px, var(--control-height-2xs));
   padding: 0;
   color: var(--muted-foreground);
 }

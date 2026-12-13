@@ -195,6 +195,7 @@ const CONTROL_HEIGHT_ALLOWLIST = {
   "sidebar/sidebar.css .sidebar-menu-button--lg": "an avatar beside two lines of text; its content sets the height",
   'slider/slider.css .slider[data-orientation="vertical"]': "the track length of a vertical slider",
   "table/table.css .table-head": "a table header row",
+  "tabs/tabs.css .tabs-list": "the 24px touch floor of its triggers plus its 3px padding and their 1px inset; the step sets it above that",
   "textarea/textarea.css .textarea": "the minimum of a multi-line field, a few lines of text",
 }
 
@@ -754,14 +755,17 @@ test("tokens-only: a component corner is var(--radius-<kind>), never a rung of t
   assert.equal(errors.length, 0, "tokens-only (radius):\n  " + errors.join("\n  "))
 })
 
-// Height declarations whose value, outside var() calls, holds a length of at
-// least the smallest control step, 1.5rem (24px). Shorter ones are icons and
-// indicators.
+// A control step behind the WCAG 2.5.8 touch floor, max(24px, var(--control-height-*)).
+const TOUCH_FLOOR = /max\(\s*24px\s*,\s*var\(--control-height-[a-z0-9]+\)\s*\)/g
+
+// Height declarations whose value, outside var() calls and touch floors, holds
+// a length of at least the smallest control step, 1.5rem (24px). Shorter ones
+// are icons and indicators.
 function literalControlHeights(css) {
   return ["height", "block-size", "min-height", "min-block-size"]
     .flatMap((prop) => declarationsInRules(css, prop).map((d) => ({ prop, ...d })))
     .filter(({ value }) =>
-      [...stripVarCalls(value).matchAll(/(?<![\w.-])(\d+(?:\.\d+)?|\.\d+)(rem|px)\b/g)].some(
+      [...stripVarCalls(value.replace(TOUCH_FLOOR, "")).matchAll(/(?<![\w.-])(\d+(?:\.\d+)?|\.\d+)(rem|px)\b/g)].some(
         ([, n, unit]) => Number(n) * (unit === "rem" ? 16 : 1) >= 24,
       ),
     )
@@ -779,6 +783,7 @@ test("tokens-only: a control height is var(--control-height-*), never a literal 
     ".a { line-height: 2rem; min-width: 2.25rem; inline-size: 2.5rem }",
     ".a { transition-property: width, height }",
     ".a { /* height: 2.25rem; */ color: red }",
+    ".a { height: max(24px, var(--control-height-2xs)) }",
   ]) {
     assert.deepEqual(found(ok), [], `the rule flags ${ok}`)
   }
@@ -789,6 +794,7 @@ test("tokens-only: a control height is var(--control-height-*), never a literal 
     [".a { min-height: 36px }", ".a min-height: 36px"],
     [".a { height: calc(2rem + 2px) }", ".a height: calc(2rem + 2px)"],
     [".a { height: .75rem; height: 3rem }", ".a height: 3rem"],
+    [".a { height: max(24px, var(--control-height-xs), 2rem) }", ".a height: max(24px, var(--control-height-xs), 2rem)"],
     ["@container t (max-width: 40rem) { .a .b { height: 2rem } }", "@container t (max-width: 40rem) .a .b height: 2rem"],
   ]) {
     assert.deepEqual(found(bad), [hit], `the rule misses ${bad}`)
@@ -816,6 +822,62 @@ test("tokens-only: a control height is var(--control-height-*), never a literal 
     if (!seen.has(key)) errors.push(`CONTROL_HEIGHT_ALLOWLIST entry "${key}" matches no declaration; remove it`)
   }
   assert.equal(errors.length, 0, "tokens-only (control height):\n  " + errors.join("\n  "))
+})
+
+// Sizes that read --control-height-2xs or -xs bare. Below scale 1 those steps
+// fall under 24px, so a target reads them through the touch floor. Keyed
+// "slug/file.css selector"; the value is why the part is no target.
+const SMALL_STEP_ALLOWLIST = {
+  "badge/badge.css .badge--chip": "a chip's body; its remove button is the target, and keeps a 24px circle clear of others",
+}
+
+function bareSmallSteps(css) {
+  return ["height", "block-size", "min-height", "min-block-size", "width", "inline-size", "min-width", "min-inline-size"]
+    .flatMap((prop) => declarationsInRules(css, prop).map((d) => ({ prop, ...d })))
+    .filter(({ value }) => /var\(--control-height-(2xs|xs)\)/.test(value.replace(TOUCH_FLOOR, "")))
+}
+
+test("touch floor: a size on the 2xs or xs control step goes through max(24px, …)", () => {
+  const found = (css) => bareSmallSteps(css).map(({ selector, prop, value }) => `${selector} ${prop}: ${value}`)
+  for (const ok of [
+    ".a { height: max(24px, var(--control-height-2xs)) }",
+    ".a { inline-size: max( 24px , var(--control-height-xs) ) }",
+    ".a { height: var(--control-height-sm) }",
+    ".a { line-height: var(--control-height-xs) }",
+  ]) {
+    assert.deepEqual(found(ok), [], `the rule flags ${ok}`)
+  }
+  for (const [bad, hit] of [
+    [".a { height: var(--control-height-2xs) }", ".a height: var(--control-height-2xs)"],
+    [".a{inline-size:var(--control-height-xs)}", ".a inline-size: var(--control-height-xs)"],
+    [".a { width: calc(var(--control-height-xs) + 2px) }", ".a width: calc(var(--control-height-xs) + 2px)"],
+    [".a { block-size: max(20px, var(--control-height-2xs)) }", ".a block-size: max(20px, var(--control-height-2xs))"],
+  ]) {
+    assert.deepEqual(found(bad), [hit], `the rule misses ${bad}`)
+  }
+
+  const errors = []
+  const seen = new Set()
+  for (const slug of listUiSlugs()) {
+    const dir = join(uiDir, slug)
+    for (const file of readdirSync(dir).filter((f) => f.endsWith(".css"))) {
+      for (const { selector, prop, value, line } of bareSmallSteps(readFileSync(join(dir, file), "utf8"))) {
+        const key = `${slug}/${file} ${selector}`
+        if (key in SMALL_STEP_ALLOWLIST) {
+          seen.add(key)
+          continue
+        }
+        errors.push(
+          `${slug}/${file}:${line} — ${selector} { ${prop}: ${value} }. Write max(24px, ${value.trim()}) so the target keeps 24px below scale 1, ` +
+            `or add it to SMALL_STEP_ALLOWLIST with the reason the part is no target.`,
+        )
+      }
+    }
+  }
+  for (const key of Object.keys(SMALL_STEP_ALLOWLIST)) {
+    if (!seen.has(key)) errors.push(`SMALL_STEP_ALLOWLIST entry "${key}" matches no declaration; remove it`)
+  }
+  assert.equal(errors.length, 0, "touch floor:\n  " + errors.join("\n  "))
 })
 
 // ── Rule 2: Motion — no hard-coded durations/easings ────────────────

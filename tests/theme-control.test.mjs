@@ -53,15 +53,15 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     near((await boxes("input", [".input"], { vars: dense }))[".input"].h, 28, 0.01, "input")
   })
 
-  await test("an input group's field and its inner buttons scale together", async () => {
+  await test("an input group's field scales and its inner buttons stop at 24px", async () => {
     const selectors = [".input-group-input", ".input-group-btn", ".input-group-btn--icon-xs"]
     const before = await boxes("input-group", selectors)
     const after = await boxes("input-group", selectors, { vars: dense })
     eq(before[".input-group-btn"].h, 24, "precondition: the inner button is 24px")
     eq(before[".input-group-input"].h, 36, "precondition: the field is 36px")
     near(after[".input-group-input"].h, 28, 0.01, "field")
-    near(after[".input-group-btn"].h, 18.67, 0.01, "inner button")
-    near(after[".input-group-btn--icon-xs"].w, 18.67, 0.01, "inner icon button width")
+    eq(after[".input-group-btn"].h, 24, "inner button")
+    eq(`${after[".input-group-btn--icon-xs"].w}x${after[".input-group-btn--icon-xs"].h}`, "24x24", "inner icon button")
   })
 
   await test("an avatar and an empty-state icon keep their size at any control scale", async () => {
@@ -202,5 +202,150 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     eq(r.floor, "24px", "precondition: the floor rule applies")
     eq(r.input, 27, "precondition: an input is at 0.75")
     eq(r.small.join(", "), "", "controls under 24px")
+  })
+  /**
+   * Opens `route`, applies `scale` and the options, waits out transitions, and
+   * returns every rendered interactive element in main, inline links aside, as
+   * { k: tag.classes, w, h }.
+   */
+  const targets = async (route, scale, { density = false, rtl = false, dark = false } = {}) => {
+    await page.goto(`${baseUrl}/#${route}`)
+    await page.waitForSelector("h2")
+    await page.evaluate(
+      ({ scale, density, rtl, dark }) => {
+        const root = document.documentElement
+        root.style.setProperty("--control-scale", scale)
+        root.classList.toggle("dark", dark)
+        if (rtl) root.setAttribute("dir", "rtl")
+        if (density) document.querySelector("main").setAttribute("data-density", "compact")
+      },
+      { scale, density, rtl, dark },
+    )
+    await page.waitForFunction(() => !document.getAnimations().some((a) => a instanceof CSSTransition))
+    return page.evaluate(() => {
+      const sel = 'button, a[href], [role="button"], [role="tab"], [role="switch"], [role="checkbox"], [role="radio"], [role="menuitem"], input:not([type="hidden"]), select'
+      const out = [...document.querySelector("main").querySelectorAll(sel)]
+        .filter((el) => el.getClientRects().length && !(el.tagName === "A" && getComputedStyle(el).display === "inline"))
+        .map((el) => {
+          const r = el.getBoundingClientRect()
+          return { k: `${el.tagName.toLowerCase()}.${[...el.classList].join(".")}`, w: r.width, h: r.height }
+        })
+      const root = document.documentElement
+      root.style.removeProperty("--control-scale")
+      root.classList.remove("dark")
+      root.removeAttribute("dir")
+      document.querySelector("main").removeAttribute("data-density")
+      return out
+    })
+  }
+  const floorRoutes = ["input-group", "combobox", "copy-field", "attachment", "sidebar", "tabs"]
+
+  await test("below scale 1, no interactive part of an input group, combobox, copy field, attachment, sidebar or tabs drops under 24px", async () => {
+    const passes = [
+      ["0.75", {}],
+      ["0.778", { dark: true }],
+      ["0.75", { density: true }],
+      ["0.75", { rtl: true }],
+    ]
+    const small = []
+    for (const route of floorRoutes) {
+      const base = await targets(route, "1")
+      eq(base.length > 0, true, `precondition: ${route} renders controls`)
+      for (const [scale, opts] of passes) {
+        const got = await targets(route, scale, opts)
+        eq(got.map((t) => t.k).join(), base.map((t) => t.k).join(), `${route} at ${scale} renders the same controls`)
+        got.forEach((t, i) => {
+          const was = base[i]
+          if ((was.h >= 24 && t.h < 23.99) || (was.w >= 24 && t.w < 23.99)) {
+            small.push(`${route} ${scale} ${JSON.stringify(opts)} ${t.k} ${was.w}x${was.h} -> ${t.w}x${t.h}`)
+          }
+        })
+      }
+    }
+    eq(small.join("\n"), "", "controls under 24px")
+  })
+
+  await test("at 0.75 the inner icon buttons stay square at 24px, tab triggers and sidebar sub-buttons are 24px tall, and a chip's body still shrinks", async () => {
+    const read = async (route, scale, sel) => {
+      await page.goto(`${baseUrl}/#${route}`)
+      await page.waitForSelector("h2")
+      await page.evaluate((s) => document.documentElement.style.setProperty("--control-scale", s), scale)
+      await page.waitForFunction(() => !document.getAnimations().some((a) => a instanceof CSSTransition))
+      const box = await page.evaluate((s) => {
+        const r = [...document.querySelectorAll(`main ${s}`)].find((e) => e.getClientRects().length).getBoundingClientRect()
+        return `${r.width}x${r.height}`
+      }, sel)
+      await page.evaluate(() => document.documentElement.style.removeProperty("--control-scale"))
+      return box
+    }
+    const h = (box) => Number(box.split("x")[1])
+    const cases = [
+      ["copy-field", ".copy-field-btn", "28x28", "24x24"],
+      ["combobox", ".combobox-trigger", "24x24", "24x24"],
+      ["sidebar", ".sidebar-trigger", "28x28", "24x24"],
+      ["input-group", ".input-group-btn--icon-xs", "24x24", "24x24"],
+    ]
+    for (const [route, sel, at1, at075] of cases) {
+      eq(await read(route, "1", sel), at1, `precondition: ${sel} at 1`)
+      eq(await read(route, "0.75", sel), at075, `${sel} at 0.75`)
+    }
+    for (const [route, sel, at1] of [["tabs", ".tabs-trigger", 29], ["sidebar", ".sidebar-menu-sub-button", 28], ["tabs", ".tabs-list", 36]]) {
+      eq(h(await read(route, "1", sel)), at1, `precondition: ${sel} at 1`)
+    }
+    eq(h(await read("tabs", "0.75", ".tabs-trigger")), 24, "tab trigger at 0.75")
+    eq(h(await read("sidebar", "0.75", ".sidebar-menu-sub-button")), 24, "sidebar sub-button at 0.75")
+    eq(h(await read("tabs", "1.25", ".tabs-list")), 45, "tab list at 1.25")
+    eq(h(await read("badge", "1", ".badge--chip")), 24, "precondition: a chip is 24px at 1")
+    eq(h(await read("badge", "0.75", ".badge--chip")), 18, "counter-check: a chip's body shrinks at 0.75")
+  })
+
+  await test("a chip's remove button keeps a 24px circle clear of every other target at 0.75 and at 1", async () => {
+    for (const route of ["badge", "combobox"]) {
+      for (const scale of ["1", "0.75"]) {
+        await page.goto(`${baseUrl}/#button`)
+        await page.waitForSelector("main .btn")
+        await page.goto(`${baseUrl}/#${route}`)
+        await page.waitForSelector("h2")
+        if (route === "combobox") {
+          await page.locator('[data-pg="cbx-multi-input"]').click()
+          await page.waitForSelector('[data-pg="cbx-multi-content"]:popover-open')
+          await page.locator('[data-pg="cbx-item-js"]').click()
+          await page.locator('[data-pg="cbx-item-ts"]').click()
+          await page.keyboard.press("Escape")
+          await page.waitForSelector('[data-pg="cbx-multi-content"]:not(:popover-open)', { state: "attached" })
+          await page.waitForFunction(() => document.querySelector('[data-pg="cbx-multi-state"]').textContent === "js, ts")
+        }
+        await page.evaluate((s) => document.documentElement.style.setProperty("--control-scale", s), scale)
+        await page.waitForFunction(() => !document.getAnimations().some((a) => a instanceof CSSTransition))
+        const r = await page.evaluate(() => {
+          const sel = 'button, a[href], [role="button"], [role="tab"], [role="switch"], [role="checkbox"], [role="radio"], [role="menuitem"], input:not([type="hidden"]), select'
+          const all = [...document.querySelector("main").querySelectorAll(sel)].filter(
+            (el) => el.getClientRects().length && getComputedStyle(el).visibility !== "hidden",
+          )
+          const rect = (el) => {
+            const b = el.getBoundingClientRect()
+            return { l: b.left, r: b.right, t: b.top, b: b.bottom, cx: b.left + b.width / 2, cy: b.top + b.height / 2, w: b.width, h: b.height }
+          }
+          const removes = all.filter((el) => el.matches(".badge-chip-remove")).map(rect)
+          const others = all.filter((el) => !el.matches(".badge-chip-remove")).map(rect)
+          const hits = []
+          for (const c of removes) {
+            for (const o of others) {
+              const dx = Math.max(o.l - c.cx, 0, c.cx - o.r)
+              const dy = Math.max(o.t - c.cy, 0, c.cy - o.b)
+              if (Math.hypot(dx, dy) < 12) hits.push(`target ${o.w}x${o.h} at ${o.l},${o.t} near remove at ${c.l},${c.t}`)
+            }
+            for (const o of removes) {
+              if (o !== c && Math.hypot(o.cx - c.cx, o.cy - c.cy) < 24) hits.push(`remove at ${o.l},${o.t} near remove at ${c.l},${c.t}`)
+            }
+          }
+          document.documentElement.style.removeProperty("--control-scale")
+          return { count: removes.length, size: removes[0] && `${removes[0].w}x${removes[0].h}`, hits }
+        })
+        eq(r.count > 0, true, `precondition: ${route} renders chips`)
+        eq(r.size, "14x14", `precondition: ${route} chip remove is undersized`)
+        eq(r.hits.join(", "), "", `${route} at ${scale}: inside a remove button's 24px circle`)
+      }
+    }
   })
 }
