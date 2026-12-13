@@ -547,6 +547,7 @@ export function generate(
     if (cfg.theme.font) {
       if (cfg.theme.font.sans) rootProps.set("--font-sans", cfg.theme.font.sans)
       if (cfg.theme.font.mono) rootProps.set("--font-mono", cfg.theme.font.mono)
+      if (cfg.theme.font.serif) rootProps.set("--font-serif", cfg.theme.font.serif)
     }
 
     // Typeset
