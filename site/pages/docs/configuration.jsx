@@ -47,8 +47,8 @@ export default function ConfigurationPage() {
       <ul>
         <li>
           <code>theme</code>: colours, radius, density, motion, shadows,
-          borders, focus rings, text size, fonts, typeset, and per-mode
-          overrides
+          borders, focus rings, text size, font weights, fonts, typeset,
+          and per-mode overrides
         </li>
         <li>
           <code>components</code>: per-component token, variant, and size
@@ -322,6 +322,26 @@ export default function ConfigurationPage() {
       <p>
         See <a href="#theming">Theming</a> for the seven text steps the
         scale multiplies.
+      </p>
+
+      <h3>theme.weight</h3>
+
+      <p>
+        An object with up to three keys, <code>normal</code>,{" "}
+        <code>medium</code> and <code>semibold</code>, each a number clamped
+        to 100–900. They set <code>--weight-normal</code>,{" "}
+        <code>--weight-medium</code> and <code>--weight-semibold</code>, the
+        three weights every component draws from; body text is{" "}
+        <code>normal</code>. The defaults are 400, 500 and 600.
+      </p>
+
+      <CodeBlock language="json" code={`"weight": { "medium": 450, "semibold": 650 }`} />
+
+      <p>
+        The same number looks heavier in one font than another, so retune
+        these after changing <code>theme.font.sans</code>. A variable font
+        renders values between its named weights, such as 450. Each key is
+        independent of the others.
       </p>
 
       <h3>theme.font</h3>

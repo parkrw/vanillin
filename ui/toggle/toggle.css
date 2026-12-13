@@ -8,7 +8,7 @@
   padding: 0 0.5rem;
   border-radius: var(--radius-md);
   font-size: var(--text-md);
-  font-weight: 500;
+  font-weight: var(--weight-medium);
   white-space: nowrap;
   background-color: transparent;
   border: var(--border-width) solid transparent;

@@ -27,7 +27,7 @@
 
 .breadcrumb-page {
   color: var(--foreground);
-  font-weight: 400;
+  font-weight: var(--weight-normal);
 }
 
 .breadcrumb-separator {

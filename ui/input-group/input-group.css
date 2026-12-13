@@ -116,7 +116,7 @@
   white-space: nowrap;
   border-radius: var(--radius-sm);
   font-size: var(--text-xs);
-  font-weight: 500;
+  font-weight: var(--weight-medium);
   line-height: 1;
   cursor: pointer;
   user-select: none;

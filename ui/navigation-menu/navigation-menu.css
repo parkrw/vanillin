@@ -39,7 +39,7 @@
   padding-inline: 1rem;
   border-radius: var(--radius-md);
   font-size: var(--text-md);
-  font-weight: 500;
+  font-weight: var(--weight-medium);
   line-height: 1.25;
   white-space: nowrap;
   text-decoration: none;
@@ -323,7 +323,7 @@
 
 /* List-item anatomy: a title div + a muted description paragraph. */
 .navigation-menu-link > div {
-  font-weight: 500;
+  font-weight: var(--weight-medium);
   line-height: 1.25;
 }
 

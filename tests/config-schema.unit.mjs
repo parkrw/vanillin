@@ -24,6 +24,8 @@ import {
   TEXT_KEYS,
   TEXT_SCALE_PRESETS,
   TEXT_SCALE_RANGE,
+  WEIGHT_KEYS,
+  WEIGHT_RANGE,
   FRAMEWORKS,
   PATH_KEYS,
   PATH_DEFAULTS,
@@ -682,6 +684,74 @@ test("validate: a theme with no text key validates and resolves no scale", () =>
   assert.equal("text" in r.config.theme, false)
 })
 
+// ---------------------------------------------------------------------------
+// validate: weight
+// ---------------------------------------------------------------------------
+
+test("validate: weights in range pass unchanged, a non-integer included", () => {
+  const weight = { normal: 450, medium: 550.5, semibold: 650 }
+  const r = validate({ theme: { weight } })
+  assert.ok(r.ok, r.errors.join("; "))
+  assert.deepEqual(r.config.theme.weight, weight)
+})
+
+test("validate: each weight key may be set alone", () => {
+  for (const k of WEIGHT_KEYS) {
+    const r = validate({ theme: { weight: { [k]: 700 } } })
+    assert.ok(r.ok, k)
+    assert.deepEqual(r.config.theme.weight, { [k]: 700 }, k)
+  }
+})
+
+test("validate: weights clamp to 100 low and 900 high", () => {
+  assert.deepEqual(WEIGHT_RANGE, [100, 900])
+  const r = validate({ theme: { weight: { normal: 50, medium: -1, semibold: 1000 } } })
+  assert.ok(r.ok, r.errors.join("; "))
+  assert.deepEqual(r.config.theme.weight, { normal: 100, medium: 100, semibold: 900 })
+})
+
+test("validate: weights are independent, a medium below normal is kept", () => {
+  const r = validate({ theme: { weight: { normal: 500, medium: 400 } } })
+  assert.ok(r.ok, r.errors.join("; "))
+  assert.deepEqual(r.config.theme.weight, { normal: 500, medium: 400 })
+})
+
+test("validate: a weight that is not a finite number errors", () => {
+  for (const value of ["500", "bold", true, null, [500], { value: 500 }, NaN, Infinity, -Infinity]) {
+    const r = validate({ theme: { weight: { medium: value } } })
+    assert.ok(!r.ok, String(value))
+    assert.ok(r.errors[0].includes("theme.weight.medium must be a number"), String(value))
+  }
+})
+
+test("validate: weight that is not an object errors", () => {
+  for (const weight of [500, "medium", true, null, [500]]) {
+    const r = validate({ theme: { weight } })
+    assert.ok(!r.ok, JSON.stringify(weight))
+    assert.ok(r.errors[0].includes("theme.weight must be an object"), JSON.stringify(weight))
+  }
+})
+
+test("validate: empty weight object errors", () => {
+  const r = validate({ theme: { weight: {} } })
+  assert.ok(!r.ok)
+  assert.ok(r.errors[0].includes("theme.weight object must set at least one key"))
+})
+
+test("validate: unknown weight key errors with the key list", () => {
+  for (const key of ["bold", "light", "regular"]) {
+    const r = validate({ theme: { weight: { medium: 500, [key]: 700 } } })
+    assert.ok(!r.ok, key)
+    assert.ok(r.errors[0].includes(`theme.weight: unknown key "${key}", expected: normal, medium, semibold`), key)
+  }
+})
+
+test("validate: a theme with no weight key validates and resolves no weights", () => {
+  const r = validate({ theme: { radius: "1rem", text: { scale: 1 } } })
+  assert.ok(r.ok, r.errors.join("; "))
+  assert.equal("weight" in r.config.theme, false)
+})
+
 test("validate: shadow-color is a colour token for theme.light/dark", () => {
   const colorTokens = parseColorTokens(readFileSync(resolve(ROOT, "styles/globals.css"), "utf-8"))
   const r = validate({ theme: { dark: { "shadow-color": "oklch(0 0 0)" } } }, { colorTokens })
@@ -952,6 +1022,19 @@ test("schema: text is an object of TEXT_KEYS whose scale takes the presets or th
   const num = oneOf.find((o) => o.type === "number")
   assert.equal(num.minimum, TEXT_SCALE_RANGE[0])
   assert.equal(num.maximum, TEXT_SCALE_RANGE[1])
+})
+
+test("schema: weight is an object of WEIGHT_KEYS, each a number in the clamped range", () => {
+  const weight = schema.properties.theme.properties.weight
+  assert.equal(weight.type, "object")
+  assert.equal(weight.additionalProperties, false)
+  assert.equal(weight.minProperties, 1)
+  assert.deepEqual(new Set(Object.keys(weight.properties)), WEIGHT_KEYS)
+  for (const k of WEIGHT_KEYS) {
+    assert.equal(weight.properties[k].type, "number", k)
+    assert.equal(weight.properties[k].minimum, WEIGHT_RANGE[0], k)
+    assert.equal(weight.properties[k].maximum, WEIGHT_RANGE[1], k)
+  }
 })
 
 test("schema: brand oneOf covers string and object with BRAND_KEYS", () => {

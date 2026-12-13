@@ -343,6 +343,32 @@ test("text: the kit's defaults build emits --text-scale 1", () => {
 })
 
 // ---------------------------------------------------------------------------
+// Weight: three root numbers
+// ---------------------------------------------------------------------------
+
+test("weight: each theme.weight key emits its --weight-* token, clamped", () => {
+  const root = fixtureRoot({})
+  assert.deepEqual(rootDecls(generate({ theme: { weight: { normal: 450, medium: 550, semibold: 1000 } } }, { root })), {
+    "--weight-medium": "550",
+    "--weight-normal": "450",
+    "--weight-semibold": "900",
+  })
+  assert.deepEqual(rootDecls(generate({ theme: { weight: { medium: 450 } } }, { root })), { "--weight-medium": "450" })
+})
+
+test("weight: no theme.weight emits no weight token", () => {
+  const css = generate({ theme: { radius: "1rem" } }, { root: fixtureRoot({}) })
+  assert.equal(css.includes("--weight-"), false)
+})
+
+test("weight: the kit's defaults build emits 400, 500 and 600", () => {
+  const decls = rootDecls(buildDefaults({ root: ROOT }))
+  assert.equal(decls["--weight-normal"], "400")
+  assert.equal(decls["--weight-medium"], "500")
+  assert.equal(decls["--weight-semibold"], "600")
+})
+
+// ---------------------------------------------------------------------------
 // Summary
 // ---------------------------------------------------------------------------
 

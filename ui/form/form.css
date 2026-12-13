@@ -29,7 +29,7 @@
 /* Sizing and colour come from .field-error (ui/field); this adds only the
    heavier weight and the entrance animation. */
 .form-message {
-  font-weight: 500;
+  font-weight: var(--weight-medium);
   animation: form-message-in var(--motion-fast) var(--motion-ease);
 }
 

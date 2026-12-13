@@ -47,7 +47,7 @@
 
 .empty-title {
   font-size: var(--text-base);
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
   line-height: 1.5;
   color: var(--foreground);
   margin: 0;

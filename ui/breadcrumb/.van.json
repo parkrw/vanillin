@@ -5,7 +5,7 @@
   "source": "github:parkrw/vanillin@v0.1.0",
   "requires": [],
   "files": {
-    "breadcrumb.css": "sha256-dL9qArbf0vzyUZq8Hxnh5Stn7OKV6Gkk5f2SrLxEb2M=",
+    "breadcrumb.css": "sha256-9ESKum4zEzOC29sHWyna6lKpTMj7mwwtb0Z6AgTb/ns=",
     "breadcrumb.jsx": "sha256-2riyi247crFXR7f4GZ5toxKGmYKD4R+9gny4eG3oYhw="
   }
 }

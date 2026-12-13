@@ -133,6 +133,14 @@ const RING_WIDTH_ALLOWLIST = {}
 // follow theme.text.scale.
 const FONT_SIZE_ALLOWLIST = {}
 
+// Font weights allowed a literal number instead of var(--weight-*).
+// Keyed "slug/file.css prop: value"; the value is the reason the weight must
+// not follow theme.weight.
+const FONT_WEIGHT_ALLOWLIST = {
+  "typography/typography.css font-weight: 800":
+    "the h1 display weight sits above the three theme.weight steps, as typeset's h1 does",
+}
+
 // Exported components that render only a context provider — no DOM node of
 // their own, so there is nothing to spread rest props onto. Select and
 // Combobox are NOT here: they forward leftover props to their trigger/input.
@@ -405,6 +413,70 @@ test("tokens-only: component font sizes are var(--text-*) steps, never a literal
     }
   }
   assert.equal(errors.length, 0, "tokens-only (font size):\n  " + errors.join("\n  "))
+})
+
+// font-weight declarations whose value, outside var() calls, holds a number or
+// an absolute keyword, and font shorthands whose weight is a number or bold.
+function literalFontWeights(css) {
+  return findDeclarations(stripComments(css), ["font-weight", "font"]).filter(({ prop, value }) => {
+    const v = stripVarCalls(value).replace(/"[^"]*"|'[^']*'/g, "")
+    if (prop === "font-weight") return /(^|[\s,(])(\d+(\.\d+)?|\.\d+|normal|bold)([\s,)]|$)/.test(v)
+    return /(^|\s)(\d+(\.\d+)?|\.\d+|bold)(\s|$)/.test(v.replace(/\/\s*\S+/g, " "))
+  })
+}
+
+test("tokens-only: component font weights are var(--weight-*), never a literal number", () => {
+  const weights = (css) => literalFontWeights(css).map(({ prop, value }) => `${prop}: ${value}`)
+  for (const ok of [
+    ".a { font-weight: var(--weight-medium); }",
+    ".a { font-weight: var(--x, 500) }",
+    ".a { font-weight: inherit }",
+    ".a { font-weight: bolder }",
+    ".a { font: inherit }",
+    ".a { font: var(--text-md)/1.25 var(--font-sans) }",
+    ".a { font: 0.875rem / 1.5 var(--font-sans) }",
+    '.a { font: 12px/1 "Bold 600 Sans" }',
+    ".a { font-size: 600px; line-height: 1.5; font-variant-numeric: tabular-nums }",
+    ".a { /* font-weight: 500; */ color: red }",
+  ]) {
+    assert.deepEqual(weights(ok), [], `the rule flags ${ok}`)
+  }
+  for (const [bad, found] of [
+    [".a { font-weight: 500; }", "font-weight: 500"],
+    [".a{font-weight:600}", "font-weight: 600"],
+    [".a { color: red; font-weight: 450.5 }", "font-weight: 450.5"],
+    [".a { font-weight: normal }", "font-weight: normal"],
+    [".a { font-weight: bold }", "font-weight: bold"],
+    [".a { font-weight: calc(500 + 100) }", "font-weight: calc(500 + 100)"],
+    [".a { font: 600 0.875rem/1.25 var(--font-sans) }", "font: 600 0.875rem/1.25 var(--font-sans)"],
+    [".a { font: italic 500 var(--text-md) var(--font-sans) }", "font: italic 500 var(--text-md) var(--font-sans)"],
+    [".a { font: bold 1rem sans-serif }", "font: bold 1rem sans-serif"],
+  ]) {
+    assert.deepEqual(weights(bad), [found], `the rule misses ${bad}`)
+  }
+
+  const errors = []
+  const seen = new Set()
+  for (const slug of listUiSlugs()) {
+    const dir = join(uiDir, slug)
+    for (const file of readdirSync(dir).filter((f) => f.endsWith(".css"))) {
+      for (const { prop, value, line } of literalFontWeights(readFileSync(join(dir, file), "utf8"))) {
+        const key = `${slug}/${file} ${prop}: ${value}`
+        if (key in FONT_WEIGHT_ALLOWLIST) {
+          seen.add(key)
+          continue
+        }
+        errors.push(
+          `${slug}/${file}:${line} — ${prop}: ${value}. Use var(--weight-normal|medium|semibold) from styles/globals.css, ` +
+            `or add it to FONT_WEIGHT_ALLOWLIST with the reason it must not follow theme.weight.`,
+        )
+      }
+    }
+  }
+  for (const key of Object.keys(FONT_WEIGHT_ALLOWLIST)) {
+    if (!seen.has(key)) errors.push(`FONT_WEIGHT_ALLOWLIST entry "${key}" matches no declaration; remove it`)
+  }
+  assert.equal(errors.length, 0, "tokens-only (font weight):\n  " + errors.join("\n  "))
 })
 
 // ── Rule 2: Motion — no hard-coded durations/easings ────────────────

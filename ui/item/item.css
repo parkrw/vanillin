@@ -95,7 +95,7 @@ button.item:hover {
 
 .item-title {
   font-size: var(--text-md);
-  font-weight: 500;
+  font-weight: var(--weight-medium);
   line-height: calc(1.25rem * var(--text-scale));
   color: var(--foreground);
 }
@@ -151,7 +151,7 @@ button.item:hover {
 .item-header {
   padding: 0.75rem;
   font-size: var(--text-sm);
-  font-weight: 500;
+  font-weight: var(--weight-medium);
   color: var(--muted-foreground);
 }
 

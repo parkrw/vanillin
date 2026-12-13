@@ -5,7 +5,7 @@
 
 .date-picker-trigger {
   justify-content: start;
-  font-weight: 400;
+  font-weight: var(--weight-normal);
   min-inline-size: 15rem;
 }
 

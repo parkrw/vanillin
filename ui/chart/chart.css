@@ -125,7 +125,7 @@
 }
 
 .chart-tooltip-label {
-  font-weight: 500;
+  font-weight: var(--weight-medium);
 }
 
 .chart-tooltip-items {
@@ -143,7 +143,7 @@
 
 /* Weight, not colour, marks the row a key focused: series colour is the datum. */
 .chart-tooltip-item[data-active-series] {
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
 }
 
 .chart-tooltip-item[data-indicator="dot"] {
@@ -206,7 +206,7 @@
 
 .chart-tooltip-value {
   font-family: var(--font-mono);
-  font-weight: 500;
+  font-weight: var(--weight-medium);
   font-variant-numeric: tabular-nums;
   color: var(--foreground);
 }
@@ -345,7 +345,7 @@ button.chart-legend-item {
 .chart-data-table caption {
   padding: var(--space-1-5) var(--space-2-5);
   text-align: start;
-  font-weight: 500;
+  font-weight: var(--weight-medium);
   color: var(--foreground);
 }
 
@@ -358,11 +358,11 @@ button.chart-legend-item {
 
 .chart-data-table thead th {
   color: var(--muted-foreground);
-  font-weight: 500;
+  font-weight: var(--weight-medium);
 }
 
 .chart-data-table tbody th {
-  font-weight: 400;
+  font-weight: var(--weight-normal);
 }
 
 /* Series colour is the datum: each fill is a different series, so the
@@ -636,7 +636,7 @@ button.chart-legend-item {
 .chart-funnel-label {
   fill: var(--foreground);
   font-size: var(--text-sm);
-  font-weight: 500;
+  font-weight: var(--weight-medium);
   font-variant-numeric: tabular-nums;
 }
 
@@ -723,7 +723,7 @@ button.chart-legend-item {
 
 .chart-gauge-value {
   font-size: var(--text-2xl);
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
   line-height: 1.2;
   font-variant-numeric: tabular-nums;
 }
@@ -964,7 +964,7 @@ button.chart-legend-item {
 }
 
 .chart-treemap-label[data-part="name"] {
-  font-weight: 500;
+  font-weight: var(--weight-medium);
 }
 
 .chart-treemap-active {

@@ -101,7 +101,7 @@
   border: none;
   padding: 0;
   font: inherit;
-  font-weight: 500;
+  font-weight: var(--weight-medium);
   color: var(--muted-foreground);
   cursor: pointer;
   white-space: nowrap;
@@ -145,7 +145,7 @@
 }
 
 .data-table-facet-badge {
-  font-weight: 400;
+  font-weight: var(--weight-normal);
   padding: 0.125rem 0.375rem;
 }
 
@@ -307,7 +307,7 @@
   border: none;
   padding: 0;
   font: inherit;
-  font-weight: 500;
+  font-weight: var(--weight-medium);
   color: var(--foreground);
   cursor: pointer;
   white-space: nowrap;
