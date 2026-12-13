@@ -46,7 +46,7 @@ export default function ConfigurationPage() {
 
       <ul>
         <li>
-          <code>theme</code>: colours, radius, density, motion, shadows,
+          <code>theme</code>: a preset look, colours, radius, density, motion, shadows,
           borders, focus rings, text size, font weights, disabled opacity,
           stacking layers, control heights, fonts, typeset, and per-mode
           overrides
@@ -91,7 +91,7 @@ export default function ConfigurationPage() {
         <li><code>"default"</code>: the kit's own look; it sets nothing</li>
         <li><code>"compact"</code>: 32px controls, tighter spacing, slightly rounder controls and menus, lighter shadows</li>
         <li><code>"rounded"</code>: pill-shaped controls, rounder menus, cards and dialogs, lighter shadows</li>
-        <li><code>"sharp"</code>: square corners everywhere, 32px controls, tighter spacing, smaller text and a 2px focus ring; it suits a monospaced font</li>
+        <li><code>"sharp"</code>: square corners, 32px controls, tighter spacing, smaller text and a 2px focus ring; it suits a monospaced font</li>
         <li><code>"dense"</code>: 28px controls, tighter spacing, smaller text, a 2px focus ring and lighter shadows, for screens full of data</li>
         <li><code>"soft"</code>: pill-shaped controls, very round cards, menus and dialogs, and deeper shadows</li>
       </ul>
