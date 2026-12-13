@@ -357,7 +357,7 @@ input[type="range"]:active {
  * custom properties (inherited as token streams, resolved at use-time with
  * the element's own --density-scale).
  *
- * Font size is never scaled — density is spacing, not typography.
+ * Density never scales font size — it is spacing; text size is theme.text.
  */
 
 [data-density="compact"]     { --density-scale: 0.875; }

@@ -157,8 +157,8 @@ export default function ConfigurationPage() {
       <p>
         Numeric values are clamped to 0.75–1.5. The scale
         factor drives <code>--density-scale</code>, which multiplies
-        every <code>--space-*</code> token. Font size is never scaled; text
-        size has its own key, <code>theme.text</code>.
+        every <code>--space-*</code> token. Density never scales font size;
+        text size has its own key, <code>theme.text</code>.
       </p>
 
       <CodeBlock language="json" code={`"density": "compact"

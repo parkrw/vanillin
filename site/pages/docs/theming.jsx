@@ -344,8 +344,8 @@ export default function ThemingPage() {
       </p>
 
       <p>
-        <strong>Font size is never scaled.</strong> Density is spacing;
-        text size is its own setting, below.
+        <strong>Density never scales font size.</strong> Density is
+        spacing; text size is its own setting, below.
       </p>
 
       <p>
