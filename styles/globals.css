@@ -127,6 +127,14 @@
 @property --radius-md { syntax: "<length>"; inherits: true; initial-value: 8px; }
 @property --radius-lg { syntax: "<length>"; inherits: true; initial-value: 10px; }
 @property --radius-xl { syntax: "<length>"; inherits: true; initial-value: 14px; }
+@property --radius-control { syntax: "<length>"; inherits: true; initial-value: 8px; }
+@property --radius-item { syntax: "<length>"; inherits: true; initial-value: 6px; }
+@property --radius-overlay { syntax: "<length>"; inherits: true; initial-value: 8px; }
+@property --radius-dialog { syntax: "<length>"; inherits: true; initial-value: 10px; }
+@property --radius-surface { syntax: "<length>"; inherits: true; initial-value: 14px; }
+@property --radius-panel { syntax: "<length>"; inherits: true; initial-value: 10px; }
+@property --radius-badge { syntax: "<length>"; inherits: true; initial-value: 8px; }
+@property --radius-indicator { syntax: "<length>"; inherits: true; initial-value: 6px; }
 @property --border-width { syntax: "<length>"; inherits: true; initial-value: 1px; }
 @property --ring-width { syntax: "<length>"; inherits: true; initial-value: 3px; }
 @property --ring-offset { syntax: "<length>"; inherits: true; initial-value: 0px; }
@@ -189,6 +197,16 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+
+  /* Radius by kind of component, each a rung of the ramp (theme.radius object form). */
+  --radius-control: var(--radius-md);
+  --radius-item: var(--radius-sm);
+  --radius-overlay: var(--radius-md);
+  --radius-dialog: var(--radius-lg);
+  --radius-surface: var(--radius-xl);
+  --radius-panel: var(--radius-lg);
+  --radius-badge: var(--radius-md);
+  --radius-indicator: var(--radius-sm);
 
   /* Shadow ramp — geometry here, colour and opacity off the generated
      --shadow-color and --shadow-strength (theme.shadow). Each layer keeps its

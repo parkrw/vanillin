@@ -5,7 +5,7 @@
   "source": "github:parkrw/vanillin@v0.1.0",
   "requires": [],
   "files": {
-    "tabs.css": "sha256-GKI8vXuaxFPS5ZWBkJLdT2zvkqTqyO+EkGBIFUaLHDo=",
+    "tabs.css": "sha256-zFcw7naxO/71X+E/VNwBaGeePMz5zIRSaOtHIg2YW94=",
     "tabs.jsx": "sha256-1qExkC2zGg43hRzDKCDS4Rb0kGili0QVdG8+B66B3ak="
   }
 }

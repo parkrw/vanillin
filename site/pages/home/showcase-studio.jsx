@@ -142,6 +142,14 @@ export function ShowcaseStudio() {
     "--radius-md": `${Math.round(r * 0.8)}px`,
     "--radius-lg": `${r}px`,
     "--radius-xl": `${Math.round(r * 1.4)}px`,
+    "--radius-control": `${Math.round(r * 0.8)}px`,
+    "--radius-item": `${Math.round(r * 0.6)}px`,
+    "--radius-overlay": `${Math.round(r * 0.8)}px`,
+    "--radius-dialog": `${r}px`,
+    "--radius-surface": `${Math.round(r * 1.4)}px`,
+    "--radius-panel": `${r}px`,
+    "--radius-badge": `${Math.round(r * 0.8)}px`,
+    "--radius-indicator": `${Math.round(r * 0.6)}px`,
   }
 
   const theme = {

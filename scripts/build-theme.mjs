@@ -502,10 +502,7 @@ export function generate(
       }
     }
 
-    // Radius
-    if (cfg.theme.radius) {
-      rootProps.set("--radius", cfg.theme.radius)
-    }
+    for (const [k, v] of Object.entries(cfg.theme.radius ?? {})) rootProps.set(k === "base" ? "--radius" : `--radius-${k}`, v)
 
     // Density
     if (cfg.theme.density !== undefined) {

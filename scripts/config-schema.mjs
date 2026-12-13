@@ -66,6 +66,19 @@ export const TEXT_KEYS = new Set(["scale"])
 export const WEIGHT_KEYS = new Set(["normal", "medium", "semibold"])
 export const DISABLED_KEYS = new Set(["opacity"])
 export const LAYER_KEYS = new Set(["sidebar", "toast", "navigation"])
+/** Keys allowed in the object form of theme.radius: base is --radius, each other key a --radius-<kind>. */
+export const RADIUS_KEYS = new Set(["base", "control", "item", "overlay", "dialog", "surface", "panel", "badge", "indicator"])
+const RADIUS_TARGETS = {
+  base: "the base radius every kind derives from (--radius)",
+  control: "buttons, fields, toggles, segmented radio groups, triggers and tabs (--radius-control)",
+  item: "menu and list rows, and the small buttons, chips and key caps inside another component (--radius-item)",
+  overlay: "popovers, menus, tooltips, hover cards, listboxes and the command palette (--radius-overlay)",
+  dialog: "dialogs and drawers (--radius-dialog)",
+  surface: "cards and the inset sidebar (--radius-surface)",
+  panel: "alerts, toasts, attachments, chat bubbles, item groups, chart tooltips and the floating sidebar (--radius-panel)",
+  badge: "badges (--radius-badge)",
+  indicator: "checkboxes (--radius-indicator)",
+}
 const LAYER_TARGETS = { sidebar: "sidebar", toast: "toaster", navigation: "navigation-menu panel" }
 export const FONT_KEYS = new Set(["sans", "mono", "serif"])
 export const TYPESET_KEYS = new Set(["size", "leading", "flow", "font", "presets"])
@@ -315,14 +328,39 @@ export function validate(config, { colorTokens, knownComponents } = {}) {
         }
       }
 
-      // radius
+      // radius: a length string (sugar for { base }) or an object keyed by
+      // RADIUS_KEYS, so one kind of component can be set apart from --radius.
       if (t.radius !== undefined) {
-        if (typeof t.radius !== "string") {
-          errors.push("theme.radius must be a string")
-        } else if (!isSafeCSSValue(t.radius)) {
-          errors.push("theme.radius contains unsafe characters")
+        if (typeof t.radius === "string") {
+          if (!isSafeCSSValue(t.radius)) {
+            errors.push("theme.radius contains unsafe characters")
+          } else if (t.radius.includes("%")) {
+            errors.push("theme.radius must be a length; a percentage is not one")
+          } else {
+            out.theme.radius = { base: t.radius }
+          }
+        } else if (isPlainObject(t.radius)) {
+          const keys = Object.keys(t.radius)
+          if (keys.length === 0) {
+            errors.push("theme.radius object must set at least one key")
+          }
+          const radius = {}
+          for (const k of keys) {
+            if (!RADIUS_KEYS.has(k)) {
+              errors.push(`theme.radius: unknown key "${k}", expected: ${[...RADIUS_KEYS].join(", ")}`)
+            } else if (typeof t.radius[k] !== "string") {
+              errors.push(`theme.radius.${k} must be a string`)
+            } else if (!isSafeCSSValue(t.radius[k])) {
+              errors.push(`theme.radius.${k} contains unsafe characters`)
+            } else if (t.radius[k].includes("%")) {
+              errors.push(`theme.radius.${k} must be a length; a percentage is not one`)
+            } else {
+              radius[k] = t.radius[k]
+            }
+          }
+          out.theme.radius = radius
         } else {
-          out.theme.radius = t.radius
+          errors.push("theme.radius must be a string or an object")
         }
       }
 
@@ -867,9 +905,24 @@ export function configJsonSchema() {
           ],
         }
         break
-      case "radius":
-        themeProps.radius = { type: "string" }
+      case "radius": {
+        const radiusProps = {}
+        for (const k of RADIUS_KEYS) {
+          radiusProps[k] = { type: "string", description: `CSS length for ${RADIUS_TARGETS[k]}` }
+        }
+        themeProps.radius = {
+          oneOf: [
+            { type: "string", description: "CSS length (shorthand for { base })" },
+            {
+              type: "object",
+              additionalProperties: false,
+              minProperties: 1,
+              properties: radiusProps,
+            },
+          ],
+        }
         break
+      }
       case "density":
         themeProps.density = {
           oneOf: [

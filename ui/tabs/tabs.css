@@ -10,7 +10,7 @@
   justify-content: center;
   height: 2.25rem;
   width: fit-content;
-  border-radius: var(--radius-lg);
+  border-radius: calc(var(--radius-control) + 2px);
   background-color: var(--muted);
   color: var(--muted-foreground);
   padding: 3px;
@@ -24,7 +24,7 @@
   gap: var(--space-1-5);
   height: calc(100% - 1px);
   padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-control);
   border: var(--border-width) solid transparent;
   font-size: var(--text-md);
   font-weight: var(--weight-medium);

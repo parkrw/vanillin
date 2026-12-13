@@ -121,7 +121,7 @@
   justify-content: center;
   inline-size: 0.75rem;
   block-size: 1rem;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-item);
   border: var(--border-width) solid var(--border);
   background-color: var(--background);
   color: var(--muted-foreground);

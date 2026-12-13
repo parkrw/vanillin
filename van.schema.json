@@ -79,7 +79,55 @@
           ]
         },
         "radius": {
-          "type": "string"
+          "oneOf": [
+            {
+              "type": "string",
+              "description": "CSS length (shorthand for { base })"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "minProperties": 1,
+              "properties": {
+                "base": {
+                  "type": "string",
+                  "description": "CSS length for the base radius every kind derives from (--radius)"
+                },
+                "control": {
+                  "type": "string",
+                  "description": "CSS length for buttons, fields, toggles, segmented radio groups, triggers and tabs (--radius-control)"
+                },
+                "item": {
+                  "type": "string",
+                  "description": "CSS length for menu and list rows, and the small buttons, chips and key caps inside another component (--radius-item)"
+                },
+                "overlay": {
+                  "type": "string",
+                  "description": "CSS length for popovers, menus, tooltips, hover cards, listboxes and the command palette (--radius-overlay)"
+                },
+                "dialog": {
+                  "type": "string",
+                  "description": "CSS length for dialogs and drawers (--radius-dialog)"
+                },
+                "surface": {
+                  "type": "string",
+                  "description": "CSS length for cards and the inset sidebar (--radius-surface)"
+                },
+                "panel": {
+                  "type": "string",
+                  "description": "CSS length for alerts, toasts, attachments, chat bubbles, item groups, chart tooltips and the floating sidebar (--radius-panel)"
+                },
+                "badge": {
+                  "type": "string",
+                  "description": "CSS length for badges (--radius-badge)"
+                },
+                "indicator": {
+                  "type": "string",
+                  "description": "CSS length for checkboxes (--radius-indicator)"
+                }
+              }
+            }
+          ]
         },
         "density": {
           "oneOf": [

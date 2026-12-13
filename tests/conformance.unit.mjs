@@ -154,6 +154,26 @@ const Z_INDEX_ALLOWLIST = {
   "hover-card/hover-card.css .hover-card": "top layer; z-index has no effect (measured 2026-12-03)",
 }
 
+// Rules allowed to read the radius ramp (--radius, --radius-sm|md|lg|xl)
+// instead of a var(--radius-<kind>). Keyed "slug/file.css selector"; the value
+// is the reason the corner must not follow a kind in theme.radius.
+const RADIUS_SIZE_ALLOWLIST = {
+  "attachment/attachment.css .attachment--xs": "the xs size sits one rung under the panel corner of the default size",
+  "attachment/attachment.css .attachment-media": "a thumbnail inset in the attachment, one rung inside its corner",
+  "attachment/attachment.css .attachment--xs .attachment-media": "the xs thumbnail, one rung inside the xs corner",
+  "bubble/bubble.css .bubble-group > .bubble:not(:first-child) > .bubble-content": "the tucked corner where grouped messages meet stays small whatever the bubble's corner",
+  "bubble/bubble.css .bubble-group > .bubble:not(:last-child) > .bubble-content": "the tucked corner where grouped messages meet stays small whatever the bubble's corner",
+  "bubble/bubble.css .bubble-group > .bubble--end:not(:first-child) > .bubble-content": "the tucked corner where grouped messages meet stays small whatever the bubble's corner",
+  "bubble/bubble.css .bubble-group > .bubble--end:not(:last-child) > .bubble-content": "the tucked corner where grouped messages meet stays small whatever the bubble's corner",
+  "carousel/carousel.css .carousel:focus-visible": "shapes the focus outline of a borderless region; there is no component corner to theme",
+  "chart/chart.css .chart-surface:focus-visible": "shapes the focus outline of a borderless region; there is no component corner to theme",
+  "tabs/tabs.css .tabs-content:focus-visible": "shapes the focus outline of a borderless region; there is no component corner to theme",
+  "item/item.css .item": "a content row; components.item.tokens themes it, and item-group's panel corner wraps it",
+  "item/item.css .item-media--icon": "the media box inside an item row, matching the row's corner",
+  "item/item.css .item-media--image": "the media box inside an item row, matching the row's corner",
+  "table/table.css @container vanillin-table (max-width: 40rem) .table--stack .table-row": "a table row stacked as a card in a narrow table, matching the item row's corner",
+}
+
 // Exported components that render only a context provider — no DOM node of
 // their own, so there is nothing to spread rest props onto. Select and
 // Combobox are NOT here: they forward leftover props to their trigger/input.
@@ -654,6 +674,60 @@ test("tokens-only: a page-level z-index is var(--layer-*), never a literal of 10
     if (!seen.has(key)) errors.push(`Z_INDEX_ALLOWLIST entry "${key}" matches no declaration; remove it`)
   }
   assert.equal(errors.length, 0, "tokens-only (z-index):\n  " + errors.join("\n  "))
+})
+
+// Declarations, custom properties included, that read the ramp itself.
+function rampRadii(css) {
+  return declarationsInRules(css, "[-\\w]+").filter(({ value }) => /var\(\s*--radius(-(sm|md|lg|xl))?\s*[,)]/.test(value))
+}
+
+test("tokens-only: a component corner is var(--radius-<kind>), never a rung of the radius ramp", () => {
+  const found = (css) => rampRadii(css).map(({ selector, value }) => `${selector} { ${value} }`)
+  for (const ok of [
+    ".a { border-radius: var(--radius-control) }",
+    ".a { border-start-start-radius: var(--radius-item) }",
+    ".a { border-radius: calc(var(--radius-control) + 2px) }",
+    ".a { border-radius: 9999px } .b { border-radius: 50% } .c { border-radius: 0 }",
+    ".a { border-radius: inherit }",
+    ".a { --cell-radius: var(--radius-control) }",
+    ".a { /* .b { border-radius: var(--radius-md) } */ color: red }",
+  ]) {
+    assert.deepEqual(found(ok), [], `the rule flags ${ok}`)
+  }
+  for (const [bad, hit] of [
+    [".a { border-radius: var(--radius-md); }", ".a { var(--radius-md) }"],
+    [".a{border-end-end-radius:var(--radius)}", ".a { var(--radius) }"],
+    [".a { border-radius: var(--radius-lg) var(--radius-lg) 0 0 }", ".a { var(--radius-lg) var(--radius-lg) 0 0 }"],
+    [".a { --cell-radius: var(--radius-sm) }", ".a { var(--radius-sm) }"],
+    [".a { --cell: var(--radius-md) }", ".a { var(--radius-md) }"],
+    [".a { border-radius: calc(var(--radius-xl) + 0.5rem) }", ".a { calc(var(--radius-xl) + 0.5rem) }"],
+    ["@container t (max-width: 40rem) { .a .b { border-radius: var(--radius-md) } }", "@container t (max-width: 40rem) .a .b { var(--radius-md) }"],
+  ]) {
+    assert.deepEqual(found(bad), [hit], `the rule misses ${bad}`)
+  }
+
+  const errors = []
+  const seen = new Set()
+  for (const slug of listUiSlugs()) {
+    const dir = join(uiDir, slug)
+    for (const file of readdirSync(dir).filter((f) => f.endsWith(".css"))) {
+      for (const { selector, value, line } of rampRadii(readFileSync(join(dir, file), "utf8"))) {
+        const key = `${slug}/${file} ${selector}`
+        if (key in RADIUS_SIZE_ALLOWLIST) {
+          seen.add(key)
+          continue
+        }
+        errors.push(
+          `${slug}/${file}:${line} — ${selector} { ${value} }. Use the var(--radius-<kind>) from styles/globals.css ` +
+            `for this kind of component, or add it to RADIUS_SIZE_ALLOWLIST with the reason it must not follow a kind.`,
+        )
+      }
+    }
+  }
+  for (const key of Object.keys(RADIUS_SIZE_ALLOWLIST)) {
+    if (!seen.has(key)) errors.push(`RADIUS_SIZE_ALLOWLIST entry "${key}" matches no declaration; remove it`)
+  }
+  assert.equal(errors.length, 0, "tokens-only (radius):\n  " + errors.join("\n  "))
 })
 
 // ── Rule 2: Motion — no hard-coded durations/easings ────────────────

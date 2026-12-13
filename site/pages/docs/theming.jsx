@@ -50,7 +50,8 @@ export default function ThemingPage() {
         (whose <code>initial-value</code> must be computationally independent:
         no <code>var()</code>, no <code>rem</code>), the ramps that derive from
         a generated root (<code>--radius-sm</code>…<code>--radius-xl</code>{" "}
-        from <code>--radius</code>, <code>--space-*</code> from{" "}
+        from <code>--radius</code> and each <code>--radius-&lt;kind&gt;</code>{" "}
+        from one of those, <code>--space-*</code> from{" "}
         <code>--density-scale</code>, <code>--motion-fast</code>/
         <code>--motion-medium</code> from <code>--motion-scale</code>,{" "}
         <code>--shadow-sm</code>…<code>--shadow-lg</code> from{" "}
@@ -107,7 +108,13 @@ export default function ThemingPage() {
         <li>
           <strong>Length</strong> (<code>{"syntax: \"<length>\""}</code>):
           the radius ramp (<code>--radius</code> plus{" "}
-          <code>--radius-sm</code> through <code>--radius-xl</code>) and{" "}
+          <code>--radius-sm</code> through <code>--radius-xl</code>), the
+          corner of each kind of component (<code>--radius-control</code>,{" "}
+          <code>--radius-item</code>, <code>--radius-overlay</code>,{" "}
+          <code>--radius-dialog</code>, <code>--radius-surface</code>,{" "}
+          <code>--radius-panel</code>, <code>--radius-badge</code> and{" "}
+          <code>--radius-indicator</code>, each one of the ramp&apos;s sizes by
+          default) and{" "}
           <code>--border-width</code>, the width of every outline and
           separator, and <code>--ring-width</code> and{" "}
           <code>--ring-offset</code>, the thickness of the box-shadow focus
@@ -197,6 +204,15 @@ export default function ThemingPage() {
         declared in the registration instead of cascading garbage down the
         tree. For example, setting <code>--primary:&nbsp;banana</code> is
         silently ignored and the default colour is used.
+      </p>
+
+      <p>
+        Components read their corners from the{" "}
+        <code>--radius-&lt;kind&gt;</code> tokens, which resolve at the root
+        like the sizes they derive from. A subtree changes its corners by
+        setting those tokens. <code>--radius</code> set there reaches no
+        component, and <code>--radius-sm</code>…<code>--radius-xl</code>{" "}
+        reach only the few corners that follow <code>base</code> alone.
       </p>
 
       <h3>Brand derivation</h3>

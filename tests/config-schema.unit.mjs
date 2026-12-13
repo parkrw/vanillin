@@ -30,6 +30,7 @@ import {
   DISABLED_OPACITY_RANGE,
   LAYER_KEYS,
   LAYER_RANGE,
+  RADIUS_KEYS,
   FRAMEWORKS,
   PATH_KEYS,
   PATH_DEFAULTS,
@@ -841,6 +842,73 @@ test("validate: a theme with no disabled key validates and resolves no opacity",
 })
 
 // ---------------------------------------------------------------------------
+// validate: radius
+// ---------------------------------------------------------------------------
+
+test("validate: a radius string is the base radius", () => {
+  const r = validate({ theme: { radius: "0.5rem" } })
+  assert.ok(r.ok, r.errors.join("; "))
+  assert.deepEqual(r.config.theme.radius, { base: "0.5rem" })
+})
+
+test("validate: a radius object with only base equals the string form", () => {
+  assert.deepEqual(validate({ theme: { radius: { base: "0.5rem" } } }).config, validate({ theme: { radius: "0.5rem" } }).config)
+})
+
+test("validate: a radius object passes each kind through unchanged", () => {
+  const radius = { base: "0.5rem", control: "9999px", item: "0", overlay: "1rem", dialog: "1.5rem", surface: "calc(var(--radius) * 2)", panel: "12px", badge: "9999px", indicator: "2px" }
+  const r = validate({ theme: { radius } })
+  assert.ok(r.ok, r.errors.join("; "))
+  assert.deepEqual(r.config.theme.radius, radius)
+  assert.deepEqual(new Set(Object.keys(radius)), RADIUS_KEYS)
+})
+
+test("validate: a radius object without base sets only the kinds given", () => {
+  const r = validate({ theme: { radius: { surface: "0" } } })
+  assert.ok(r.ok, r.errors.join("; "))
+  assert.deepEqual(r.config.theme.radius, { surface: "0" })
+})
+
+test("validate: empty radius object errors", () => {
+  const r = validate({ theme: { radius: {} } })
+  assert.deepEqual(r.errors, ["theme.radius object must set at least one key"])
+})
+
+test("validate: unknown radius key errors with the key list", () => {
+  for (const key of ["card", "sm", "button", "md"]) {
+    const r = validate({ theme: { radius: { control: "9999px", [key]: "1rem" } } })
+    assert.deepEqual(r.errors, [`theme.radius: unknown key "${key}", expected: ${[...RADIUS_KEYS].join(", ")}`], key)
+  }
+})
+
+test("validate: a radius kind that is not a string errors naming the key", () => {
+  for (const value of [8, true, null, ["1rem"], { px: 8 }]) {
+    const r = validate({ theme: { radius: { badge: value } } })
+    assert.deepEqual(r.errors, ["theme.radius.badge must be a string"], JSON.stringify(value))
+  }
+})
+
+test("validate: an unsafe radius value errors naming the key", () => {
+  for (const value of ["1rem; color: red", "1rem}", "url(x)"]) {
+    assert.deepEqual(validate({ theme: { radius: { overlay: value } } }).errors, ["theme.radius.overlay contains unsafe characters"], value)
+    assert.deepEqual(validate({ theme: { radius: value } }).errors, ["theme.radius contains unsafe characters"], value)
+  }
+})
+
+test("validate: a percentage radius errors naming the key, since a <length> token drops it", () => {
+  for (const value of ["50%", "calc(100% - 2px)"]) {
+    assert.deepEqual(validate({ theme: { radius: { control: value } } }).errors, ["theme.radius.control must be a length; a percentage is not one"], value)
+    assert.deepEqual(validate({ theme: { radius: value } }).errors, ["theme.radius must be a length; a percentage is not one"], value)
+  }
+})
+
+test("validate: radius that is neither a string nor an object errors", () => {
+  for (const radius of [8, true, null, ["1rem"]]) {
+    assert.deepEqual(validate({ theme: { radius } }).errors, ["theme.radius must be a string or an object"], JSON.stringify(radius))
+  }
+})
+
+// ---------------------------------------------------------------------------
 // validate: layers
 // ---------------------------------------------------------------------------
 
@@ -1115,6 +1183,17 @@ test("schema: density accepts preset strings and number range", () => {
   assert.deepEqual(new Set(strOption.enum), new Set(Object.keys(DENSITY_PRESETS)))
   assert.equal(numOption.minimum, DENSITY_RANGE[0])
   assert.equal(numOption.maximum, DENSITY_RANGE[1])
+})
+
+test("schema: radius accepts a string or an object of RADIUS_KEYS strings", () => {
+  const radius = schema.properties.theme.properties.radius
+  assert.equal(radius.oneOf.length, 2)
+  assert.equal(radius.oneOf.find((o) => o.type === "string").type, "string")
+  const objOption = radius.oneOf.find((o) => o.type === "object")
+  assert.equal(objOption.additionalProperties, false)
+  assert.equal(objOption.minProperties, 1)
+  assert.deepEqual(new Set(Object.keys(objOption.properties)), RADIUS_KEYS)
+  for (const k of RADIUS_KEYS) assert.equal(objOption.properties[k].type, "string", k)
 })
 
 test("schema: motion.scale range matches MOTION_SCALE_RANGE", () => {

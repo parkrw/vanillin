@@ -432,6 +432,35 @@ test("font: the kit's defaults build emits the ui-serif stack", () => {
 })
 
 // ---------------------------------------------------------------------------
+// Radius: base and kinds on the root
+// ---------------------------------------------------------------------------
+
+test("radius: a theme.radius string emits --radius alone", () => {
+  assert.deepEqual(rootDecls(generate({ theme: { radius: "0.5rem" } }, { root: fixtureRoot({}) })), { "--radius": "0.5rem" })
+})
+
+test("radius: a theme.radius object with only base emits what the string form does", () => {
+  const root = fixtureRoot({})
+  assert.equal(generate({ theme: { radius: { base: "0.5rem" } } }, { root }), generate({ theme: { radius: "0.5rem" } }, { root }))
+})
+
+test("radius: a theme.radius object emits --radius-<kind> for each kind it sets", () => {
+  const css = generate({ theme: { radius: { base: "0.5rem", control: "9999px", surface: "0" } } }, { root: fixtureRoot({}) })
+  assert.deepEqual(rootDecls(css), { "--radius": "0.5rem", "--radius-control": "9999px", "--radius-surface": "0" })
+})
+
+test("radius: no theme.radius emits no radius token", () => {
+  const css = generate({ theme: { disabled: { opacity: 0.6 } } }, { root: fixtureRoot({}) })
+  assert.equal(css.includes("--radius"), false)
+})
+
+test("radius: the kit's defaults build emits --radius 0.625rem and no kind", () => {
+  const decls = rootDecls(buildDefaults({ root: ROOT }))
+  assert.equal(decls["--radius"], "0.625rem")
+  assert.deepEqual(Object.keys(decls).filter((k) => k.startsWith("--radius-")), [])
+})
+
+// ---------------------------------------------------------------------------
 // Summary
 // ---------------------------------------------------------------------------
 

@@ -135,12 +135,67 @@ export default function ConfigurationPage() {
       <h3>theme.radius</h3>
 
       <p>
-        A CSS length string. Sets <code>--radius</code>, from which{" "}
-        <code>--radius-sm</code> through <code>--radius-xl</code> derive
-        in <code>globals.css</code>.
+        A CSS length string or an object. The string sets{" "}
+        <code>--radius</code>, from which <code>--radius-sm</code> through{" "}
+        <code>--radius-xl</code> derive in <code>globals.css</code>. Each kind
+        of component takes its corner from one of those sizes through its own
+        token, so the string still rounds every component.
       </p>
 
       <CodeBlock language="json" code={`"radius": "0.5rem"`} />
+
+      <p>
+        The object sets <code>base</code>, the length the string sets, and any
+        kind directly, each a CSS length string; <code>9999px</code> makes a
+        pill, and a percentage is refused. A kind left out follows <code>base</code>. The kinds, their
+        tokens and the size each takes by default:
+      </p>
+
+      <ul>
+        <li>
+          <code>control</code> (<code>--radius-control</code>, default{" "}
+          <code>--radius-md</code>): buttons, inputs, selects, toggles,
+          segmented radio groups, tab triggers and sidebar menu buttons
+        </li>
+        <li>
+          <code>item</code> (<code>--radius-item</code>, default{" "}
+          <code>--radius-sm</code>): menu and list rows, and the small buttons, chips and key caps inside another component
+        </li>
+        <li>
+          <code>overlay</code> (<code>--radius-overlay</code>, default{" "}
+          <code>--radius-md</code>): popovers, menus, tooltips, hover cards, listboxes and the command palette
+        </li>
+        <li>
+          <code>dialog</code> (<code>--radius-dialog</code>, default{" "}
+          <code>--radius-lg</code>): dialogs and drawers
+        </li>
+        <li>
+          <code>surface</code> (<code>--radius-surface</code>, default{" "}
+          <code>--radius-xl</code>): cards and the inset sidebar
+        </li>
+        <li>
+          <code>panel</code> (<code>--radius-panel</code>, default{" "}
+          <code>--radius-lg</code>): alerts, toasts, attachments, chat bubbles, item groups, chart tooltips and the floating sidebar
+        </li>
+        <li>
+          <code>badge</code> (<code>--radius-badge</code>, default{" "}
+          <code>--radius-md</code>): badges
+        </li>
+        <li>
+          <code>indicator</code> (<code>--radius-indicator</code>, default{" "}
+          <code>--radius-sm</code>): checkboxes
+        </li>
+      </ul>
+
+      <CodeBlock language="json" code={`"radius": { "base": "0.5rem", "control": "9999px", "surface": "1rem" }`} />
+
+      <p>
+        Circles and pills, such as avatars, radio buttons, switches, sliders
+        and progress bars, keep their shape whatever the kinds. A few corners
+        follow only <code>base</code>: the tucked corner where grouped chat
+        bubbles meet, the small attachment size and attachment thumbnails,
+        item rows and their media, and table rows stacked in a narrow table.
+      </p>
 
       <h3>theme.density</h3>
 

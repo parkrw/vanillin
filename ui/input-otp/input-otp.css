@@ -65,13 +65,13 @@
 
 .input-otp-slot:first-child {
   border-inline-start-width: var(--border-width);
-  border-start-start-radius: var(--radius-md);
-  border-end-start-radius: var(--radius-md);
+  border-start-start-radius: var(--radius-control);
+  border-end-start-radius: var(--radius-control);
 }
 
 .input-otp-slot:last-child {
-  border-start-end-radius: var(--radius-md);
-  border-end-end-radius: var(--radius-md);
+  border-start-end-radius: var(--radius-control);
+  border-end-end-radius: var(--radius-control);
 }
 
 /* The active slot draws the focus ring — the real input has none. */

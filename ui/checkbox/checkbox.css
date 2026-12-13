@@ -5,7 +5,7 @@
   width: 1rem;
   height: 1rem;
   flex-shrink: 0;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-indicator);
   border: var(--border-width) solid var(--input);
   background-color: var(--input-background);
   color: var(--primary-foreground);

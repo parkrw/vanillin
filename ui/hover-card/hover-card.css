@@ -7,7 +7,7 @@
   position: fixed;
   margin: 0;
   border: var(--border-width) solid var(--border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-overlay);
   background-color: var(--popover);
   color: var(--popover-foreground);
   padding: 1rem;

@@ -4,7 +4,7 @@
   justify-content: center;
   height: 2.25rem;
   width: 2.25rem;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-control);
   background-color: transparent;
   border: var(--border-width) solid transparent;
   color: var(--foreground);
