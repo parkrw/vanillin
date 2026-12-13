@@ -4,7 +4,7 @@
 @import "../native-select/native-select.css";
 
 .calendar {
-  --cell-size: 2rem;
+  --cell-size: var(--control-height-sm);
   --cell-radius: var(--radius-control);
   position: relative;
   inline-size: fit-content;

@@ -491,7 +491,7 @@ export default function ThemingPage() {
       <ul>
         <li><code>--control-height-2xs</code>: 24px, the smallest buttons, such as those inside an input group</li>
         <li><code>--control-height-xs</code>: 28px, small buttons inside a field and small sidebar rows</li>
-        <li><code>--control-height-sm</code>: 32px, small buttons, toggles and selects, and sidebar rows</li>
+        <li><code>--control-height-sm</code>: 32px, small buttons, toggles and selects, sidebar rows and calendar days</li>
         <li><code>--control-height-md</code>: 36px, buttons, inputs, selects, tabs and most controls</li>
         <li><code>--control-height-lg</code>: 40px, large buttons and toggles</li>
       </ul>
@@ -499,10 +499,11 @@ export default function ThemingPage() {
       <p>
         A square control, such as an icon button, takes its step as its
         width too. Density does not move these heights; it scales the padding
-        inside them. Parts that are not controls, such as avatars, empty-state
-        icons, table headers and text areas, keep their own sizes, as do the
-        large sidebar button, which its avatar and two lines of text size, and
-        the command palette&apos;s search row.
+        inside them. Checkboxes, radios and switches keep their indicator
+        sizes, and parts that are not controls, such as avatars, empty-state
+        icons, table headers and text areas, keep their own, as do the large
+        sidebar button, which its avatar and two lines of text size, and the
+        command palette&apos;s search row.
       </p>
 
       <CodeBlock language="css" code={`:root {

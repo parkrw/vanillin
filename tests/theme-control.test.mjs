@@ -96,6 +96,84 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     near(light[buttons[0]].h, 28, 0.01, "precondition: the scale applied")
   })
 
+  /**
+   * Opens `route`, sets `--control-scale` on the root, waits out the height
+   * transitions some controls run, and returns `fn`'s result in the page.
+   */
+  const settled = async (route, scale, fn) => {
+    await page.goto(`${baseUrl}/#${route}`)
+    await page.waitForSelector("h2")
+    await page.evaluate((s) => document.documentElement.style.setProperty("--control-scale", s), scale)
+    await page.waitForFunction(() => !document.getAnimations().some((a) => a instanceof CSSTransition))
+    const out = await page.evaluate(fn)
+    await page.evaluate(() => document.documentElement.style.removeProperty("--control-scale"))
+    return out
+  }
+
+  await test("--control-scale on a subtree leaves its controls alone; a step set there moves them", async () => {
+    await page.goto(`${baseUrl}/#button`)
+    await page.waitForSelector("main .btn")
+    const r = await page.evaluate((sel) => {
+      const btn = document.querySelector(`main ${sel}`)
+      const host = btn.parentElement
+      host.style.setProperty("--control-scale", "0.75")
+      const scale = btn.getBoundingClientRect().height
+      host.style.removeProperty("--control-scale")
+      host.style.setProperty("--control-height-md", "30px")
+      const step = btn.getBoundingClientRect().height
+      host.style.removeProperty("--control-height-md")
+      return { scale, step }
+    }, buttons[0])
+    eq(r.scale, 36, "button under a subtree scale")
+    eq(r.step, 30, "button under a subtree step")
+  })
+
+  await test("a sidebar row's action and badge stay centered on the row as it scales", async () => {
+    for (const [scale, height] of [["1", 32], ["0.778", 24.89], ["1.25", 40]]) {
+      const r = await settled("sidebar", scale, () =>
+        [".sidebar-menu-action", ".sidebar-menu-badge"].map((sel) => {
+          const el = [...document.querySelectorAll(sel)].find((e) => e.getClientRects().length && getComputedStyle(e).opacity !== "0")
+          const a = el.getBoundingClientRect()
+          const b = el.closest(".sidebar-menu-item").querySelector(":scope > .sidebar-menu-button").getBoundingClientRect()
+          return { offset: a.top + a.height / 2 - (b.top + b.height / 2), row: b.height }
+        }),
+      )
+      for (const [i, part] of ["action", "badge"].entries()) {
+        near(r[i].row, height, 0.01, `precondition: the row is ${height}px at ${scale}`)
+        near(r[i].offset, 0, 0.05, `${part} off center at ${scale}`)
+      }
+    }
+  })
+
+  await test("a data-table row action scales and stays centered on its cell's line", async () => {
+    const r = await settled("data-table", "0.778", () => {
+      const el = [...document.querySelectorAll(".data-table-actions-trigger")].find((e) => e.getClientRects().length)
+      const cell = el.closest("td")
+      const cs = getComputedStyle(cell)
+      const a = el.getBoundingClientRect()
+      const c = cell.getBoundingClientRect()
+      const top = c.top + parseFloat(cs.borderTopWidth) + parseFloat(cs.paddingTop)
+      const bottom = c.bottom - parseFloat(cs.borderBottomWidth) - parseFloat(cs.paddingBottom)
+      return { h: a.height, offset: a.top + a.height / 2 - (top + bottom) / 2 }
+    })
+    near(r.h, 24.89, 0.01, "trigger height")
+    near(r.offset, 0, 0.05, "trigger off center")
+  })
+
+  await test("calendar days and their nav buttons follow the small step", async () => {
+    const read = () =>
+      [".calendar-day-button", ".calendar-nav-button"].map((sel) => {
+        const el = [...document.querySelectorAll(sel)].find((e) => e.getClientRects().length)
+        return el.getBoundingClientRect().height
+      })
+    const [day, nav] = await settled("calendar", "1", read)
+    eq(day, 32, "precondition: a day is 32px")
+    eq(nav, 32, "precondition: a nav button is 32px")
+    const scaled = await settled("calendar", "0.778", read)
+    near(scaled[0], 24.89, 0.01, "day")
+    near(scaled[1], 24.89, 0.01, "nav button")
+  })
+
   await test("at the smallest scale, controls inside a density region stay at least the 24px floor", async () => {
     await page.goto(`${baseUrl}/#density`)
     await page.waitForSelector('[data-density="compact"] button')
