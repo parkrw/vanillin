@@ -9,8 +9,8 @@
   border: var(--border-width) solid var(--input);
   border-radius: var(--radius-lg);
   background-color: var(--background);
-  font-size: 0.875rem;
-  line-height: 1.25rem;
+  font-size: var(--text-md);
+  line-height: calc(1.25rem * var(--text-scale));
 }
 
 .attachment--vertical {
@@ -24,15 +24,15 @@
 .attachment--sm {
   gap: 0.5rem;
   padding: 0.375rem 0.625rem;
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
 }
 
 .attachment--xs {
   gap: 0.375rem;
   padding: 0.25rem 0.5rem;
   border-radius: var(--radius-md);
-  font-size: 0.75rem;
-  line-height: 1rem;
+  font-size: var(--text-xs);
+  line-height: calc(1rem * var(--text-scale));
 }
 
 /* Media */
@@ -99,8 +99,8 @@
 }
 
 .attachment-description {
-  font-size: 0.75rem;
-  line-height: 1rem;
+  font-size: var(--text-xs);
+  line-height: calc(1rem * var(--text-scale));
   color: var(--muted-foreground);
   overflow: hidden;
   text-overflow: ellipsis;

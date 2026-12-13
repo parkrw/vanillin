@@ -535,6 +535,8 @@ export function generate(
     if (cfg.theme.ring?.width !== undefined) rootProps.set("--ring-width", cfg.theme.ring.width)
     if (cfg.theme.ring?.offset !== undefined) rootProps.set("--ring-offset", cfg.theme.ring.offset)
 
+    if (cfg.theme.text?.scale !== undefined) rootProps.set("--text-scale", String(cfg.theme.text.scale))
+
     // Font
     if (cfg.theme.font) {
       if (cfg.theme.font.sans) rootProps.set("--font-sans", cfg.theme.font.sans)

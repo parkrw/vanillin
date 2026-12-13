@@ -6,8 +6,8 @@
   border-radius: var(--radius-md);
   border: var(--border-width) solid var(--input);
   background-color: var(--input-background);
-  font-size: 0.875rem;
-  line-height: 1.25rem;
+  font-size: var(--text-md);
+  line-height: calc(1.25rem * var(--text-scale));
   color: var(--foreground);
   transition: border-color var(--motion-fast) var(--motion-ease), box-shadow var(--motion-fast) var(--motion-ease);
 }
@@ -30,7 +30,7 @@
 /* File input adjustments */
 .input[type="file"] {
   padding-top: var(--space-1);
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   color: var(--muted-foreground);
 }
 
@@ -38,7 +38,7 @@
   border: 0;
   background: transparent;
   font: inherit;
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   font-weight: 500;
   color: var(--foreground);
   padding-inline-end: var(--space-2);

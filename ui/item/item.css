@@ -94,15 +94,15 @@ button.item:hover {
 }
 
 .item-title {
-  font-size: 0.875rem;
+  font-size: var(--text-md);
   font-weight: 500;
-  line-height: 1.25rem;
+  line-height: calc(1.25rem * var(--text-scale));
   color: var(--foreground);
 }
 
 .item-description {
-  font-size: 0.8125rem;
-  line-height: 1.25rem;
+  font-size: var(--text-sm);
+  line-height: calc(1.25rem * var(--text-scale));
   color: var(--muted-foreground);
 }
 
@@ -150,14 +150,14 @@ button.item:hover {
 
 .item-header {
   padding: 0.75rem;
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   font-weight: 500;
   color: var(--muted-foreground);
 }
 
 .item-footer {
   padding: 0.75rem;
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   color: var(--muted-foreground);
   border-top: var(--border-width) solid var(--border);
 }

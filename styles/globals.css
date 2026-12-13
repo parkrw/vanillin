@@ -136,6 +136,7 @@
 @property --motion-scale { syntax: "<number>"; inherits: true; initial-value: 1; }
 @property --density-scale { syntax: "<number>"; inherits: true; initial-value: 1; }
 @property --shadow-strength { syntax: "<number>"; inherits: true; initial-value: 1; }
+@property --text-scale { syntax: "<number>"; inherits: true; initial-value: 1; }
 @property --typeset-leading { syntax: "<number>"; inherits: true; initial-value: 1.75; }
 
 /* ---- @property: typeset tokens ---- */
@@ -226,6 +227,14 @@
   --space-4: calc(1rem * var(--density-scale));
   --space-6: calc(1.5rem * var(--density-scale));
   --space-8: calc(2rem * var(--density-scale));
+
+  --text-2xs: calc(0.6875rem * var(--text-scale));
+  --text-xs: calc(0.75rem * var(--text-scale));
+  --text-sm: calc(0.8125rem * var(--text-scale));
+  --text-md: calc(0.875rem * var(--text-scale));
+  --text-base: calc(1rem * var(--text-scale));
+  --text-lg: calc(1.125rem * var(--text-scale));
+  --text-2xl: calc(1.5rem * var(--text-scale));
 }
 
 /* Without relative colour syntax, or without calc() over its alpha channel,
@@ -266,7 +275,7 @@ html {
 body {
   margin: 0;
   font-family: var(--font-sans);
-  font-size: 0.875rem;
+  font-size: var(--text-md);
   line-height: 1.5;
   background-color: var(--background);
   color: var(--foreground);
@@ -348,7 +357,7 @@ input[type="range"]:active {
  * custom properties (inherited as token streams, resolved at use-time with
  * the element's own --density-scale).
  *
- * Font size is never scaled — density is spacing, not typography.
+ * Density never scales font size — it is spacing; text size is theme.text.
  */
 
 [data-density="compact"]     { --density-scale: 0.875; }

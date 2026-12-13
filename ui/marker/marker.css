@@ -2,8 +2,8 @@
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
-  font-size: 0.8125rem;
-  line-height: 1.25rem;
+  font-size: var(--text-sm);
+  line-height: calc(1.25rem * var(--text-scale));
   color: var(--muted-foreground);
 }
 

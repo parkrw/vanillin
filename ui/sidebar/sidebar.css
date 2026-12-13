@@ -383,7 +383,7 @@
   align-items: center;
   border-radius: var(--radius-md);
   padding-inline: 0.5rem;
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   font-weight: 500;
   color: color-mix(in oklab, var(--sidebar-foreground) 70%, transparent);
   transition-property: margin-top, opacity;
@@ -444,7 +444,7 @@
 
 .sidebar-group-content {
   width: 100%;
-  font-size: 0.875rem;
+  font-size: var(--text-md);
 }
 
 /* ===================================================================
@@ -485,8 +485,8 @@
   border: none;
   background: transparent;
   text-align: start;
-  font-size: 0.875rem;
-  line-height: 1.25rem;
+  font-size: var(--text-md);
+  line-height: calc(1.25rem * var(--text-scale));
   color: inherit;
   cursor: pointer;
   height: 2rem;
@@ -540,12 +540,12 @@
 /* --- Size variants --- */
 .sidebar-menu-button--sm {
   height: 1.75rem;
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
 }
 
 .sidebar-menu-button--lg {
   height: 3rem;
-  font-size: 0.875rem;
+  font-size: var(--text-md);
 }
 
 [data-collapsible="icon"] .sidebar-menu-button--lg {
@@ -633,7 +633,7 @@
   justify-content: center;
   border-radius: var(--radius-md);
   padding-inline: 0.25rem;
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   color: var(--sidebar-foreground);
@@ -704,7 +704,7 @@
   padding-inline: 0.5rem;
   color: var(--sidebar-foreground);
   text-decoration: none;
-  font-size: 0.875rem;
+  font-size: var(--text-md);
 }
 
 .sidebar-menu-sub-button:hover {
@@ -736,7 +736,7 @@
 }
 
 .sidebar-menu-sub-button--sm {
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
 }
 
 [data-collapsible="icon"] .sidebar-menu-sub-button {

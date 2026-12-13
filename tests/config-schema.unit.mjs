@@ -21,6 +21,9 @@ import {
   SHADOW_KEYS,
   BORDER_KEYS,
   RING_KEYS,
+  TEXT_KEYS,
+  TEXT_SCALE_PRESETS,
+  TEXT_SCALE_RANGE,
   FRAMEWORKS,
   PATH_KEYS,
   PATH_DEFAULTS,
@@ -607,6 +610,78 @@ test("validate: ring that is not an object errors", () => {
   }
 })
 
+// ---------------------------------------------------------------------------
+// validate: text
+// ---------------------------------------------------------------------------
+
+test("validate: text scale number in range passes unchanged", () => {
+  for (const scale of [0.75, 0.9, 1, 1.25, 1.5]) {
+    const r = validate({ theme: { text: { scale } } })
+    assert.ok(r.ok, String(scale))
+    assert.deepEqual(r.config.theme.text, { scale })
+  }
+})
+
+test("validate: text scale clamps low and high", () => {
+  assert.equal(validate({ theme: { text: { scale: 0.5 } } }).config.theme.text.scale, TEXT_SCALE_RANGE[0])
+  assert.equal(validate({ theme: { text: { scale: -1 } } }).config.theme.text.scale, TEXT_SCALE_RANGE[0])
+  assert.equal(validate({ theme: { text: { scale: 2 } } }).config.theme.text.scale, TEXT_SCALE_RANGE[1])
+})
+
+test("validate: every text scale preset resolves to its number", () => {
+  assert.deepEqual(TEXT_SCALE_PRESETS, { compact: 0.9375, comfortable: 1, large: 1.125 })
+  for (const [name, scale] of Object.entries(TEXT_SCALE_PRESETS)) {
+    const r = validate({ theme: { text: { scale: name } } })
+    assert.ok(r.ok, name)
+    assert.deepEqual(r.config.theme.text, { scale })
+  }
+})
+
+test("validate: unknown text scale preset errors with the preset list", () => {
+  for (const name of ["huge", "spacious", "toString", "__proto__", ""]) {
+    const r = validate({ theme: { text: { scale: name } } })
+    assert.ok(!r.ok, name)
+    assert.ok(r.errors[0].includes(`theme.text.scale: unknown preset "${name}"`), name)
+    assert.ok(r.errors[0].includes("compact, comfortable, large"), name)
+  }
+})
+
+test("validate: text scale of the wrong type errors", () => {
+  for (const scale of [true, null, [1], { value: 1 }, NaN, Infinity]) {
+    const r = validate({ theme: { text: { scale } } })
+    assert.ok(!r.ok, JSON.stringify(scale))
+    assert.ok(r.errors[0].includes("theme.text.scale must be a preset name or a number"), JSON.stringify(scale))
+  }
+})
+
+test("validate: text that is not an object errors", () => {
+  for (const text of [1.25, "large", true, null, [1]]) {
+    const r = validate({ theme: { text } })
+    assert.ok(!r.ok, JSON.stringify(text))
+    assert.ok(r.errors[0].includes("theme.text must be an object"), JSON.stringify(text))
+  }
+})
+
+test("validate: empty text object errors", () => {
+  const r = validate({ theme: { text: {} } })
+  assert.ok(!r.ok)
+  assert.ok(r.errors[0].includes("theme.text object must set at least one key"))
+})
+
+test("validate: unknown text key errors with the key list", () => {
+  for (const key of ["size", "steps", "md"]) {
+    const r = validate({ theme: { text: { scale: 1, [key]: "1rem" } } })
+    assert.ok(!r.ok, key)
+    assert.ok(r.errors[0].includes(`theme.text: unknown key "${key}", expected: scale`), key)
+  }
+})
+
+test("validate: a theme with no text key validates and resolves no scale", () => {
+  const r = validate({ theme: { radius: "1rem", density: "compact" } })
+  assert.ok(r.ok, r.errors.join("; "))
+  assert.equal("text" in r.config.theme, false)
+})
+
 test("validate: shadow-color is a colour token for theme.light/dark", () => {
   const colorTokens = parseColorTokens(readFileSync(resolve(ROOT, "styles/globals.css"), "utf-8"))
   const r = validate({ theme: { dark: { "shadow-color": "oklch(0 0 0)" } } }, { colorTokens })
@@ -863,6 +938,20 @@ test("schema: ring is an object of RING_KEYS whose length pattern is the validat
     for (const v of ["3px", "0px", "0.125rem", ".5rem"]) assert.ok(pattern.test(v), `${key} ${v}`)
     for (const v of ["3", "0", "3em", "-1px", "calc(1px + 2px)"]) assert.ok(!pattern.test(v), `${key} ${v}`)
   }
+})
+
+test("schema: text is an object of TEXT_KEYS whose scale takes the presets or the clamped range", () => {
+  const text = schema.properties.theme.properties.text
+  assert.equal(text.type, "object")
+  assert.equal(text.additionalProperties, false)
+  assert.equal(text.minProperties, 1)
+  assert.deepEqual(new Set(Object.keys(text.properties)), TEXT_KEYS)
+  const { oneOf } = text.properties.scale
+  assert.equal(oneOf.length, 2)
+  assert.deepEqual(new Set(oneOf.find((o) => o.type === "string").enum), new Set(Object.keys(TEXT_SCALE_PRESETS)))
+  const num = oneOf.find((o) => o.type === "number")
+  assert.equal(num.minimum, TEXT_SCALE_RANGE[0])
+  assert.equal(num.maximum, TEXT_SCALE_RANGE[1])
 })
 
 test("schema: brand oneOf covers string and object with BRAND_KEYS", () => {

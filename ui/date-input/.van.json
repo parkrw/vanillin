@@ -5,7 +5,7 @@
   "source": "github:parkrw/vanillin@v0.1.0",
   "requires": [],
   "files": {
-    "date-input.css": "sha256-n4GGJLfZIWHvIdK/ZFSI/JNZTy3mxCTRpEgCKcgjPA4=",
+    "date-input.css": "sha256-GYa4+gojtfYJV9vJE/YOn2m17WST8T0wPPiESH6WhLM=",
     "date-input.jsx": "sha256-cX13aCSTiLA1UAiOhS1NYNN9LOacroT1MgUlDjI0Cpk="
   }
 }

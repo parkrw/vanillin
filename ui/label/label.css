@@ -1,5 +1,5 @@
 .label {
-  font-size: 0.875rem;
+  font-size: var(--text-md);
   font-weight: 500;
   line-height: 1;
   cursor: default;

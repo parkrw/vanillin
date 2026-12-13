@@ -4,7 +4,7 @@
   justify-content: center;
   inline-size: 100%;
   aspect-ratio: 16 / 9;
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   line-height: 1;
 }
 
@@ -62,14 +62,14 @@
 
 .chart-tick-text {
   fill: var(--muted-foreground);
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
 }
 
 /* A custom tick draws its own text; whatever it leaves unset inherits the
  * built-in tick's colour and size. */
 .chart-tick-shape {
   fill: var(--muted-foreground);
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
 }
 
 .chart-line {
@@ -91,7 +91,7 @@
 
 .chart-label {
   fill: var(--foreground);
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
 }
 
 .chart-label-line {
@@ -120,7 +120,7 @@
   background: var(--background);
   color: var(--foreground);
   box-shadow: var(--shadow-lg);
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   line-height: 1.25;
 }
 
@@ -635,14 +635,14 @@ button.chart-legend-item {
 
 .chart-funnel-label {
   fill: var(--foreground);
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 
 .chart-funnel-rate {
   fill: var(--muted-foreground);
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
 }
 
@@ -722,7 +722,7 @@ button.chart-legend-item {
 }
 
 .chart-gauge-value {
-  font-size: 1.5rem;
+  font-size: var(--text-2xl);
   font-weight: 600;
   line-height: 1.2;
   font-variant-numeric: tabular-nums;
@@ -959,7 +959,7 @@ button.chart-legend-item {
 
 .chart-treemap-label {
   fill: var(--foreground);
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   pointer-events: none;
 }
 

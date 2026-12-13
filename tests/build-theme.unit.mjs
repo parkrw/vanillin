@@ -323,6 +323,26 @@ test("ring: the kit's defaults build emits a 3px ring at offset 0px", () => {
 })
 
 // ---------------------------------------------------------------------------
+// Text: one root number
+// ---------------------------------------------------------------------------
+
+test("text: theme.text.scale emits --text-scale, a preset as its number", () => {
+  const root = fixtureRoot({})
+  assert.deepEqual(rootDecls(generate({ theme: { text: { scale: 1.25 } } }, { root })), { "--text-scale": "1.25" })
+  assert.deepEqual(rootDecls(generate({ theme: { text: { scale: "large" } } }, { root })), { "--text-scale": "1.125" })
+  assert.deepEqual(rootDecls(generate({ theme: { text: { scale: 3 } } }, { root })), { "--text-scale": "1.5" })
+})
+
+test("text: no theme.text emits no text scale", () => {
+  const css = generate({ theme: { radius: "1rem" } }, { root: fixtureRoot({}) })
+  assert.equal(css.includes("--text-scale"), false)
+})
+
+test("text: the kit's defaults build emits --text-scale 1", () => {
+  assert.equal(rootDecls(buildDefaults({ root: ROOT }))["--text-scale"], "1")
+})
+
+// ---------------------------------------------------------------------------
 // Summary
 // ---------------------------------------------------------------------------
 

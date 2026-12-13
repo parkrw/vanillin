@@ -66,13 +66,13 @@
 
 .popover-title {
   margin: 0;
-  font-size: 0.875rem;
+  font-size: var(--text-md);
   font-weight: 600;
   line-height: 1.25;
 }
 
 .popover-description {
   margin: 0;
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   color: var(--muted-foreground);
 }

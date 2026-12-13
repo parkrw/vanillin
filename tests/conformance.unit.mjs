@@ -128,6 +128,11 @@ const BORDER_WIDTH_ALLOWLIST = {}
 // that theme.ring should reach.
 const RING_WIDTH_ALLOWLIST = {}
 
+// Font sizes allowed a literal length instead of a var(--text-*) step.
+// Keyed "slug/file.css prop: value"; the value is the reason the size must not
+// follow theme.text.scale.
+const FONT_SIZE_ALLOWLIST = {}
+
 // Exported components that render only a context provider — no DOM node of
 // their own, so there is nothing to spread rest props onto. Select and
 // Combobox are NOT here: they forward leftover props to their trigger/input.
@@ -350,6 +355,56 @@ test("tokens-only: focus rings are var(--ring-width), never a literal 0 0 0 3px"
     }
   }
   assert.equal(errors.length, 0, "tokens-only (ring width):\n  " + errors.join("\n  "))
+})
+
+// font-size and font declarations whose value, outside var() calls, holds a
+// rem or px length.
+function literalFontSizes(css) {
+  return findDeclarations(stripComments(css), ["font-size", "font"]).filter(({ value }) =>
+    /(^|[\s,(/])(\d+(\.\d+)?|\.\d+)(rem|px)([\s,)/]|$)/.test(stripVarCalls(value)),
+  )
+}
+
+test("tokens-only: component font sizes are var(--text-*) steps, never a literal rem or px", () => {
+  const sizes = (css) => literalFontSizes(css).map(({ prop, value }) => `${prop}: ${value}`)
+  for (const ok of [
+    ".a { font-size: var(--text-md); }",
+    ".a { font-size: 0.875em }",
+    ".a { font-size: 100% }",
+    ".a { font-size: calc(var(--typeset-size) * 1.25) }",
+    ".a { font-size: var(--x, 14px) }",
+    ".a { font: inherit }",
+    ".a { font-family: var(--font-mono); font-weight: 600; font-variant-numeric: tabular-nums }",
+    ".a { /* font-size: 0.875rem; */ color: red }",
+    ".a { line-height: 1.25rem }",
+  ]) {
+    assert.deepEqual(sizes(ok), [], `the rule flags ${ok}`)
+  }
+  for (const [bad, found] of [
+    [".a { font-size: 0.875rem; }", "font-size: 0.875rem"],
+    [".a{font-size:.75rem}", "font-size: .75rem"],
+    [".a { color: red; font-size: 1rem }", "font-size: 1rem"],
+    [".a { font-size: 14px }", "font-size: 14px"],
+    [".a { font-size: calc(0.875rem + 1px) }", "font-size: calc(0.875rem + 1px)"],
+    [".a { font: 600 0.875rem/1.25 var(--font-sans) }", "font: 600 0.875rem/1.25 var(--font-sans)"],
+  ]) {
+    assert.deepEqual(sizes(bad), [found], `the rule misses ${bad}`)
+  }
+
+  const errors = []
+  for (const slug of listUiSlugs()) {
+    const dir = join(uiDir, slug)
+    for (const file of readdirSync(dir).filter((f) => f.endsWith(".css"))) {
+      for (const { prop, value, line } of literalFontSizes(readFileSync(join(dir, file), "utf8"))) {
+        if (`${slug}/${file} ${prop}: ${value}` in FONT_SIZE_ALLOWLIST) continue
+        errors.push(
+          `${slug}/${file}:${line} — ${prop}: ${value}. Use a var(--text-*) step from styles/globals.css, ` +
+            `or add it to FONT_SIZE_ALLOWLIST with the reason it must not follow theme.text.scale.`,
+        )
+      }
+    }
+  }
+  assert.equal(errors.length, 0, "tokens-only (font size):\n  " + errors.join("\n  "))
 })
 
 // ── Rule 2: Motion — no hard-coded durations/easings ────────────────

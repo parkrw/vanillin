@@ -49,14 +49,17 @@ export const RING_LENGTH_PATTERN = "^(\\d+(\\.\\d+)?|\\.\\d+)(px|rem)$"
 /** WCAG 2.4.13 Focus Appearance: an indicator at least 2 CSS px thick. */
 export const RING_WIDTH_MIN_PX = 2
 export const RING_OFFSET_MAX_PX = 4
+export const TEXT_SCALE_PRESETS = { compact: 0.9375, comfortable: 1, large: 1.125 }
+export const TEXT_SCALE_RANGE = [0.75, 1.5]
 
-export const THEME_KEYS = new Set(["brand", "radius", "density", "motion", "shadow", "border", "ring", "font", "typeset", "light", "dark"])
+export const THEME_KEYS = new Set(["brand", "radius", "density", "motion", "shadow", "border", "ring", "text", "font", "typeset", "light", "dark"])
 /** Keys allowed in the object form of theme.brand. */
 export const BRAND_KEYS = new Set(["primary", "secondary", "accent", "neutral"])
 export const MOTION_KEYS = new Set(["scale", "ease"])
 export const SHADOW_KEYS = new Set(["color", "strength"])
 export const BORDER_KEYS = new Set(["width"])
 export const RING_KEYS = new Set(["width", "offset"])
+export const TEXT_KEYS = new Set(["scale"])
 export const FONT_KEYS = new Set(["sans", "mono"])
 export const TYPESET_KEYS = new Set(["size", "leading", "flow", "font", "presets"])
 export const TYPESET_FONT_KEYS = new Set(["body", "heading", "mono"])
@@ -459,6 +462,36 @@ export function validate(config, { colorTokens, knownComponents } = {}) {
         }
       }
 
+      if (t.text !== undefined) {
+        if (!isPlainObject(t.text)) {
+          errors.push("theme.text must be an object")
+        } else {
+          if (Object.keys(t.text).length === 0) {
+            errors.push("theme.text object must set at least one key")
+          }
+          out.theme.text = {}
+          for (const k of Object.keys(t.text)) {
+            if (!TEXT_KEYS.has(k)) {
+              errors.push(`theme.text: unknown key "${k}", expected: ${[...TEXT_KEYS].join(", ")}`)
+            }
+          }
+          const scale = t.text.scale
+          if (typeof scale === "string") {
+            if (!Object.hasOwn(TEXT_SCALE_PRESETS, scale)) {
+              errors.push(
+                `theme.text.scale: unknown preset "${scale}", expected: ${Object.keys(TEXT_SCALE_PRESETS).join(", ")}`,
+              )
+            } else {
+              out.theme.text.scale = TEXT_SCALE_PRESETS[scale]
+            }
+          } else if (typeof scale === "number" && Number.isFinite(scale)) {
+            out.theme.text.scale = clamp(scale, ...TEXT_SCALE_RANGE)
+          } else if (scale !== undefined) {
+            errors.push("theme.text.scale must be a preset name or a number")
+          }
+        }
+      }
+
       // font
       if (t.font !== undefined) {
         if (!isPlainObject(t.font)) {
@@ -822,6 +855,22 @@ export function configJsonSchema() {
               type: "string",
               pattern: RING_LENGTH_PATTERN,
               description: `Gap between a control and its focus ring (--ring-offset), clamped to ${RING_OFFSET_MAX_PX}px`,
+            },
+          },
+        }
+        break
+      case "text":
+        themeProps.text = {
+          type: "object",
+          additionalProperties: false,
+          minProperties: 1,
+          properties: {
+            scale: {
+              oneOf: [
+                { type: "string", enum: Object.keys(TEXT_SCALE_PRESETS) },
+                { type: "number", minimum: TEXT_SCALE_RANGE[0], maximum: TEXT_SCALE_RANGE[1] },
+              ],
+              description: "Multiplies every component text size (--text-scale, 1 = the kit's default)",
             },
           },
         }

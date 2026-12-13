@@ -170,6 +170,31 @@
             }
           }
         },
+        "text": {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "scale": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "compact",
+                    "comfortable",
+                    "large"
+                  ]
+                },
+                {
+                  "type": "number",
+                  "minimum": 0.75,
+                  "maximum": 1.5
+                }
+              ],
+              "description": "Multiplies every component text size (--text-scale, 1 = the kit's default)"
+            }
+          }
+        },
         "font": {
           "type": "object",
           "additionalProperties": false,

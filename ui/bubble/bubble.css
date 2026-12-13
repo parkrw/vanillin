@@ -14,8 +14,8 @@
 .bubble-content {
   padding: 0.5rem 0.75rem;
   border-radius: var(--radius-lg);
-  font-size: 0.875rem;
-  line-height: 1.25rem;
+  font-size: var(--text-md);
+  line-height: calc(1.25rem * var(--text-scale));
   background-color: var(--primary);
   color: var(--primary-foreground);
   overflow-wrap: anywhere;
@@ -93,8 +93,8 @@ button.bubble-content:hover {
   border: var(--border-width) solid var(--border);
   background-color: var(--background);
   box-shadow: var(--shadow-sm);
-  font-size: 0.75rem;
-  line-height: 1rem;
+  font-size: var(--text-xs);
+  line-height: calc(1rem * var(--text-scale));
 }
 
 .bubble-reactions--top {

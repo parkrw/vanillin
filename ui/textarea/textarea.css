@@ -6,7 +6,7 @@
   border-radius: var(--radius-md);
   border: var(--border-width) solid var(--input);
   background-color: var(--input-background);
-  font-size: 0.875rem;
+  font-size: var(--text-md);
   line-height: 1.5;
   color: var(--foreground);
   resize: vertical;

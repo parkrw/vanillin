@@ -54,7 +54,7 @@
   display: inline-flex;
   align-items: center;
   padding: 0 0.75rem;
-  font-size: 0.875rem;
+  font-size: var(--text-md);
   color: var(--muted-foreground);
   white-space: nowrap;
 }

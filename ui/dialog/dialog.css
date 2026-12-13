@@ -58,14 +58,14 @@
 
 .dialog-title {
   margin: 0;
-  font-size: 1.125rem;
+  font-size: var(--text-lg);
   font-weight: 600;
   line-height: 1;
 }
 
 .dialog-description {
   margin: 0;
-  font-size: 0.875rem;
+  font-size: var(--text-md);
   color: var(--muted-foreground);
 }
 

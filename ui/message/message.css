@@ -39,8 +39,8 @@
 
 .message-header {
   align-self: flex-start;
-  font-size: 0.75rem;
-  line-height: 1rem;
+  font-size: var(--text-xs);
+  line-height: calc(1rem * var(--text-scale));
   font-weight: 500;
   color: var(--muted-foreground);
   padding-inline: 0.25rem;
@@ -52,8 +52,8 @@
   display: flex;
   align-items: center;
   gap: 0.25rem;
-  font-size: 0.75rem;
-  line-height: 1.25rem;
+  font-size: var(--text-xs);
+  line-height: calc(1.25rem * var(--text-scale));
   color: var(--muted-foreground);
   padding-inline: 0.25rem;
 }

@@ -35,7 +35,7 @@
 }
 
 .card-description {
-  font-size: 0.875rem;
+  font-size: var(--text-md);
   color: var(--muted-foreground);
 }
 
