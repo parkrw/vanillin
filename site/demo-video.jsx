@@ -8,7 +8,7 @@ import "./demo-video.css"
 // site/public, so a fresh checkout has none and the player shows its fallback.
 const VIDEO_URL = `${import.meta.env.BASE_URL}demo.mp4`
 const POSTER_URL = `${import.meta.env.BASE_URL}demo-poster.jpg`
-const RELEASE_URL = "https://github.com/parkrw/vanillin/releases/download/v0.1.0/vanillin-demo-v4.mp4"
+const RELEASE_URL = "https://github.com/parkrw/vanillin/releases/download/demo-v9/vanillin-demo-v9.mp4"
 
 // One dialog for the whole site, opened from the navbar and from the home
 // hero, which sit in different chunks and share no parent state.
