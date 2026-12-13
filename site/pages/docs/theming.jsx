@@ -516,9 +516,10 @@ export default function ThemingPage() {
         subtree. Below 1, <code>--control-height-2xs</code> falls under 24px,
         and below about 0.86 so does <code>--control-height-xs</code>. The
         controls drawn from those two steps read them through{" "}
-        <code>max(24px, …)</code>, and the tab list grows so its triggers
-        stay 24px tall, so no target drops under the WCAG 2.5.8 minimum; a
-        chip&apos;s body, which is no target, still shrinks with its step.
+        <code>max(24px, …)</code>, under a subtree override as well, and the
+        tab list grows so its triggers stay 24px tall, so no control the scale
+        moves drops under the WCAG 2.5.8 minimum; a chip&apos;s body, which is
+        no target, still shrinks with its step.
       </p>
 
       <h3>Font weight</h3>
