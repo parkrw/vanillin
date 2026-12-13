@@ -143,6 +143,12 @@
 @property --disabled-opacity { syntax: "<number>"; inherits: true; initial-value: 0.5; }
 @property --typeset-leading { syntax: "<number>"; inherits: true; initial-value: 1.75; }
 
+/* ---- @property: integer tokens ---- */
+
+@property --layer-sidebar { syntax: "<integer>"; inherits: true; initial-value: 10; }
+@property --layer-toast { syntax: "<integer>"; inherits: true; initial-value: 9999; }
+@property --layer-navigation { syntax: "<integer>"; inherits: true; initial-value: 50; }
+
 /* ---- @property: typeset tokens ---- */
 
 /* px, not rem: an `initial-value` must be computationally independent, so a

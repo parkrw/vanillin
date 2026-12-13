@@ -28,6 +28,8 @@ import {
   WEIGHT_RANGE,
   DISABLED_KEYS,
   DISABLED_OPACITY_RANGE,
+  LAYER_KEYS,
+  LAYER_RANGE,
   FRAMEWORKS,
   PATH_KEYS,
   PATH_DEFAULTS,
@@ -814,6 +816,63 @@ test("validate: a theme with no disabled key validates and resolves no opacity",
   assert.equal("disabled" in r.config.theme, false)
 })
 
+// ---------------------------------------------------------------------------
+// validate: layers
+// ---------------------------------------------------------------------------
+
+test("validate: layers in range pass unchanged, both ends included", () => {
+  for (const layers of [{ sidebar: 0 }, { toast: 2147483646 }, { sidebar: 10, toast: 9999, navigation: 50 }, { navigation: 200 }]) {
+    const r = validate({ theme: { layers } })
+    assert.ok(r.ok, `${JSON.stringify(layers)}: ${r.errors.join("; ")}`)
+    assert.deepEqual(r.config.theme.layers, layers, JSON.stringify(layers))
+  }
+})
+
+test("validate: a layer clamps to 0 low and 2147483646 high, one under the z-index ceiling", () => {
+  assert.deepEqual(LAYER_RANGE, [0, 2147483646])
+  for (const [value, clamped] of [[-1, 0], [-9999, 0], [2147483647, 2147483646], [1e20, 2147483646]]) {
+    const r = validate({ theme: { layers: { toast: value } } })
+    assert.ok(r.ok, `${value}: ${r.errors.join("; ")}`)
+    assert.equal(r.config.theme.layers.toast, clamped, String(value))
+  }
+})
+
+test("validate: a layer that is not an integer errors", () => {
+  for (const value of [10.5, "10", true, null, [10], { value: 10 }, NaN, Infinity, -Infinity]) {
+    const r = validate({ theme: { layers: { sidebar: value } } })
+    assert.ok(!r.ok, String(value))
+    assert.deepEqual(r.errors, ["theme.layers.sidebar must be an integer"], String(value))
+  }
+})
+
+test("validate: layers that is not an object errors", () => {
+  for (const layers of [10, "high", true, null, [10]]) {
+    const r = validate({ theme: { layers } })
+    assert.ok(!r.ok, JSON.stringify(layers))
+    assert.ok(r.errors[0].includes("theme.layers must be an object"), JSON.stringify(layers))
+  }
+})
+
+test("validate: empty layers object errors", () => {
+  const r = validate({ theme: { layers: {} } })
+  assert.ok(!r.ok)
+  assert.ok(r.errors[0].includes("theme.layers object must set at least one key"))
+})
+
+test("validate: unknown layers key errors with the key list", () => {
+  for (const key of ["tooltip", "dialog", "hoverCard"]) {
+    const r = validate({ theme: { layers: { sidebar: 10, [key]: 50 } } })
+    assert.ok(!r.ok, key)
+    assert.deepEqual(r.errors, [`theme.layers: unknown key "${key}", expected: sidebar, toast, navigation`], key)
+  }
+})
+
+test("validate: a theme with no layers key validates and resolves no layers", () => {
+  const r = validate({ theme: { radius: "1rem", disabled: { opacity: 0.5 } } })
+  assert.ok(r.ok, r.errors.join("; "))
+  assert.equal("layers" in r.config.theme, false)
+})
+
 test("validate: shadow-color is a colour token for theme.light/dark", () => {
   const colorTokens = parseColorTokens(readFileSync(resolve(ROOT, "styles/globals.css"), "utf-8"))
   const r = validate({ theme: { dark: { "shadow-color": "oklch(0 0 0)" } } }, { colorTokens })
@@ -1108,6 +1167,19 @@ test("schema: disabled is an object of DISABLED_KEYS whose opacity is a number i
   assert.equal(disabled.properties.opacity.type, "number")
   assert.equal(disabled.properties.opacity.minimum, DISABLED_OPACITY_RANGE[0])
   assert.equal(disabled.properties.opacity.maximum, DISABLED_OPACITY_RANGE[1])
+})
+
+test("schema: layers is an object of LAYER_KEYS, each an integer in the clamped range", () => {
+  const layers = schema.properties.theme.properties.layers
+  assert.equal(layers.type, "object")
+  assert.equal(layers.additionalProperties, false)
+  assert.equal(layers.minProperties, 1)
+  assert.deepEqual(new Set(Object.keys(layers.properties)), LAYER_KEYS)
+  for (const k of LAYER_KEYS) {
+    assert.equal(layers.properties[k].type, "integer", k)
+    assert.equal(layers.properties[k].minimum, LAYER_RANGE[0], k)
+    assert.equal(layers.properties[k].maximum, LAYER_RANGE[1], k)
+  }
 })
 
 test("schema: brand oneOf covers string and object with BRAND_KEYS", () => {

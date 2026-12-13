@@ -388,6 +388,31 @@ test("disabled: the kit's defaults build emits --disabled-opacity 0.5", () => {
 })
 
 // ---------------------------------------------------------------------------
+// Layers: root integers
+// ---------------------------------------------------------------------------
+
+test("layers: theme.layers emits each --layer-* it sets, clamped", () => {
+  const root = fixtureRoot({})
+  assert.deepEqual(rootDecls(generate({ theme: { layers: { navigation: 200 } } }, { root })), { "--layer-navigation": "200" })
+  assert.deepEqual(rootDecls(generate({ theme: { layers: { sidebar: -5, toast: 3000000000 } } }, { root })), {
+    "--layer-sidebar": "0",
+    "--layer-toast": "2147483646",
+  })
+})
+
+test("layers: no theme.layers emits no --layer-*", () => {
+  const css = generate({ theme: { radius: "1rem", disabled: { opacity: 0.6 } } }, { root: fixtureRoot({}) })
+  assert.equal(css.includes("--layer-"), false)
+})
+
+test("layers: the kit's defaults build emits sidebar 10, toast 9999 and navigation 50", () => {
+  const decls = rootDecls(buildDefaults({ root: ROOT }))
+  assert.equal(decls["--layer-sidebar"], "10")
+  assert.equal(decls["--layer-toast"], "9999")
+  assert.equal(decls["--layer-navigation"], "50")
+})
+
+// ---------------------------------------------------------------------------
 // Summary
 // ---------------------------------------------------------------------------
 

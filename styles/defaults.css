@@ -30,6 +30,9 @@
   --info-foreground: light-dark(oklch(0.3 0.1 250), oklch(0.85 0.06 250));
   --input: light-dark(oklch(0.65 0 0), oklch(1 0 0 / 40%));
   --input-background: light-dark(transparent, color-mix(in oklab, var(--input) 30%, transparent));
+  --layer-navigation: 50;
+  --layer-sidebar: 10;
+  --layer-toast: 9999;
   --motion-ease: ease-out;
   --motion-scale: 1;
   --muted: light-dark(oklch(0.97 0 0), oklch(0.269 0 0));
