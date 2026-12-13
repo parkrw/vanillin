@@ -217,8 +217,7 @@ export default function DensityPage() {
         <ul>
           <li>
             <strong>Font size.</strong> Density is spacing, not typography.
-            Shrinking text below 14px fails accessibility and is the main
-            reason compact modes look broken.
+            Text size has its own setting, <code>theme.text.scale</code>.
           </li>
           <li>
             <strong>Touch targets.</strong> Interactive elements are clamped
