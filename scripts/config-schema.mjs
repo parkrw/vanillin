@@ -53,8 +53,9 @@ export const TEXT_SCALE_PRESETS = { compact: 0.9375, comfortable: 1, large: 1.12
 export const TEXT_SCALE_RANGE = [0.75, 1.5]
 export const WEIGHT_RANGE = [100, 900]
 export const DISABLED_OPACITY_RANGE = [0.3, 1]
+export const LAYER_RANGE = [0, 2147483647]
 
-export const THEME_KEYS = new Set(["brand", "radius", "density", "motion", "shadow", "border", "ring", "text", "weight", "disabled", "font", "typeset", "light", "dark"])
+export const THEME_KEYS = new Set(["brand", "radius", "density", "motion", "shadow", "border", "ring", "text", "weight", "disabled", "layers", "font", "typeset", "light", "dark"])
 /** Keys allowed in the object form of theme.brand. */
 export const BRAND_KEYS = new Set(["primary", "secondary", "accent", "neutral"])
 export const MOTION_KEYS = new Set(["scale", "ease"])
@@ -64,6 +65,8 @@ export const RING_KEYS = new Set(["width", "offset"])
 export const TEXT_KEYS = new Set(["scale"])
 export const WEIGHT_KEYS = new Set(["normal", "medium", "semibold"])
 export const DISABLED_KEYS = new Set(["opacity"])
+export const LAYER_KEYS = new Set(["sidebar", "toast", "navigation"])
+const LAYER_TARGETS = { sidebar: "sidebar", toast: "toaster", navigation: "navigation-menu panel" }
 export const FONT_KEYS = new Set(["sans", "mono"])
 export const TYPESET_KEYS = new Set(["size", "leading", "flow", "font", "presets"])
 export const TYPESET_FONT_KEYS = new Set(["body", "heading", "mono"])
@@ -543,6 +546,31 @@ export function validate(config, { colorTokens, knownComponents } = {}) {
         }
       }
 
+      if (t.layers !== undefined) {
+        if (!isPlainObject(t.layers)) {
+          errors.push("theme.layers must be an object")
+        } else {
+          if (Object.keys(t.layers).length === 0) {
+            errors.push("theme.layers object must set at least one key")
+          }
+          out.theme.layers = {}
+          for (const k of Object.keys(t.layers)) {
+            if (!LAYER_KEYS.has(k)) {
+              errors.push(`theme.layers: unknown key "${k}", expected: ${[...LAYER_KEYS].join(", ")}`)
+            }
+          }
+          for (const k of LAYER_KEYS) {
+            const value = t.layers[k]
+            if (value === undefined) continue
+            if (!Number.isInteger(value)) {
+              errors.push(`theme.layers.${k} must be an integer`)
+            } else {
+              out.theme.layers[k] = clamp(value, ...LAYER_RANGE)
+            }
+          }
+        }
+      }
+
       // font
       if (t.font !== undefined) {
         if (!isPlainObject(t.font)) {
@@ -959,6 +987,24 @@ export function configJsonSchema() {
           },
         }
         break
+      case "layers": {
+        const layerProps = {}
+        for (const k of LAYER_KEYS) {
+          layerProps[k] = {
+            type: "integer",
+            minimum: LAYER_RANGE[0],
+            maximum: LAYER_RANGE[1],
+            description: `The z-index of the ${LAYER_TARGETS[k]} (--layer-${k})`,
+          }
+        }
+        themeProps.layers = {
+          type: "object",
+          additionalProperties: false,
+          minProperties: 1,
+          properties: layerProps,
+        }
+        break
+      }
       case "font":
         themeProps.font = {
           type: "object",

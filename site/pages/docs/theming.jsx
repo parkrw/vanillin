@@ -122,6 +122,11 @@ export default function ThemingPage() {
           <code>--weight-semibold</code>, and{" "}
           <code>--disabled-opacity</code>.
         </li>
+        <li>
+          <strong>Integer</strong> (<code>{"syntax: \"<integer>\""}</code>):
+          the stacking layers <code>--layer-sidebar</code>,{" "}
+          <code>--layer-toast</code> and <code>--layer-navigation</code>.
+        </li>
       </ul>
 
       <p>
@@ -495,6 +500,23 @@ export default function ThemingPage() {
       <p>
         The token inherits, so a subtree can set its own.
       </p>
+
+      <h3>Stacking</h3>
+
+      <p>
+        The sidebar, the toaster and the navigation menu&apos;s dropdown
+        panel stack in the page at <code>--layer-sidebar</code> (10),{" "}
+        <code>--layer-toast</code> (9999) and{" "}
+        <code>--layer-navigation</code> (50), which{" "}
+        <code>theme.layers</code> sets. The sidebar&apos;s rail sits 10 above
+        the sidebar and the navigation menu&apos;s arrow 1 above its panel,
+        so both follow. Everything else that opens over the page is in the
+        browser&apos;s top layer and needs no z-index.
+      </p>
+
+      <CodeBlock language="css" code={`:root {
+  --layer-sidebar: 110;
+}`} />
 
       <h3>Browser support</h3>
 

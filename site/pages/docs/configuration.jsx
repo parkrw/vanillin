@@ -48,7 +48,7 @@ export default function ConfigurationPage() {
         <li>
           <code>theme</code>: colours, radius, density, motion, shadows,
           borders, focus rings, text size, font weights, disabled opacity,
-          fonts, typeset, and per-mode overrides
+          stacking layers, fonts, typeset, and per-mode overrides
         </li>
         <li>
           <code>components</code>: per-component token, variant, and size
@@ -360,6 +360,27 @@ export default function ConfigurationPage() {
         WCAG 1.4.3 sets no contrast minimum for an inactive control, so any
         value in the range passes; raise it when disabled controls must stay
         readable.
+      </p>
+
+      <h3>theme.layers</h3>
+
+      <p>
+        An object with up to three keys, <code>sidebar</code>,{" "}
+        <code>toast</code> and <code>navigation</code>, each an integer
+        clamped to 0–2147483647. They set <code>--layer-sidebar</code>,{" "}
+        <code>--layer-toast</code> and <code>--layer-navigation</code>, the
+        z-index of the sidebar, the toaster and the navigation menu&apos;s
+        dropdown panel. The defaults are 10, 9999 and 50. Raise one above
+        your app&apos;s own fixed header or sticky toolbar to draw that
+        component over it, or lower it to draw the component under.
+      </p>
+
+      <CodeBlock language="json" code={`"layers": { "sidebar": 110, "navigation": 120 }`} />
+
+      <p>
+        Dialogs, sheets, popovers, menus, tooltips and hover cards open in
+        the browser&apos;s top layer, above every z-index on the page, so
+        they take no layer value.
       </p>
 
       <h3>theme.font</h3>

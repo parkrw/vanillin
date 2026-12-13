@@ -74,7 +74,7 @@
 .sidebar-wrapper > .sidebar {
   position: fixed;
   inset-block: 0;
-  z-index: 10;
+  z-index: var(--layer-sidebar);
   display: none;
   height: 100%;
   width: var(--sidebar-width);
@@ -221,7 +221,7 @@
 .sidebar-rail {
   position: absolute;
   inset-block: 0;
-  z-index: 20;
+  z-index: calc(var(--layer-sidebar) + 10);
   width: 1rem;
   padding: 0;
   border: none;

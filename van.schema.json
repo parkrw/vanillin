@@ -233,6 +233,31 @@
             }
           }
         },
+        "layers": {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "sidebar": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647,
+              "description": "The z-index of the sidebar (--layer-sidebar)"
+            },
+            "toast": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647,
+              "description": "The z-index of the toaster (--layer-toast)"
+            },
+            "navigation": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647,
+              "description": "The z-index of the navigation-menu panel (--layer-navigation)"
+            }
+          }
+        },
         "font": {
           "type": "object",
           "additionalProperties": false,

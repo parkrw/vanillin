@@ -5,7 +5,7 @@
 
 .toaster {
   position: fixed;
-  z-index: 9999;
+  z-index: var(--layer-toast);
   display: flex;
   flex-direction: column;
   padding: var(--space-4);

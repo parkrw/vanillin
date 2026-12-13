@@ -146,6 +146,14 @@ const FONT_WEIGHT_ALLOWLIST = {
 // reason the fade must not follow theme.disabled.opacity.
 const DISABLED_OPACITY_ALLOWLIST = {}
 
+// Rules allowed a literal z-index of 10 or more instead of var(--layer-*).
+// Keyed "slug/file.css selector"; the value is the reason the stacking must
+// not follow theme.layers.
+const Z_INDEX_ALLOWLIST = {
+  "tooltip/tooltip.css .tooltip": "top layer; z-index has no effect (measured 2026-12-03)",
+  "hover-card/hover-card.css .hover-card": "top layer; z-index has no effect (measured 2026-12-03)",
+}
+
 // Exported components that render only a context provider — no DOM node of
 // their own, so there is nothing to spread rest props onto. Select and
 // Combobox are NOT here: they forward leftover props to their trigger/input.
@@ -596,6 +604,56 @@ test("tokens-only: a disabled control fades by var(--disabled-opacity), never a 
     if (!seen.has(key)) errors.push(`DISABLED_OPACITY_ALLOWLIST entry "${key}" matches no declaration; remove it`)
   }
   assert.equal(errors.length, 0, "tokens-only (disabled opacity):\n  " + errors.join("\n  "))
+})
+
+// A z-index of 10 or more written as a bare integer.
+function literalPageZIndexes(css) {
+  return declarationsInRules(css, "z-index").filter(({ value }) => /^[+-]?\d+$/.test(value) && Number(value) >= 10)
+}
+
+test("tokens-only: a page-level z-index is var(--layer-*), never a literal of 10 or more", () => {
+  const found = (css) => literalPageZIndexes(css).map(({ selector, value }) => `${selector} { z-index: ${value} }`)
+  for (const ok of [
+    ".a { z-index: var(--layer-sidebar) }",
+    ".a { z-index: calc(var(--layer-navigation) + 1) }",
+    ".a { z-index: 9 }",
+    ".a { z-index: 1 } .b { z-index: 0 } .c { z-index: -1 }",
+    ".a { z-index: var(--toast-z, 1) }",
+    ".a { z-index: auto }",
+    ".a { /* .b { z-index: 50 } */ color: red }",
+  ]) {
+    assert.deepEqual(found(ok), [], `the rule flags ${ok}`)
+  }
+  for (const [bad, hit] of [
+    [".a { z-index: 10; }", ".a { z-index: 10 }"],
+    [".a{position:fixed;z-index:9999}", ".a { z-index: 9999 }"],
+    ["@media (min-width: 48rem) { .a > .b { z-index: 50 } }", "@media (min-width: 48rem) .a > .b { z-index: 50 }"],
+  ]) {
+    assert.deepEqual(found(bad), [hit], `the rule misses ${bad}`)
+  }
+
+  const errors = []
+  const seen = new Set()
+  for (const slug of listUiSlugs()) {
+    const dir = join(uiDir, slug)
+    for (const file of readdirSync(dir).filter((f) => f.endsWith(".css"))) {
+      for (const { selector, value, line } of literalPageZIndexes(readFileSync(join(dir, file), "utf8"))) {
+        const key = `${slug}/${file} ${selector}`
+        if (key in Z_INDEX_ALLOWLIST) {
+          seen.add(key)
+          continue
+        }
+        errors.push(
+          `${slug}/${file}:${line} — ${selector} { z-index: ${value} }. Use a var(--layer-*) from styles/globals.css, ` +
+            `or add it to Z_INDEX_ALLOWLIST with the reason it must not follow theme.layers.`,
+        )
+      }
+    }
+  }
+  for (const key of Object.keys(Z_INDEX_ALLOWLIST)) {
+    if (!seen.has(key)) errors.push(`Z_INDEX_ALLOWLIST entry "${key}" matches no declaration; remove it`)
+  }
+  assert.equal(errors.length, 0, "tokens-only (z-index):\n  " + errors.join("\n  "))
 })
 
 // ── Rule 2: Motion — no hard-coded durations/easings ────────────────

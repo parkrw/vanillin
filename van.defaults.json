@@ -27,6 +27,11 @@
     "disabled": {
       "opacity": 0.5
     },
+    "layers": {
+      "sidebar": 10,
+      "toast": 9999,
+      "navigation": 50
+    },
     "font": {
       "sans": "ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto,\n    \"Helvetica Neue\", Arial, sans-serif",
       "mono": "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,\n    \"Liberation Mono\", monospace"
