@@ -513,9 +513,10 @@ export default function ThemingPage() {
       <p>
         Like the text steps, the heights resolve at the root: set{" "}
         <code>--control-scale</code> there, or override one step directly in a
-        subtree. Below 1 the two smallest steps fall under 24px; inside a{" "}
-        <code>data-density</code> region the touch-target floor holds buttons
-        and form fields at 24px.
+        subtree. Below 1, <code>--control-height-2xs</code> falls under 24px,
+        and below about 0.86 so does <code>--control-height-xs</code>; inside
+        a <code>data-density</code> region the touch-target floor holds
+        buttons and form fields at 24px.
       </p>
 
       <h3>Font weight</h3>

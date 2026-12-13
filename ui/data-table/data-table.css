@@ -18,7 +18,8 @@
 /*
  * A wrap container wraps before it shrinks, so two 16rem inputs and a trigger
  * broke the 40rem docs column onto two rows. A small basis that grows to the
- * cap keeps one row. 2rem matches the toolbar's `size="sm"` buttons; the
+ * cap keeps one row. The small control step matches the toolbar's `size="sm"`
+ * buttons; the
  * two-class selector beats `.input`'s height whatever the import order.
  */
 .data-table-toolbar .data-table-filter {
@@ -199,7 +200,7 @@
   flex-wrap: wrap;
 }
 
-/* Actions cell. The 2rem target is taller than a line of cell text; block
+/* Actions cell. The small-step target is taller than a line of cell text; block
    margins that shrink its layout box to one line height let it overhang the
    cell padding instead of making the row taller. `top` keeps the line box at
    that height, where baseline alignment would add the text's descent. */
