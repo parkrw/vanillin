@@ -210,9 +210,9 @@ export default function ThemingPage() {
         Components read their corners from the{" "}
         <code>--radius-&lt;kind&gt;</code> tokens, which resolve at the root
         like the sizes they derive from. A subtree changes its corners by
-        setting those tokens; <code>--radius</code> or{" "}
-        <code>--radius-sm</code>…<code>--radius-xl</code> set there reach no
-        component.
+        setting those tokens. <code>--radius</code> set there reaches no
+        component, and <code>--radius-sm</code>…<code>--radius-xl</code>{" "}
+        reach only the few corners that follow <code>base</code> alone.
       </p>
 
       <h3>Brand derivation</h3>
