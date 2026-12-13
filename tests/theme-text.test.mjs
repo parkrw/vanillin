@@ -66,24 +66,33 @@ export default async function run({ page, baseUrl, test, eq }) {
   })
 
   await test("the typography component's headings, helpers and paragraphs all scale, so .lead stays above body text at 1.5", async () => {
-    const selectors = [".typography h1", ".typography h4", ".typography p"]
-    const before = await sizes("typography", selectors)
-    const after = await sizes("typography", selectors, { vars: scaled })
-    eq(before[".typography h1"].size, 36, "precondition: h1 is --typeset-size * 2.25")
-    for (const s of selectors) eq(after[s].size, before[s].size * 1.25, s)
-    const lead = await page.evaluate(() => {
-      const root = document.documentElement
-      root.style.setProperty("--text-scale", "1.5")
-      const host = document.querySelector(".typography")
-      const el = document.createElement("p")
-      el.className = "lead"
-      host.append(el)
-      const out = { lead: parseFloat(getComputedStyle(el).fontSize), p: parseFloat(getComputedStyle(host.querySelector("p")).fontSize) }
-      el.remove()
-      root.style.removeProperty("--text-scale")
-      return out
-    })
-    eq(lead.lead > lead.p, true, `.lead ${lead.lead}px above body text ${lead.p}px`)
+    await page.goto(`${baseUrl}/#typography`)
+    await page.waitForSelector(".typography h1")
+    const measure = (scale) =>
+      page.evaluate((scale) => {
+        const root = document.documentElement
+        if (scale) root.style.setProperty("--text-scale", scale)
+        const host = document.querySelector(".typography")
+        const made = ["lead", "large", "small", "muted"].map((c) => {
+          const el = document.createElement("p")
+          el.className = c
+          host.append(el)
+          return el
+        })
+        const out = {}
+        for (const s of ["h1", "h2", "h3", "h4", "p", ".lead", ".large", ".small", ".muted"]) {
+          out[s] = parseFloat(getComputedStyle(host.querySelector(s)).fontSize)
+        }
+        for (const el of made) el.remove()
+        root.style.removeProperty("--text-scale")
+        return out
+      }, scale)
+    const before = await measure(null)
+    const after = await measure("1.25")
+    eq(before.h1, 36, "precondition: h1 is --typeset-size * 2.25")
+    for (const s of Object.keys(before)) eq(after[s], before[s] * 1.25, s)
+    const big = await measure("1.5")
+    eq(big[".lead"] > big.p, true, `.lead ${big[".lead"]}px above body text ${big.p}px`)
   })
 
   await test("light and dark schemes give the same scaled sizes", async () => {
