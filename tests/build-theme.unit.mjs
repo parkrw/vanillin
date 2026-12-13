@@ -413,6 +413,30 @@ test("layers: the kit's defaults build emits sidebar 10, toast 9999 and navigati
 })
 
 // ---------------------------------------------------------------------------
+// Control: one root number
+// ---------------------------------------------------------------------------
+
+test("control: theme.control.scale emits --control-scale, a preset as its number", () => {
+  const root = fixtureRoot({})
+  assert.deepEqual(rootDecls(generate({ theme: { control: { scale: 0.9 } } }, { root })), { "--control-scale": "0.9" })
+  assert.deepEqual(rootDecls(generate({ theme: { control: { scale: "dense" } } }, { root })), { "--control-scale": "0.778" })
+  assert.deepEqual(rootDecls(generate({ theme: { control: { scale: 0.5 } } }, { root })), { "--control-scale": "0.75" })
+})
+
+test("control: no theme.control emits no control scale", () => {
+  const css = generate({ theme: { radius: "1rem", density: "compact" } }, { root: fixtureRoot({}) })
+  assert.equal(css.includes("--control-scale"), false)
+})
+
+test("control: density emits only --density-scale, never a control scale", () => {
+  assert.deepEqual(rootDecls(generate({ theme: { density: "compact" } }, { root: fixtureRoot({}) })), { "--density-scale": "0.875" })
+})
+
+test("control: the kit's defaults build emits --control-scale 1", () => {
+  assert.equal(rootDecls(buildDefaults({ root: ROOT }))["--control-scale"], "1")
+})
+
+// ---------------------------------------------------------------------------
 // Font: serif stack
 // ---------------------------------------------------------------------------
 

@@ -34,7 +34,7 @@
   background: none;
   color: inherit;
   font: inherit;
-  block-size: 2.25rem;
+  block-size: var(--control-height-md);
   padding-block: 0.5rem;
   padding-inline: 1rem;
   border-radius: var(--radius-control);

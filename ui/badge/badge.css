@@ -88,12 +88,12 @@
 /*
  * Chip — the dismissible pill. Colour comes from `badge--secondary`
  * (`Chip` always renders that variant); only the geometry differs from a
- * badge: a fixed 1.5rem row so a wrap of chips inside an input group keeps
- * an even rhythm, a tighter end padding for the remove button, and the
+ * badge: a row on the smallest control step, so a wrap of chips inside an
+ * input group keeps an even rhythm and shrinks with the field, a tighter end padding for the remove button, and the
  * smaller radius that reads as "inside a field" rather than "on a row".
  */
 .badge--chip {
-  block-size: 1.5rem;
+  block-size: var(--control-height-2xs);
   padding-block: 0;
   padding-inline: var(--space-2) var(--space-1);
   border-radius: var(--radius-item);

@@ -5,7 +5,7 @@
   "source": "github:parkrw/vanillin@v0.1.0",
   "requires": [],
   "files": {
-    "toggle.css": "sha256-ANhwMYDUzXyAXoDm/He16iXDSLVB1K2Ef/FgY6ifRo8=",
+    "toggle.css": "sha256-pPa9btcFqYhDgqDRE4dva37giwdIUjohOphtvmfeIzE=",
     "toggle.jsx": "sha256-81OLyCB8ftwMVvrY2Va2m5gvawtvCFGEErKt96MLj5A="
   }
 }

@@ -65,7 +65,7 @@
 
 .radio-group--segmented > .radio-group-item {
   width: auto;
-  height: 2.25rem;
+  height: var(--control-height-md);
   aspect-ratio: auto;
   gap: var(--space-2);
   padding: 0 var(--space-4);

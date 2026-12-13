@@ -4,7 +4,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0;
-  height: 2.25rem;
+  height: var(--control-height-md);
   border-radius: var(--radius-control);
   border: var(--border-width) solid var(--input);
   background-color: var(--input-background);
