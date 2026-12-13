@@ -803,6 +803,9 @@ test("validate: unknown disabled key errors with the key list", () => {
     assert.ok(!r.ok, key)
     assert.ok(r.errors[0].includes(`theme.disabled: unknown key "${key}", expected: opacity`), key)
   }
+  const alone = validate({ theme: { disabled: { cursor: "not-allowed" } } })
+  assert.ok(!alone.ok, "an unknown key with no opacity")
+  assert.deepEqual(alone.errors, ['theme.disabled: unknown key "cursor", expected: opacity'])
 })
 
 test("validate: a theme with no disabled key validates and resolves no opacity", () => {

@@ -483,8 +483,9 @@ export default function ThemingPage() {
 
       <p>
         A disabled control fades to <code>--disabled-opacity</code>, 0.5 by
-        default, which <code>theme.disabled.opacity</code> sets. WCAG 1.4.3
-        sets no contrast minimum for an inactive control.
+        default, which <code>theme.disabled.opacity</code> sets; a disabled
+        menu, list or select item dims its text instead. WCAG 1.4.3 sets no
+        contrast minimum for an inactive control.
       </p>
 
       <CodeBlock language="css" code={`:root {

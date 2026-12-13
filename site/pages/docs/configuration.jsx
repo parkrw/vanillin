@@ -349,8 +349,9 @@ export default function ConfigurationPage() {
 
       <p>
         An object with one key, <code>opacity</code>: a number clamped to
-        0.3–1. It sets <code>--disabled-opacity</code>, the opacity of every
-        disabled control. The default is 0.5.
+        0.3–1. It sets <code>--disabled-opacity</code>, the opacity a
+        disabled control fades to. The default is 0.5. Disabled menu, list
+        and select items dim their text instead.
       </p>
 
       <CodeBlock language="json" code={`"disabled": { "opacity": 0.65 }`} />
