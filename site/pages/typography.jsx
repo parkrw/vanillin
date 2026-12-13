@@ -210,7 +210,9 @@ export default function TypographyPage() {
         <p className="pg-desc">
           The <code>.typography</code> component uses the same rhythm variables as{" "}
           <code>.typeset</code>. Changing <code>--typeset-size</code> at the root
-          scales both uniformly.
+          scales both uniformly. Like every other component, it also follows{" "}
+          <code>theme.text.scale</code>, so its headings and its paragraphs keep
+          their proportions; <code>.typeset</code> prose keeps its own size.
         </p>
         <ComponentPreview code={`<div className="typography">
   <h1>Heading one</h1>

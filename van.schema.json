@@ -312,7 +312,7 @@
             },
             "navigation": {
               "type": "integer",
-              "minimum": 0,
+              "minimum": 1,
               "maximum": 2147483646,
               "description": "The z-index of the navigation-menu panel (--layer-navigation)"
             }

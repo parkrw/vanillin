@@ -1,5 +1,5 @@
 .typography h1 {
-  font-size: calc(var(--typeset-size) * 2.25);
+  font-size: calc(var(--typeset-size) * 2.25 * var(--text-scale));
   font-weight: 800;
   line-height: 1.1;
   letter-spacing: -0.025em;
@@ -8,7 +8,7 @@
 }
 
 .typography h2 {
-  font-size: calc(var(--typeset-size) * 1.875);
+  font-size: calc(var(--typeset-size) * 1.875 * var(--text-scale));
   font-weight: var(--weight-semibold);
   line-height: 1.2;
   letter-spacing: -0.025em;
@@ -20,7 +20,7 @@
 }
 
 .typography h3 {
-  font-size: calc(var(--typeset-size) * 1.5);
+  font-size: calc(var(--typeset-size) * 1.5 * var(--text-scale));
   font-weight: var(--weight-semibold);
   line-height: 1.33;
   letter-spacing: -0.025em;
@@ -30,7 +30,7 @@
 }
 
 .typography h4 {
-  font-size: calc(var(--typeset-size) * 1.25);
+  font-size: calc(var(--typeset-size) * 1.25 * var(--text-scale));
   font-weight: var(--weight-semibold);
   line-height: 1.4;
   letter-spacing: -0.025em;
@@ -112,24 +112,24 @@
 /* Semantic text styles */
 
 .typography .lead {
-  font-size: calc(var(--typeset-size) * 1.25);
+  font-size: calc(var(--typeset-size) * 1.25 * var(--text-scale));
   line-height: var(--typeset-leading);
   color: var(--muted-foreground);
 }
 
 .typography .large {
-  font-size: calc(var(--typeset-size) * 1.125);
+  font-size: calc(var(--typeset-size) * 1.125 * var(--text-scale));
   font-weight: var(--weight-semibold);
   line-height: var(--typeset-leading);
 }
 
 .typography .small {
-  font-size: calc(var(--typeset-size) * 0.875);
+  font-size: calc(var(--typeset-size) * 0.875 * var(--text-scale));
   font-weight: var(--weight-medium);
   line-height: 1;
 }
 
 .typography .muted {
-  font-size: calc(var(--typeset-size) * 0.875);
+  font-size: calc(var(--typeset-size) * 0.875 * var(--text-scale));
   color: var(--muted-foreground);
 }
