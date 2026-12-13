@@ -49,7 +49,7 @@
 
 .tabs-trigger:disabled {
   pointer-events: none;
-  opacity: 0.5;
+  opacity: var(--disabled-opacity);
 }
 
 .tabs-trigger svg {

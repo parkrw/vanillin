@@ -220,6 +220,19 @@
             }
           }
         },
+        "disabled": {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "opacity": {
+              "type": "number",
+              "minimum": 0.3,
+              "maximum": 1,
+              "description": "How opaque a disabled control is (--disabled-opacity, 0.5 = the kit's default)"
+            }
+          }
+        },
         "font": {
           "type": "object",
           "additionalProperties": false,

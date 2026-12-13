@@ -49,6 +49,6 @@
 /* ── form-submit ──────────────────────────────────────────────────── */
 
 .form-submit:disabled {
-  opacity: 0.5;
+  opacity: var(--disabled-opacity);
   pointer-events: none;
 }

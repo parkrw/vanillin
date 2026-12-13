@@ -508,7 +508,7 @@
 .sidebar-menu-button:disabled,
 .sidebar-menu-button[aria-disabled="true"] {
   pointer-events: none;
-  opacity: 0.5;
+  opacity: var(--disabled-opacity);
 }
 
 .sidebar-menu-button[data-active="true"] {

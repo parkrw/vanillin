@@ -117,9 +117,10 @@ export default function ThemingPage() {
           <strong>Number</strong> (<code>{"syntax: \"<number>\""}</code>):
           scale factors: <code>--motion-scale</code>,{" "}
           <code>--density-scale</code>, <code>--shadow-strength</code> and{" "}
-          <code>--text-scale</code>, and the font weights{" "}
+          <code>--text-scale</code>, the font weights{" "}
           <code>--weight-normal</code>, <code>--weight-medium</code> and{" "}
-          <code>--weight-semibold</code>.
+          <code>--weight-semibold</code>, and{" "}
+          <code>--disabled-opacity</code>.
         </li>
       </ul>
 
@@ -476,6 +477,22 @@ export default function ThemingPage() {
         Set them on the root: body text reads <code>--weight-normal</code>{" "}
         at <code>&lt;body&gt;</code>, above any subtree. Prose inside{" "}
         <code>.typeset</code> keeps its own heading weights.
+      </p>
+
+      <h3>Disabled controls</h3>
+
+      <p>
+        A disabled control fades to <code>--disabled-opacity</code>, 0.5 by
+        default, which <code>theme.disabled.opacity</code> sets. WCAG 1.4.3
+        sets no contrast minimum for an inactive control.
+      </p>
+
+      <CodeBlock language="css" code={`:root {
+  --disabled-opacity: 0.65;
+}`} />
+
+      <p>
+        The token inherits, so a subtree can set its own.
       </p>
 
       <h3>Browser support</h3>

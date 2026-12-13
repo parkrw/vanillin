@@ -369,6 +369,25 @@ test("weight: the kit's defaults build emits 400, 500 and 600", () => {
 })
 
 // ---------------------------------------------------------------------------
+// Disabled: one root number
+// ---------------------------------------------------------------------------
+
+test("disabled: theme.disabled.opacity emits --disabled-opacity, clamped", () => {
+  const root = fixtureRoot({})
+  assert.deepEqual(rootDecls(generate({ theme: { disabled: { opacity: 0.7 } } }, { root })), { "--disabled-opacity": "0.7" })
+  assert.deepEqual(rootDecls(generate({ theme: { disabled: { opacity: 0.1 } } }, { root })), { "--disabled-opacity": "0.3" })
+})
+
+test("disabled: no theme.disabled emits no --disabled-opacity", () => {
+  const css = generate({ theme: { radius: "1rem", weight: { medium: 450 } } }, { root: fixtureRoot({}) })
+  assert.equal(css.includes("--disabled-opacity"), false)
+})
+
+test("disabled: the kit's defaults build emits --disabled-opacity 0.5", () => {
+  assert.equal(rootDecls(buildDefaults({ root: ROOT }))["--disabled-opacity"], "0.5")
+})
+
+// ---------------------------------------------------------------------------
 // Summary
 // ---------------------------------------------------------------------------
 

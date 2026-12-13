@@ -539,6 +539,8 @@ export function generate(
 
     for (const [k, v] of Object.entries(cfg.theme.weight ?? {})) rootProps.set(`--weight-${k}`, String(v))
 
+    if (cfg.theme.disabled?.opacity !== undefined) rootProps.set("--disabled-opacity", String(cfg.theme.disabled.opacity))
+
     // Font
     if (cfg.theme.font) {
       if (cfg.theme.font.sans) rootProps.set("--font-sans", cfg.theme.font.sans)

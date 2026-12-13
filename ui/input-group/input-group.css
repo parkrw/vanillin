@@ -41,7 +41,7 @@
 }
 
 .input-group-input:disabled {
-  opacity: 0.5;
+  opacity: var(--disabled-opacity);
   cursor: not-allowed;
 }
 
@@ -69,7 +69,7 @@
 }
 
 .input-group-textarea:disabled {
-  opacity: 0.5;
+  opacity: var(--disabled-opacity);
   cursor: not-allowed;
 }
 
@@ -135,7 +135,7 @@
 
 .input-group-btn:disabled {
   pointer-events: none;
-  opacity: 0.5;
+  opacity: var(--disabled-opacity);
 }
 
 .input-group-btn svg {
