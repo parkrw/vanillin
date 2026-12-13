@@ -151,11 +151,11 @@ export default async function run({ page, baseUrl, test, eq }) {
     }
   })
 
-  await test("at --layer-navigation 200 the open panel still paints over the later menu's triggers", async () => {
+  const overLaterRow = async (value) => {
     await openPanel()
-    const probe = await page.evaluate(
-      ({ PANEL }) => {
-        document.documentElement.style.setProperty("--layer-navigation", "200")
+    return page.evaluate(
+      ({ PANEL, value }) => {
+        document.documentElement.style.setProperty("--layer-navigation", value)
         const vp = document.querySelector(PANEL)
         const panel = vp.getBoundingClientRect()
         const row = document.querySelector('[data-pg="nm"] .navigation-menu-list').getBoundingClientRect()
@@ -165,10 +165,22 @@ export default async function run({ page, baseUrl, test, eq }) {
         document.documentElement.style.removeProperty("--layer-navigation")
         return { w, h, onTop: hit === vp || vp.contains(hit), hitBy: String(hit?.className || hit?.tagName) }
       },
-      { PANEL },
+      { PANEL, value },
     )
+  }
+
+  for (const value of ["1", "200"]) {
+    await test(`at --layer-navigation ${value} the open panel still paints over the later menu's triggers`, async () => {
+      const probe = await overLaterRow(value)
+      eq(probe.w > 0 && probe.h > 0, true, `precondition: the panel overlaps the later menu's row (${probe.w}x${probe.h})`)
+      eq(probe.onTop, true, `panel on top (hit: ${probe.hitBy})`)
+    })
+  }
+
+  await test("at --layer-navigation 0, below the config floor of 1, the later menu's triggers draw through the panel", async () => {
+    const probe = await overLaterRow("0")
     eq(probe.w > 0 && probe.h > 0, true, `precondition: the panel overlaps the later menu's row (${probe.w}x${probe.h})`)
-    eq(probe.onTop, true, `panel on top (hit: ${probe.hitBy})`)
+    eq(probe.onTop, false, `a later trigger on top (hit: ${probe.hitBy})`)
   })
 
   await test("an invalid --layer-sidebar on the root falls back to its registered 10", async () => {

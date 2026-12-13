@@ -54,6 +54,7 @@ export const TEXT_SCALE_RANGE = [0.75, 1.5]
 export const WEIGHT_RANGE = [100, 900]
 export const DISABLED_OPACITY_RANGE = [0.3, 1]
 export const LAYER_RANGE = [0, 2147483646]
+export const LAYER_MIN = { sidebar: 0, toast: 0, navigation: 1 }
 export const CONTROL_SCALE_PRESETS = { dense: 0.778, compact: 0.889, comfortable: 1 }
 export const CONTROL_SCALE_RANGE = [0.75, 1.25]
 
@@ -701,7 +702,7 @@ export function validate(config, { colorTokens, knownComponents } = {}) {
             if (!Number.isInteger(value)) {
               errors.push(`theme.layers.${k} must be an integer`)
             } else {
-              out.theme.layers[k] = clamp(value, ...LAYER_RANGE)
+              out.theme.layers[k] = clamp(value, LAYER_MIN[k], LAYER_RANGE[1])
             }
           }
         }
@@ -1183,7 +1184,7 @@ export function configJsonSchema() {
         for (const k of LAYER_KEYS) {
           layerProps[k] = {
             type: "integer",
-            minimum: LAYER_RANGE[0],
+            minimum: LAYER_MIN[k],
             maximum: LAYER_RANGE[1],
             description: `The z-index of the ${LAYER_TARGETS[k]} (--layer-${k})`,
           }

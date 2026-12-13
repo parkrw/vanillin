@@ -29,6 +29,7 @@ import {
   DISABLED_KEYS,
   DISABLED_OPACITY_RANGE,
   LAYER_KEYS,
+  LAYER_MIN,
   LAYER_RANGE,
   CONTROL_KEYS,
   CONTROL_SCALE_PRESETS,
@@ -963,6 +964,17 @@ test("validate: unknown layers key errors with the key list", () => {
   }
 })
 
+test("validate: navigation clamps up to 1 while sidebar and toast keep 0", () => {
+  assert.deepEqual(LAYER_MIN, { sidebar: 0, toast: 0, navigation: 1 })
+  for (const [value, want] of [[0, 1], [-5, 1], [1, 1], [2, 2]]) {
+    const r = validate({ theme: { layers: { navigation: value } } })
+    assert.ok(r.ok, r.errors.join("; "))
+    assert.equal(r.config.theme.layers.navigation, want, String(value))
+  }
+  const r = validate({ theme: { layers: { sidebar: 0, toast: 0 } } })
+  assert.deepEqual(r.config.theme.layers, { sidebar: 0, toast: 0 })
+})
+
 test("validate: a theme with no layers key validates and resolves no layers", () => {
   const r = validate({ theme: { radius: "1rem", disabled: { opacity: 0.5 } } })
   assert.ok(r.ok, r.errors.join("; "))
@@ -1492,7 +1504,7 @@ test("schema: layers is an object of LAYER_KEYS, each an integer in the clamped 
   assert.deepEqual(new Set(Object.keys(layers.properties)), LAYER_KEYS)
   for (const k of LAYER_KEYS) {
     assert.equal(layers.properties[k].type, "integer", k)
-    assert.equal(layers.properties[k].minimum, LAYER_RANGE[0], k)
+    assert.equal(layers.properties[k].minimum, LAYER_MIN[k], k)
     assert.equal(layers.properties[k].maximum, LAYER_RANGE[1], k)
   }
 })

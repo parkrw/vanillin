@@ -510,7 +510,9 @@ export default function ConfigurationPage() {
         An object with up to three keys, <code>sidebar</code>,{" "}
         <code>toast</code> and <code>navigation</code>, each an integer
         clamped to 0–2147483646, so the navigation menu&apos;s arrow can sit
-        one above its panel. They set <code>--layer-sidebar</code>,{" "}
+        one above its panel. <code>navigation</code> starts at 1: at 0 its
+        open panel would tie with a second menu&apos;s triggers further down
+        the page, and those would draw through it. They set <code>--layer-sidebar</code>,{" "}
         <code>--layer-toast</code> and <code>--layer-navigation</code>, the
         z-index of the sidebar, the toaster and the navigation menu&apos;s
         dropdown panel. The defaults are 10, 9999 and 50. Raise one above
