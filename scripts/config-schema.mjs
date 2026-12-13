@@ -70,7 +70,7 @@ export const LAYER_KEYS = new Set(["sidebar", "toast", "navigation"])
 export const RADIUS_KEYS = new Set(["base", "control", "item", "overlay", "dialog", "surface", "panel", "badge", "indicator"])
 const RADIUS_TARGETS = {
   base: "the base radius every kind derives from (--radius)",
-  control: "buttons, fields, toggles, triggers and tabs (--radius-control)",
+  control: "buttons, fields, toggles, segmented radio groups, triggers and tabs (--radius-control)",
   item: "menu and list rows, and the small buttons, chips and key caps inside another component (--radius-item)",
   overlay: "popovers, menus, tooltips, hover cards, listboxes and the command palette (--radius-overlay)",
   dialog: "dialogs and drawers (--radius-dialog)",
@@ -334,6 +334,8 @@ export function validate(config, { colorTokens, knownComponents } = {}) {
         if (typeof t.radius === "string") {
           if (!isSafeCSSValue(t.radius)) {
             errors.push("theme.radius contains unsafe characters")
+          } else if (t.radius.includes("%")) {
+            errors.push("theme.radius must be a length; a percentage is not one")
           } else {
             out.theme.radius = { base: t.radius }
           }
@@ -350,6 +352,8 @@ export function validate(config, { colorTokens, knownComponents } = {}) {
               errors.push(`theme.radius.${k} must be a string`)
             } else if (!isSafeCSSValue(t.radius[k])) {
               errors.push(`theme.radius.${k} contains unsafe characters`)
+            } else if (t.radius[k].includes("%")) {
+              errors.push(`theme.radius.${k} must be a length; a percentage is not one`)
             } else {
               radius[k] = t.radius[k]
             }

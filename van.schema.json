@@ -95,7 +95,7 @@
                 },
                 "control": {
                   "type": "string",
-                  "description": "CSS length for buttons, fields, toggles, triggers and tabs (--radius-control)"
+                  "description": "CSS length for buttons, fields, toggles, segmented radio groups, triggers and tabs (--radius-control)"
                 },
                 "item": {
                   "type": "string",

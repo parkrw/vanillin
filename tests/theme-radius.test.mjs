@@ -80,6 +80,32 @@ export default async function run({ page, baseUrl, test, eq }) {
     eq((await corners([INPUT_GROUP_BTN], { "--radius-item": "0px" }))[INPUT_GROUP_BTN], "0px", "with --radius-item")
   })
 
+  await test("dialogs, panels, badges and checkboxes each follow their own kind", async () => {
+    for (const [slug, selector, kind, fallback] of [
+      ["alert", ".alert", "--radius-panel", "10px"],
+      ["badge", ".badge", "--radius-badge", "8px"],
+      ["checkbox", ".checkbox", "--radius-indicator", "6px"],
+    ]) {
+      await open(slug, selector)
+      eq((await corners([selector]))[selector], fallback, `${selector} default`)
+      eq((await corners([selector], { [kind]: "0px" }))[selector], "0px", `${selector} with ${kind}`)
+      eq((await corners([selector], { "--radius-control": "0px" }))[selector], fallback, `${selector} with --radius-control`)
+    }
+    await open("dialog", '[data-pg="controlled-open"]')
+    await page.locator('[data-pg="controlled-open"]').click()
+    await page.waitForSelector(".dialog[open]")
+    eq((await corners([".dialog[open]"]))[".dialog[open]"], "10px", "dialog default")
+    eq((await corners([".dialog[open]"], { "--radius-dialog": "0px" }))[".dialog[open]"], "0px", "dialog with --radius-dialog")
+    eq((await corners([".dialog[open]"], { "--radius-panel": "0px" }))[".dialog[open]"], "10px", "dialog with --radius-panel")
+  })
+
+  await test("the tab list stays one 2px step outside its control-radius triggers", async () => {
+    await open("tabs", ".tabs-list")
+    eq((await corners([".tabs-list"]))[".tabs-list"], "10px", "default")
+    eq((await corners([".tabs-list"], { "--radius-control": "0px" }))[".tabs-list"], "2px", "with --radius-control 0")
+    eq((await corners([".tabs-list"], { "--radius-control": "20px" }))[".tabs-list"], "22px", "with --radius-control 20px")
+  })
+
   await test("every kind still derives from --radius at the root", async () => {
     await open("card", `${CARD} ${BTN}`)
     const sel = [CARD, `${CARD} ${BTN}`]

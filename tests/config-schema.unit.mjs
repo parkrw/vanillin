@@ -895,6 +895,13 @@ test("validate: an unsafe radius value errors naming the key", () => {
   }
 })
 
+test("validate: a percentage radius errors naming the key, since a <length> token drops it", () => {
+  for (const value of ["50%", "calc(100% - 2px)"]) {
+    assert.deepEqual(validate({ theme: { radius: { control: value } } }).errors, ["theme.radius.control must be a length; a percentage is not one"], value)
+    assert.deepEqual(validate({ theme: { radius: value } }).errors, ["theme.radius must be a length; a percentage is not one"], value)
+  }
+})
+
 test("validate: radius that is neither a string nor an object errors", () => {
   for (const radius of [8, true, null, ["1rem"]]) {
     assert.deepEqual(validate({ theme: { radius } }).errors, ["theme.radius must be a string or an object"], JSON.stringify(radius))

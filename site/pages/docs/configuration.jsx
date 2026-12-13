@@ -147,14 +147,15 @@ export default function ConfigurationPage() {
       <p>
         The object sets <code>base</code>, the length the string sets, and any
         kind directly, each a CSS length string; <code>9999px</code> makes a
-        pill. A kind left out follows <code>base</code>. The kinds, their
+        pill, and a percentage is refused. A kind left out follows <code>base</code>. The kinds, their
         tokens and the size each takes by default:
       </p>
 
       <ul>
         <li>
           <code>control</code> (<code>--radius-control</code>, default{" "}
-          <code>--radius-md</code>): buttons, inputs, selects, toggles, tab triggers and sidebar menu buttons
+          <code>--radius-md</code>): buttons, inputs, selects, toggles,
+          segmented radio groups, tab triggers and sidebar menu buttons
         </li>
         <li>
           <code>item</code> (<code>--radius-item</code>, default{" "}
@@ -190,7 +191,10 @@ export default function ConfigurationPage() {
 
       <p>
         Circles and pills, such as avatars, radio buttons, switches, sliders
-        and progress bars, keep their shape whatever the kinds.
+        and progress bars, keep their shape whatever the kinds. A few corners
+        follow only <code>base</code>: the tucked corner where grouped chat
+        bubbles meet, the small attachment size and attachment thumbnails,
+        item rows and their media, and table rows stacked in a narrow table.
       </p>
 
       <h3>theme.density</h3>

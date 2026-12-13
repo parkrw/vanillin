@@ -676,9 +676,9 @@ test("tokens-only: a page-level z-index is var(--layer-*), never a literal of 10
   assert.equal(errors.length, 0, "tokens-only (z-index):\n  " + errors.join("\n  "))
 })
 
-// Radius declarations, custom properties included, that read the ramp itself.
+// Declarations, custom properties included, that read the ramp itself.
 function rampRadii(css) {
-  return declarationsInRules(css, "[-\\w]*radius").filter(({ value }) => /var\(\s*--radius(-(sm|md|lg|xl))?\s*[,)]/.test(value))
+  return declarationsInRules(css, "[-\\w]+").filter(({ value }) => /var\(\s*--radius(-(sm|md|lg|xl))?\s*[,)]/.test(value))
 }
 
 test("tokens-only: a component corner is var(--radius-<kind>), never a rung of the radius ramp", () => {
@@ -699,6 +699,7 @@ test("tokens-only: a component corner is var(--radius-<kind>), never a rung of t
     [".a{border-end-end-radius:var(--radius)}", ".a { var(--radius) }"],
     [".a { border-radius: var(--radius-lg) var(--radius-lg) 0 0 }", ".a { var(--radius-lg) var(--radius-lg) 0 0 }"],
     [".a { --cell-radius: var(--radius-sm) }", ".a { var(--radius-sm) }"],
+    [".a { --cell: var(--radius-md) }", ".a { var(--radius-md) }"],
     [".a { border-radius: calc(var(--radius-xl) + 0.5rem) }", ".a { calc(var(--radius-xl) + 0.5rem) }"],
     ["@container t (max-width: 40rem) { .a .b { border-radius: var(--radius-md) } }", "@container t (max-width: 40rem) .a .b { var(--radius-md) }"],
   ]) {
