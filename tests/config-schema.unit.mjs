@@ -33,6 +33,7 @@ import {
   CONTROL_KEYS,
   CONTROL_SCALE_PRESETS,
   CONTROL_SCALE_RANGE,
+  THEME_PRESETS,
   RADIUS_KEYS,
   FRAMEWORKS,
   PATH_KEYS,
@@ -1054,6 +1055,103 @@ test("validate: shadow-color is a colour token for theme.light/dark", () => {
 })
 
 // ---------------------------------------------------------------------------
+// validate: preset
+// ---------------------------------------------------------------------------
+
+const PRESET_NAMES = "default, compact, rounded, sharp, dense, soft"
+
+test("validate: the presets are the six named looks", () => {
+  assert.equal(Object.keys(THEME_PRESETS).join(", "), PRESET_NAMES)
+})
+
+test("validate: every preset resolves to theme keys only, with no preset key and no components", () => {
+  for (const name of Object.keys(THEME_PRESETS)) {
+    const r = validate({ theme: { preset: name } }, { colorTokens })
+    assert.ok(r.ok, `${name}: ${r.errors.join("; ")}`)
+    assert.deepEqual(Object.keys(r.config), ["theme"], name)
+    assert.equal("preset" in r.config.theme, false, name)
+    for (const k of Object.keys(r.config.theme)) assert.ok(THEME_KEYS.has(k), `${name}: ${k}`)
+  }
+})
+
+test("validate: a preset resolves to what its keys resolve to when written out", () => {
+  for (const [name, keys] of Object.entries(THEME_PRESETS)) {
+    assert.deepEqual(validate({ theme: { preset: name } }).config, validate({ theme: keys }).config, name)
+  }
+})
+
+test("validate: the default preset resolves to an empty theme", () => {
+  assert.deepEqual(validate({ theme: { preset: "default" } }).config, { theme: {} })
+})
+
+test("validate: no preset sets a color", () => {
+  for (const [name, keys] of Object.entries(THEME_PRESETS)) {
+    for (const k of ["brand", "light", "dark"]) assert.equal(k in keys, false, `${name}: ${k}`)
+    assert.equal(keys.shadow?.color, undefined, name)
+  }
+})
+
+test("validate: a radius string beside sharp sets base and keeps the preset's kinds", () => {
+  const r = validate({ theme: { preset: "sharp", radius: "0.5rem" } })
+  assert.ok(r.ok, r.errors.join("; "))
+  assert.deepEqual(r.config.theme.radius, { ...THEME_PRESETS.sharp.radius, base: "0.5rem" })
+})
+
+test("validate: a radius kind beside rounded wins and the preset's other kinds stay", () => {
+  const r = validate({ theme: { preset: "rounded", radius: { control: "4px" } } })
+  assert.ok(r.ok, r.errors.join("; "))
+  assert.deepEqual(r.config.theme.radius, { ...THEME_PRESETS.rounded.radius, control: "4px" })
+})
+
+test("validate: a key beside a preset wins leaf by leaf", () => {
+  const theme = (t) => validate({ theme: t }).config.theme
+  assert.equal(theme({ preset: "dense", density: 1.25 }).density, 1.25)
+  assert.equal(theme({ preset: "dense", density: "spacious" }).density, DENSITY_PRESETS.spacious)
+  assert.deepEqual(theme({ preset: "dense", control: { scale: 1 } }).control, { scale: 1 })
+  assert.deepEqual(theme({ preset: "compact", shadow: { color: "oklch(0.3 0.1 265)" } }).shadow, { strength: SHADOW_PRESETS.subtle, color: "oklch(0.3 0.1 265)" })
+  assert.deepEqual(theme({ preset: "soft", shadow: "none" }).shadow, { strength: SHADOW_PRESETS.none })
+  assert.deepEqual(theme({ preset: "sharp", ring: { offset: "2px" } }).ring, { width: "2px", offset: "2px" })
+  assert.deepEqual(theme({ preset: "sharp", text: { scale: "large" } }).text, { scale: TEXT_SCALE_PRESETS.large })
+})
+
+test("validate: a preset leaves brand, colors and components as the config sets them", () => {
+  const config = {
+    theme: { preset: "soft", brand: "oklch(0.55 0.2 265)", light: { accent: "oklch(0.93 0.05 265)" } },
+    components: { button: { tokens: { bg: "oklch(0.5 0.1 30)" } } },
+  }
+  const r = validate(config, { colorTokens })
+  assert.ok(r.ok, r.errors.join("; "))
+  assert.equal(r.config.theme.brand, config.theme.brand)
+  assert.deepEqual(r.config.theme.light, config.theme.light)
+  assert.deepEqual(r.config.components, { button: { tokens: { "background-color": "oklch(0.5 0.1 30)" } } })
+})
+
+test("validate: an unknown preset errors with the preset names", () => {
+  for (const name of ["spacious", "Compact", "comfortable", "vega", "__proto__", "toString", ""]) {
+    const r = validate({ theme: { preset: name } })
+    assert.ok(!r.ok, name)
+    assert.deepEqual(r.errors, [`theme.preset: unknown preset "${name}", expected: ${PRESET_NAMES}`], name)
+    assert.deepEqual(r.config.theme, {}, name)
+  }
+})
+
+test("validate: a preset that is not a string errors with the preset names", () => {
+  for (const preset of [1, true, null, {}, ["compact"]]) {
+    const r = validate({ theme: { preset } })
+    assert.deepEqual(r.errors, [`theme.preset must be a string, one of: ${PRESET_NAMES}`], JSON.stringify(preset))
+  }
+})
+
+test("validate: a bad key beside a preset errors naming that key, not the preset", () => {
+  assert.deepEqual(validate({ theme: { preset: "dense", density: "dense" } }).errors, [
+    `theme.density: unknown preset "dense", expected: ${Object.keys(DENSITY_PRESETS).join(", ")}`,
+  ])
+  assert.deepEqual(validate({ theme: { preset: "compact", control: { scale: "spacious" } } }).errors, [
+    `theme.control.scale: unknown preset "spacious", expected: ${Object.keys(CONTROL_SCALE_PRESETS).join(", ")}`,
+  ])
+})
+
+// ---------------------------------------------------------------------------
 // validate: light/dark overrides
 // ---------------------------------------------------------------------------
 
@@ -1342,6 +1440,24 @@ test("schema: control is an object of CONTROL_KEYS whose scale takes the presets
   const num = oneOf.find((o) => o.type === "number")
   assert.equal(num.minimum, CONTROL_SCALE_RANGE[0])
   assert.equal(num.maximum, CONTROL_SCALE_RANGE[1])
+})
+
+test("schema: preset is a string naming one of THEME_PRESETS", () => {
+  const preset = schema.properties.theme.properties.preset
+  assert.equal(preset.type, "string")
+  assert.deepEqual(preset.enum, Object.keys(THEME_PRESETS))
+})
+
+test("docs: the configuration page names every preset and lists the keys THEME_PRESETS holds", () => {
+  const page = readFileSync(resolve(ROOT, "site/pages/docs/configuration.jsx"), "utf-8")
+  const start = page.indexOf("<h3>theme.preset</h3>")
+  const section = page.slice(start, page.indexOf("<h3>", start + 1))
+  assert.ok(start >= 0, "no theme.preset heading")
+  for (const name of Object.keys(THEME_PRESETS)) assert.ok(section.includes(`<li><code>"${name}"</code>:`), name)
+  const listed = [...section.matchAll(/code=\{`(\{[\s\S]*?)`\}/g)].map((m) => m[1])
+  assert.equal(listed.length, 1, "one code block of preset keys")
+  assert.deepEqual(JSON.parse(listed[0]), THEME_PRESETS)
+  assert.equal(/\b(vega|nova|maia|lyra|mira|luma|sera|rhea|shadcn)\b/i.test(section), false, "other framework names in page prose")
 })
 
 test("schema: weight is an object of WEIGHT_KEYS, each a number in the clamped range", () => {

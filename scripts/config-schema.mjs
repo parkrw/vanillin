@@ -57,7 +57,77 @@ export const LAYER_RANGE = [0, 2147483646]
 export const CONTROL_SCALE_PRESETS = { dense: 0.778, compact: 0.889, comfortable: 1 }
 export const CONTROL_SCALE_RANGE = [0.75, 1.25]
 
-export const THEME_KEYS = new Set(["brand", "radius", "density", "motion", "shadow", "border", "ring", "text", "weight", "disabled", "layers", "control", "font", "typeset", "light", "dark"])
+const PILL = "calc(var(--radius) * 2.6)"
+/**
+ * theme.preset names -> the theme keys each sets, validated like a config's own
+ * theme and merged under it. Modeled on shadcn/ui's documented styles
+ * (apps/v4/registry/styles at 05e734641b76): default = vega, compact = nova,
+ * rounded = maia, sharp = lyra, dense = mira, soft = luma. A key is set only
+ * where the style differs from vega, whose look the kit's defaults already
+ * carry; a corner uses upstream's ramp (2xl = --radius * 1.8, 3xl * 2.2,
+ * 4xl * 2.6). Upstream's ring alpha (/30) and luma's borderless fields are left
+ * out: translated, each measures under 3:1 against the page (WCAG 1.4.11).
+ */
+export const THEME_PRESETS = {
+  default: {},
+  compact: {
+    control: { scale: "compact" },
+    density: 0.75,
+    radius: { control: "var(--radius-lg)", item: "var(--radius-md)", overlay: "var(--radius-lg)" },
+    shadow: "subtle",
+  },
+  rounded: {
+    radius: {
+      control: PILL,
+      item: "var(--radius-xl)",
+      overlay: "calc(var(--radius) * 1.8)",
+      dialog: PILL,
+      surface: "calc(var(--radius) * 1.8)",
+      indicator: "6px",
+    },
+    shadow: "subtle",
+  },
+  sharp: {
+    control: { scale: "compact" },
+    density: 0.75,
+    text: { scale: 0.857 },
+    radius: {
+      base: "0px",
+      control: "0px",
+      item: "0px",
+      overlay: "0px",
+      dialog: "0px",
+      surface: "0px",
+      panel: "0px",
+      badge: "0px",
+      indicator: "0px",
+    },
+    ring: { width: "2px" },
+    shadow: "subtle",
+  },
+  dense: {
+    control: { scale: "dense" },
+    density: 0.75,
+    text: { scale: 0.857 },
+    radius: { item: "var(--radius-md)", overlay: "var(--radius-lg)", surface: "var(--radius-lg)" },
+    ring: { width: "2px" },
+    shadow: "subtle",
+  },
+  soft: {
+    radius: {
+      control: PILL,
+      item: "calc(var(--radius) * 1.8)",
+      overlay: "calc(var(--radius) * 2.2)",
+      dialog: PILL,
+      surface: PILL,
+      panel: "calc(var(--radius) * 1.8)",
+      indicator: "5px",
+    },
+    shadow: "strong",
+  },
+}
+
+export const THEME_KEYS = new Set(["preset", "brand", "radius", "density", "motion", "shadow", "border", "ring", "text", "weight", "disabled", "layers", "control", "font", "typeset", "light", "dark"])
 /** Keys allowed in the object form of theme.brand. */
 export const BRAND_KEYS = new Set(["primary", "secondary", "accent", "neutral"])
 export const MOTION_KEYS = new Set(["scale", "ease"])
@@ -158,6 +228,15 @@ function clamp(value, min, max) {
 
 function isPlainObject(v) {
   return v !== null && typeof v === "object" && !Array.isArray(v)
+}
+
+/** `over` laid on `base` leaf by leaf: a nested object merges, anything else replaces. */
+function mergeLeaves(base, over) {
+  const out = { ...base }
+  for (const [k, v] of Object.entries(over)) {
+    out[k] = isPlainObject(v) && isPlainObject(base[k]) ? mergeLeaves(base[k], v) : v
+  }
+  return out
 }
 
 /**
@@ -303,6 +382,22 @@ export function validate(config, { colorTokens, knownComponents } = {}) {
 
       for (const k of Object.keys(t)) {
         if (!THEME_KEYS.has(k)) errors.push(`unknown theme key "${k}"`)
+      }
+
+      // preset: a named look, resolved to ordinary theme keys that every key
+      // this theme sets overrides leaf by leaf (merged after light / dark).
+      let presetTheme
+      if (t.preset !== undefined) {
+        const names = Object.keys(THEME_PRESETS).join(", ")
+        if (typeof t.preset !== "string") {
+          errors.push(`theme.preset must be a string, one of: ${names}`)
+        } else if (!Object.hasOwn(THEME_PRESETS, t.preset)) {
+          errors.push(`theme.preset: unknown preset "${t.preset}", expected: ${names}`)
+        } else {
+          const resolved = validate({ theme: THEME_PRESETS[t.preset] }, { colorTokens })
+          errors.push(...resolved.errors.map((e) => `theme.preset "${t.preset}": ${e}`))
+          presetTheme = resolved.config.theme
+        }
       }
 
       // brand: a single oklch string (sugar for { primary }) or an object
@@ -780,6 +875,8 @@ export function validate(config, { colorTokens, knownComponents } = {}) {
           }
         }
       }
+
+      if (presetTheme) out.theme = mergeLeaves(presetTheme, out.theme)
     }
   }
 
@@ -926,6 +1023,14 @@ export function configJsonSchema() {
   const themeProps = {}
   for (const key of THEME_KEYS) {
     switch (key) {
+      case "preset":
+        themeProps.preset = {
+          type: "string",
+          enum: Object.keys(THEME_PRESETS),
+          description:
+            "A named look: sets control height, density, text scale, corner radii, focus ring width and shadow strength. Any theme key set beside it wins, leaf by leaf",
+        }
+        break
       case "brand":
         themeProps.brand = {
           oneOf: [

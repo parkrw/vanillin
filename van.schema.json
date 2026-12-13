@@ -52,6 +52,18 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "preset": {
+          "type": "string",
+          "enum": [
+            "default",
+            "compact",
+            "rounded",
+            "sharp",
+            "dense",
+            "soft"
+          ],
+          "description": "A named look: sets control height, density, text scale, corner radii, focus ring width and shadow strength. Any theme key set beside it wins, leaf by leaf"
+        },
         "brand": {
           "oneOf": [
             {

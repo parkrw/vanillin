@@ -76,6 +76,92 @@ export default function ConfigurationPage() {
         </li>
       </ul>
 
+      <h3>theme.preset</h3>
+
+      <p>
+        A name for a whole look: <code>"default"</code>,{" "}
+        <code>"compact"</code>, <code>"rounded"</code>, <code>"sharp"</code>,{" "}
+        <code>"dense"</code> or <code>"soft"</code>. A preset sets other theme
+        keys (control height, density, text size, corner radii, focus ring
+        width and shadow strength) and nothing else: no colors and no{" "}
+        <code>components</code> entries.
+      </p>
+
+      <ul>
+        <li><code>"default"</code>: the kit's own look; it sets nothing</li>
+        <li><code>"compact"</code>: 32px controls, tighter spacing, slightly rounder controls and menus, lighter shadows</li>
+        <li><code>"rounded"</code>: pill-shaped controls, rounder menus, cards and dialogs, lighter shadows</li>
+        <li><code>"sharp"</code>: square corners everywhere, 32px controls, tighter spacing, smaller text and a 2px focus ring; it suits a monospaced font</li>
+        <li><code>"dense"</code>: 28px controls, tighter spacing, smaller text, a 2px focus ring and lighter shadows, for screens full of data</li>
+        <li><code>"soft"</code>: pill-shaped controls, very round cards, menus and dialogs, and deeper shadows</li>
+      </ul>
+
+      <CodeBlock language="json" code={`"preset": "rounded"`} />
+
+      <p>The keys each preset sets, as they would be written under <code>theme</code>:</p>
+
+      <CodeBlock language="json" code={`{
+  "default": {},
+  "compact": {
+    "control": { "scale": "compact" },
+    "density": 0.75,
+    "radius": { "control": "var(--radius-lg)", "item": "var(--radius-md)", "overlay": "var(--radius-lg)" },
+    "shadow": "subtle"
+  },
+  "rounded": {
+    "radius": {
+      "control": "calc(var(--radius) * 2.6)",
+      "item": "var(--radius-xl)",
+      "overlay": "calc(var(--radius) * 1.8)",
+      "dialog": "calc(var(--radius) * 2.6)",
+      "surface": "calc(var(--radius) * 1.8)",
+      "indicator": "6px"
+    },
+    "shadow": "subtle"
+  },
+  "sharp": {
+    "control": { "scale": "compact" },
+    "density": 0.75,
+    "text": { "scale": 0.857 },
+    "radius": {
+      "base": "0px", "control": "0px", "item": "0px", "overlay": "0px", "dialog": "0px",
+      "surface": "0px", "panel": "0px", "badge": "0px", "indicator": "0px"
+    },
+    "ring": { "width": "2px" },
+    "shadow": "subtle"
+  },
+  "dense": {
+    "control": { "scale": "dense" },
+    "density": 0.75,
+    "text": { "scale": 0.857 },
+    "radius": { "item": "var(--radius-md)", "overlay": "var(--radius-lg)", "surface": "var(--radius-lg)" },
+    "ring": { "width": "2px" },
+    "shadow": "subtle"
+  },
+  "soft": {
+    "radius": {
+      "control": "calc(var(--radius) * 2.6)",
+      "item": "calc(var(--radius) * 1.8)",
+      "overlay": "calc(var(--radius) * 2.2)",
+      "dialog": "calc(var(--radius) * 2.6)",
+      "surface": "calc(var(--radius) * 2.6)",
+      "panel": "calc(var(--radius) * 1.8)",
+      "indicator": "5px"
+    },
+    "shadow": "strong"
+  }
+}`} />
+
+      <p>
+        Any key the config sets beside a preset wins, leaf by leaf:{" "}
+        <code>"preset": "rounded"</code> with{" "}
+        <code>{'"radius": { "control": "4px" }'}</code> keeps the preset's other
+        corners and takes <code>control</code> from the config. A radius string
+        sets <code>base</code> only: corners a preset gives as a multiple of{" "}
+        <code>--radius</code> follow it, and fixed ones such as{" "}
+        <code>"sharp"</code>'s <code>0px</code> do not.
+      </p>
+
       <h3>theme.brand</h3>
 
       <p>
