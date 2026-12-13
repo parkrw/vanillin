@@ -5,7 +5,7 @@
   "source": "github:parkrw/vanillin@v0.1.0",
   "requires": [],
   "files": {
-    "message.css": "sha256-uHHFoSZmKbQ5ajaeW1z254nNKxQIxT0IoxHLtul3DzQ=",
+    "message.css": "sha256-EID3+FGX5uBKCZkZ93klPmfV9+GhvlPg/wyRiHqor6Q=",
     "message.jsx": "sha256-BWVvYFm4XZgnFf6FPAsY7AvlXcJURV7aQoD2ZWXFGOY="
   }
 }

@@ -195,6 +195,31 @@
             }
           }
         },
+        "weight": {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "normal": {
+              "type": "number",
+              "minimum": 100,
+              "maximum": 900,
+              "description": "The kit's normal font weight (--weight-normal)"
+            },
+            "medium": {
+              "type": "number",
+              "minimum": 100,
+              "maximum": 900,
+              "description": "The kit's medium font weight (--weight-medium)"
+            },
+            "semibold": {
+              "type": "number",
+              "minimum": 100,
+              "maximum": 900,
+              "description": "The kit's semibold font weight (--weight-semibold)"
+            }
+          }
+        },
         "font": {
           "type": "object",
           "additionalProperties": false,

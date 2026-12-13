@@ -29,7 +29,7 @@
 }
 
 .card-title {
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
   line-height: 1;
   letter-spacing: -0.025em;
 }

@@ -74,7 +74,7 @@
   background-color: var(--background);
   color: var(--foreground);
   font-size: var(--text-md);
-  font-weight: 500;
+  font-weight: var(--weight-medium);
   line-height: calc(1.25rem * var(--text-scale));
   white-space: nowrap;
   user-select: none;

@@ -67,7 +67,7 @@
 .popover-title {
   margin: 0;
   font-size: var(--text-md);
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
   line-height: 1.25;
 }
 

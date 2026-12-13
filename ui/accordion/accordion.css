@@ -29,7 +29,7 @@
   color: inherit;
   text-align: left;
   font-size: var(--text-md);
-  font-weight: 500;
+  font-weight: var(--weight-medium);
   line-height: 1.5;
   cursor: pointer;
   user-select: none;

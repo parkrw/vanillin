@@ -91,7 +91,7 @@
 }
 
 .attachment-title {
-  font-weight: 500;
+  font-weight: var(--weight-medium);
   color: var(--foreground);
   overflow: hidden;
   text-overflow: ellipsis;

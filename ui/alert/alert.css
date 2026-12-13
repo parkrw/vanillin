@@ -27,7 +27,7 @@
 
 .alert-title {
   grid-column-start: 2;
-  font-weight: 500;
+  font-weight: var(--weight-medium);
   line-height: 1.5;
   letter-spacing: -0.025em;
 }

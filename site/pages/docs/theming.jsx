@@ -117,7 +117,9 @@ export default function ThemingPage() {
           <strong>Number</strong> (<code>{"syntax: \"<number>\""}</code>):
           scale factors: <code>--motion-scale</code>,{" "}
           <code>--density-scale</code>, <code>--shadow-strength</code> and{" "}
-          <code>--text-scale</code>.
+          <code>--text-scale</code>, and the font weights{" "}
+          <code>--weight-normal</code>, <code>--weight-medium</code> and{" "}
+          <code>--weight-semibold</code>.
         </li>
       </ul>
 
@@ -451,6 +453,29 @@ export default function ThemingPage() {
         Like the radius ramp, the steps resolve at the root: set{" "}
         <code>--text-scale</code> there, or override one step directly in a
         subtree.
+      </p>
+
+      <h3>Font weight</h3>
+
+      <p>
+        Every component font weight, the typography h1&apos;s 800 aside, is
+        one of three tokens, which <code>theme.weight</code> sets:
+      </p>
+
+      <ul>
+        <li><code>--weight-normal</code>: 400, body text and the parts that undo a heavier default</li>
+        <li><code>--weight-medium</code>: 500, buttons, labels and most controls</li>
+        <li><code>--weight-semibold</code>: 600, titles, headings and highlighted values</li>
+      </ul>
+
+      <CodeBlock language="css" code={`:root {
+  --weight-medium: 450;
+}`} />
+
+      <p>
+        Set them on the root: body text reads <code>--weight-normal</code>{" "}
+        at <code>&lt;body&gt;</code>, above any subtree. Prose inside{" "}
+        <code>.typeset</code> keeps its own heading weights.
       </p>
 
       <h3>Browser support</h3>

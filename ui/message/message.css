@@ -41,7 +41,7 @@
   align-self: flex-start;
   font-size: var(--text-xs);
   line-height: calc(1rem * var(--text-scale));
-  font-weight: 500;
+  font-weight: var(--weight-medium);
   color: var(--muted-foreground);
   padding-inline: 0.25rem;
 }

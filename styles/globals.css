@@ -137,6 +137,9 @@
 @property --density-scale { syntax: "<number>"; inherits: true; initial-value: 1; }
 @property --shadow-strength { syntax: "<number>"; inherits: true; initial-value: 1; }
 @property --text-scale { syntax: "<number>"; inherits: true; initial-value: 1; }
+@property --weight-normal { syntax: "<number>"; inherits: true; initial-value: 400; }
+@property --weight-medium { syntax: "<number>"; inherits: true; initial-value: 500; }
+@property --weight-semibold { syntax: "<number>"; inherits: true; initial-value: 600; }
 @property --typeset-leading { syntax: "<number>"; inherits: true; initial-value: 1.75; }
 
 /* ---- @property: typeset tokens ---- */
@@ -276,6 +279,7 @@ body {
   margin: 0;
   font-family: var(--font-sans);
   font-size: var(--text-md);
+  font-weight: var(--weight-normal);
   line-height: 1.5;
   background-color: var(--background);
   color: var(--foreground);

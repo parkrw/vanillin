@@ -67,7 +67,7 @@
 }
 
 .calendar-caption-label {
-  font-weight: 500;
+  font-weight: var(--weight-medium);
   user-select: none;
 }
 
@@ -97,7 +97,7 @@
   padding-block-end: 0.25rem;
   padding-inline: 0.125rem;
   font-size: var(--text-xs);
-  font-weight: 400;
+  font-weight: var(--weight-normal);
   color: var(--muted-foreground);
   user-select: none;
 }
@@ -148,7 +148,7 @@
 
 .calendar-day-button[data-today] {
   background-color: var(--muted);
-  font-weight: 500;
+  font-weight: var(--weight-medium);
 }
 
 .calendar-day-button[data-selected-single="true"],
@@ -180,7 +180,7 @@
 .calendar-week-number-header {
   inline-size: var(--cell-size);
   font-size: var(--text-xs);
-  font-weight: 400;
+  font-weight: var(--weight-normal);
   color: var(--muted-foreground);
   user-select: none;
 }

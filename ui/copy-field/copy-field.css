@@ -29,7 +29,7 @@
 .copy-field-label {
   grid-column: 1 / -1;
   font-size: var(--text-md);
-  font-weight: 500;
+  font-weight: var(--weight-medium);
   line-height: calc(1.25rem * var(--text-scale));
   color: var(--foreground);
 }

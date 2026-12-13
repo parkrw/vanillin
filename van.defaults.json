@@ -19,6 +19,11 @@
     "text": {
       "scale": 1
     },
+    "weight": {
+      "normal": 400,
+      "medium": 500,
+      "semibold": 600
+    },
     "font": {
       "sans": "ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto,\n    \"Helvetica Neue\", Arial, sans-serif",
       "mono": "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,\n    \"Liberation Mono\", monospace"

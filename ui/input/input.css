@@ -39,7 +39,7 @@
   background: transparent;
   font: inherit;
   font-size: var(--text-sm);
-  font-weight: 500;
+  font-weight: var(--weight-medium);
   color: var(--foreground);
   padding-inline-end: var(--space-2);
 }

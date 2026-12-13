@@ -51,8 +51,9 @@ export const RING_WIDTH_MIN_PX = 2
 export const RING_OFFSET_MAX_PX = 4
 export const TEXT_SCALE_PRESETS = { compact: 0.9375, comfortable: 1, large: 1.125 }
 export const TEXT_SCALE_RANGE = [0.75, 1.5]
+export const WEIGHT_RANGE = [100, 900]
 
-export const THEME_KEYS = new Set(["brand", "radius", "density", "motion", "shadow", "border", "ring", "text", "font", "typeset", "light", "dark"])
+export const THEME_KEYS = new Set(["brand", "radius", "density", "motion", "shadow", "border", "ring", "text", "weight", "font", "typeset", "light", "dark"])
 /** Keys allowed in the object form of theme.brand. */
 export const BRAND_KEYS = new Set(["primary", "secondary", "accent", "neutral"])
 export const MOTION_KEYS = new Set(["scale", "ease"])
@@ -60,6 +61,7 @@ export const SHADOW_KEYS = new Set(["color", "strength"])
 export const BORDER_KEYS = new Set(["width"])
 export const RING_KEYS = new Set(["width", "offset"])
 export const TEXT_KEYS = new Set(["scale"])
+export const WEIGHT_KEYS = new Set(["normal", "medium", "semibold"])
 export const FONT_KEYS = new Set(["sans", "mono"])
 export const TYPESET_KEYS = new Set(["size", "leading", "flow", "font", "presets"])
 export const TYPESET_FONT_KEYS = new Set(["body", "heading", "mono"])
@@ -492,6 +494,31 @@ export function validate(config, { colorTokens, knownComponents } = {}) {
         }
       }
 
+      if (t.weight !== undefined) {
+        if (!isPlainObject(t.weight)) {
+          errors.push("theme.weight must be an object")
+        } else {
+          if (Object.keys(t.weight).length === 0) {
+            errors.push("theme.weight object must set at least one key")
+          }
+          out.theme.weight = {}
+          for (const k of Object.keys(t.weight)) {
+            if (!WEIGHT_KEYS.has(k)) {
+              errors.push(`theme.weight: unknown key "${k}", expected: ${[...WEIGHT_KEYS].join(", ")}`)
+            }
+          }
+          for (const k of WEIGHT_KEYS) {
+            const value = t.weight[k]
+            if (value === undefined) continue
+            if (typeof value !== "number" || !Number.isFinite(value)) {
+              errors.push(`theme.weight.${k} must be a number`)
+            } else {
+              out.theme.weight[k] = clamp(value, ...WEIGHT_RANGE)
+            }
+          }
+        }
+      }
+
       // font
       if (t.font !== undefined) {
         if (!isPlainObject(t.font)) {
@@ -875,6 +902,24 @@ export function configJsonSchema() {
           },
         }
         break
+      case "weight": {
+        const weightProps = {}
+        for (const k of WEIGHT_KEYS) {
+          weightProps[k] = {
+            type: "number",
+            minimum: WEIGHT_RANGE[0],
+            maximum: WEIGHT_RANGE[1],
+            description: `The kit's ${k} font weight (--weight-${k})`,
+          }
+        }
+        themeProps.weight = {
+          type: "object",
+          additionalProperties: false,
+          minProperties: 1,
+          properties: weightProps,
+        }
+        break
+      }
       case "font":
         themeProps.font = {
           type: "object",

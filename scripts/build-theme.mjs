@@ -537,6 +537,8 @@ export function generate(
 
     if (cfg.theme.text?.scale !== undefined) rootProps.set("--text-scale", String(cfg.theme.text.scale))
 
+    for (const [k, v] of Object.entries(cfg.theme.weight ?? {})) rootProps.set(`--weight-${k}`, String(v))
+
     // Font
     if (cfg.theme.font) {
       if (cfg.theme.font.sans) rootProps.set("--font-sans", cfg.theme.font.sans)
