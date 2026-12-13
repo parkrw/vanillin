@@ -2,8 +2,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 2.25rem;
-  width: 2.25rem;
+  height: var(--control-height-md);
+  width: var(--control-height-md);
   border-radius: var(--radius-control);
   background-color: transparent;
   border: var(--border-width) solid transparent;

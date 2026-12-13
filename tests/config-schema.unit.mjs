@@ -30,6 +30,9 @@ import {
   DISABLED_OPACITY_RANGE,
   LAYER_KEYS,
   LAYER_RANGE,
+  CONTROL_KEYS,
+  CONTROL_SCALE_PRESETS,
+  CONTROL_SCALE_RANGE,
   RADIUS_KEYS,
   FRAMEWORKS,
   PATH_KEYS,
@@ -965,6 +968,85 @@ test("validate: a theme with no layers key validates and resolves no layers", ()
   assert.equal("layers" in r.config.theme, false)
 })
 
+// ---------------------------------------------------------------------------
+// validate: control
+// ---------------------------------------------------------------------------
+
+test("validate: control scale number in range passes unchanged, both ends included", () => {
+  for (const scale of [0.75, 0.8, 1, 1.1, 1.25]) {
+    const r = validate({ theme: { control: { scale } } })
+    assert.ok(r.ok, String(scale))
+    assert.deepEqual(r.config.theme.control, { scale })
+  }
+})
+
+test("validate: control scale clamps low and high", () => {
+  assert.equal(validate({ theme: { control: { scale: 0.5 } } }).config.theme.control.scale, CONTROL_SCALE_RANGE[0])
+  assert.equal(validate({ theme: { control: { scale: 0 } } }).config.theme.control.scale, CONTROL_SCALE_RANGE[0])
+  assert.equal(validate({ theme: { control: { scale: -1 } } }).config.theme.control.scale, CONTROL_SCALE_RANGE[0])
+  assert.equal(validate({ theme: { control: { scale: 1.5 } } }).config.theme.control.scale, CONTROL_SCALE_RANGE[1])
+})
+
+test("validate: every control scale preset resolves to its number", () => {
+  assert.deepEqual(CONTROL_SCALE_PRESETS, { dense: 0.778, compact: 0.889, comfortable: 1 })
+  for (const [name, scale] of Object.entries(CONTROL_SCALE_PRESETS)) {
+    const r = validate({ theme: { control: { scale: name } } })
+    assert.ok(r.ok, name)
+    assert.deepEqual(r.config.theme.control, { scale })
+  }
+})
+
+test("validate: unknown control scale preset errors with the preset list", () => {
+  for (const name of ["spacious", "large", "toString", "__proto__", ""]) {
+    const r = validate({ theme: { control: { scale: name } } })
+    assert.ok(!r.ok, name)
+    assert.deepEqual(r.errors, [`theme.control.scale: unknown preset "${name}", expected: dense, compact, comfortable`], name)
+  }
+})
+
+test("validate: control scale of the wrong type errors", () => {
+  for (const scale of [true, null, [1], { value: 1 }, NaN, Infinity, -Infinity]) {
+    const r = validate({ theme: { control: { scale } } })
+    assert.ok(!r.ok, String(scale))
+    assert.deepEqual(r.errors, ["theme.control.scale must be a preset name or a number"], String(scale))
+  }
+})
+
+test("validate: control that is not an object errors", () => {
+  for (const control of [0.889, "compact", true, null, [1]]) {
+    const r = validate({ theme: { control } })
+    assert.ok(!r.ok, JSON.stringify(control))
+    assert.deepEqual(r.errors, ["theme.control must be an object"], JSON.stringify(control))
+  }
+})
+
+test("validate: empty control object errors", () => {
+  const r = validate({ theme: { control: {} } })
+  assert.ok(!r.ok)
+  assert.deepEqual(r.errors, ["theme.control object must set at least one key"])
+})
+
+test("validate: unknown control key errors with the key list", () => {
+  for (const key of ["height", "md", "density"]) {
+    const r = validate({ theme: { control: { scale: 1, [key]: "2rem" } } })
+    assert.ok(!r.ok, key)
+    assert.deepEqual(r.errors, [`theme.control: unknown key "${key}", expected: scale`], key)
+  }
+})
+
+test("validate: a theme with no control key validates and resolves no control scale", () => {
+  const r = validate({ theme: { radius: "1rem", density: "compact", text: { scale: "compact" } } })
+  assert.ok(r.ok, r.errors.join("; "))
+  assert.equal("control" in r.config.theme, false)
+})
+
+test("validate: density and control scale stay independent", () => {
+  const r = validate({ theme: { density: "compact", control: { scale: "dense" } } })
+  assert.ok(r.ok, r.errors.join("; "))
+  assert.equal(r.config.theme.density, DENSITY_PRESETS.compact)
+  assert.deepEqual(r.config.theme.control, { scale: CONTROL_SCALE_PRESETS.dense })
+})
+
 test("validate: shadow-color is a colour token for theme.light/dark", () => {
   const colorTokens = parseColorTokens(readFileSync(resolve(ROOT, "styles/globals.css"), "utf-8"))
   const r = validate({ theme: { dark: { "shadow-color": "oklch(0 0 0)" } } }, { colorTokens })
@@ -1246,6 +1328,20 @@ test("schema: text is an object of TEXT_KEYS whose scale takes the presets or th
   const num = oneOf.find((o) => o.type === "number")
   assert.equal(num.minimum, TEXT_SCALE_RANGE[0])
   assert.equal(num.maximum, TEXT_SCALE_RANGE[1])
+})
+
+test("schema: control is an object of CONTROL_KEYS whose scale takes the presets or the clamped range", () => {
+  const control = schema.properties.theme.properties.control
+  assert.equal(control.type, "object")
+  assert.equal(control.additionalProperties, false)
+  assert.equal(control.minProperties, 1)
+  assert.deepEqual(new Set(Object.keys(control.properties)), CONTROL_KEYS)
+  const { oneOf } = control.properties.scale
+  assert.equal(oneOf.length, 2)
+  assert.deepEqual(oneOf.find((o) => o.type === "string").enum, Object.keys(CONTROL_SCALE_PRESETS))
+  const num = oneOf.find((o) => o.type === "number")
+  assert.equal(num.minimum, CONTROL_SCALE_RANGE[0])
+  assert.equal(num.maximum, CONTROL_SCALE_RANGE[1])
 })
 
 test("schema: weight is an object of WEIGHT_KEYS, each a number in the clamped range", () => {

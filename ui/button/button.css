@@ -8,7 +8,7 @@
   font-size: var(--text-md);
   font-weight: var(--weight-medium);
   line-height: calc(1.25rem * var(--text-scale));
-  height: 2.25rem;
+  height: var(--control-height-md);
   padding: 0 var(--space-4);
   background-color: var(--primary);
   color: var(--primary-foreground);
@@ -114,18 +114,18 @@
 /* Sizes */
 
 .btn--sm {
-  height: 2rem;
+  height: var(--control-height-sm);
   padding: 0 var(--space-3);
   border-radius: var(--radius-control);
   gap: var(--space-1-5);
 }
 
 .btn--lg {
-  height: 2.5rem;
+  height: var(--control-height-lg);
   padding: 0 var(--space-6);
 }
 
 .btn--icon {
-  width: 2.25rem;
+  width: var(--control-height-md);
   padding: 0;
 }

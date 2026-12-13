@@ -1,0 +1,3 @@
+feat(theme): theme.control.scale sets heights
+
+`theme.control.scale` in `van.config.json` sets `--control-scale`, which multiplies five new height steps, `--control-height-2xs` through `--control-height-lg` (24px to 40px), that buttons, inputs, selects, toggles, tabs and most other controls now draw their height from; a square control takes its step as its width too. `scale` takes a number, clamped to 0.75–1.25, or a preset: `dense` (0.778), `compact` (0.889) or `comfortable` (1). The default, 1, renders every height exactly as before. Density still scales only padding, so a project that sets `theme.density` sees no change in height.

@@ -25,8 +25,8 @@
 
 .pagination-ellipsis {
   display: flex;
-  width: 2.25rem;
-  height: 2.25rem;
+  width: var(--control-height-md);
+  height: var(--control-height-md);
   align-items: center;
   justify-content: center;
 }

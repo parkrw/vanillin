@@ -23,7 +23,7 @@
  */
 .data-table-toolbar .data-table-filter {
   flex: 1 1 10rem;
-  block-size: 2rem;
+  block-size: var(--control-height-sm);
   padding-block: var(--space-1);
 }
 
@@ -71,7 +71,7 @@
 
 .data-table-page-size .native-select {
   width: auto;
-  height: 2rem;
+  height: var(--control-height-sm);
 }
 
 /* RTL: the buttons swap sides, so the arrows must point the other way */
@@ -207,9 +207,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2rem;
-  height: 2rem;
-  margin-block: calc((1lh - 2rem) / 2);
+  width: var(--control-height-sm);
+  height: var(--control-height-sm);
+  margin-block: calc((1lh - var(--control-height-sm)) / 2);
   vertical-align: top;
   padding: 0;
   background: transparent;

@@ -540,6 +540,8 @@ export function generate(
 
     for (const [k, v] of Object.entries(cfg.theme.layers ?? {})) rootProps.set(`--layer-${k}`, String(v))
 
+    if (cfg.theme.control?.scale !== undefined) rootProps.set("--control-scale", String(cfg.theme.control.scale))
+
     // Font
     if (cfg.theme.font) {
       if (cfg.theme.font.sans) rootProps.set("--font-sans", cfg.theme.font.sans)

@@ -48,7 +48,8 @@ export default function ConfigurationPage() {
         <li>
           <code>theme</code>: colours, radius, density, motion, shadows,
           borders, focus rings, text size, font weights, disabled opacity,
-          stacking layers, fonts, typeset, and per-mode overrides
+          stacking layers, control heights, fonts, typeset, and per-mode
+          overrides
         </li>
         <li>
           <code>components</code>: per-component token, variant, and size
@@ -437,6 +438,37 @@ export default function ConfigurationPage() {
         Dialogs, sheets, popovers, menus, tooltips and hover cards open in
         the browser&apos;s top layer, above every z-index on the page, so
         they take no layer value.
+      </p>
+
+      <h3>theme.control</h3>
+
+      <p>
+        An object with one key, <code>scale</code>: a preset name or a number.
+        It sets <code>--control-scale</code>, which multiplies the height of
+        buttons, inputs, selects, toggles, tabs and most other controls.
+        Presets
+        resolve to scale factors:
+      </p>
+
+      <ul>
+        <li><code>"dense"</code>: 0.778, a 28px button</li>
+        <li><code>"compact"</code>: 0.889, a 32px button</li>
+        <li><code>"comfortable"</code>: 1 (default), a 36px button</li>
+      </ul>
+
+      <p>
+        Numeric values are clamped to 0.75–1.25. Density scales the padding
+        inside a control and leaves its height alone; this key scales the
+        height and leaves the padding alone, so set both for a tighter layout.
+      </p>
+
+      <CodeBlock language="json" code={`"control": { "scale": "compact" }
+// or a raw number
+"control": { "scale": 0.9 }`} />
+
+      <p>
+        See <a href="#theming">Theming</a> for the five height steps the
+        scale multiplies.
       </p>
 
       <h3>theme.font</h3>

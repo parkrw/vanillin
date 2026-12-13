@@ -28,8 +28,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  inline-size: 2rem;
-  block-size: 2rem;
+  inline-size: var(--control-height-sm);
+  block-size: var(--control-height-sm);
   border: var(--border-width) solid var(--border);
   border-radius: 9999px;
   background-color: var(--background);

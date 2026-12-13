@@ -57,7 +57,9 @@ export default function ThemingPage() {
         <code>--shadow-sm</code>…<code>--shadow-lg</code> from{" "}
         <code>--shadow-color</code> and <code>--shadow-strength</code>,{" "}
         <code>--text-2xs</code>…<code>--text-2xl</code> from{" "}
-        <code>--text-scale</code>), the{" "}
+        <code>--text-scale</code>,{" "}
+        <code>--control-height-2xs</code>…<code>--control-height-lg</code>{" "}
+        from <code>--control-scale</code>), the{" "}
         <code>-hover</code> relative-colour derivations, the{" "}
         <code>[data-density]</code> block, the forced-colors repair layer and
         the touch-target floor. Because the ramps derive, changing one
@@ -123,8 +125,9 @@ export default function ThemingPage() {
         <li>
           <strong>Number</strong> (<code>{"syntax: \"<number>\""}</code>):
           scale factors: <code>--motion-scale</code>,{" "}
-          <code>--density-scale</code>, <code>--shadow-strength</code> and{" "}
-          <code>--text-scale</code>, the font weights{" "}
+          <code>--density-scale</code>, <code>--shadow-strength</code>,{" "}
+          <code>--text-scale</code> and <code>--control-scale</code>, the font
+          weights{" "}
           <code>--weight-normal</code>, <code>--weight-medium</code> and{" "}
           <code>--weight-semibold</code>, and{" "}
           <code>--disabled-opacity</code>.
@@ -475,6 +478,43 @@ export default function ThemingPage() {
         Like the radius ramp, the steps resolve at the root: set{" "}
         <code>--text-scale</code> there, or override one step directly in a
         subtree.
+      </p>
+
+      <h3>Control height</h3>
+
+      <p>
+        Controls take their height from five steps, each a fixed size
+        multiplied by <code>--control-scale</code>, which{" "}
+        <code>theme.control.scale</code> sets:
+      </p>
+
+      <ul>
+        <li><code>--control-height-2xs</code>: 24px, the smallest buttons, such as those inside an input group</li>
+        <li><code>--control-height-xs</code>: 28px, small buttons inside a field and small sidebar rows</li>
+        <li><code>--control-height-sm</code>: 32px, small buttons, toggles and selects, and sidebar rows</li>
+        <li><code>--control-height-md</code>: 36px, buttons, inputs, selects, tabs and most controls</li>
+        <li><code>--control-height-lg</code>: 40px, large buttons and toggles</li>
+      </ul>
+
+      <p>
+        A square control, such as an icon button, takes its step as its
+        width too. Density does not move these heights; it scales the padding
+        inside them. Parts that are not controls, such as avatars, empty-state
+        icons, table headers and text areas, keep their own sizes, as do the
+        large sidebar button, which its avatar and two lines of text size, and
+        the command palette&apos;s search row.
+      </p>
+
+      <CodeBlock language="css" code={`:root {
+  --control-scale: 0.889;
+}`} />
+
+      <p>
+        Like the text steps, the heights resolve at the root: set{" "}
+        <code>--control-scale</code> there, or override one step directly in a
+        subtree. Below 1 the two smallest steps fall under 24px; inside a{" "}
+        <code>data-density</code> region the touch-target floor holds buttons
+        and form fields at 24px.
       </p>
 
       <h3>Font weight</h3>

@@ -54,8 +54,10 @@ export const TEXT_SCALE_RANGE = [0.75, 1.5]
 export const WEIGHT_RANGE = [100, 900]
 export const DISABLED_OPACITY_RANGE = [0.3, 1]
 export const LAYER_RANGE = [0, 2147483646]
+export const CONTROL_SCALE_PRESETS = { dense: 0.778, compact: 0.889, comfortable: 1 }
+export const CONTROL_SCALE_RANGE = [0.75, 1.25]
 
-export const THEME_KEYS = new Set(["brand", "radius", "density", "motion", "shadow", "border", "ring", "text", "weight", "disabled", "layers", "font", "typeset", "light", "dark"])
+export const THEME_KEYS = new Set(["brand", "radius", "density", "motion", "shadow", "border", "ring", "text", "weight", "disabled", "layers", "control", "font", "typeset", "light", "dark"])
 /** Keys allowed in the object form of theme.brand. */
 export const BRAND_KEYS = new Set(["primary", "secondary", "accent", "neutral"])
 export const MOTION_KEYS = new Set(["scale", "ease"])
@@ -66,6 +68,7 @@ export const TEXT_KEYS = new Set(["scale"])
 export const WEIGHT_KEYS = new Set(["normal", "medium", "semibold"])
 export const DISABLED_KEYS = new Set(["opacity"])
 export const LAYER_KEYS = new Set(["sidebar", "toast", "navigation"])
+export const CONTROL_KEYS = new Set(["scale"])
 /** Keys allowed in the object form of theme.radius: base is --radius, each other key a --radius-<kind>. */
 export const RADIUS_KEYS = new Set(["base", "control", "item", "overlay", "dialog", "surface", "panel", "badge", "indicator"])
 const RADIUS_TARGETS = {
@@ -609,6 +612,36 @@ export function validate(config, { colorTokens, knownComponents } = {}) {
         }
       }
 
+      if (t.control !== undefined) {
+        if (!isPlainObject(t.control)) {
+          errors.push("theme.control must be an object")
+        } else {
+          if (Object.keys(t.control).length === 0) {
+            errors.push("theme.control object must set at least one key")
+          }
+          out.theme.control = {}
+          for (const k of Object.keys(t.control)) {
+            if (!CONTROL_KEYS.has(k)) {
+              errors.push(`theme.control: unknown key "${k}", expected: ${[...CONTROL_KEYS].join(", ")}`)
+            }
+          }
+          const scale = t.control.scale
+          if (typeof scale === "string") {
+            if (!Object.hasOwn(CONTROL_SCALE_PRESETS, scale)) {
+              errors.push(
+                `theme.control.scale: unknown preset "${scale}", expected: ${Object.keys(CONTROL_SCALE_PRESETS).join(", ")}`,
+              )
+            } else {
+              out.theme.control.scale = CONTROL_SCALE_PRESETS[scale]
+            }
+          } else if (typeof scale === "number" && Number.isFinite(scale)) {
+            out.theme.control.scale = clamp(scale, ...CONTROL_SCALE_RANGE)
+          } else if (scale !== undefined) {
+            errors.push("theme.control.scale must be a preset name or a number")
+          }
+        }
+      }
+
       // font
       if (t.font !== undefined) {
         if (!isPlainObject(t.font)) {
@@ -1058,6 +1091,22 @@ export function configJsonSchema() {
         }
         break
       }
+      case "control":
+        themeProps.control = {
+          type: "object",
+          additionalProperties: false,
+          minProperties: 1,
+          properties: {
+            scale: {
+              oneOf: [
+                { type: "string", enum: Object.keys(CONTROL_SCALE_PRESETS) },
+                { type: "number", minimum: CONTROL_SCALE_RANGE[0], maximum: CONTROL_SCALE_RANGE[1] },
+              ],
+              description: "Multiplies every control height (--control-scale, 1 = the kit's default)",
+            },
+          },
+        }
+        break
       case "font":
         themeProps.font = {
           type: "object",

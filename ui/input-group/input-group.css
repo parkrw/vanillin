@@ -23,7 +23,7 @@
 .input-group-input {
   flex: 1;
   min-width: 0;
-  height: 2.25rem;
+  height: var(--control-height-md);
   padding: 0.375rem 0.75rem;
   border: none;
   background: transparent;
@@ -122,7 +122,7 @@
   user-select: none;
   background-color: transparent;
   color: var(--foreground);
-  height: 1.5rem;
+  height: var(--control-height-2xs);
   padding: 0 0.5rem;
   flex-shrink: 0;
   transition: background-color var(--motion-fast) var(--motion-ease), color var(--motion-fast) var(--motion-ease);
@@ -148,19 +148,19 @@
 /* Button sizes */
 
 .input-group-btn--sm {
-  height: 1.75rem;
+  height: var(--control-height-xs);
   padding: 0 0.625rem;
   font-size: var(--text-sm);
 }
 
 .input-group-btn--icon-xs {
-  width: 1.5rem;
+  width: var(--control-height-2xs);
   padding: 0;
 }
 
 .input-group-btn--icon-sm {
-  width: 1.75rem;
-  height: 1.75rem;
+  width: var(--control-height-xs);
+  height: var(--control-height-xs);
   padding: 0;
 }
 

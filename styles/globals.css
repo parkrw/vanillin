@@ -145,6 +145,7 @@
 @property --density-scale { syntax: "<number>"; inherits: true; initial-value: 1; }
 @property --shadow-strength { syntax: "<number>"; inherits: true; initial-value: 1; }
 @property --text-scale { syntax: "<number>"; inherits: true; initial-value: 1; }
+@property --control-scale { syntax: "<number>"; inherits: true; initial-value: 1; }
 @property --weight-normal { syntax: "<number>"; inherits: true; initial-value: 400; }
 @property --weight-medium { syntax: "<number>"; inherits: true; initial-value: 500; }
 @property --weight-semibold { syntax: "<number>"; inherits: true; initial-value: 600; }
@@ -263,6 +264,12 @@
   --text-base: calc(1rem * var(--text-scale));
   --text-lg: calc(1.125rem * var(--text-scale));
   --text-2xl: calc(1.5rem * var(--text-scale));
+
+  --control-height-2xs: calc(1.5rem * var(--control-scale));
+  --control-height-xs: calc(1.75rem * var(--control-scale));
+  --control-height-sm: calc(2rem * var(--control-scale));
+  --control-height-md: calc(2.25rem * var(--control-scale));
+  --control-height-lg: calc(2.5rem * var(--control-scale));
 }
 
 /* Without relative colour syntax, or without calc() over its alpha channel,

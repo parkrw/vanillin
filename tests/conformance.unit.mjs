@@ -174,6 +174,30 @@ const RADIUS_SIZE_ALLOWLIST = {
   "table/table.css @container vanillin-table (max-width: 40rem) .table--stack .table-row": "a table row stacked as a card in a narrow table, matching the item row's corner",
 }
 
+// Heights allowed a literal length of 1.5rem (24px) or more instead of a
+// var(--control-height-*) step. Keyed "slug/file.css selector"; the value is the
+// reason the height must not follow theme.control.scale.
+const CONTROL_HEIGHT_ALLOWLIST = {
+  "attachment/attachment.css .attachment-media": "a file thumbnail; media, not a control",
+  "attachment/attachment.css .attachment--sm .attachment-media": "a file thumbnail; media, not a control",
+  "attachment/attachment.css .attachment--vertical .attachment-media": "the preview band across a vertical attachment",
+  "avatar/avatar.css .avatar": "a picture, sized as media",
+  "breadcrumb/breadcrumb.css .breadcrumb-ellipsis": "an aria-hidden placeholder in a line of links, with no row of controls to match",
+  "command/command.css .command-input": "the palette's search row, a band above the list off the control steps",
+  "drawer/drawer.css .drawer--left .drawer-handle, .drawer--right .drawer-handle": "the length of a side drawer's grab bar",
+  "empty/empty.css .empty-media svg": "an empty state's illustration",
+  "empty/empty.css .empty-media--icon": "the icon tile of an empty state",
+  "empty/empty.css .empty-media--icon svg": "the icon inside an empty state's tile",
+  "input-group/input-group.css .input-group-textarea": "the minimum of a multi-line field, a few lines of text",
+  "item/item.css .item-media--icon": "the media box of an item row",
+  "item/item.css .item-media--image": "the media box of an item row",
+  "sidebar/sidebar.css .sidebar-group-label": "a group's title row, text rather than a control",
+  "sidebar/sidebar.css .sidebar-menu-button--lg": "an avatar beside two lines of text; its content sets the height",
+  'slider/slider.css .slider[data-orientation="vertical"]': "the track length of a vertical slider",
+  "table/table.css .table-head": "a table header row",
+  "textarea/textarea.css .textarea": "the minimum of a multi-line field, a few lines of text",
+}
+
 // Exported components that render only a context provider — no DOM node of
 // their own, so there is nothing to spread rest props onto. Select and
 // Combobox are NOT here: they forward leftover props to their trigger/input.
@@ -728,6 +752,70 @@ test("tokens-only: a component corner is var(--radius-<kind>), never a rung of t
     if (!seen.has(key)) errors.push(`RADIUS_SIZE_ALLOWLIST entry "${key}" matches no declaration; remove it`)
   }
   assert.equal(errors.length, 0, "tokens-only (radius):\n  " + errors.join("\n  "))
+})
+
+// Height declarations whose value, outside var() calls, holds a length of at
+// least the smallest control step, 1.5rem (24px). Shorter ones are icons and
+// indicators.
+function literalControlHeights(css) {
+  return ["height", "block-size", "min-height", "min-block-size"]
+    .flatMap((prop) => declarationsInRules(css, prop).map((d) => ({ prop, ...d })))
+    .filter(({ value }) =>
+      [...stripVarCalls(value).matchAll(/(?<![\w.-])(\d+(?:\.\d+)?|\.\d+)(rem|px)\b/g)].some(
+        ([, n, unit]) => Number(n) * (unit === "rem" ? 16 : 1) >= 24,
+      ),
+    )
+}
+
+test("tokens-only: a control height is var(--control-height-*), never a literal rem or px", () => {
+  const found = (css) => literalControlHeights(css).map(({ selector, prop, value }) => `${selector} ${prop}: ${value}`)
+  for (const ok of [
+    ".a { height: var(--control-height-md) }",
+    ".a { block-size: calc(var(--control-height-sm) - 2px) }",
+    ".a { height: 1rem; block-size: 1.25rem; min-height: 23px }",
+    ".a { height: 100% } .b { height: calc(100% - 1px) }",
+    ".a { height: var(--cell, 2.25rem) }",
+    ".a { max-height: 20rem; max-block-size: 18rem }",
+    ".a { line-height: 2rem; min-width: 2.25rem; inline-size: 2.5rem }",
+    ".a { transition-property: width, height }",
+    ".a { /* height: 2.25rem; */ color: red }",
+  ]) {
+    assert.deepEqual(found(ok), [], `the rule flags ${ok}`)
+  }
+  for (const [bad, hit] of [
+    [".a { height: 2.25rem; }", ".a height: 2.25rem"],
+    [".a{block-size:1.5rem}", ".a block-size: 1.5rem"],
+    [".a { min-block-size: 2.25rem }", ".a min-block-size: 2.25rem"],
+    [".a { min-height: 36px }", ".a min-height: 36px"],
+    [".a { height: calc(2rem + 2px) }", ".a height: calc(2rem + 2px)"],
+    [".a { height: .75rem; height: 3rem }", ".a height: 3rem"],
+    ["@container t (max-width: 40rem) { .a .b { height: 2rem } }", "@container t (max-width: 40rem) .a .b height: 2rem"],
+  ]) {
+    assert.deepEqual(found(bad), [hit], `the rule misses ${bad}`)
+  }
+
+  const errors = []
+  const seen = new Set()
+  for (const slug of listUiSlugs()) {
+    const dir = join(uiDir, slug)
+    for (const file of readdirSync(dir).filter((f) => f.endsWith(".css"))) {
+      for (const { selector, prop, value, line } of literalControlHeights(readFileSync(join(dir, file), "utf8"))) {
+        const key = `${slug}/${file} ${selector}`
+        if (key in CONTROL_HEIGHT_ALLOWLIST) {
+          seen.add(key)
+          continue
+        }
+        errors.push(
+          `${slug}/${file}:${line} — ${selector} { ${prop}: ${value} }. Use a var(--control-height-*) step from styles/globals.css, ` +
+            `or add it to CONTROL_HEIGHT_ALLOWLIST with the reason it must not follow theme.control.scale.`,
+        )
+      }
+    }
+  }
+  for (const key of Object.keys(CONTROL_HEIGHT_ALLOWLIST)) {
+    if (!seen.has(key)) errors.push(`CONTROL_HEIGHT_ALLOWLIST entry "${key}" matches no declaration; remove it`)
+  }
+  assert.equal(errors.length, 0, "tokens-only (control height):\n  " + errors.join("\n  "))
 })
 
 // ── Rule 2: Motion — no hard-coded durations/easings ────────────────

@@ -11,7 +11,7 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 0.25rem;
-  min-block-size: 2.25rem;
+  min-block-size: var(--control-height-md);
   padding-block: 0.125rem;
   padding-inline: 0.25rem 0.375rem;
   border: var(--border-width) solid var(--input);
@@ -34,7 +34,7 @@
 .combobox-input {
   flex: 1;
   min-inline-size: 0;
-  block-size: 1.75rem;
+  block-size: var(--control-height-xs);
   padding-block: 0;
   padding-inline: 0.5rem 0;
   border: none;
@@ -82,8 +82,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  inline-size: 1.5rem;
-  block-size: 1.5rem;
+  inline-size: var(--control-height-2xs);
+  block-size: var(--control-height-2xs);
   padding: 0;
   border: none;
   border-radius: var(--radius-item);
