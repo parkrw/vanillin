@@ -647,7 +647,7 @@ test("validate: unknown text scale preset errors with the preset list", () => {
 })
 
 test("validate: text scale of the wrong type errors", () => {
-  for (const scale of [true, null, [1], { value: 1 }]) {
+  for (const scale of [true, null, [1], { value: 1 }, NaN, Infinity]) {
     const r = validate({ theme: { text: { scale } } })
     assert.ok(!r.ok, JSON.stringify(scale))
     assert.ok(r.errors[0].includes("theme.text.scale must be a preset name or a number"), JSON.stringify(scale))
