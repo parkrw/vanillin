@@ -1,3 +1,3 @@
 feat(site): demo video in the hero and navbar
 
-The docs site has a Watch the demo button in the home hero and a Demo item in the navbar. Both open the 82-second demo video in a dialog. The video is not in the repo: the deploy fetches it from the v0.1.0 release into `site/public/demo.mp4`, and a checkout without it shows a link to the release instead.
+The docs site has a Watch the demo button in the home hero and a Demo item in the navbar. Both open the 79-second demo video in a dialog. The video is not in the repo: the deploy fetches it from the demo-v9 release into `site/public/demo.mp4`, and a checkout without it shows a link to the release instead.
