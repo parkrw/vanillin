@@ -413,6 +413,25 @@ test("layers: the kit's defaults build emits sidebar 10, toast 9999 and navigati
 })
 
 // ---------------------------------------------------------------------------
+// Font: serif stack
+// ---------------------------------------------------------------------------
+
+test("font: theme.font.serif emits --font-serif", () => {
+  const serif = 'Source Serif 4, ui-serif, Georgia, "Times New Roman", serif'
+  assert.deepEqual(rootDecls(generate({ theme: { font: { serif } } }, { root: fixtureRoot({}) })), { "--font-serif": serif })
+})
+
+test("font: no theme.font.serif, or an empty one, emits no --font-serif", () => {
+  const root = fixtureRoot({})
+  assert.deepEqual(rootDecls(generate({ theme: { font: { sans: "Inter, sans-serif" } } }, { root })), { "--font-sans": "Inter, sans-serif" })
+  assert.equal(generate({ theme: { font: { serif: "" } } }, { root }).includes("--font-serif"), false)
+})
+
+test("font: the kit's defaults build emits the ui-serif stack", () => {
+  assert.equal(rootDecls(buildDefaults({ root: ROOT }))["--font-serif"], 'ui-serif, Georgia, Cambria, "Times New Roman", Times, serif')
+})
+
+// ---------------------------------------------------------------------------
 // Summary
 // ---------------------------------------------------------------------------
 

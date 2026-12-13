@@ -267,6 +267,9 @@
             },
             "mono": {
               "type": "string"
+            },
+            "serif": {
+              "type": "string"
             }
           }
         },

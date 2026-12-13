@@ -253,6 +253,30 @@ test("validate: unknown font key errors", () => {
   assert.ok(r.errors.some((e) => e.includes('"bogus"')))
 })
 
+test("validate: theme.font.serif keeps its stack", () => {
+  const serif = 'Source Serif 4, ui-serif, Georgia, "Times New Roman", serif'
+  const r = validate({ theme: { font: { serif } } })
+  assert.ok(r.ok, r.errors.join("; "))
+  assert.deepEqual(r.config.theme.font, { serif })
+})
+
+test("validate: theme.font.serif rejects a non-string and each unsafe character", () => {
+  const notString = validate({ theme: { font: { serif: 3 } } })
+  assert.deepEqual(notString.errors, ["theme.font.serif must be a string"])
+  assert.deepEqual(notString.config.theme.font, {})
+  for (const serif of ["Georgia; color: red", "Georgia { x", "Georgia } x"]) {
+    const r = validate({ theme: { font: { serif } } })
+    assert.deepEqual(r.errors, ["theme.font.serif contains unsafe characters"], serif)
+    assert.deepEqual(r.config.theme.font, {}, serif)
+  }
+})
+
+test("validate: theme.typeset.font.heading accepts var(--font-serif)", () => {
+  const r = validate({ theme: { typeset: { font: { heading: "var(--font-serif)" } } } })
+  assert.ok(r.ok, r.errors.join("; "))
+  assert.equal(r.config.theme.typeset.font.heading, "var(--font-serif)")
+})
+
 test("validate: unknown component key errors", () => {
   const r = validate({ components: { button: { bogus: {} } } })
   assert.ok(!r.ok)

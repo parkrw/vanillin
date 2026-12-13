@@ -67,7 +67,7 @@ export const WEIGHT_KEYS = new Set(["normal", "medium", "semibold"])
 export const DISABLED_KEYS = new Set(["opacity"])
 export const LAYER_KEYS = new Set(["sidebar", "toast", "navigation"])
 const LAYER_TARGETS = { sidebar: "sidebar", toast: "toaster", navigation: "navigation-menu panel" }
-export const FONT_KEYS = new Set(["sans", "mono"])
+export const FONT_KEYS = new Set(["sans", "mono", "serif"])
 export const TYPESET_KEYS = new Set(["size", "leading", "flow", "font", "presets"])
 export const TYPESET_FONT_KEYS = new Set(["body", "heading", "mono"])
 export const TYPESET_LEADING_RANGE = [1, 3]
@@ -580,7 +580,7 @@ export function validate(config, { colorTokens, knownComponents } = {}) {
           for (const k of Object.keys(t.font)) {
             if (!FONT_KEYS.has(k)) errors.push(`unknown font key "${k}"`)
           }
-          for (const k of ["sans", "mono"]) {
+          for (const k of FONT_KEYS) {
             if (t.font[k] !== undefined) {
               if (typeof t.font[k] !== "string") {
                 errors.push(`theme.font.${k} must be a string`)

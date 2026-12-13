@@ -621,6 +621,35 @@ export default async function run({ page, baseUrl, test, eq }) {
     )
   })
 
+  await test("a typeset heading pointed at --font-serif renders serif; the default heading stays sans", async () => {
+    const measured = await page.evaluate(() => {
+      const make = (heading) => {
+        const box = document.createElement("div")
+        box.className = "typeset"
+        if (heading) box.style.setProperty("--typeset-font-heading", heading)
+        const h2 = document.createElement("h2")
+        h2.textContent = "Heading"
+        box.appendChild(h2)
+        document.body.appendChild(box)
+        return { box, h2 }
+      }
+      const serif = make("var(--font-serif)")
+      const plain = make(null)
+      const out = {
+        token: getComputedStyle(document.documentElement).getPropertyValue("--font-serif").trim(),
+        serif: getComputedStyle(serif.h2).fontFamily,
+        plain: getComputedStyle(plain.h2).fontFamily,
+      }
+      serif.box.remove()
+      plain.box.remove()
+      return out
+    })
+
+    eq(measured.token, 'ui-serif, Georgia, Cambria, "Times New Roman", Times, serif', "--font-serif carries the default stack")
+    eq(measured.serif, measured.token, "the h2 computes the serif stack")
+    eq(measured.plain.startsWith("ui-sans-serif"), true, "the default typeset h2 stays sans")
+  })
+
   /* ------------------------------------------------------------------ */
   /* 10. Dark mode is root-only — measured, not assumed                  */
   /* ------------------------------------------------------------------ */

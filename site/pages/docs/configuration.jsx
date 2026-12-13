@@ -387,13 +387,17 @@ export default function ConfigurationPage() {
       <h3>theme.font</h3>
 
       <p>
-        Font stacks for <code>--font-sans</code> and{" "}
-        <code>--font-mono</code>.
+        Font stacks for <code>--font-sans</code>, <code>--font-mono</code>{" "}
+        and <code>--font-serif</code>. No component reads{" "}
+        <code>--font-serif</code>; point{" "}
+        <code>theme.typeset.font.heading</code> at it for serif headings, or
+        use it in your own CSS.
       </p>
 
       <CodeBlock language="json" code={`"font": {
   "sans": "Inter, ui-sans-serif, system-ui, sans-serif",
-  "mono": "JetBrains Mono, ui-monospace, monospace"
+  "mono": "JetBrains Mono, ui-monospace, monospace",
+  "serif": "Source Serif 4, ui-serif, Georgia, serif"
 }`} />
 
       <h3>theme.typeset</h3>
@@ -423,7 +427,7 @@ export default function ConfigurationPage() {
   "flow": "1.5rem",
   "font": {
     "body": "var(--font-sans)",
-    "heading": "var(--font-sans)",
+    "heading": "var(--font-serif)",
     "mono": "var(--font-mono)"
   },
   "presets": {
