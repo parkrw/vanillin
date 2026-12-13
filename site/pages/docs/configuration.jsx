@@ -331,8 +331,9 @@ export default function ConfigurationPage() {
         <code>medium</code> and <code>semibold</code>, each a number clamped
         to 100–900. They set <code>--weight-normal</code>,{" "}
         <code>--weight-medium</code> and <code>--weight-semibold</code>, the
-        three weights every component draws from; body text is{" "}
-        <code>normal</code>. The defaults are 400, 500 and 600.
+        three weights components draw from; body text is{" "}
+        <code>normal</code>, and the typography h1 keeps its 800. The
+        defaults are 400, 500 and 600.
       </p>
 
       <CodeBlock language="json" code={`"weight": { "medium": 450, "semibold": 650 }`} />

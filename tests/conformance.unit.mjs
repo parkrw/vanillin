@@ -415,12 +415,14 @@ test("tokens-only: component font sizes are var(--text-*) steps, never a literal
   assert.equal(errors.length, 0, "tokens-only (font size):\n  " + errors.join("\n  "))
 })
 
-// font-weight declarations whose value, outside var() calls, holds a number or
-// an absolute keyword, and font shorthands whose weight is a number or bold.
+// font-weight declarations that read no var() and hold a number or an absolute
+// keyword, and font shorthands whose weight is a number or bold.
 function literalFontWeights(css) {
   return findDeclarations(stripComments(css), ["font-weight", "font"]).filter(({ prop, value }) => {
     const v = stripVarCalls(value).replace(/"[^"]*"|'[^']*'/g, "")
-    if (prop === "font-weight") return /(^|[\s,(])(\d+(\.\d+)?|\.\d+|normal|bold)([\s,)]|$)/.test(v)
+    if (prop === "font-weight") {
+      return !value.includes("var(") && /(^|[\s,(])(\d+(\.\d+)?|\.\d+|normal|bold)([\s,)]|$)/.test(v)
+    }
     return /(^|\s)(\d+(\.\d+)?|\.\d+|bold)(\s|$)/.test(v.replace(/\/\s*\S+/g, " "))
   })
 }
@@ -430,6 +432,9 @@ test("tokens-only: component font weights are var(--weight-*), never a literal n
   for (const ok of [
     ".a { font-weight: var(--weight-medium); }",
     ".a { font-weight: var(--x, 500) }",
+    ".a { font-weight: calc(var(--weight-medium) * 1.1) }",
+    ".a { font-weight: min(var(--weight-semibold), 700) }",
+    ".a { font-weight: clamp(100, var(--weight-normal), 900) }",
     ".a { font-weight: inherit }",
     ".a { font-weight: bolder }",
     ".a { font: inherit }",
