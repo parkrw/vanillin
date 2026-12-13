@@ -34,7 +34,7 @@
 .combobox-input {
   flex: 1;
   min-inline-size: 0;
-  block-size: var(--control-height-xs);
+  block-size: max(24px, var(--control-height-xs));
   padding-block: 0;
   padding-inline: 0.5rem 0;
   border: none;
@@ -82,8 +82,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  inline-size: var(--control-height-2xs);
-  block-size: var(--control-height-2xs);
+  inline-size: max(24px, var(--control-height-2xs));
+  block-size: max(24px, var(--control-height-2xs));
   padding: 0;
   border: none;
   border-radius: var(--radius-item);

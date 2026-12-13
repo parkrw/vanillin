@@ -514,9 +514,11 @@ export default function ThemingPage() {
         Like the text steps, the heights resolve at the root: set{" "}
         <code>--control-scale</code> there, or override one step directly in a
         subtree. Below 1, <code>--control-height-2xs</code> falls under 24px,
-        and below about 0.86 so does <code>--control-height-xs</code>; inside
-        a <code>data-density</code> region the touch-target floor holds
-        buttons and form fields at 24px.
+        and below about 0.86 so does <code>--control-height-xs</code>. The
+        controls drawn from those two steps read them through{" "}
+        <code>max(24px, …)</code>, and the tab list grows so its triggers
+        stay 24px tall, so no target drops under the WCAG 2.5.8 minimum; a
+        chip&apos;s body, which is no target, still shrinks with its step.
       </p>
 
       <h3>Font weight</h3>

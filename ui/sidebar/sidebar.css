@@ -194,8 +194,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: var(--control-height-xs);
-  height: var(--control-height-xs);
+  width: max(24px, var(--control-height-xs));
+  height: max(24px, var(--control-height-xs));
   padding: 0;
   border: none;
   border-radius: var(--radius-control);
@@ -539,7 +539,7 @@
 
 /* --- Size variants --- */
 .sidebar-menu-button--sm {
-  height: var(--control-height-xs);
+  height: max(24px, var(--control-height-xs));
   font-size: var(--text-xs);
 }
 
@@ -695,7 +695,7 @@
 
 .sidebar-menu-sub-button {
   display: flex;
-  height: var(--control-height-xs);
+  height: max(24px, var(--control-height-xs));
   min-width: 0;
   align-items: center;
   gap: 0.5rem;

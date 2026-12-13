@@ -8,7 +8,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: var(--control-height-md);
+  height: max(var(--control-height-md), calc(24px + 2 * 3px + 1px));
   width: fit-content;
   border-radius: calc(var(--radius-control) + 2px);
   background-color: var(--muted);

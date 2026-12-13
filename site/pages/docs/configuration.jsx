@@ -460,6 +460,9 @@ export default function ConfigurationPage() {
         Numeric values are clamped to 0.75–1.25. Density scales the padding
         inside a control and leaves its height alone; this key scales the
         height and leaves the padding alone, so set both for a tighter layout.
+        Interactive targets never go below 24px, the WCAG 2.5.8 minimum: at
+        low scales the buttons inside fields, small sidebar rows and tab
+        triggers stop there while larger controls keep scaling.
       </p>
 
       <CodeBlock language="json" code={`"control": { "scale": "compact" }

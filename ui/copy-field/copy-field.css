@@ -85,8 +85,8 @@
 .copy-field .copy-field-reveal {
   display: grid;
   place-items: center;
-  inline-size: var(--control-height-xs);
-  block-size: var(--control-height-xs);
+  inline-size: max(24px, var(--control-height-xs));
+  block-size: max(24px, var(--control-height-xs));
   padding: 0;
   color: var(--muted-foreground);
 }
