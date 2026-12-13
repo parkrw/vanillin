@@ -5,7 +5,7 @@
   "source": "github:parkrw/vanillin@v0.1.0",
   "requires": [],
   "files": {
-    "radio-group.css": "sha256-t9p1CLMpfKDXMvhDDI1vXDc1lLTVKx6yJzbeGUjIon8=",
+    "radio-group.css": "sha256-a7JVxnFRfWbbVAWUW3JuBK/ExKnGHfCdv4AXGxZJPos=",
     "radio-group.jsx": "sha256-/cI4lQcfZR/3y4BKPqO+vC5AFwhRlLTeXu3xpnXZzJ4="
   }
 }

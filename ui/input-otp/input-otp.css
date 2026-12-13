@@ -10,7 +10,7 @@
 }
 
 .input-otp[data-disabled] {
-  opacity: 0.5;
+  opacity: var(--disabled-opacity);
 }
 
 /* The input must stay the hit target — the slots render after it in the DOM,

@@ -140,6 +140,7 @@
 @property --weight-normal { syntax: "<number>"; inherits: true; initial-value: 400; }
 @property --weight-medium { syntax: "<number>"; inherits: true; initial-value: 500; }
 @property --weight-semibold { syntax: "<number>"; inherits: true; initial-value: 600; }
+@property --disabled-opacity { syntax: "<number>"; inherits: true; initial-value: 0.5; }
 @property --typeset-leading { syntax: "<number>"; inherits: true; initial-value: 1.75; }
 
 /* ---- @property: typeset tokens ---- */

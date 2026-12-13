@@ -47,8 +47,8 @@ export default function ConfigurationPage() {
       <ul>
         <li>
           <code>theme</code>: colours, radius, density, motion, shadows,
-          borders, focus rings, text size, font weights, fonts, typeset,
-          and per-mode overrides
+          borders, focus rings, text size, font weights, disabled opacity,
+          fonts, typeset, and per-mode overrides
         </li>
         <li>
           <code>components</code>: per-component token, variant, and size
@@ -343,6 +343,23 @@ export default function ConfigurationPage() {
         these after changing <code>theme.font.sans</code>. A variable font
         renders values between its named weights, such as 450. Each key is
         independent of the others.
+      </p>
+
+      <h3>theme.disabled</h3>
+
+      <p>
+        An object with one key, <code>opacity</code>: a number clamped to
+        0.3–1. It sets <code>--disabled-opacity</code>, the opacity a
+        disabled control fades to. The default is 0.5. Disabled menu, list
+        and select items dim their text instead.
+      </p>
+
+      <CodeBlock language="json" code={`"disabled": { "opacity": 0.65 }`} />
+
+      <p>
+        WCAG 1.4.3 sets no contrast minimum for an inactive control, so any
+        value in the range passes; raise it when disabled controls must stay
+        readable.
       </p>
 
       <h3>theme.font</h3>

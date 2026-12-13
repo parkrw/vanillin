@@ -28,7 +28,7 @@
 }
 
 .combobox-input-group[data-disabled] {
-  opacity: 0.5;
+  opacity: var(--disabled-opacity);
 }
 
 .combobox-input {

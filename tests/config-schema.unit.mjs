@@ -26,6 +26,8 @@ import {
   TEXT_SCALE_RANGE,
   WEIGHT_KEYS,
   WEIGHT_RANGE,
+  DISABLED_KEYS,
+  DISABLED_OPACITY_RANGE,
   FRAMEWORKS,
   PATH_KEYS,
   PATH_DEFAULTS,
@@ -752,6 +754,66 @@ test("validate: a theme with no weight key validates and resolves no weights", (
   assert.equal("weight" in r.config.theme, false)
 })
 
+// ---------------------------------------------------------------------------
+// validate: disabled
+// ---------------------------------------------------------------------------
+
+test("validate: a disabled opacity in range passes unchanged, both ends included", () => {
+  for (const opacity of [0.3, 0.5, 0.65, 1]) {
+    const r = validate({ theme: { disabled: { opacity } } })
+    assert.ok(r.ok, `${opacity}: ${r.errors.join("; ")}`)
+    assert.deepEqual(r.config.theme.disabled, { opacity }, String(opacity))
+  }
+})
+
+test("validate: disabled opacity clamps to 0.3 low and 1 high", () => {
+  assert.deepEqual(DISABLED_OPACITY_RANGE, [0.3, 1])
+  for (const [opacity, clamped] of [[0, 0.3], [-1, 0.3], [0.29, 0.3], [1.01, 1], [50, 1]]) {
+    const r = validate({ theme: { disabled: { opacity } } })
+    assert.ok(r.ok, `${opacity}: ${r.errors.join("; ")}`)
+    assert.equal(r.config.theme.disabled.opacity, clamped, String(opacity))
+  }
+})
+
+test("validate: a disabled opacity that is not a finite number errors", () => {
+  for (const opacity of ["0.5", "50%", true, null, [0.5], { value: 0.5 }, NaN, Infinity, -Infinity]) {
+    const r = validate({ theme: { disabled: { opacity } } })
+    assert.ok(!r.ok, String(opacity))
+    assert.ok(r.errors[0].includes("theme.disabled.opacity must be a number"), String(opacity))
+  }
+})
+
+test("validate: disabled that is not an object errors", () => {
+  for (const disabled of [0.5, "faded", true, null, [0.5]]) {
+    const r = validate({ theme: { disabled } })
+    assert.ok(!r.ok, JSON.stringify(disabled))
+    assert.ok(r.errors[0].includes("theme.disabled must be an object"), JSON.stringify(disabled))
+  }
+})
+
+test("validate: empty disabled object errors", () => {
+  const r = validate({ theme: { disabled: {} } })
+  assert.ok(!r.ok)
+  assert.ok(r.errors[0].includes("theme.disabled object must set at least one key"))
+})
+
+test("validate: unknown disabled key errors with the key list", () => {
+  for (const key of ["cursor", "color", "opacityHover"]) {
+    const r = validate({ theme: { disabled: { opacity: 0.5, [key]: 1 } } })
+    assert.ok(!r.ok, key)
+    assert.ok(r.errors[0].includes(`theme.disabled: unknown key "${key}", expected: opacity`), key)
+  }
+  const alone = validate({ theme: { disabled: { cursor: "not-allowed" } } })
+  assert.ok(!alone.ok, "an unknown key with no opacity")
+  assert.deepEqual(alone.errors, ['theme.disabled: unknown key "cursor", expected: opacity'])
+})
+
+test("validate: a theme with no disabled key validates and resolves no opacity", () => {
+  const r = validate({ theme: { radius: "1rem", weight: { medium: 500 } } })
+  assert.ok(r.ok, r.errors.join("; "))
+  assert.equal("disabled" in r.config.theme, false)
+})
+
 test("validate: shadow-color is a colour token for theme.light/dark", () => {
   const colorTokens = parseColorTokens(readFileSync(resolve(ROOT, "styles/globals.css"), "utf-8"))
   const r = validate({ theme: { dark: { "shadow-color": "oklch(0 0 0)" } } }, { colorTokens })
@@ -1035,6 +1097,17 @@ test("schema: weight is an object of WEIGHT_KEYS, each a number in the clamped r
     assert.equal(weight.properties[k].minimum, WEIGHT_RANGE[0], k)
     assert.equal(weight.properties[k].maximum, WEIGHT_RANGE[1], k)
   }
+})
+
+test("schema: disabled is an object of DISABLED_KEYS whose opacity is a number in the clamped range", () => {
+  const disabled = schema.properties.theme.properties.disabled
+  assert.equal(disabled.type, "object")
+  assert.equal(disabled.additionalProperties, false)
+  assert.equal(disabled.minProperties, 1)
+  assert.deepEqual(new Set(Object.keys(disabled.properties)), DISABLED_KEYS)
+  assert.equal(disabled.properties.opacity.type, "number")
+  assert.equal(disabled.properties.opacity.minimum, DISABLED_OPACITY_RANGE[0])
+  assert.equal(disabled.properties.opacity.maximum, DISABLED_OPACITY_RANGE[1])
 })
 
 test("schema: brand oneOf covers string and object with BRAND_KEYS", () => {

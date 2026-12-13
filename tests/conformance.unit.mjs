@@ -141,6 +141,11 @@ const FONT_WEIGHT_ALLOWLIST = {
     "the h1 display weight sits above the three theme.weight steps, as typeset's h1 does",
 }
 
+// Disabled-state rules allowed a literal opacity 0.5 instead of
+// var(--disabled-opacity). Keyed "slug/file.css selector"; the value is the
+// reason the fade must not follow theme.disabled.opacity.
+const DISABLED_OPACITY_ALLOWLIST = {}
+
 // Exported components that render only a context provider — no DOM node of
 // their own, so there is nothing to spread rest props onto. Select and
 // Combobox are NOT here: they forward leftover props to their trigger/input.
@@ -482,6 +487,115 @@ test("tokens-only: component font weights are var(--weight-*), never a literal n
     if (!seen.has(key)) errors.push(`FONT_WEIGHT_ALLOWLIST entry "${key}" matches no declaration; remove it`)
   }
   assert.equal(errors.length, 0, "tokens-only (font weight):\n  " + errors.join("\n  "))
+})
+
+// Every declaration of `prop` with the preludes of the blocks around it,
+// outermost first, so a rule inside @media keeps its own selector.
+function declarationsInRules(css, prop) {
+  const content = stripComments(css)
+  const out = []
+  const preludes = []
+  let start = 0
+  for (let i = 0; i < content.length; i++) {
+    if (content[i] === "{") {
+      preludes.push(content.slice(start, i).replace(/\s+/g, " ").trim())
+      start = i + 1
+    } else if (content[i] === "}") {
+      const re = new RegExp(`(^|;)(\\s*)${prop}\\s*:\\s*([^;]*)`, "g")
+      const body = content.slice(start, i)
+      let m
+      while ((m = re.exec(body)) !== null) {
+        const at = start + m.index + m[1].length + m[2].length
+        out.push({
+          selector: preludes.join(" "),
+          value: m[3].replace(/\s+/g, " ").trim(),
+          line: content.slice(0, at).split("\n").length,
+        })
+      }
+      preludes.pop()
+      start = i + 1
+    }
+  }
+  return out
+}
+
+function withoutNot(selector) {
+  let out = ""
+  for (let i = 0; i < selector.length; i++) {
+    if (!selector.startsWith(":not(", i)) {
+      out += selector[i]
+      continue
+    }
+    let depth = 0
+    for (i += 4; i < selector.length; i++) {
+      if (selector[i] === "(") depth++
+      else if (selector[i] === ")" && --depth === 0) break
+    }
+  }
+  return out
+}
+
+// opacity 0.5 declared in a rule whose selector, outside :not(), holds
+// :disabled, [data-disabled] or [aria-disabled].
+function literalDisabledOpacities(css) {
+  return declarationsInRules(css, "opacity").filter(({ selector, value }) => {
+    if (!/:disabled(?![\w-])|\[(data|aria)-disabled(?=[\]~|^$*=\s])/.test(withoutNot(selector))) return false
+    if (!/^(\d+(\.\d+)?|\.\d+)%?$/.test(value)) return false
+    return (value.endsWith("%") ? parseFloat(value) / 100 : Number(value)) === 0.5
+  })
+}
+
+test("tokens-only: a disabled control fades by var(--disabled-opacity), never a literal 0.5", () => {
+  const found = (css) => literalDisabledOpacities(css).map(({ selector, value }) => `${selector} { opacity: ${value} }`)
+  for (const ok of [
+    ".a:disabled { opacity: var(--disabled-opacity); }",
+    ".a:disabled { opacity: 0.7 }",
+    ".a { opacity: 0.5 }",
+    ".a > svg { opacity: .5 }",
+    "@keyframes k { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }",
+    ".a:not(:disabled):hover { opacity: 0.5 }",
+    '.a:not([aria-disabled="true"]) { opacity: 0.5 }',
+    ".a[data-disabled-reason] { opacity: 0.5 }",
+    ".a:disabled { pointer-events: none } .b { opacity: 0.5 }",
+    ".a { /* .b:disabled { opacity: 0.5 } */ color: red }",
+  ]) {
+    assert.deepEqual(found(ok), [], `the rule flags ${ok}`)
+  }
+  for (const [bad, hit] of [
+    [".a:disabled { opacity: 0.5; }", ".a:disabled { opacity: 0.5 }"],
+    [".a:disabled{pointer-events:none;opacity:.5}", ".a:disabled { opacity: .5 }"],
+    [".a[data-disabled] { opacity: 50% }", ".a[data-disabled] { opacity: 50% }"],
+    ['.a[aria-disabled="true"] { opacity: 0.50 }', '.a[aria-disabled="true"] { opacity: 0.50 }'],
+    ['.a[data-disabled="true"] .b { opacity: 0.5 }', '.a[data-disabled="true"] .b { opacity: 0.5 }'],
+    [".a:hover,\n.a:disabled { opacity: 0.5 }", ".a:hover, .a:disabled { opacity: 0.5 }"],
+    [".a:not(.b):disabled { opacity: 0.5 }", ".a:not(.b):disabled { opacity: 0.5 }"],
+    ["@media (hover: hover) { .a:disabled { opacity: 0.5 } }", "@media (hover: hover) .a:disabled { opacity: 0.5 }"],
+  ]) {
+    assert.deepEqual(found(bad), [hit], `the rule misses ${bad}`)
+  }
+
+  const errors = []
+  const seen = new Set()
+  for (const slug of listUiSlugs()) {
+    const dir = join(uiDir, slug)
+    for (const file of readdirSync(dir).filter((f) => f.endsWith(".css"))) {
+      for (const { selector, value, line } of literalDisabledOpacities(readFileSync(join(dir, file), "utf8"))) {
+        const key = `${slug}/${file} ${selector}`
+        if (key in DISABLED_OPACITY_ALLOWLIST) {
+          seen.add(key)
+          continue
+        }
+        errors.push(
+          `${slug}/${file}:${line} — ${selector} { opacity: ${value} }. Use var(--disabled-opacity) from styles/globals.css, ` +
+            `or add it to DISABLED_OPACITY_ALLOWLIST with the reason it must not follow theme.disabled.opacity.`,
+        )
+      }
+    }
+  }
+  for (const key of Object.keys(DISABLED_OPACITY_ALLOWLIST)) {
+    if (!seen.has(key)) errors.push(`DISABLED_OPACITY_ALLOWLIST entry "${key}" matches no declaration; remove it`)
+  }
+  assert.equal(errors.length, 0, "tokens-only (disabled opacity):\n  " + errors.join("\n  "))
 })
 
 // ── Rule 2: Motion — no hard-coded durations/easings ────────────────

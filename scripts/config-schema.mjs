@@ -52,8 +52,9 @@ export const RING_OFFSET_MAX_PX = 4
 export const TEXT_SCALE_PRESETS = { compact: 0.9375, comfortable: 1, large: 1.125 }
 export const TEXT_SCALE_RANGE = [0.75, 1.5]
 export const WEIGHT_RANGE = [100, 900]
+export const DISABLED_OPACITY_RANGE = [0.3, 1]
 
-export const THEME_KEYS = new Set(["brand", "radius", "density", "motion", "shadow", "border", "ring", "text", "weight", "font", "typeset", "light", "dark"])
+export const THEME_KEYS = new Set(["brand", "radius", "density", "motion", "shadow", "border", "ring", "text", "weight", "disabled", "font", "typeset", "light", "dark"])
 /** Keys allowed in the object form of theme.brand. */
 export const BRAND_KEYS = new Set(["primary", "secondary", "accent", "neutral"])
 export const MOTION_KEYS = new Set(["scale", "ease"])
@@ -62,6 +63,7 @@ export const BORDER_KEYS = new Set(["width"])
 export const RING_KEYS = new Set(["width", "offset"])
 export const TEXT_KEYS = new Set(["scale"])
 export const WEIGHT_KEYS = new Set(["normal", "medium", "semibold"])
+export const DISABLED_KEYS = new Set(["opacity"])
 export const FONT_KEYS = new Set(["sans", "mono"])
 export const TYPESET_KEYS = new Set(["size", "leading", "flow", "font", "presets"])
 export const TYPESET_FONT_KEYS = new Set(["body", "heading", "mono"])
@@ -519,6 +521,28 @@ export function validate(config, { colorTokens, knownComponents } = {}) {
         }
       }
 
+      if (t.disabled !== undefined) {
+        if (!isPlainObject(t.disabled)) {
+          errors.push("theme.disabled must be an object")
+        } else {
+          if (Object.keys(t.disabled).length === 0) {
+            errors.push("theme.disabled object must set at least one key")
+          }
+          out.theme.disabled = {}
+          for (const k of Object.keys(t.disabled)) {
+            if (!DISABLED_KEYS.has(k)) {
+              errors.push(`theme.disabled: unknown key "${k}", expected: ${[...DISABLED_KEYS].join(", ")}`)
+            }
+          }
+          const opacity = t.disabled.opacity
+          if (typeof opacity === "number" && Number.isFinite(opacity)) {
+            out.theme.disabled.opacity = clamp(opacity, ...DISABLED_OPACITY_RANGE)
+          } else if (opacity !== undefined) {
+            errors.push("theme.disabled.opacity must be a number")
+          }
+        }
+      }
+
       // font
       if (t.font !== undefined) {
         if (!isPlainObject(t.font)) {
@@ -920,6 +944,21 @@ export function configJsonSchema() {
         }
         break
       }
+      case "disabled":
+        themeProps.disabled = {
+          type: "object",
+          additionalProperties: false,
+          minProperties: 1,
+          properties: {
+            opacity: {
+              type: "number",
+              minimum: DISABLED_OPACITY_RANGE[0],
+              maximum: DISABLED_OPACITY_RANGE[1],
+              description: "How opaque a disabled control is (--disabled-opacity, 0.5 = the kit's default)",
+            },
+          },
+        }
+        break
       case "font":
         themeProps.font = {
           type: "object",
