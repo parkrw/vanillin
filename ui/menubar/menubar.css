@@ -9,7 +9,7 @@
   gap: 0.25rem;
   inline-size: fit-content;
   border: var(--border-width) solid var(--border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-control);
   background-color: var(--background);
   padding: 0.25rem;
   box-shadow: var(--shadow-sm);
@@ -24,7 +24,7 @@
   font: inherit;
   padding-block: 0.25rem;
   padding-inline: 0.5rem;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-item);
   font-size: var(--text-md);
   font-weight: var(--weight-medium);
   line-height: 1.25;

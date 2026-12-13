@@ -6,7 +6,7 @@
   height: 2.25rem;
   min-width: 2.25rem;
   padding: 0 0.5rem;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-control);
   font-size: var(--text-md);
   font-weight: var(--weight-medium);
   white-space: nowrap;

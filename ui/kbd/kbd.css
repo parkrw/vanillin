@@ -5,7 +5,7 @@
   min-width: 1.25rem;
   height: 1.25rem;
   padding: 0 0.3rem;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-item);
   border: var(--border-width) solid var(--border);
   background-color: var(--muted);
   color: var(--muted-foreground);

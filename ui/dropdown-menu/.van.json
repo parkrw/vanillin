@@ -5,7 +5,7 @@
   "source": "github:parkrw/vanillin@v0.1.0",
   "requires": [],
   "files": {
-    "dropdown-menu.css": "sha256-OisT5q1oNpbewN7koadbeklaI1Dp0T93gHB33huXFlc=",
+    "dropdown-menu.css": "sha256-DwCCzXPsIV/oksyXYNhqwudUjwfFto96U3lZg/SU4Ps=",
     "dropdown-menu.jsx": "sha256-YUHIY2Oi1/R+b4fCi8Lm1ZEPyGZNEbT/hYP0XvaZAxs="
   }
 }

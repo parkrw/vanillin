@@ -7,7 +7,7 @@
   max-inline-size: 100%;
   padding: 0.5rem 0.75rem;
   border: var(--border-width) solid var(--input);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-panel);
   background-color: var(--background);
   font-size: var(--text-md);
   line-height: calc(1.25rem * var(--text-scale));

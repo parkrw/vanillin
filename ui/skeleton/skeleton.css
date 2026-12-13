@@ -4,7 +4,7 @@
 }
 
 .skeleton {
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-control);
   background-color: var(--muted);
   animation: skeleton-pulse 2s ease-in-out infinite;
 }

@@ -5,7 +5,7 @@
   "source": "github:parkrw/vanillin@v0.1.0",
   "requires": [],
   "files": {
-    "accordion.css": "sha256-C9mRkd6DKxMcqkqdN3S+OfCYuSiw+3ZqYdS4hh5c3vk=",
+    "accordion.css": "sha256-zgAaV5iFoqO07uhbZzXpdtXpaFo8zQl4ZP+tTAKII3w=",
     "accordion.jsx": "sha256-v592A2cB5hNghnHsR/5DkfdCQAGp99eVMXHjIFNRziE="
   }
 }

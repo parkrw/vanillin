@@ -5,7 +5,7 @@
   align-items: center;
   gap: 0;
   height: 2.25rem;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-control);
   border: var(--border-width) solid var(--input);
   background-color: var(--input-background);
   padding-inline: 0.25rem;
@@ -27,7 +27,7 @@
   width: 2ch;
   padding: 0.125rem 0.125rem;
   border: none;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-item);
   background: transparent;
   font-size: var(--text-md);
   line-height: calc(1.25rem * var(--text-scale));

@@ -129,7 +129,7 @@ button.item:hover {
   display: flex;
   flex-direction: column;
   border: var(--border-width) solid var(--border);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-panel);
   overflow: hidden;
 }
 

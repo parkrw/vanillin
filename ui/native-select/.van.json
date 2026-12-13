@@ -5,7 +5,7 @@
   "source": "github:parkrw/vanillin@v0.1.0",
   "requires": [],
   "files": {
-    "native-select.css": "sha256-DR0oWh7Gq4NmcBoWesFPOzOEMJ1ruNC+xN92PS71ybw=",
+    "native-select.css": "sha256-qOBHBE5vq7TcnX5boPjhx05K1fLtp+Bc87XKly+N4Tc=",
     "native-select.jsx": "sha256-QU6HPYmxiVgI0tlusioEK6hWZtlFjAKVG0j9iOwYh28="
   }
 }

@@ -13,7 +13,7 @@
 
 .bubble-content {
   padding: 0.5rem 0.75rem;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-panel);
   font-size: var(--text-md);
   line-height: calc(1.25rem * var(--text-scale));
   background-color: var(--primary);
@@ -135,11 +135,11 @@ button.bubble-content:hover {
 }
 
 .bubble-group > .bubble--end:not(:first-child) > .bubble-content {
-  border-start-start-radius: var(--radius-lg);
+  border-start-start-radius: var(--radius-panel);
   border-start-end-radius: var(--radius-sm);
 }
 
 .bubble-group > .bubble--end:not(:last-child) > .bubble-content {
-  border-end-start-radius: var(--radius-lg);
+  border-end-start-radius: var(--radius-panel);
   border-end-end-radius: var(--radius-sm);
 }

@@ -5,7 +5,7 @@
 
 .calendar {
   --cell-size: 2rem;
-  --cell-radius: var(--radius-md);
+  --cell-radius: var(--radius-control);
   position: relative;
   inline-size: fit-content;
   padding: 0.75rem;
