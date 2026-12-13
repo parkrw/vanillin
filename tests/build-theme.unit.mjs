@@ -396,7 +396,7 @@ test("layers: theme.layers emits each --layer-* it sets, clamped", () => {
   assert.deepEqual(rootDecls(generate({ theme: { layers: { navigation: 200 } } }, { root })), { "--layer-navigation": "200" })
   assert.deepEqual(rootDecls(generate({ theme: { layers: { sidebar: -5, toast: 3000000000 } } }, { root })), {
     "--layer-sidebar": "0",
-    "--layer-toast": "2147483647",
+    "--layer-toast": "2147483646",
   })
 })
 

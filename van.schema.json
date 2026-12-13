@@ -241,19 +241,19 @@
             "sidebar": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 2147483647,
+              "maximum": 2147483646,
               "description": "The z-index of the sidebar (--layer-sidebar)"
             },
             "toast": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 2147483647,
+              "maximum": 2147483646,
               "description": "The z-index of the toaster (--layer-toast)"
             },
             "navigation": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 2147483647,
+              "maximum": 2147483646,
               "description": "The z-index of the navigation-menu panel (--layer-navigation)"
             }
           }

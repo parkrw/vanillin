@@ -127,12 +127,12 @@ export default async function run({ page, baseUrl, test, eq }) {
 
   await test("the indicator stays one above the viewport wrapper at any --layer-navigation, so its arrow tip still paints over the panel", async () => {
     await openPanel()
-    for (const value of ["0", "50", "200", "2147483647"]) {
+    for (const value of ["0", "50", "200", "2147483646"]) {
       const z = await zIndexes([WRAPPER, INDICATOR], { "--layer-navigation": value })
       eq(z[WRAPPER], value, `wrapper at ${value}`)
-      eq(Number(z[INDICATOR]), Math.min(Number(value) + 1, 2147483647), `indicator at ${value}`)
+      eq(Number(z[INDICATOR]), Number(value) + 1, `indicator at ${value}`)
     }
-    for (const value of ["50", "200"]) {
+    for (const value of ["50", "200", "2147483646"]) {
       const probe = await page.evaluate(
         ({ value, PANEL, INDICATOR }) => {
           const root = document.documentElement

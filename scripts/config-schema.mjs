@@ -53,7 +53,7 @@ export const TEXT_SCALE_PRESETS = { compact: 0.9375, comfortable: 1, large: 1.12
 export const TEXT_SCALE_RANGE = [0.75, 1.5]
 export const WEIGHT_RANGE = [100, 900]
 export const DISABLED_OPACITY_RANGE = [0.3, 1]
-export const LAYER_RANGE = [0, 2147483647]
+export const LAYER_RANGE = [0, 2147483646]
 
 export const THEME_KEYS = new Set(["brand", "radius", "density", "motion", "shadow", "border", "ring", "text", "weight", "disabled", "layers", "font", "typeset", "light", "dark"])
 /** Keys allowed in the object form of theme.brand. */

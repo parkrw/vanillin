@@ -821,16 +821,16 @@ test("validate: a theme with no disabled key validates and resolves no opacity",
 // ---------------------------------------------------------------------------
 
 test("validate: layers in range pass unchanged, both ends included", () => {
-  for (const layers of [{ sidebar: 0 }, { toast: 2147483647 }, { sidebar: 10, toast: 9999, navigation: 50 }, { navigation: 200 }]) {
+  for (const layers of [{ sidebar: 0 }, { toast: 2147483646 }, { sidebar: 10, toast: 9999, navigation: 50 }, { navigation: 200 }]) {
     const r = validate({ theme: { layers } })
     assert.ok(r.ok, `${JSON.stringify(layers)}: ${r.errors.join("; ")}`)
     assert.deepEqual(r.config.theme.layers, layers, JSON.stringify(layers))
   }
 })
 
-test("validate: a layer clamps to 0 low and 2147483647 high", () => {
-  assert.deepEqual(LAYER_RANGE, [0, 2147483647])
-  for (const [value, clamped] of [[-1, 0], [-9999, 0], [2147483648, 2147483647], [1e20, 2147483647]]) {
+test("validate: a layer clamps to 0 low and 2147483646 high, one under the z-index ceiling", () => {
+  assert.deepEqual(LAYER_RANGE, [0, 2147483646])
+  for (const [value, clamped] of [[-1, 0], [-9999, 0], [2147483647, 2147483646], [1e20, 2147483646]]) {
     const r = validate({ theme: { layers: { toast: value } } })
     assert.ok(r.ok, `${value}: ${r.errors.join("; ")}`)
     assert.equal(r.config.theme.layers.toast, clamped, String(value))
