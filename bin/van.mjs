@@ -209,7 +209,8 @@ export { STYLESHEETS }
  * alias specifiers. Handles the one shape that matters — `"@/*": ["./src/*"]` —
  * because that is what an alias in components.json actually points through.
  *
- * JSON with comments is tolerated: tsconfig.json is JSONC in practice.
+ * JSON with comments and trailing commas is tolerated: tsconfig.json is JSONC in
+ * practice.
  */
 export function aliasResolver(root) {
   for (const name of ["tsconfig.json", "jsconfig.json"]) {
@@ -236,13 +237,17 @@ export function aliasResolver(root) {
 }
 
 /**
- * Read a project config file, tolerating comments (tsconfig.json is JSONC in
- * practice) and returning null rather than throwing — none of these files is
- * required, so an unreadable one just means "no hint available".
+ * Read a project config file, tolerating comments, trailing commas and a
+ * byte-order mark (tsconfig.json is JSONC in practice) and returning null
+ * rather than throwing — none of these files is required, so an unreadable one
+ * just means "no hint available".
  */
 function readJsonc(root, name) {
   try {
-    const raw = readFileSync(join(root, name), "utf8").replace(/("(?:\\.|[^"\\])*")|\/\*[\s\S]*?\*\/|\/\/.*/g, "$1")
+    const raw = readFileSync(join(root, name), "utf8")
+      .replace(/^\uFEFF/, "")
+      .replace(/("(?:\\.|[^"\\])*")|\/\*[\s\S]*?\*\/|\/\/.*/g, "$1")
+      .replace(/("(?:\\.|[^"\\])*")|,(?=\s*[}\]])/g, "$1")
     return JSON.parse(raw)
   } catch {
     return null

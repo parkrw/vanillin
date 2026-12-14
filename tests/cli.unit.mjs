@@ -179,6 +179,39 @@ test("init resolves aliases through a commented tsconfig whose strings hold /* a
   )
 })
 
+test("init resolves aliases through a tsconfig with trailing commas in an object and an array", (dir) => {
+  initResolvesAliasThrough(dir, '{\n  "compilerOptions": {\n    "paths": { "@/*": ["./src/*",], },\n  },\n}\n')
+})
+
+test("init resolves aliases through a CRLF tsconfig with trailing commas", (dir) => {
+  initResolvesAliasThrough(dir, '{\r\n"compilerOptions": {\r\n"paths": { "@/*": ["./src/*",\r\n], }, // alias\r\n},\r\n}\r\n')
+})
+
+test("init resolves aliases through a tsconfig with a trailing comma before a comment", (dir) => {
+  initResolvesAliasThrough(dir, '{"compilerOptions":{"paths":{"@/*":["./src/*"]}, // alias\n}}\n')
+})
+
+test("init resolves aliases through a tsconfig that opens with a byte-order mark", (dir) => {
+  initResolvesAliasThrough(dir, '\uFEFF{"compilerOptions":{"paths":{"@/*":["./src/*"]}}}\n')
+})
+
+test("init keeps ,} and ,] inside tsconfig strings", (dir) => {
+  writeFileSync(join(dir, "tsconfig.json"), '{"compilerOptions":{"paths":{"@/*":["./src/*"]}},"include":["a,}b",],"exclude":["c,]d"]}\n')
+  writeFileSync(join(dir, "components.json"), '{"aliases":{"ui":"@/x,}/y,]"}}\n')
+  assert.equal(van(dir, "init").code, 0)
+  const config = JSON.parse(readFileSync(join(dir, "van.config.json"), "utf8"))
+  assert.equal(config.paths.ui, "src/x,}/y,]")
+})
+
+test("init leaves an alias unresolved when tsconfig is broken", (dir) => {
+  writeFileSync(join(dir, "tsconfig.json"), '{"compilerOptions":{"paths":{"@/*":["./src/*"],,}}}\n')
+  writeFileSync(join(dir, "components.json"), '{"aliases":{"ui":"@/components/ui"}}\n')
+  const r = van(dir, "init")
+  assert.equal(r.code, 0, r.all)
+  const config = JSON.parse(readFileSync(join(dir, "van.config.json"), "utf8"))
+  assert.equal(config.paths.ui, "@/components/ui")
+})
+
 // ── add ─────────────────────────────────────────────────────────────
 
 test("add dialog pulls its lib deps", (dir) => {
