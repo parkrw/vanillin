@@ -87,4 +87,22 @@ export default async function run({ page, baseUrl, test, eq }) {
       eq(after.text, "Delete account", "focus returned to the trigger")
     })
   }
+
+  await test("Cancel and Action inside a form do not submit it; its submit button does", async () => {
+    const form = page.locator('[data-pg="ad-form"]')
+    const formDialog = form.locator(".alert-dialog")
+    const saves = form.locator('[data-pg="ad-saves"]')
+    eq(await saves.textContent(), "saved 0 times", "precondition: no saves yet")
+    for (const label of ["Keep editing", "Discard"]) {
+      await form.locator('button:has-text("Discard changes")').click()
+      await page.waitForSelector('[data-pg="ad-form"] .alert-dialog[data-state="open"]')
+      eq(await formDialog.evaluate((el) => el.closest("form") !== null), true, `precondition: the dialog sits inside the form (${label})`)
+      await formDialog.locator(`button:has-text("${label}")`).click()
+      await page.waitForSelector('[data-pg="ad-form"] .alert-dialog', { state: "detached" })
+      eq(await saves.textContent(), "saved 0 times", `${label} did not submit`)
+    }
+    await form.locator('button:has-text("Save")').click()
+    await page.waitForFunction(() => document.querySelector('[data-pg="ad-saves"]')?.textContent === "saved once").catch(() => {})
+    eq(await saves.textContent(), "saved once", "the form still submits")
+  })
 }

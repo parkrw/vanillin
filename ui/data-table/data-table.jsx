@@ -76,6 +76,7 @@ export function DataTableColumnHeader({ column, title, className, ...props }) {
 
   return (
     <button
+      type="button"
       className={cn("data-table-sort-btn", className)}
       onClick={(e) => column.toggleSorting(sorted === "asc", e.shiftKey)}
       aria-label={ariaLabel}
@@ -158,7 +159,7 @@ export function DataTableFacetedFilter({ column, title, options: optionsProp, ..
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
       {/* Rest lands on the trigger — the root Popover renders no DOM node. */}
-      <PopoverTrigger as={Button} variant="outline" size="sm" className="data-table-facet-trigger" {...props}>
+      <PopoverTrigger as={Button} type="button" variant="outline" size="sm" className="data-table-facet-trigger" {...props}>
         <PlusCircle />
         {title}
         {selected.size > 0 && (
@@ -256,6 +257,7 @@ export function DataTableGroupRow({ row, colSpan, label, className, ...props }) 
     <TableRow className={cn("data-table-group-row", className)} data-depth={row.depth} {...props}>
       <TableCell colSpan={colSpan} className="data-table-group-cell">
         <button
+          type="button"
           className="data-table-group-toggle"
           style={{ "--dt-group-depth": row.depth }}
           aria-expanded={isExpanded}
@@ -503,6 +505,7 @@ export function DataTablePagination({
         <div className="data-table-page-nav">
           {showFirstLast && (
             <Button
+              type="button"
               variant="outline"
               size="icon"
               className="btn--sm"
@@ -514,6 +517,7 @@ export function DataTablePagination({
             </Button>
           )}
           <Button
+            type="button"
             variant="outline"
             size="icon"
             className="btn--sm"
@@ -524,6 +528,7 @@ export function DataTablePagination({
             <ChevronLeft />
           </Button>
           <Button
+            type="button"
             variant="outline"
             size="icon"
             className="btn--sm"
@@ -535,6 +540,7 @@ export function DataTablePagination({
           </Button>
           {showFirstLast && (
             <Button
+              type="button"
               variant="outline"
               size="icon"
               className="btn--sm"

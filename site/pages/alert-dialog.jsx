@@ -23,6 +23,7 @@ import "../api-reference.css"
 export default function AlertDialogPage() {
   const [publishOpen, setPublishOpen] = useState(false)
   const [published, setPublished] = useState(false)
+  const [saves, setSaves] = useState(0)
 
   return (
     <>
@@ -226,6 +227,64 @@ const [published, setPublished] = useState(false)
         </ComponentPreview>
         <p className="pg-desc">
           <code>onOpenChange</code> fires for every close path, including Escape, so a controlled parent never drifts out of sync with the dialog.
+        </p>
+      </section>
+
+      <section className="pg-section">
+        <h3>Inside a form</h3>
+        <ComponentPreview code={`<form onSubmit={save}>
+  <AlertDialog>
+    <AlertDialogTrigger as={Button} type="button" variant="outline">
+      Discard changes
+    </AlertDialogTrigger>
+    <AlertDialogContent>
+      <AlertDialogHeader>
+        <AlertDialogTitle>Discard your changes?</AlertDialogTitle>
+        <AlertDialogDescription>
+          The form goes back to its last saved state.
+        </AlertDialogDescription>
+      </AlertDialogHeader>
+      <AlertDialogFooter>
+        <AlertDialogCancel>Keep editing</AlertDialogCancel>
+        <AlertDialogAction>Discard</AlertDialogAction>
+      </AlertDialogFooter>
+    </AlertDialogContent>
+  </AlertDialog>
+  <Button type="submit">Save</Button>
+</form>`}>
+          <form
+            className="pg-row"
+            data-pg="ad-form"
+            onSubmit={(event) => {
+              event.preventDefault()
+              setSaves((n) => n + 1)
+            }}
+          >
+            <AlertDialog>
+              <AlertDialogTrigger as={Button} type="button" variant="outline">
+                Discard changes
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Discard your changes?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    The form goes back to its last saved state.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Keep editing</AlertDialogCancel>
+                  <AlertDialogAction>Discard</AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+            <Button type="submit">Save</Button>
+            <span className="pg-desc" data-pg="ad-saves">
+              {saves === 1 ? "saved once" : `saved ${saves} times`}
+            </span>
+          </form>
+        </ComponentPreview>
+        <p className="pg-desc">
+          The dialog renders inside the form, and Cancel and Action are <code>type="button"</code>, so neither submits it.
         </p>
       </section>
 
