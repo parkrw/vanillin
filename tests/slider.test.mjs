@@ -160,7 +160,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
   }
 
   await test("a drag pulls stacked thumbs apart in either direction", async () => {
-    await renderProbe("stack-probe", [["Stack up", [50, 50]], ["Stack down", [50, 50]], ["Stack click", [50, 50]], ["Meet", [25, 75]]])
+    await renderProbe("stack-probe", [["Stack up", [50, 50]], ["Stack down", [50, 50]], ["Stack click", [50, 50]], ["Stack click below", [50, 50]], ["Meet", [25, 75]]])
     const [upMin, upMax] = ends("Stack up")
     eq(await now(upMin), 50, "minimum starts stacked")
     eq(await now(upMax), 50, "maximum starts stacked")
@@ -173,11 +173,15 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     eq(await now(downMax), 50, "maximum stays")
   })
 
-  await test("a click above stacked thumbs moves the upper one", async () => {
+  await test("a click above stacked thumbs moves the upper one, below them the lower one", async () => {
     await clickAt("Stack click", 0.9)
     const [min, max] = ends("Stack click")
     eq(await now(min), 50, "minimum stays")
     near(await now(max), 90, 2, "maximum jumps")
+    await clickAt("Stack click below", 0.1)
+    const [lowMin, lowMax] = ends("Stack click below")
+    near(await now(lowMin), 10, 2, "minimum jumps")
+    eq(await now(lowMax), 50, "maximum stays")
   })
 
   await test("a thumb dragged into the other hands the drag over", async () => {
