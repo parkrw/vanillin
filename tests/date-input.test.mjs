@@ -151,4 +151,34 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     eq(await page.locator('[data-pg="dp-ptbr"] + .date-input-live').textContent(), "Date set to 15 de jan. de 2026", "interpretation announced")
     await page.evaluate(() => window.__ptbrTeardown())
   })
+
+  await test("date-input: pt-BR, the parent clearing the value empties the field", async () => {
+    const url = `/@fs/${repoRoot.replace(/^\//, "")}ui/date-input/date-input.jsx`
+    await page.evaluate(async (url) => {
+      const reactMod = await import("/@id/react")
+      const React = reactMod.default ?? reactMod
+      const domMod = await import("/@id/react-dom/client")
+      const createRoot = domMod.createRoot ?? domMod.default.createRoot
+      const { DateInput } = await import(url)
+      function Host() {
+        const [d, setD] = React.useState(null)
+        return React.createElement(React.Fragment, null,
+          React.createElement(DateInput, { locale: "pt-BR", value: d, onChange: setD, "data-pg": "dp-ptbr-ctl" }),
+          React.createElement("button", { "data-pg": "dp-ptbr-clear", onClick: () => setD(null) }, "Clear"))
+      }
+      const host = document.createElement("div")
+      document.body.appendChild(host)
+      const root = createRoot(host)
+      window.__ptbrCtlTeardown = () => { root.unmount(); host.remove() }
+      root.render(React.createElement(Host))
+    }, url)
+    const field = page.locator('[data-pg="dp-ptbr-ctl"]')
+    await field.waitFor()
+    await field.fill("15/01/2026")
+    await field.blur()
+    eq(await field.inputValue(), "15 de jan. de 2026", "typed date shown first")
+    await page.locator('[data-pg="dp-ptbr-clear"]').click()
+    eq(await field.inputValue(), "", "field emptied")
+    await page.evaluate(() => window.__ptbrCtlTeardown())
+  })
 }
