@@ -1233,7 +1233,7 @@ test("an update cut off mid-write leaves the old file whole", (dir) => {
   kit.publish("0.2.0", { widget: { "w.jsx": "b".repeat(1 << 20) } })
 
   // A file-size limit stops the write partway with EFBIG, the way a kill or a full disk cuts it off.
-  const r = spawnSync("sh", ["-c", 'ulimit -f 64 && exec "$@"', "sh", process.execPath, "--require", FETCH_STUB, kit.bin, "update", "--cwd", dir], {
+  const r = spawnSync("sh", ["-c", 'trap "" XFSZ; ulimit -f 64 && exec "$@"', "sh", process.execPath, "--require", FETCH_STUB, kit.bin, "update", "--cwd", dir], {
     encoding: "utf8",
     env: { ...process.env, NO_COLOR: "1" },
   })
