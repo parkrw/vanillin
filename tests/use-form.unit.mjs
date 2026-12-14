@@ -982,10 +982,10 @@ await test("dropping the only failing field notifies a valid form", async () => 
 
 const radio = (value) => ({ nodeName: "INPUT", type: "radio", value, checked: false })
 
-/** Registers one radio per value under "color", as `{...register("color")}` on each. */
-function radioGroup(control, values) {
+/** Registers one radio per value under "color", as `{...register("color", options)}` on each. */
+function radioGroup(control, values, options) {
   return values.map((value) => {
-    const reg = control.register("color")
+    const reg = control.register("color", options)
     const el = radio(value)
     reg.ref(el)
     return { reg, el }
@@ -1090,6 +1090,41 @@ await test("radio group: a shared register() keeps the radio still mounted when 
   eq((await submitted(control)).color, "b", "submit sends the mounted pick")
   control.setValue("color", "b")
   eq(b.checked, true, "setValue still drives the mounted radio")
+})
+
+await test("radio group: valueAsNumber stores the picked radio's number on change and submit", async () => {
+  const control = createFormControl({ defaultValues: { color: 1 } })
+  const group = radioGroup(control, ["1", "2", "3"], { valueAsNumber: true })
+  eq(group[0].el.checked, true, "a number default checks its radio")
+  await pick(group, 1)
+  eq(control.getValues("color"), 2, "change")
+  eq((await submitted(control)).color, 2, "submit")
+})
+
+await test("radio group: valueAsNumber with none checked submits the form's value", async () => {
+  const control = createFormControl({ defaultValues: { color: null } })
+  radioGroup(control, ["1", "2"], { valueAsNumber: true })
+  eq((await submitted(control)).color, null)
+})
+
+await test("valueAsNumber: a number input submits its number, and NaN when empty", async () => {
+  const control = createFormControl({ defaultValues: { age: 0 } })
+  const reg = control.register("age", { valueAsNumber: true })
+  const el = { nodeName: "INPUT", type: "number" }
+  reg.ref(el)
+  Object.assign(el, { value: "42", valueAsNumber: 42 })
+  eq((await submitted(control)).age, 42, "submit reads the typed number")
+  Object.assign(el, { value: "", valueAsNumber: NaN })
+  await reg.onChange({ target: el })
+  eq(control.getValues("age"), NaN, "change on an empty input")
+  eq((await submitted(control)).age, NaN, "submit of an empty input")
+})
+
+await test("valueAsDate: a date input submits its Date", async () => {
+  const control = createFormControl({ defaultValues: { day: null } })
+  const day = new Date(Date.UTC(2026, 11, 14))
+  control.register("day", { valueAsDate: true }).ref({ nodeName: "INPUT", type: "date", value: "2026-12-14", valueAsDate: day })
+  eq((await submitted(control)).day?.getTime(), day.getTime())
 })
 
 await test("min and max: an empty optional field passes both", async () => {
