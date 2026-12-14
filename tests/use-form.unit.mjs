@@ -1120,6 +1120,31 @@ await test("valueAsNumber: a number input submits its number, and NaN when empty
   eq((await submitted(control)).age, NaN, "submit of an empty input")
 })
 
+await test("radio group: valueAsNumber reads a radio with an empty value as NaN, not 0", async () => {
+  const control = createFormControl({ defaultValues: { color: 1 } })
+  const group = radioGroup(control, ["", "1"], { valueAsNumber: true })
+  await pick(group, 0)
+  eq((await submitted(control)).color, NaN)
+})
+
+await test("valueAsNumber: required rejects an empty number input on change and submit, min skips it", async () => {
+  const control = createFormControl({ mode: "onChange", defaultValues: { age: 30 } })
+  const reg = control.register("age", { valueAsNumber: true, required: "Required", min: 18 })
+  const el = { nodeName: "INPUT", type: "number" }
+  reg.ref(el)
+  Object.assign(el, { value: "", valueAsNumber: NaN })
+  await reg.onChange({ target: el })
+  eq(control._formState.errors.age?.type, "required", "change")
+  let called = false
+  await control.handleSubmit(() => (called = true))()
+  eq(called, false, "submit blocked")
+  eq(control._formState.errors.age?.type, "required", "submit")
+
+  const optional = createFormControl({ defaultValues: { age: NaN } })
+  optional.register("age", { valueAsNumber: true, min: 18 })
+  eq(await optional.trigger("age"), true, "an empty optional field passes min")
+})
+
 await test("valueAsDate: a date input submits its Date", async () => {
   const control = createFormControl({ defaultValues: { day: null } })
   const day = new Date(Date.UTC(2026, 11, 14))
