@@ -223,7 +223,7 @@ export function Calendar({
     (start, step) => {
       let target = start
       for (let tries = 0; isDisabled(target); tries++) {
-        if (outOfBounds(target) || tries === 366) return
+        if (tries === 366) return
         target = addDays(target, step)
       }
       setFocused(target)

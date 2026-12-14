@@ -214,6 +214,12 @@ export default async function run({ page, baseUrl, test, eq }) {
     )
   })
 
+  await test("bounds: Home steps back inside the bounds", async () => {
+    await day("cal-bounded", "2026-01-02").focus()
+    await page.keyboard.press("Home")
+    eq(await focusedKey(), "2026-01-01", "Home lands on the week's first in-bounds day")
+  })
+
   await test("dropdown caption jumps month and year", async () => {
     const dropdowns = cal("cal-dropdown").locator(".calendar-dropdown")
     await dropdowns.first().selectOption("5")
