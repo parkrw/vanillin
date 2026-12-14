@@ -4,6 +4,8 @@
  * offset gap in --background, then the ring itself, spread offset + width.
  */
 
+import { openRoute } from "./route.mjs"
+
 export default async function run({ page, baseUrl, test, eq, near }) {
   /**
    * Focuses `selector` on `route` (unless `focus` is false) with `vars` set
@@ -12,7 +14,7 @@ export default async function run({ page, baseUrl, test, eq, near }) {
    * --background and `colorVar` colours in the same form.
    */
   const ring = async (route, selector, { vars = {}, focus = true, colorVar = "--ring" } = {}) => {
-    await page.goto(`${baseUrl}/#${route}`)
+    await openRoute(page, baseUrl, route)
     await page.waitForSelector(selector)
     return page.evaluate(
       ({ selector, vars, focus, colorVar }) => {

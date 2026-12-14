@@ -69,7 +69,8 @@ jobs:
   test-webkit:
     name: test-webkit (${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # The image can take ten minutes to pull on a slow runner.
+    timeout-minutes: 20
     # WebKit's system libraries come baked into Playwright's image: fetching
     # them with apt took 8 to 10 minutes on some shards, from a slow mirror.
     # The tag tracks playwright-core in package-lock.json. User 1001 is the
