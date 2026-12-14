@@ -393,6 +393,9 @@
             },
             "presets": {
               "type": "object",
+              "propertyNames": {
+                "pattern": "^[A-Za-z0-9_-]+$"
+              },
               "additionalProperties": {
                 "type": "object",
                 "additionalProperties": false,
@@ -441,6 +444,9 @@
           },
           "variants": {
             "type": "object",
+            "propertyNames": {
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
             "additionalProperties": {
               "type": "object",
               "additionalProperties": {
@@ -450,6 +456,9 @@
           },
           "sizes": {
             "type": "object",
+            "propertyNames": {
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
             "additionalProperties": {
               "type": "object",
               "additionalProperties": {

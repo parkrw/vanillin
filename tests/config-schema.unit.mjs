@@ -44,6 +44,7 @@ import {
   MOTION_KEYS,
   FONT_KEYS,
   COMPONENT_SECTION_KEYS,
+  CLASS_NAME_PATTERN,
   CONFIG_SCHEMA_VERSION,
   configJsonSchema,
 } from "../scripts/config-schema.mjs"
@@ -167,6 +168,20 @@ test("parseOklch: rejects alpha form", () => {
   assert.equal(parseOklch("oklch(0.55 0.2 265 / 0.5)"), null)
 })
 
+test("parseOklch: accepts a number with a bare leading or trailing dot", () => {
+  assert.deepEqual(parseOklch("oklch(.5 1. 265)"), { l: 0.5, c: 1, h: 265 })
+})
+
+test("parseOklch: rejects a group that is not one number", () => {
+  for (const str of ["oklch(0.5.5 0.2 265)", "oklch(. 0.2 265)", "oklch(0.5 0.2 2..65)", "oklch(0.5 .2. 265)"]) {
+    assert.equal(parseOklch(str), null, str)
+  }
+})
+
+test("parseOklch: rejects a number too long to be finite", () => {
+  assert.equal(parseOklch(`oklch(1${"0".repeat(400)} 0.2 265)`), null)
+})
+
 test("parseOklch: rejects non-string", () => {
   assert.equal(parseOklch(42), null)
 })
@@ -287,6 +302,40 @@ test("validate: unknown component key errors", () => {
   const r = validate({ components: { button: { bogus: {} } } })
   assert.ok(!r.ok)
   assert.ok(r.errors.some((e) => e.includes('"bogus"')))
+})
+
+test("validate: typeset preset, variant and size names that are not class-name safe error", () => {
+  for (const name of ["a b{}", "x y", "a.b", "a:hover", "", "a,b"]) {
+    const configs = {
+      "theme.typeset.presets": { theme: { typeset: { presets: { [name]: { leading: 1.5 } } } } },
+      "components.button.variants": { components: { button: { variants: { [name]: { bg: "red" } } } } },
+      "components.button.sizes": { components: { button: { sizes: { [name]: { height: "2rem" } } } } },
+    }
+    for (const [path, config] of Object.entries(configs)) {
+      const r = validate(config)
+      assert.ok(!r.ok, `${path} ${JSON.stringify(name)}`)
+      assert.ok(r.errors[0].startsWith(`${path}: invalid name ${JSON.stringify(name)}`), r.errors[0])
+    }
+  }
+})
+
+test("validate: typeset preset, variant and size names keep letters, digits, - and _", () => {
+  for (const name of ["lead", "2xl", "primary-alt", "primary_alt", "Large"]) {
+    const r = validate({
+      theme: { typeset: { presets: { [name]: { leading: 1.5 } } } },
+      components: { button: { variants: { [name]: { bg: "red" } }, sizes: { [name]: { height: "2rem" } } } },
+    })
+    assert.ok(r.ok, name)
+    assert.deepEqual(Object.keys(r.config.theme.typeset.presets), [name])
+    assert.deepEqual(Object.keys(r.config.components.button.variants), [name])
+    assert.deepEqual(Object.keys(r.config.components.button.sizes), [name])
+  }
+})
+
+test("validate: a brand color whose numbers do not parse errors", () => {
+  const r = validate({ theme: { brand: "oklch(0.5.5 0.2 265)" } })
+  assert.ok(!r.ok)
+  assert.ok(r.errors[0].startsWith("theme.brand must be a simple oklch() colour"))
 })
 
 // ---------------------------------------------------------------------------
@@ -1537,6 +1586,13 @@ test("schema: font properties match FONT_KEYS", () => {
 test("schema: component sections match COMPONENT_SECTION_KEYS", () => {
   const compDef = schema.properties.components.additionalProperties
   assert.deepEqual(new Set(Object.keys(compDef.properties)), COMPONENT_SECTION_KEYS)
+})
+
+test("schema: typeset presets, variants and sizes take only class-name safe names", () => {
+  const compDef = schema.properties.components.additionalProperties
+  for (const section of [schema.properties.theme.properties.typeset.properties.presets, compDef.properties.variants, compDef.properties.sizes]) {
+    assert.deepEqual(section.propertyNames, { pattern: CLASS_NAME_PATTERN })
+  }
 })
 
 test("schema: van.schema.json is what npm run schema writes, schemaVersion included", () => {

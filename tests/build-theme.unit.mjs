@@ -541,6 +541,37 @@ test("preset: a config with no preset emits what it emitted before presets exist
 })
 
 // ---------------------------------------------------------------------------
+// Names and colors that would break the stylesheet
+// ---------------------------------------------------------------------------
+
+test("names: a typeset preset, variant or size name that is not class-name safe throws", () => {
+  const root = fixtureRoot({ widget: ".widget {\n  color: red;\n}\n" })
+  for (const config of [
+    { theme: { typeset: { presets: { "a b{}": { leading: 1.5 } } } } },
+    { components: { widget: { variants: { "x y": { bg: "red" } } } } },
+    { components: { widget: { sizes: { "x y": { height: "2rem" } } } } },
+  ]) {
+    assert.throws(() => generate(config, { root, tokenSources: [] }), /invalid name/, JSON.stringify(config))
+  }
+})
+
+test("names: a safe name emits its class", () => {
+  const root = fixtureRoot({ widget: ".widget {\n  color: red;\n}\n" })
+  const css = generate(
+    { theme: { typeset: { presets: { "2xl": { leading: 1.5 } } } }, components: { widget: { variants: { primary_alt: { bg: "red" } }, sizes: { lg: { height: "2rem" } } } } },
+    { root, tokenSources: [] },
+  )
+  assert.match(css, /^\.typeset-2xl \{$/m)
+  assert.match(css, /^\.widget--primary_alt \{$/m)
+  assert.match(css, /^\.widget--lg \{$/m)
+})
+
+test("brand: a color whose numbers do not parse throws instead of emitting NaN", () => {
+  assert.throws(() => generate({ theme: { brand: "oklch(0.5.5 0.2 265)" } }, { root: ROOT }), /simple oklch\(\) colour/)
+  assert.match(generate({ theme: { brand: "oklch(0.5 0.2 265)" } }, { root: ROOT }), /--primary: light-dark\(oklch\(0\.5 0\.2 265\)/)
+})
+
+// ---------------------------------------------------------------------------
 // Summary
 // ---------------------------------------------------------------------------
 
