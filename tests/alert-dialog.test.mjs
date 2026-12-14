@@ -105,4 +105,21 @@ export default async function run({ page, baseUrl, test, eq }) {
     await page.waitForFunction(() => document.querySelector('[data-pg="ad-saves"]')?.textContent === "saved once").catch(() => {})
     eq(await saves.textContent(), "saved once", "the form still submits")
   })
+
+  for (const [slug, selectors] of [
+    ["copy-field", [".copy-field-btn", ".copy-field-reveal"]],
+    ["data-table", [".data-table-sort-btn", ".data-table-group-toggle", ".data-table-facet-trigger", ".data-table-page-nav button"]],
+    ["attachment", [".attachment-action", ".attachment-trigger"]],
+    ["input-group", [".input-group-btn"]],
+  ]) {
+    await test(`${slug}: kit buttons are type="button", so they cannot submit an enclosing form`, async () => {
+      await page.goto(`${baseUrl}/#${slug}`)
+      await page.waitForSelector(selectors[0])
+      for (const selector of selectors) {
+        const types = await page.locator(selector).evaluateAll((els) => els.map((el) => el.type))
+        eq(types.length > 0, true, `precondition: the ${slug} page renders ${selector}`)
+        eq(types.filter((type) => type !== "button").join(","), "", `${selector} types other than button`)
+      }
+    })
+  }
 }
