@@ -608,6 +608,47 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     await waitClosed()
   })
 
+  const subFocus = () =>
+    page.evaluate(() => {
+      const el = document.activeElement
+      const first = document.querySelector('[data-pg="sub-content"]:popover-open [role="menuitem"]')
+      return el === first ? "first-sub-item" : el?.dataset?.pg ?? null
+    })
+
+  await test("a touch tap on SubTrigger opens the submenu with its first item focused", async () => {
+    await page.locator('[data-pg="submenu-trigger"]').click()
+    await page.waitForSelector('[data-pg="submenu-menu"]:popover-open')
+
+    // React derives onPointerEnter from pointerover.
+    await subTrigger.dispatchEvent("pointerover", { pointerType: "touch" })
+    await page.waitForTimeout(250)
+    eq(await page.locator('[data-pg="sub-content"]').evaluate((el) => el.matches(":popover-open")), false, "touch enter alone leaves the submenu shut")
+
+    await subTrigger.dispatchEvent("click")
+    await waitSubOpen()
+    eq(await subTrigger.getAttribute("aria-expanded"), "true", "trigger reports expanded")
+    eq(await subFocus(), "first-sub-item", "first submenu item focused")
+
+    await page.keyboard.press("Escape")
+    await waitClosed()
+  })
+
+  await test("ArrowRight on a hover-opened submenu moves focus to its first item", async () => {
+    await page.locator('[data-pg="submenu-trigger"]').click()
+    await page.waitForSelector('[data-pg="submenu-menu"]:popover-open')
+
+    await subTrigger.hover()
+    await page.waitForTimeout(200)
+    await waitSubOpen()
+    eq(await subFocus(), "sub-trigger", "hover-open leaves focus on SubTrigger")
+
+    await page.keyboard.press("ArrowRight")
+    eq(await subFocus(), "first-sub-item", "ArrowRight moves focus into the open submenu")
+
+    await page.keyboard.press("Escape")
+    await waitClosed()
+  })
+
   await test("safe triangle: diagonal move from SubTrigger into SubContent keeps it open", async () => {
     const subMenuTrigger = page.locator('[data-pg="submenu-trigger"]')
     await subMenuTrigger.click()

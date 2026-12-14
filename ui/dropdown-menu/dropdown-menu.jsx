@@ -446,6 +446,11 @@ export function DropdownMenuSub({ open, defaultOpen = false, onOpenChange, child
 
   const openNow = useCallback(() => {
     clearTimeout(timerRef.current)
+    const content = subContentRef.current
+    if (content?.matches(":popover-open")) {
+      getMenuItems(content)[0]?.focus()
+      return
+    }
     focusOnOpenRef.current = true
     setOpenRef.current(true)
   }, [])
@@ -478,7 +483,7 @@ export function DropdownMenuSub({ open, defaultOpen = false, onOpenChange, child
   )
 }
 
-export function DropdownMenuSubTrigger({ className, onKeyDown, onPointerEnter, onPointerMove, onPointerLeave, children, ...props }) {
+export function DropdownMenuSubTrigger({ className, onClick, onKeyDown, onPointerEnter, onPointerMove, onPointerLeave, children, ...props }) {
   const { open, subTriggerRef, subContentId, scheduleOpen, scheduleClose, openNow } =
     useContext(DropdownMenuSubContext)
   const dir = useDirection()
@@ -492,6 +497,11 @@ export function DropdownMenuSubTrigger({ className, onKeyDown, onPointerEnter, o
       event.stopPropagation()
       openNow()
     }
+  }
+
+  const handleClick = (event) => {
+    onClick?.(event)
+    if (!event.defaultPrevented && !open) openNow()
   }
 
   const handlePointerEnter = (event) => {
@@ -527,6 +537,7 @@ export function DropdownMenuSubTrigger({ className, onKeyDown, onPointerEnter, o
       tabIndex={-1}
       data-state={open ? "open" : "closed"}
       className={cn("dropdown-menu-item dropdown-menu-sub-trigger", className)}
+      onClick={handleClick}
       onKeyDown={handleKeyDown}
       onPointerEnter={handlePointerEnter}
       onPointerMove={handlePointerMove}
