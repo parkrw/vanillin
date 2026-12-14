@@ -242,7 +242,7 @@ export function aliasResolver(root) {
  */
 function readJsonc(root, name) {
   try {
-    const raw = readFileSync(join(root, name), "utf8").replace(/\/\*[\s\S]*?\*\/|(^|\s)\/\/.*/g, "$1")
+    const raw = readFileSync(join(root, name), "utf8").replace(/("(?:\\.|[^"\\])*")|\/\*[\s\S]*?\*\/|\/\/.*/g, "$1")
     return JSON.parse(raw)
   } catch {
     return null
