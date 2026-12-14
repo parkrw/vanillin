@@ -1,4 +1,4 @@
-export default async function run({ page, baseUrl, test, eq }) {
+export default async function run({ page, baseUrl, repoRoot, test, eq }) {
   await page.goto(`${baseUrl}/#date-input`)
   await page.locator('[data-pg="dp-typed-input"]').waitFor()
 
@@ -127,5 +127,28 @@ export default async function run({ page, baseUrl, test, eq }) {
     await page.locator('[data-pg="dp-typed-clear"]').click()
     eq(await state().textContent(), "none", "value cleared")
     eq(await input().inputValue(), "", "field emptied")
+  })
+
+  await test("date-input: a pt-BR typed date announces its interpretation", async () => {
+    const url = `/@fs/${repoRoot.replace(/^\//, "")}ui/date-input/date-input.jsx`
+    await page.evaluate(async (url) => {
+      const reactMod = await import("/@id/react")
+      const React = reactMod.default ?? reactMod
+      const domMod = await import("/@id/react-dom/client")
+      const createRoot = domMod.createRoot ?? domMod.default.createRoot
+      const { DateInput } = await import(url)
+      const host = document.createElement("div")
+      document.body.appendChild(host)
+      const root = createRoot(host)
+      window.__ptbrTeardown = () => { root.unmount(); host.remove() }
+      root.render(React.createElement(DateInput, { locale: "pt-BR", "data-pg": "dp-ptbr" }))
+    }, url)
+    const field = page.locator('[data-pg="dp-ptbr"]')
+    await field.waitFor()
+    await field.fill("15/01/2026")
+    await field.blur()
+    eq(await field.inputValue(), "15 de jan. de 2026", "field reformatted")
+    eq(await page.locator('[data-pg="dp-ptbr"] + .date-input-live').textContent(), "Date set to 15 de jan. de 2026", "interpretation announced")
+    await page.evaluate(() => window.__ptbrTeardown())
   })
 }

@@ -49,7 +49,7 @@ export function DateInput({
   if (shown !== syncedShown) {
     setSyncedShown(shown)
     const parsed = parseDate(text, { locale })
-    if ((parsed ? formatDateLocale(parsed.date, locale) : "") !== shown) {
+    if (text !== shown && (parsed ? formatDateLocale(parsed.date, locale) : "") !== shown) {
       setText(shown)
       setError(null)
       setAnnouncement("")
