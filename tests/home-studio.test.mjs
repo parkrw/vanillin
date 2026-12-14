@@ -25,7 +25,7 @@ export default async function run({ page, baseUrl, test, eq }) {
   // The fill transitions to a new brand; read it once it has arrived.
   const createFill = () =>
     page.locator(".pg-ss-actions .btn").last().evaluate(async (el) => {
-      await Promise.all(el.getAnimations().map((animation) => animation.finished))
+      await Promise.allSettled(el.getAnimations().map((animation) => animation.finished))
       return getComputedStyle(el).backgroundColor
     })
 

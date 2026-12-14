@@ -38,7 +38,7 @@ Settled. Don't re-litigate without new information; if you do reopen one, replac
 
 - **The page-wide light/dark sweep is gone. Don't bring it back casually.** The mode toggle swaps the scheme instantly and keeps its feedback inside the button. The `clipPath` option survives in `lib/view-transition.js` and is demonstrated on the View Transitions page, where a wipe is the subject rather than a side effect.
 - **A feathered view-transition edge is not buildable in Chrome.** `mask-image` is ignored on view-transition pseudo-elements — probed twice, through WAAPI and as a static rule. It produces a flawless animation object and paints nothing.
-- **The Chromium-only `overlay` exit transition is reopened**: it was accepted as per-engine while the suite had no WebKit to measure an exit-timing fix on, and WebKit now runs locally and in CI's `test-webkit` jobs, with the clipped exits it measures in #188.
+- **The Chromium-only `overlay` exit transition is reopened**: it was accepted as per-engine while the suite had no WebKit to measure an exit-timing fix on, and WebKit now runs locally and in CI's soft `test-webkit` jobs, with the clipped exits it measures in #188.
 - **A viewport-sized reveal has a viewport-sized feel, and there is no single timing for every display.** Four easings were tried; none read correctly on a 14" 120Hz laptop and a 27" 60Hz display at once. Feedback whose size is fixed — inside the control — does not have this problem.
 
 ## Docs and naming
