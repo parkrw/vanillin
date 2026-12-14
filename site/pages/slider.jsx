@@ -198,6 +198,8 @@ import "./ui/slider/slider.css"
         { name: "step", type: "number", default: "1", description: "Step increment" },
         { name: "orientation", type: '"horizontal" | "vertical"', default: '"horizontal"', description: "Axis of the slider" },
         { name: "disabled", type: "boolean", default: "false", description: "Prevents interaction" },
+        { name: "aria-label", type: "string", description: "Names each thumb; a range appends \"minimum\" and \"maximum\"" },
+        { name: "aria-labelledby", type: "string", description: "Names each thumb from the referenced element, with the same range suffix" },
         { name: "className", type: "string", description: "Additional CSS classes" },
       ]} />
 

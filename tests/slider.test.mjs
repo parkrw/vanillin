@@ -163,13 +163,17 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       const host = document.createElement("div")
       host.id = "three-thumb-probe"
       document.body.appendChild(host)
-      createRoot(host).render(createElement(Slider, { defaultValue: [10, 50, 90] }))
+      createRoot(host).render([
+        createElement(Slider, { key: "bare", defaultValue: [10, 50, 90] }),
+        createElement(Slider, { key: "gain", defaultValue: [20, 40, 60], "aria-label": "Gain" }),
+      ])
       await new Promise((resolve) => setTimeout(resolve, 50))
     }, `/@fs/${repoRoot.replace(/^\//, "")}ui/slider/slider.jsx`)
     const probe = page.locator("#three-thumb-probe")
-    eq(await probe.getByRole("slider").count(), 3, "three thumbs render")
+    eq(await probe.getByRole("slider").count(), 6, "two three-thumb sliders render")
     eq(await probe.getByRole("slider", { name: "1 of 3", exact: true }).getAttribute("aria-valuenow"), "10")
     eq(await probe.getByRole("slider", { name: "3 of 3", exact: true }).getAttribute("aria-valuenow"), "90")
+    eq(await probe.getByRole("slider", { name: "Gain 2 of 3", exact: true }).getAttribute("aria-valuenow"), "40")
   })
 
   await test("step snapping", async () => {
