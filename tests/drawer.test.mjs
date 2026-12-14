@@ -338,5 +338,17 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     await page.waitForSelector(".drawer", { state: "detached" })
   })
 
+  await test("dismissible={false} stays open on an outside press, and Escape still closes", async () => {
+    await page.locator('button:has-text("Start sync")').click()
+    await page.waitForSelector('.drawer[data-state="open"]')
+    await settle(drawer)
+    eq(await drawer.evaluate((el) => document.elementFromPoint(5, 5) === el), true, "precondition: (5, 5) hits the backdrop")
+    await page.mouse.click(5, 5)
+    await page.waitForTimeout(100)
+    eq(await drawer.getAttribute("data-state"), "open", "stays open")
+    await page.keyboard.press("Escape")
+    await page.waitForSelector(".drawer", { state: "detached" })
+  })
+
   await cdp?.detach()
 }
