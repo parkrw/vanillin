@@ -89,6 +89,34 @@ test("3 months ago", () => {
   dateEq(parseDate("3 months ago", { referenceDate: REF }), 2025, 11, 4, "3 months ago")
 })
 
+test("in 1 month from Jan 31 clamps to Feb 28", () => {
+  dateEq(parseDate("in 1 month", { referenceDate: new Date(2026, 0, 31) }), 2026, 1, 28, "jan 31 + 1")
+})
+
+test("in 1 month from Jan 31 of a leap year clamps to Feb 29", () => {
+  dateEq(parseDate("in 1 month", { referenceDate: new Date(2028, 0, 31) }), 2028, 1, 29, "leap jan 31 + 1")
+})
+
+test("1 month ago from Mar 31 clamps to Feb 28", () => {
+  dateEq(parseDate("1 month ago", { referenceDate: new Date(2026, 2, 31) }), 2026, 1, 28, "mar 31 - 1")
+})
+
+test("in 1 month from Mar 31 clamps to Apr 30", () => {
+  dateEq(parseDate("in 1 month", { referenceDate: new Date(2026, 2, 31) }), 2026, 3, 30, "mar 31 + 1")
+})
+
+test("in 2 months from Dec 31 crosses the year and clamps to Feb 28", () => {
+  dateEq(parseDate("in 2 months", { referenceDate: new Date(2026, 11, 31) }), 2027, 1, 28, "dec 31 + 2")
+})
+
+test("in 12 months from Feb 29 clamps to Feb 28", () => {
+  dateEq(parseDate("in 12 months", { referenceDate: new Date(2028, 1, 29) }), 2029, 1, 28, "feb 29 + 12")
+})
+
+test("in 2 months from Jan 30 keeps the day when the target month has it", () => {
+  dateEq(parseDate("in 2 months", { referenceDate: new Date(2026, 0, 30) }), 2026, 2, 30, "jan 30 + 2")
+})
+
 /* ------------------------------------------------------------------ */
 /*  Weekday names                                                     */
 /* ------------------------------------------------------------------ */
