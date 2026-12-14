@@ -21,6 +21,10 @@ export function isSafeCSSValue(v) {
   return typeof v === "string" && !UNSAFE_VALUE.test(v) && !UNSAFE_URL.test(v)
 }
 
+function isClassName(name) {
+  return new RegExp(CLASS_NAME_PATTERN).test(name)
+}
+
 function isCSSPropertyName(name) {
   return typeof name === "string" && /^[a-z][a-z0-9-]*$/.test(name)
 }
@@ -40,6 +44,7 @@ export const SHADOW_STRENGTH_RANGE = [0, 3]
  * number or a percentage would fail --border-width's <length> registration and
  * silently fall back to 1px, so the validator refuses them instead.
  */
+export const CLASS_NAME_PATTERN = "^[A-Za-z0-9_-]+$"
 export const BORDER_WIDTH_PATTERN = "^(0|(\\d+(\\.\\d+)?|\\.\\d+)(px|rem|em|pt|ch|ex|vw|vh|vmin|vmax))$"
 /**
  * theme.ring.width and .offset: an unsigned <number>px or <number>rem, the two
@@ -201,7 +206,7 @@ const PROPERTY_SHORTHANDS = {
  */
 export function parseOklch(str) {
   if (typeof str !== "string") return null
-  const m = str.trim().match(/^oklch\(\s*([\d.]+)\s+([\d.]+)\s+([\d.]+)\s*\)$/)
+  const m = str.trim().match(/^oklch\(\s*(\d+\.?\d*|\.\d+)\s+(\d+\.?\d*|\.\d+)\s+(\d+\.?\d*|\.\d+)\s*\)$/)
   if (!m) return null
   return { l: +m[1], c: +m[2], h: +m[3] }
 }
@@ -822,6 +827,10 @@ export function validate(config, { colorTokens, knownComponents } = {}) {
             } else {
               out.theme.typeset.presets = {}
               for (const [name, preset] of Object.entries(t.typeset.presets)) {
+                if (!isClassName(name)) {
+                  errors.push(`theme.typeset.presets: invalid name "${name}", expected letters, digits, "-" or "_"`)
+                  continue
+                }
                 if (!isPlainObject(preset)) {
                   errors.push(`theme.typeset.presets.${name} must be an object`)
                   continue
@@ -922,6 +931,10 @@ export function validate(config, { colorTokens, knownComponents } = {}) {
           } else {
             out.components[slug].variants = {}
             for (const [name, props] of Object.entries(def.variants)) {
+              if (!isClassName(name)) {
+                errors.push(`components.${slug}.variants: invalid name "${name}", expected letters, digits, "-" or "_"`)
+                continue
+              }
               if (!isPlainObject(props)) {
                 errors.push(`components.${slug}.variants.${name} must be an object`)
                 continue
@@ -942,6 +955,10 @@ export function validate(config, { colorTokens, knownComponents } = {}) {
           } else {
             out.components[slug].sizes = {}
             for (const [name, props] of Object.entries(def.sizes)) {
+              if (!isClassName(name)) {
+                errors.push(`components.${slug}.sizes: invalid name "${name}", expected letters, digits, "-" or "_"`)
+                continue
+              }
               if (!isPlainObject(props)) {
                 errors.push(`components.${slug}.sizes.${name} must be an object`)
                 continue
@@ -988,6 +1005,7 @@ export function configJsonSchema() {
     } else {
       componentDef.properties[key] = {
         type: "object",
+        propertyNames: { pattern: CLASS_NAME_PATTERN },
         additionalProperties: { ...cssPropertyMap },
       }
     }
@@ -1242,7 +1260,7 @@ export function configJsonSchema() {
             leading: { type: "number", minimum: TYPESET_LEADING_RANGE[0], maximum: TYPESET_LEADING_RANGE[1], description: "Base line-height multiplier" },
             flow: { type: "string", description: "Block spacing (e.g. \"1.5rem\")" },
             font: { type: "object", additionalProperties: false, properties: typesetFontProps },
-            presets: { type: "object", additionalProperties: presetRhythm },
+            presets: { type: "object", propertyNames: { pattern: CLASS_NAME_PATTERN }, additionalProperties: presetRhythm },
           },
         }
         break
