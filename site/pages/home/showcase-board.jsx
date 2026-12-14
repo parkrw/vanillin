@@ -280,7 +280,11 @@ function Chips({ side, active, onPick, stageId, orientation }) {
           aria-controls={stageId}
           className="pg-sb-chip"
           onClick={() => onPick(offset + i)}
-          onFocus={() => onPick(offset + i)}
+          // The row scrolls to a focused chip itself: WebKit's own reveal does not always come.
+          onFocus={(e) => {
+            if (orientation === "horizontal") e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" })
+            onPick(offset + i)
+          }}
           // Move, not enter: scrolling the page under a still cursor must not swap the stage.
           onPointerMove={(e) => e.pointerType === "mouse" && onPick(offset + i)}
         >

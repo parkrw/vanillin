@@ -646,7 +646,8 @@ export default async function run({ page, baseUrl, test, eq }) {
     })
 
     eq(measured.token, 'ui-serif, Georgia, Cambria, "Times New Roman", Times, serif', "--font-serif carries the default stack")
-    eq(measured.serif, measured.token, "the h2 computes the serif stack")
+    // WebKit serializes a computed font-family without the quotes.
+    eq(measured.serif.replaceAll('"', ""), measured.token.replaceAll('"', ""), "the h2 computes the serif stack")
     eq(measured.plain.startsWith("ui-sans-serif"), true, "the default typeset h2 stays sans")
   })
 

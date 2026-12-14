@@ -69,13 +69,28 @@ export default async function run({ page, baseUrl, test, eq, near }) {
   })
 
   await test("hovering the root marks the scrollbar", async () => {
+    // React renders pointerenter and pointerleave at continuous priority, in a
+    // task after the event, so the attribute can land after mouse.move resolves.
+    const hoveringOnceSettled = async (want) => {
+      await page
+        .waitForFunction(
+          (want) =>
+            document
+              .querySelector('[data-pg="sa-vertical"] .scroll-area-scrollbar[data-orientation="vertical"]')
+              .getAttribute("data-hovering") === want,
+          want,
+          { timeout: 2000 }
+        )
+        .catch(() => {})
+      return bar("sa-vertical").getAttribute("data-hovering")
+    }
     await page.mouse.move(0, 0)
-    eq(await bar("sa-vertical").getAttribute("data-hovering"), null, "not hovering yet")
+    eq(await hoveringOnceSettled(null), null, "not hovering yet")
     const box = await el("sa-vertical").boundingBox()
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
-    eq(await bar("sa-vertical").getAttribute("data-hovering"), "", "hovering")
+    eq(await hoveringOnceSettled(""), "", "hovering")
     await page.mouse.move(0, 0)
-    eq(await bar("sa-vertical").getAttribute("data-hovering"), null, "leaving clears it")
+    eq(await hoveringOnceSettled(null), null, "leaving clears it")
   })
 
   await test("dragging the thumb scrolls the viewport proportionally", async () => {

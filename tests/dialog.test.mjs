@@ -115,6 +115,8 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
       eq(opened.focused, false, "precondition: the click did not focus the trigger")
       await close()
       await page.waitForSelector(".dialog", { state: "detached" })
+      // Focus returns in an effect cleanup, which can run a task after the overlay leaves the page.
+      await page.waitForFunction(() => document.activeElement !== document.body).catch(() => {})
       const after = await focusNow()
       eq(after.onBody, false, "focus did not drop to <body>")
       eq(after.text, "Open dialog", "focus returned to the trigger")
