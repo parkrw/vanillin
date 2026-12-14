@@ -97,6 +97,7 @@ export function CopyField({
 
       {secret && (
         <Button
+          type="button"
           variant="ghost"
           size="icon"
           className="copy-field-reveal"
@@ -109,6 +110,7 @@ export function CopyField({
       )}
 
       <Button
+        type="button"
         variant="ghost"
         size="icon"
         className="copy-field-btn"

@@ -40,9 +40,9 @@ export function AlertDialogContent({ className, ...props }) {
 }
 
 export function AlertDialogAction(props) {
-  return <DialogClose as={Button} {...props} />
+  return <DialogClose as={Button} type="button" {...props} />
 }
 
 export function AlertDialogCancel(props) {
-  return <DialogClose as={Button} variant="outline" {...props} />
+  return <DialogClose as={Button} type="button" variant="outline" {...props} />
 }

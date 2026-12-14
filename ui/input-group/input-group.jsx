@@ -50,6 +50,7 @@ export function InputGroupAddon({ align = "inline-start", className, ...props })
 export function InputGroupButton({ size = "xs", variant = "ghost", className, ...props }) {
   return (
     <button
+      type="button"
       className={cn(
         "input-group-btn",
         variant !== "ghost" && `input-group-btn--${variant}`,
