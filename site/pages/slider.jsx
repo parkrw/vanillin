@@ -49,6 +49,24 @@ import "./ui/slider/slider.css"
       </section>
 
       <section className="pg-section">
+        <h3>Accessible name</h3>
+        <p>
+          Each thumb takes its name from <code>aria-label</code> or{" "}
+          <code>aria-labelledby</code>. With two thumbs the names end in
+          "minimum" and "maximum"; with more, in "1 of 3" and so on.
+        </p>
+        <ComponentPreview code={`<span id="price-label">Price</span>
+<Slider defaultValue={[20, 80]} aria-labelledby="price-label" />`}>
+          <div style={{ width: "60%" }}>
+            <span id="slider-price-label">Price</span>
+            <Slider defaultValue={[20, 80]} aria-labelledby="slider-price-label" />
+            <span id="slider-zoom-label">Zoom</span>
+            <Slider defaultValue={[50]} aria-labelledby="slider-zoom-label" />
+          </div>
+        </ComponentPreview>
+      </section>
+
+      <section className="pg-section">
         <h3>Controlled</h3>
         <p>
           Wire <code>value</code> and <code>onValueChange</code> for a
