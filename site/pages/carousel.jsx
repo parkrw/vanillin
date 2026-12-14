@@ -237,7 +237,7 @@ import "./ui/carousel/carousel.css"
           slides are cloned before and after the real set; when scroll settles on
           a clone the container jumps invisibly to the corresponding real slide.
           Clones are <code>aria-hidden</code> and <code>inert</code> so keyboard
-          users never land on them. Both nav buttons stay enabled.
+          users never land on them. Both nav buttons stay enabled while there is at least one slide.
         </p>
         <ComponentPreview code={`<Carousel opts={{ loop: true }}>
   <CarouselContent>
