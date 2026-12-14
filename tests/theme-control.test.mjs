@@ -6,7 +6,7 @@
 
 import { openRoute } from "./route.mjs"
 
-export default async function run({ page, baseUrl, test, eq, near }) {
+export default async function run({ page, baseUrl, engine, test, eq, near }) {
   const open = (route) => openRoute(page, baseUrl, route)
   /**
    * Opens `route` with `vars` on the root and returns, for each selector in
@@ -159,7 +159,7 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     })
     near(r.h, 24.89, 0.01, "trigger height")
     // WebKit sets the line of a middle-aligned cell half a pixel lower than Chrome.
-    near(r.offset, 0, 0.5, "trigger off center")
+    near(r.offset, 0, engine === "webkit" ? 0.5 : 0.05, "trigger off center")
   })
 
   await test("calendar days and their nav buttons follow the small step", async () => {
