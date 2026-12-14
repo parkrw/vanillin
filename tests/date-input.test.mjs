@@ -119,4 +119,13 @@ export default async function run({ page, baseUrl, test, eq }) {
     eq(await input().getAttribute("aria-invalid"), null, "aria-invalid removed")
     eq(await page.locator(".date-input-live").first().textContent(), "", "error announcement cleared")
   })
+
+  await test("date-input: the parent clearing the value empties the field", async () => {
+    await input().fill("1/15/2026")
+    await input().blur()
+    eq(await input().inputValue(), "Jan 15, 2026", "typed date shown first")
+    await page.locator('[data-pg="dp-typed-clear"]').click()
+    eq(await state().textContent(), "none", "value cleared")
+    eq(await input().inputValue(), "", "field emptied")
+  })
 }

@@ -71,9 +71,9 @@ const [date, setDate] = useState(null)
           <div>
             <p className="pg-desc" style={{ marginBlockEnd: "0.5rem" }}>
               Type a natural date (<code>tomorrow</code>, <code>next fri</code>, <code>3/4/25</code>)
-              and blur to parse. The calendar and the Today button set the value, and the field shows it.
+              and blur to parse. The calendar, Today and Clear set the value, and the field shows it.
             </p>
-            <div style={{ display: "flex", gap: "0.5rem", alignItems: "start" }}>
+            <div style={{ display: "flex", gap: "0.5rem", alignItems: "start", flexWrap: "wrap" }}>
               <DateInput
                 value={typedDate}
                 onChange={(d) => {
@@ -113,6 +113,9 @@ const [date, setDate] = useState(null)
                 data-pg="dp-typed-today"
               >
                 Today
+              </Button>
+              <Button variant="ghost" onClick={() => setTypedDate(null)} data-pg="dp-typed-clear">
+                Clear
               </Button>
             </div>
             <p className="pg-desc">
