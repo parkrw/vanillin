@@ -192,7 +192,18 @@ export default async function run({ page, baseUrl, test, eq }) {
     eq(await state("dp-time-24h").textContent(), "05:30", "5 after refocus, not 15")
   })
 
+  await test("time-picker 24h: arrow keys end a partial entry", async () => {
+    await seg("dp-time-24h", "hour").focus()
+    await page.keyboard.type("1")
+    eq(await state("dp-time-24h").textContent(), "01:30", "hour 1")
+    await page.keyboard.press("ArrowUp")
+    eq(await state("dp-time-24h").textContent(), "02:30", "stepped to 2")
+    await page.keyboard.type("2")
+    eq(await state("dp-time-24h").textContent(), "02:30", "2 starts a new entry, not 12")
+  })
+
   await test("time-picker 24h: a second digit past 23 starts a new hour", async () => {
+    await seg("dp-time-24h", "minute").focus()
     await seg("dp-time-24h", "hour").focus()
     await page.keyboard.type("24")
     eq(await state("dp-time-24h").textContent(), "04:30", "24 reads as 4")
