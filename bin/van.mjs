@@ -17,7 +17,7 @@
  */
 
 import { spawnSync } from "node:child_process"
-import { readFileSync, readSync, realpathSync, existsSync, readdirSync, mkdirSync, mkdtempSync, writeFileSync, rmSync } from "node:fs"
+import { readFileSync, readSync, realpathSync, existsSync, readdirSync, mkdirSync, mkdtempSync, writeFileSync, rmSync, accessSync, chmodSync, renameSync, statSync, constants } from "node:fs"
 import { tmpdir } from "node:os"
 import { resolve, dirname, join, isAbsolute, relative, basename } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -1681,7 +1681,22 @@ function cmdBuild(project) {
 /** Write a file, creating its directory. Used for every generated output. */
 export function writeFileAtomic(path, contents) {
   mkdirSync(dirname(path), { recursive: true })
-  writeFileSync(path, contents)
+  let target = path
+  let mode
+  if (existsSync(path)) {
+    target = realpathSync(path)
+    accessSync(target, constants.W_OK)
+    mode = statSync(target).mode & 0o7777
+  }
+  const tmp = join(dirname(target), `.${basename(target)}.${process.pid}.tmp`)
+  try {
+    writeFileSync(tmp, contents)
+    if (mode !== undefined) chmodSync(tmp, mode)
+    renameSync(tmp, target)
+  } catch (err) {
+    rmSync(tmp, { force: true })
+    throw err
+  }
 }
 
 // ── entry ───────────────────────────────────────────────────────────

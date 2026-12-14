@@ -9,7 +9,7 @@
 
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, appendFileSync, symlinkSync, cpSync, chmodSync } from "node:fs"
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, appendFileSync, symlinkSync, cpSync, chmodSync, readdirSync, renameSync, lstatSync, statSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, basename } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -1224,6 +1224,54 @@ test("update reports a file that fails to write and still updates other componen
   } finally {
     chmodSync(join(dir, "ui/gadget/gadget.jsx"), 0o644)
   }
+})
+
+test("an update cut off mid-write leaves the old file whole", (dir) => {
+  const kit = makeKit("0.1.0", { widget: { "w.jsx": "a\n" } })
+  project(dir)
+  kit.van(dir, "add", "widget")
+  kit.publish("0.2.0", { widget: { "w.jsx": "b".repeat(1 << 20) } })
+
+  // A file-size limit stops the write partway with EFBIG, the way a kill or a full disk cuts it off.
+  const r = spawnSync("sh", ["-c", 'ulimit -f 64 && exec "$@"', "sh", process.execPath, "--require", FETCH_STUB, kit.bin, "update", "--cwd", dir], {
+    encoding: "utf8",
+    env: { ...process.env, NO_COLOR: "1" },
+  })
+  assert.equal(r.status, 1, r.stdout + r.stderr)
+  assert.match(r.stdout + r.stderr, /w\.jsx.*failed/)
+  assert.equal(readFileSync(join(dir, "ui/widget/w.jsx"), "utf8"), "a\n", "the interrupted write truncated the file")
+  assert.deepEqual(readdirSync(join(dir, "ui/widget")).sort(), [".van.json", "w.jsx"], "the temp file was left behind")
+
+  assert.equal(kit.van(dir, "update").code, 0)
+  assert.equal(readFileSync(join(dir, "ui/widget/w.jsx"), "utf8").length, 1 << 20)
+})
+
+test("update keeps a file's mode", (dir) => {
+  const kit = makeKit("0.1.0", { widget: { "w.jsx": "a\n" } })
+  project(dir)
+  kit.van(dir, "add", "widget")
+  kit.publish("0.2.0", { widget: { "w.jsx": "b\n" } })
+
+  const file = join(dir, "ui/widget/w.jsx")
+  chmodSync(file, 0o600)
+  assert.equal(kit.van(dir, "update").code, 0)
+  assert.equal(readFileSync(file, "utf8"), "b\n")
+  assert.equal(statSync(file).mode & 0o777, 0o600)
+})
+
+test("update writes through a symlinked file and keeps the link", (dir) => {
+  const kit = makeKit("0.1.0", { widget: { "w.jsx": "a\n" } })
+  project(dir)
+  kit.van(dir, "add", "widget")
+  kit.publish("0.2.0", { widget: { "w.jsx": "b\n" } })
+
+  const file = join(dir, "ui/widget/w.jsx")
+  const shared = join(dir, "shared-w.jsx")
+  renameSync(file, shared)
+  symlinkSync(shared, file)
+  assert.equal(kit.van(dir, "update").code, 0)
+  assert.ok(lstatSync(file).isSymbolicLink(), "the link was replaced by a file")
+  assert.equal(readFileSync(shared, "utf8"), "b\n")
 })
 
 test("diff and update report an installed component the kit dropped", (dir) => {
