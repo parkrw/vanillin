@@ -572,4 +572,37 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     })
     eq(idx, 9, "wrapped to last item (index 9)")
   })
+  await test("loop: slides that arrive late, shrink below the clone count, then empty all render", async () => {
+    const counts = () => page.evaluate(() => {
+      const c = document.querySelector('[data-pg="c-loop-changing"] .carousel-content')
+      const clones = [...c.querySelectorAll(':scope > [data-carousel-clone]')]
+      return {
+        reals: c.querySelectorAll(':scope > .carousel-item:not([data-carousel-clone])').length,
+        clones: clones.length,
+        maxSrc: Math.max(-1, ...clones.map((n) => Number(n.dataset.cloneIndex))),
+      }
+    })
+    const pick = (name) => page.locator('[data-pg="c-loop-changing"]').locator("xpath=..").getByRole("button", { name, exact: true })
+
+    eq(JSON.stringify(await counts()), JSON.stringify({ reals: 0, clones: 0, maxSrc: -1 }), "starts with no slides and no clones")
+
+    await pick("5 slides").click()
+    await page.waitForFunction(() =>
+      document.querySelectorAll('[data-pg="c-loop-changing"] [data-carousel-clone]').length === 6)
+    eq((await counts()).reals, 5, "5 real slides")
+    // 3 clones per side measured at 5 slides is what overruns a 2-slide list
+    eq((await counts()).clones, 6, "3 clones per side before shrinking")
+
+    await pick("2 slides").click()
+    await page.waitForFunction(() =>
+      document.querySelectorAll('[data-pg="c-loop-changing"] .carousel-item:not([data-carousel-clone])').length === 2)
+    const two = await counts()
+    eq(two.clones > 0 && two.clones <= 4, true, `clones ${two.clones} capped at 2 per side`)
+    eq(two.maxSrc, 1, "every clone copies one of the 2 real slides")
+
+    await pick("None").click()
+    await page.waitForFunction(() =>
+      !document.querySelector('[data-pg="c-loop-changing"] .carousel-item'))
+    eq(JSON.stringify(await counts()), JSON.stringify({ reals: 0, clones: 0, maxSrc: -1 }), "back to no slides and no clones")
+  })
 }

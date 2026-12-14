@@ -291,6 +291,14 @@ import "./ui/carousel/carousel.css"
         </div>
       </section>
 
+      <section className="pg-section">
+        <h3>Loop with changing slides</h3>
+        <p className="pg-prose">
+          A looping carousel can start empty and gain or lose slides later.
+        </p>
+        <LoopChangingDemo />
+      </section>
+
       {/* Autoplay plugin */}
       <section className="pg-section">
         <h3>Autoplay</h3>
@@ -366,6 +374,30 @@ function AutoplayDemo() {
       <Carousel opts={{ loop: true }} plugins={plugins} data-pg="c-autoplay">
         <CarouselContent>
           {Array.from({ length: 5 }, (_, i) => (
+            <CarouselItem key={i}>
+              <div style={card()}>{i + 1}</div>
+            </CarouselItem>
+          ))}
+        </CarouselContent>
+        <CarouselPrevious />
+        <CarouselNext />
+      </Carousel>
+    </div>
+  )
+}
+
+function LoopChangingDemo() {
+  const [count, setCount] = useState(0)
+  return (
+    <div style={{ paddingInline: "4rem", maxInlineSize: "24rem" }}>
+      <div style={{ display: "flex", gap: "0.5rem", marginBlockEnd: "0.5rem" }}>
+        <Button variant="outline" size="sm" onClick={() => setCount(5)}>5 slides</Button>
+        <Button variant="outline" size="sm" onClick={() => setCount(2)}>2 slides</Button>
+        <Button variant="outline" size="sm" onClick={() => setCount(0)}>None</Button>
+      </div>
+      <Carousel opts={{ loop: true }} data-pg="c-loop-changing">
+        <CarouselContent>
+          {Array.from({ length: count }, (_, i) => (
             <CarouselItem key={i}>
               <div style={card()}>{i + 1}</div>
             </CarouselItem>

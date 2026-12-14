@@ -621,7 +621,8 @@ export function CarouselContent({ className, children, ...props }) {
   if (loop) {
     const childArray = Children.toArray(children)
     const N = childArray.length
-    const { lead, trail } = cloneCounts
+    const lead = Math.min(cloneCounts.lead, N)
+    const trail = Math.min(cloneCounts.trail, N)
 
     // Leading clones: copies of the last `lead` real items
     const leadingClones = []
