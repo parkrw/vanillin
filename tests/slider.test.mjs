@@ -19,6 +19,19 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     eq(await t.getAttribute("tabindex"), "0")
   })
 
+  await test("each thumb is named by the slider's aria-label", async () => {
+    eq(await page.getByRole("slider", { name: "Default", exact: true }).count(), 1, "single thumb")
+    eq(await page.getByRole("slider", { name: "Range minimum", exact: true }).getAttribute("aria-valuenow"), "25")
+    eq(await page.getByRole("slider", { name: "Range maximum", exact: true }).getAttribute("aria-valuenow"), "75")
+    eq(await page.locator('.slider[aria-label="Range"]').count(), 1, "root keeps aria-label")
+  })
+
+  await test("aria-labelledby names each thumb", async () => {
+    eq(await page.getByRole("slider", { name: "Zoom", exact: true }).getAttribute("aria-valuenow"), "50")
+    eq(await page.getByRole("slider", { name: "Price minimum", exact: true }).getAttribute("aria-valuenow"), "20")
+    eq(await page.getByRole("slider", { name: "Price maximum", exact: true }).getAttribute("aria-valuenow"), "80")
+  })
+
   await test("arrow keys", async () => {
     const t = thumb("Default")
     await t.focus()
@@ -138,6 +151,29 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     const log = await page.evaluate(() => window.__commitLog)
     eq(log.length, 2, "commit count")
     eq(log[0][0], 51, "keyboard commit value")
+  })
+
+  await test("three thumbs are named by position", async () => {
+    await page.evaluate(async (sliderUrl) => {
+      const reactModule = await import("/@id/react")
+      const createElement = reactModule.createElement ?? reactModule.default.createElement
+      const domModule = await import("/@id/react-dom/client")
+      const createRoot = domModule.createRoot ?? domModule.default.createRoot
+      const { Slider } = await import(sliderUrl)
+      const host = document.createElement("div")
+      host.id = "three-thumb-probe"
+      document.body.appendChild(host)
+      createRoot(host).render([
+        createElement(Slider, { key: "bare", defaultValue: [10, 50, 90] }),
+        createElement(Slider, { key: "gain", defaultValue: [20, 40, 60], "aria-label": "Gain" }),
+      ])
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    }, `/@fs/${repoRoot.replace(/^\//, "")}ui/slider/slider.jsx`)
+    const probe = page.locator("#three-thumb-probe")
+    eq(await probe.getByRole("slider").count(), 6, "two three-thumb sliders render")
+    eq(await probe.getByRole("slider", { name: "1 of 3", exact: true }).getAttribute("aria-valuenow"), "10")
+    eq(await probe.getByRole("slider", { name: "3 of 3", exact: true }).getAttribute("aria-valuenow"), "90")
+    eq(await probe.getByRole("slider", { name: "Gain 2 of 3", exact: true }).getAttribute("aria-valuenow"), "40")
   })
 
   await test("step snapping", async () => {

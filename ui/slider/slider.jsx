@@ -1,4 +1,4 @@
-import { useRef, useState } from "react"
+import { useId, useRef, useState } from "react"
 import { cn } from "../../lib/cn.js"
 import { useControllableState } from "../../lib/use-controllable-state.js"
 import { useDirection } from "../../lib/direction.jsx"
@@ -34,6 +34,7 @@ export function Slider({
   ...props
 }) {
   const dir = useDirection()
+  const thumbIdBase = useId()
   const [values = [min], setValues] = useControllableState({
     value: value === undefined ? undefined : [].concat(value),
     defaultValue: defaultValue === undefined ? undefined : [].concat(defaultValue),
@@ -154,13 +155,23 @@ export function Slider({
         // −half at 100% (Radix's in-bounds offset), on top of the -50% centering.
         const percent = horizontal && dir === "rtl" ? 100 - percents[index] : percents[index]
         const offset = `${0.5 - percent / 100} * var(--slider-thumb-size, 1rem)`
+        const thumbId = `${thumbIdBase}-${index}`
+        const suffix =
+          values.length === 1 ? "" : values.length === 2 ? ["minimum", "maximum"][index] : `${index + 1} of ${values.length}`
+        const nameAttrs = props["aria-labelledby"]
+          ? suffix
+            ? { "aria-labelledby": `${props["aria-labelledby"]} ${thumbId}`, "aria-label": suffix }
+            : { "aria-labelledby": props["aria-labelledby"] }
+          : { "aria-label": [props["aria-label"], suffix].filter(Boolean).join(" ") || undefined }
         return (
           <span
             key={index}
             ref={(node) => {
               thumbRefs.current[index] = node
             }}
+            id={thumbId}
             role="slider"
+            {...nameAttrs}
             aria-valuemin={min}
             aria-valuemax={max}
             aria-valuenow={current}
