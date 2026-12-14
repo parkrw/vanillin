@@ -519,7 +519,7 @@ export function DropdownMenuSubTrigger({ className, onClick, onKeyDown, onPointe
     onPointerLeave?.(event)
     // The safe-triangle hook on SubContent handles the grace area —
     // we just schedule a close which the triangle or content hover may cancel.
-    if (event.defaultPrevented) return
+    if (event.defaultPrevented || event.pointerType === "touch") return
     scheduleClose()
     // Clear the hover highlight; [data-state="open"] keeps the trigger
     // styled while its submenu stays up.
