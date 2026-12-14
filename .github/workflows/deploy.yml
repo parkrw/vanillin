@@ -66,21 +66,16 @@ jobs:
   test-webkit:
     name: test-webkit (${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ubuntu-latest
-    # The image can take ten minutes to pull on a slow runner.
     timeout-minutes: 20
-    # WebKit's system libraries come baked into Playwright's image: fetching
-    # them with apt took 8 to 10 minutes on some shards, from a slow mirror.
-    # The tag tracks playwright-core in package-lock.json. User 1001 is the
-    # runner's, so the checkout stays writable, and cli.unit.mjs's read-only
-    # file tests, which root writes through, still run.
-    container:
-      image: mcr.microsoft.com/playwright:v1.61.1-resolute
-      options: --user 1001
     strategy:
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     env:
+      # WebKit's system libraries come baked into Playwright's image: fetching
+      # them with apt took 8 to 10 minutes on some shards, from a slow mirror.
+      # The tag tracks playwright-core in package-lock.json.
+      IMAGE: mcr.microsoft.com/playwright:v1.61.1-resolute
       VANILLIN_BROWSER: webkit
       VANILLIN_TEST_PORT: 5195
       VANILLIN_TEST_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
@@ -89,17 +84,23 @@ jobs:
       NODE_OPTIONS: --dns-result-order=ipv4first
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      # Does nothing while the image's tag matches playwright-core. After a
-      # playwright-core bump, it fetches the matching WebKit build.
-      - run: npx playwright-core install webkit
+      # As the job's container the image was pulled before the first step, and
+      # a pull that stalled, which takes 16 seconds when it does not, held the
+      # shard to its time limit with no results. Here a stalled pull is cut
+      # off and tried again.
+      - name: Pull Playwright's image
+        run: for attempt in 1 2 3; do timeout 120 docker pull "$IMAGE" && exit 0; done; exit 1
+      # The suite runs on the image's own Node. User 1001 is the runner's, so
+      # the checkout stays writable, and cli.unit.mjs's read-only file tests,
+      # which root writes through, still run. The install does nothing while
+      # the image's tag matches playwright-core; after a playwright-core bump,
+      # it fetches the matching WebKit build.
       - id: suite
         shell: bash
-        run: npm test 2>&1 | tee webkit.txt
+        run: |
+          docker run --rm --ipc=host --user 1001 --volume "$PWD":/work --workdir /work --env HOME=/tmp \
+            --env VANILLIN_BROWSER --env VANILLIN_TEST_PORT --env VANILLIN_TEST_SHARD --env NODE_OPTIONS \
+            "$IMAGE" bash -c 'node --version && npm ci && npx playwright-core install webkit && npm test' 2>&1 | tee webkit.txt
       # A failed run with no "N/M passed" line never finished, and says so.
       # `FAIL  ` with two spaces is the runner's result line; unit suites
       # print their own `FAIL ` detail.
