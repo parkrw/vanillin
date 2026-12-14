@@ -1300,6 +1300,22 @@ test("add writes through a chained dangling symlink and keeps every link", (dir)
   assert.equal(readFileSync(shared, "utf8"), "a\n")
 })
 
+test("update writes a writable file in a read-only directory", (dir) => {
+  if (process.getuid?.() === 0) assert.fail("needs a non-root user: root creates files in a read-only directory")
+  const kit = makeKit("0.1.0", { widget: { "w.jsx": "a\n" } })
+  project(dir)
+  kit.van(dir, "add", "widget")
+  kit.publish("0.2.0", { widget: { "w.jsx": "b\n" } })
+  const comp = join(dir, "ui/widget")
+  chmodSync(comp, 0o555)
+  try {
+    const r = kit.van(dir, "update")
+    assert.equal(readFileSync(join(comp, "w.jsx"), "utf8"), "b\n", r.all)
+  } finally {
+    chmodSync(comp, 0o755)
+  }
+})
+
 test("diff and update report an installed component the kit dropped", (dir) => {
   project(dir)
   van(dir, "add", "badge")

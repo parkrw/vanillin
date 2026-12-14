@@ -1698,7 +1698,8 @@ export function writeFileAtomic(path, contents) {
     renameSync(tmp, target)
   } catch (err) {
     rmSync(tmp, { force: true })
-    throw err
+    if (err.code !== "EACCES") throw err
+    writeFileSync(target, contents)
   }
 }
 
