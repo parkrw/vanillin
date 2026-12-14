@@ -234,7 +234,7 @@ export function Calendar({
       const before = monthKey(target) < monthKey(months[0])
       setDisplayed(before ? startOfMonth(target) : addMonths(startOfMonth(target), 1 - months.length))
     },
-    [inView, isDisabled, months, outOfBounds, setDisplayed]
+    [inView, isDisabled, months, setDisplayed]
   )
 
   const focusDay = useCallback((date) => {
