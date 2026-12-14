@@ -18,11 +18,10 @@ export function RadioGroup({
   variant = "default",
   className,
   onKeyDownCapture,
-  onKeyDown,
   ...props
 }) {
   const ref = useRef(null)
-  const keying = useRef(false)
+  const keydown = useRef(null)
   const [current, setValue] = useControllableState({
     value,
     defaultValue,
@@ -30,18 +29,14 @@ export function RadioGroup({
   })
   useRovingFocus(ref, { orientation: "both", selector: '[role="radio"]' })
   return (
-    <RadioGroupContext.Provider value={{ current, setValue, variant, keying }}>
+    <RadioGroupContext.Provider value={{ current, setValue, variant, keydown }}>
       <div
         ref={ref}
         role="radiogroup"
         className={cn("radio-group", variant === "segmented" && "radio-group--segmented", className)}
         onKeyDownCapture={(event) => {
           onKeyDownCapture?.(event)
-          keying.current = true
-        }}
-        onKeyDown={(event) => {
-          keying.current = false
-          onKeyDown?.(event)
+          keydown.current = event.nativeEvent
         }}
         {...props}
       />
@@ -50,7 +45,7 @@ export function RadioGroup({
 }
 
 export function RadioGroupItem({ value, className, onClick, onFocus, children, ...props }) {
-  const { current, setValue, variant, keying } = useContext(RadioGroupContext)
+  const { current, setValue, variant, keydown } = useContext(RadioGroupContext)
   const checked = current === value
   return (
     <button
@@ -65,7 +60,7 @@ export function RadioGroupItem({ value, className, onClick, onFocus, children, .
       }}
       onFocus={(event) => {
         onFocus?.(event)
-        if (keying.current) setValue(value)
+        if (keydown.current?.eventPhase) setValue(value)
       }}
       {...props}
     >

@@ -86,6 +86,20 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     eq(await checked(), "false,true", "a click selects")
   })
 
+  await test("a keydown stopped inside the group leaves focus selecting nothing", async () => {
+    const none = page.locator('[data-pg="rg-none"]')
+    const monthly = none.locator("#rg-monthly")
+    const yearly = none.locator("#rg-yearly")
+    const checked = () => none.locator('[role="radio"]').evaluateAll((els) => els.map((el) => el.getAttribute("aria-checked")).join(","))
+    await yearly.click()
+    await yearly.focus()
+    eq(await checked(), "false,true", "precondition: Yearly checked")
+    await yearly.evaluate((el) => el.addEventListener("keydown", (event) => event.stopPropagation(), { once: true }))
+    await page.keyboard.press("a")
+    await monthly.focus()
+    eq(await checked(), "false,true", "focus after a stopped keydown selects nothing")
+  })
+
   const segmented = page.locator('[data-pg="rg-segmented"]')
   const segmentedItems = segmented.locator('[role="radio"]')
   const segmentedRtl = page.locator('[data-pg="rg-segmented-rtl"]')
