@@ -331,7 +331,7 @@ export function Calendar({
       <div className="calendar-months">
         {months.map((monthStart, index) => (
           <CalendarMonth
-            key={monthKey(monthStart)}
+            key={index}
             month={monthStart}
             captionId={`${captionId}-${index}`}
             captionLayout={captionLayout}

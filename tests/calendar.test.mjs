@@ -179,6 +179,14 @@ export default async function run({ page, baseUrl, test, eq }) {
     await page.keyboard.press("ArrowDown")
     await page.keyboard.press("Escape")
     eq(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "Year", "Year select keeps focus")
+    await year.selectOption("2027")
+    eq(await year.inputValue(), "2027", "the year changed")
+    eq(
+      await page.evaluate(() => document.activeElement?.getAttribute("aria-label")),
+      "Year",
+      "a picked year keeps focus on the select"
+    )
+    await year.selectOption("2026")
     const next = cal("cal-single").locator('[aria-label="Next month"]')
     await next.focus()
     await page.keyboard.press("ArrowRight")
