@@ -1274,6 +1274,18 @@ test("update writes through a symlinked file and keeps the link", (dir) => {
   assert.equal(readFileSync(shared, "utf8"), "b\n")
 })
 
+test("add writes through a dangling symlinked file and keeps the link", (dir) => {
+  const kit = makeKit("0.1.0", { widget: { "w.jsx": "a\n" } })
+  project(dir)
+  mkdirSync(join(dir, "ui/widget"), { recursive: true })
+  const file = join(dir, "ui/widget/w.jsx")
+  const shared = join(dir, "shared-w.jsx")
+  symlinkSync(shared, file)
+  assert.equal(kit.van(dir, "add", "widget").code, 0)
+  assert.ok(lstatSync(file).isSymbolicLink(), "the link was replaced by a file")
+  assert.equal(readFileSync(shared, "utf8"), "a\n")
+})
+
 test("diff and update report an installed component the kit dropped", (dir) => {
   project(dir)
   van(dir, "add", "badge")

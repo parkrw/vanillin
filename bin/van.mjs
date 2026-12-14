@@ -17,7 +17,7 @@
  */
 
 import { spawnSync } from "node:child_process"
-import { readFileSync, readSync, realpathSync, existsSync, readdirSync, mkdirSync, mkdtempSync, writeFileSync, rmSync, accessSync, chmodSync, renameSync, statSync, constants } from "node:fs"
+import { readFileSync, readSync, realpathSync, existsSync, readdirSync, mkdirSync, mkdtempSync, writeFileSync, rmSync, accessSync, chmodSync, renameSync, statSync, lstatSync, readlinkSync, constants } from "node:fs"
 import { tmpdir } from "node:os"
 import { resolve, dirname, join, isAbsolute, relative, basename } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -1687,6 +1687,8 @@ export function writeFileAtomic(path, contents) {
     target = realpathSync(path)
     accessSync(target, constants.W_OK)
     mode = statSync(target).mode & 0o7777
+  } else if (lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink()) {
+    target = resolve(dirname(path), readlinkSync(path))
   }
   const tmp = join(dirname(target), `.${basename(target)}.${process.pid}.tmp`)
   try {
