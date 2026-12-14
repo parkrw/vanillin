@@ -1698,7 +1698,7 @@ export function writeFileAtomic(path, contents) {
     renameSync(tmp, target)
   } catch (err) {
     rmSync(tmp, { force: true })
-    if (err.code !== "EACCES") throw err
+    if (err.code !== "EACCES" && err.code !== "EPERM") throw err
     writeFileSync(target, contents)
   }
 }

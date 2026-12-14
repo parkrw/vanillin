@@ -1316,6 +1316,30 @@ test("update writes a writable file in a read-only directory", (dir) => {
   }
 })
 
+test("update writes in place when the directory refuses the rename", (dir) => {
+  const kit = makeKit("0.1.0", { widget: { "w.jsx": "a\n" } })
+  project(dir)
+  kit.van(dir, "add", "widget")
+  kit.publish("0.2.0", { widget: { "w.jsx": "b\n" } })
+
+  // A sticky directory refuses to rename over another user's file with EPERM; one user cannot set that up, so the preload has rename answer as the kernel would.
+  const sticky = join(dir, "sticky.cjs")
+  writeFileSync(
+    sticky,
+    `const fs = require("node:fs")
+fs.renameSync = () => { throw Object.assign(new Error("EPERM: operation not permitted, rename"), { code: "EPERM" }) }
+require("node:module").syncBuiltinESMExports()
+`,
+  )
+  const r = spawnSync(process.execPath, ["--require", FETCH_STUB, "--require", sticky, kit.bin, "update", "--cwd", dir], {
+    encoding: "utf8",
+    env: { ...process.env, NO_COLOR: "1" },
+  })
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  assert.equal(readFileSync(join(dir, "ui/widget/w.jsx"), "utf8"), "b\n")
+  assert.deepEqual(readdirSync(join(dir, "ui/widget")).sort(), [".van.json", "w.jsx"], "the temp file was left behind")
+})
+
 test("diff and update report an installed component the kit dropped", (dir) => {
   project(dir)
   van(dir, "add", "badge")
