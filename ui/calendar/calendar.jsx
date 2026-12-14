@@ -266,7 +266,7 @@ export function Calendar({
   )
 
   const onKeyDown = (event) => {
-    if (event.target.dataset?.dayKey === undefined) return
+    if (event.target.dataset?.day === undefined) return
     const horizontal = direction === "rtl" ? -1 : 1
     const steps = {
       ArrowLeft: -horizontal,
@@ -340,6 +340,7 @@ export function Calendar({
             showOutsideDays={showOutsideDays}
             showWeekNumber={showWeekNumber}
             activeDate={activeDate}
+            inView={inView}
             dayModifiers={dayModifiers}
             onSelectDay={selectDay}
             onFocusDay={focusDay}
@@ -365,6 +366,7 @@ function CalendarMonth({
   showOutsideDays,
   showWeekNumber,
   activeDate,
+  inView,
   dayModifiers,
   onSelectDay,
   onFocusDay,
@@ -427,6 +429,7 @@ function CalendarMonth({
               ) : null}
               {week.map((date) => {
                 const modifiers = dayModifiers(date, month)
+                const shadowed = modifiers.outside && inView(date)
                 if (modifiers.outside && !showOutsideDays)
                   return <td key={dayKey(date)} className="calendar-day calendar-day--hidden" />
                 return (
@@ -445,7 +448,8 @@ function CalendarMonth({
                       date={date}
                       label={formatters.day.format(date)}
                       modifiers={modifiers}
-                      tabIndex={isSameDay(date, activeDate) ? 0 : -1}
+                      tabIndex={!shadowed && isSameDay(date, activeDate) ? 0 : -1}
+                      data-day-key={shadowed ? undefined : dayKey(date)}
                       onClick={() => onSelectDay(date)}
                       // keeps arrow keys relative to wherever focus actually
                       // is, not just to where we last put it
