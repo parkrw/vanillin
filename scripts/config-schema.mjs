@@ -22,7 +22,7 @@ export function isSafeCSSValue(v) {
 }
 
 function isClassName(name) {
-  return new RegExp(CLASS_NAME_PATTERN).test(name)
+  return CLASS_NAME_RE.test(name)
 }
 
 function isCSSPropertyName(name) {
@@ -39,12 +39,13 @@ export const MOTION_SCALE_RANGE = [0, 3]
 /** theme.shadow preset names -> the --shadow-strength each resolves to. */
 export const SHADOW_PRESETS = { none: 0, subtle: 0.6, default: 1, strong: 1.8 }
 export const SHADOW_STRENGTH_RANGE = [0, 3]
+export const CLASS_NAME_PATTERN = "^[A-Za-z0-9_-]+$"
+const CLASS_NAME_RE = new RegExp(CLASS_NAME_PATTERN)
 /**
  * theme.border.width: one unsigned length with a unit, or a bare 0. A unitless
  * number or a percentage would fail --border-width's <length> registration and
  * silently fall back to 1px, so the validator refuses them instead.
  */
-export const CLASS_NAME_PATTERN = "^[A-Za-z0-9_-]+$"
 export const BORDER_WIDTH_PATTERN = "^(0|(\\d+(\\.\\d+)?|\\.\\d+)(px|rem|em|pt|ch|ex|vw|vh|vmin|vmax))$"
 /**
  * theme.ring.width and .offset: an unsigned <number>px or <number>rem, the two
@@ -208,7 +209,8 @@ export function parseOklch(str) {
   if (typeof str !== "string") return null
   const m = str.trim().match(/^oklch\(\s*(\d+\.?\d*|\.\d+)\s+(\d+\.?\d*|\.\d+)\s+(\d+\.?\d*|\.\d+)\s*\)$/)
   if (!m) return null
-  return { l: +m[1], c: +m[2], h: +m[3] }
+  const [l, c, h] = [+m[1], +m[2], +m[3]]
+  return [l, c, h].every(Number.isFinite) ? { l, c, h } : null
 }
 
 /**

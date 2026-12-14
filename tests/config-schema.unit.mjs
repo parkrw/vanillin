@@ -178,6 +178,10 @@ test("parseOklch: rejects a group that is not one number", () => {
   }
 })
 
+test("parseOklch: rejects a number too long to be finite", () => {
+  assert.equal(parseOklch(`oklch(1${"0".repeat(400)} 0.2 265)`), null)
+})
+
 test("parseOklch: rejects non-string", () => {
   assert.equal(parseOklch(42), null)
 })
