@@ -151,6 +151,34 @@ test("init honours components.json aliases through tsconfig paths", (dir) => {
   assert.ok(existsSync(join(dir, "src/app/globals.css")), "stylesheets ignored the detected layout")
 })
 
+function initResolvesAliasThrough(dir, tsconfig) {
+  writeFileSync(join(dir, "tsconfig.json"), tsconfig)
+  writeFileSync(join(dir, "components.json"), '{"aliases":{"ui":"@/components/ui","utils":"@/lib/utils"}}\n')
+  assert.equal(van(dir, "init").code, 0)
+  const config = JSON.parse(readFileSync(join(dir, "van.config.json"), "utf8"))
+  assert.equal(config.paths.ui, "src/components/ui")
+}
+
+test("init resolves aliases through a tsconfig whose include globs hold */", (dir) => {
+  initResolvesAliasThrough(dir, '{"compilerOptions":{"paths":{"@/*":["./src/*"]}},"include":["next-env.d.ts","**/*.ts","**/*.tsx"]}\n')
+})
+
+test("init resolves aliases through a commented tsconfig whose strings hold /* and //", (dir) => {
+  initResolvesAliasThrough(
+    dir,
+    `{
+  "compilerOptions": {
+    /* Bundler mode */
+    "baseUrl": ".",
+    "paths": { "@/*": ["./src/*"] }, // alias
+    "types": ["https://example.test/a\\"b//c"]
+  },
+  "include": ["src/**/*.ts"]
+}
+`,
+  )
+})
+
 // ── add ─────────────────────────────────────────────────────────────
 
 test("add dialog pulls its lib deps", (dir) => {
