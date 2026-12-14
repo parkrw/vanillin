@@ -305,7 +305,7 @@ export function NavigationMenuTrigger({
   return (
     <Comp
       ref={callbackRef}
-      type={Comp === "button" ? "button" : undefined}
+      type={typeof Comp === "string" && Comp !== "button" ? undefined : "button"}
       aria-expanded={open ? "true" : "false"}
       aria-controls={contentId}
       data-state={open ? "open" : "closed"}

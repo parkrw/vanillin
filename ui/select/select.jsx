@@ -236,7 +236,7 @@ export function SelectTrigger({
     <Comp
       {...rootProps}
       ref={triggerRef}
-      type={Comp === "button" ? "button" : undefined}
+      type={typeof Comp === "string" && Comp !== "button" ? undefined : "button"}
       role="combobox"
       aria-haspopup="listbox"
       aria-expanded={open ? "true" : "false"}

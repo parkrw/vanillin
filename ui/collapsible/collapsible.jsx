@@ -37,7 +37,7 @@ export function CollapsibleTrigger({ as: Comp = "button", className, onClick, ..
   const { open, setOpen, disabled, contentId } = useContext(CollapsibleContext)
   return (
     <Comp
-      type={Comp === "button" ? "button" : undefined}
+      type={typeof Comp === "string" && Comp !== "button" ? undefined : "button"}
       aria-expanded={open}
       aria-controls={contentId}
       data-state={open ? "open" : "closed"}
