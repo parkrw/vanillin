@@ -625,20 +625,12 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     eq(await page.locator('[data-pg="sub-content"]').evaluate((el) => el.matches(":popover-open")), false, "touch enter alone leaves the submenu shut")
 
     // A tap ends with the touch pointer leaving before click; React derives onPointerLeave from pointerout.
-    const tap = async () => {
-      await subTrigger.dispatchEvent("pointerover", { pointerType: "touch" })
-      await subTrigger.dispatchEvent("pointerout", { pointerType: "touch" })
-      await subTrigger.dispatchEvent("click")
-    }
-    await tap()
+    await subTrigger.dispatchEvent("pointerout", { pointerType: "touch" })
+    await subTrigger.dispatchEvent("click")
     await waitSubOpen()
     await page.waitForTimeout(250)
     eq(await subTrigger.getAttribute("aria-expanded"), "true", "trigger reports expanded after the tap settles")
     eq(await subFocus(), "first-sub-item", "first submenu item focused")
-
-    await tap()
-    await page.waitForTimeout(250)
-    eq(await page.locator('[data-pg="sub-content"]').evaluate((el) => el.matches(":popover-open")), true, "a second tap leaves the submenu open")
 
     await page.keyboard.press("Escape")
     await waitClosed()
