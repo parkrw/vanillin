@@ -1092,6 +1092,39 @@ await test("radio group: a shared register() keeps the radio still mounted when 
   eq(b.checked, true, "setValue still drives the mounted radio")
 })
 
+await test("min and max: an empty optional field passes both", async () => {
+  for (const value of ["", null, undefined]) {
+    const control = createFormControl({ defaultValues: { age: value } })
+    control.register("age", { min: 18, max: { value: 99, message: "Too old" } })
+    eq(await control.trigger("age"), true, `trigger for ${JSON.stringify(value)}`)
+    eq(control._formState.errors.age, undefined, `no error for ${JSON.stringify(value)}`)
+    control.reset()
+    eq(control._formState.isValid, true, `isValid for ${JSON.stringify(value)}`)
+  }
+})
+
+await test("min and max: a value outside the range fails with the rule's message", async () => {
+  const control = createFormControl({ defaultValues: { age: "17" } })
+  control.register("age", { min: 18, max: { value: 99, message: "Too old" } })
+  eq(await control.trigger("age"), false, "below min")
+  eq(control._formState.errors.age?.message, "Minimum is 18")
+
+  control.setValue("age", "100")
+  eq(await control.trigger("age"), false, "above max")
+  eq(control._formState.errors.age?.message, "Too old")
+
+  control.setValue("age", "0")
+  eq(await control.trigger("age"), false, "zero is a value, not empty")
+  eq(control._formState.errors.age?.type, "min")
+})
+
+await test("min with required: an empty field fails as required", async () => {
+  const control = createFormControl({ defaultValues: { age: "" } })
+  control.register("age", { required: "Required", min: 18 })
+  eq(await control.trigger("age"), false)
+  eq(control._formState.errors.age?.type, "required")
+})
+
 /* ------------------------------------------------------------------ */
 /*  Summary                                                           */
 /* ------------------------------------------------------------------ */
