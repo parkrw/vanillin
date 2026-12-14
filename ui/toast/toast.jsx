@@ -652,6 +652,7 @@ function ToastItem({
           <div className="toast-buttons">
             {t.action && (
               <button
+                type="button"
                 className="toast-action"
                 onClick={() => {
                   t.action.onClick?.()
@@ -663,6 +664,7 @@ function ToastItem({
             )}
             {t.cancel && (
               <button
+                type="button"
                 className="toast-cancel"
                 onClick={() => {
                   t.cancel.onClick?.()
@@ -674,7 +676,7 @@ function ToastItem({
             )}
           </div>
           {closeButton && (
-            <button className="toast-close" aria-label="Close" onClick={onDismiss}>
+            <button type="button" className="toast-close" aria-label="Close" onClick={onDismiss}>
               <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
                 <path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
               </svg>

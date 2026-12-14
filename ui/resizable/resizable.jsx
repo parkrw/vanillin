@@ -692,18 +692,19 @@ export function ResizableHandle({
     (event) => {
       if (disabled || !ctx) return
       const idx = ctx.getHandleIndex(elRef.current)
+      const step = ctx.dir === "rtl" ? -STEP : STEP
 
       switch (event.key) {
         case "ArrowLeft":
           if (ctx.direction === "horizontal") {
             event.preventDefault()
-            ctx.adjustLayout(idx, -STEP)
+            ctx.adjustLayout(idx, -step)
           }
           break
         case "ArrowRight":
           if (ctx.direction === "horizontal") {
             event.preventDefault()
-            ctx.adjustLayout(idx, STEP)
+            ctx.adjustLayout(idx, step)
           }
           break
         case "ArrowUp":

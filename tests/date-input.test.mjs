@@ -1,4 +1,4 @@
-export default async function run({ page, baseUrl, test, eq }) {
+export default async function run({ page, baseUrl, repoRoot, test, eq }) {
   await page.goto(`${baseUrl}/#date-input`)
   await page.locator('[data-pg="dp-typed-input"]').waitFor()
 
@@ -85,5 +85,195 @@ export default async function run({ page, baseUrl, test, eq }) {
     await input().blur()
     eq(await state().textContent(), "none", "cleared")
     eq(await input().getAttribute("aria-invalid"), null, "aria-invalid removed")
+  })
+
+  const todayText = () =>
+    page.evaluate(() => new Intl.DateTimeFormat("en-US", { dateStyle: "medium" }).format(new Date()))
+
+  await test("date-input: a date the parent sets replaces the typed text", async () => {
+    await input().fill("1/15/2026")
+    await input().blur()
+    eq(await input().inputValue(), "Jan 15, 2026", "typed date shown first")
+    await page.locator('[data-pg="dp-typed-today"]').click()
+    eq(await input().inputValue(), await todayText(), "field shows the parent's date")
+  })
+
+  await test("date-input: a day picked in the calendar shows in the field", async () => {
+    await input().fill("1/15/2026")
+    await input().blur()
+    await page.locator('[data-pg="dp-typed-trigger"]').click()
+    await page.locator('[data-pg="dp-typed-calendar"] [data-day-key="2026-01-20"]').click()
+    eq(await state().textContent(), "2026-01-20", "value is the picked day")
+    eq(await input().inputValue(), "Jan 20, 2026", "field shows the picked day")
+  })
+
+  await test("date-input: a date the parent sets after unparseable text clears aria-invalid", async () => {
+    await input().fill("1/15/2026")
+    await input().blur()
+    await input().fill("xyz")
+    await input().blur()
+    eq(await input().inputValue(), "xyz", "unparseable text kept after the value is cleared")
+    eq(await input().getAttribute("aria-invalid"), "true", "aria-invalid set")
+    await page.locator('[data-pg="dp-typed-today"]').click()
+    eq(await input().inputValue(), await todayText(), "field shows the parent's date")
+    eq(await input().getAttribute("aria-invalid"), null, "aria-invalid removed")
+    eq(await page.locator(".date-input-live").first().textContent(), "", "error announcement cleared")
+  })
+
+  await test("date-input: the parent clearing the value empties the field", async () => {
+    await input().fill("1/15/2026")
+    await input().blur()
+    eq(await input().inputValue(), "Jan 15, 2026", "typed date shown first")
+    await page.locator('[data-pg="dp-typed-clear"]').click()
+    eq(await state().textContent(), "none", "value cleared")
+    eq(await input().inputValue(), "", "field emptied")
+  })
+
+  await test("date-input: a pt-BR typed date announces its interpretation", async () => {
+    const url = `/@fs/${repoRoot.replace(/^\//, "")}ui/date-input/date-input.jsx`
+    await page.evaluate(async (url) => {
+      const reactMod = await import("/@id/react")
+      const React = reactMod.default ?? reactMod
+      const domMod = await import("/@id/react-dom/client")
+      const createRoot = domMod.createRoot ?? domMod.default.createRoot
+      const { DateInput } = await import(url)
+      const host = document.createElement("div")
+      document.body.appendChild(host)
+      const root = createRoot(host)
+      window.__ptbrTeardown = () => { root.unmount(); host.remove() }
+      root.render(React.createElement(DateInput, { locale: "pt-BR", "data-pg": "dp-ptbr" }))
+    }, url)
+    const field = page.locator('[data-pg="dp-ptbr"]')
+    await field.waitFor()
+    await field.fill("15/01/2026")
+    await field.blur()
+    eq(await field.inputValue(), "15 de jan. de 2026", "field reformatted")
+    eq(await page.locator('[data-pg="dp-ptbr"] + .date-input-live').textContent(), "Date set to 15 de jan. de 2026", "interpretation announced")
+    await page.evaluate(() => window.__ptbrTeardown())
+  })
+
+  await test("date-input: pt-BR, the parent clearing the value empties the field", async () => {
+    const url = `/@fs/${repoRoot.replace(/^\//, "")}ui/date-input/date-input.jsx`
+    await page.evaluate(async (url) => {
+      const reactMod = await import("/@id/react")
+      const React = reactMod.default ?? reactMod
+      const domMod = await import("/@id/react-dom/client")
+      const createRoot = domMod.createRoot ?? domMod.default.createRoot
+      const { DateInput } = await import(url)
+      function Host() {
+        const [d, setD] = React.useState(null)
+        return React.createElement(React.Fragment, null,
+          React.createElement(DateInput, { locale: "pt-BR", value: d, onChange: setD, "data-pg": "dp-ptbr-ctl" }),
+          React.createElement("button", { "data-pg": "dp-ptbr-clear", onClick: () => setD(null) }, "Clear"))
+      }
+      const host = document.createElement("div")
+      document.body.appendChild(host)
+      const root = createRoot(host)
+      window.__ptbrCtlTeardown = () => { root.unmount(); host.remove() }
+      root.render(React.createElement(Host))
+    }, url)
+    const field = page.locator('[data-pg="dp-ptbr-ctl"]')
+    await field.waitFor()
+    await field.fill("15/01/2026")
+    await field.blur()
+    eq(await field.inputValue(), "15 de jan. de 2026", "typed date shown first")
+    await page.locator('[data-pg="dp-ptbr-clear"]').click()
+    eq(await field.inputValue(), "", "field emptied")
+    await page.evaluate(() => window.__ptbrCtlTeardown())
+  })
+
+  await test("date-input: a parent that commits after a tick keeps the announcement", async () => {
+    const url = `/@fs/${repoRoot.replace(/^\//, "")}ui/date-input/date-input.jsx`
+    await page.evaluate(async (url) => {
+      const reactMod = await import("/@id/react")
+      const React = reactMod.default ?? reactMod
+      const domMod = await import("/@id/react-dom/client")
+      const createRoot = domMod.createRoot ?? domMod.default.createRoot
+      const { DateInput } = await import(url)
+      function Host() {
+        const [d, setD] = React.useState(null)
+        return React.createElement(React.Fragment, null,
+          React.createElement(DateInput, { value: d, onChange: (x) => setTimeout(() => setD(x), 0), "data-pg": "dp-async" }),
+          React.createElement("span", { "data-pg": "dp-async-state" }, d ? "set" : "none"))
+      }
+      const host = document.createElement("div")
+      document.body.appendChild(host)
+      const root = createRoot(host)
+      window.__asyncTeardown = () => { root.unmount(); host.remove() }
+      root.render(React.createElement(Host))
+    }, url)
+    const field = page.locator('[data-pg="dp-async"]')
+    await field.waitFor()
+    await field.fill("1/15/2026")
+    await field.blur()
+    await page.locator('[data-pg="dp-async-state"]', { hasText: "set" }).waitFor()
+    eq(await field.inputValue(), "Jan 15, 2026", "field reformatted")
+    eq(await page.locator('[data-pg="dp-async"] + .date-input-live').textContent(), "Date set to Jan 15, 2026", "interpretation announced")
+    await page.evaluate(() => window.__asyncTeardown())
+  })
+
+  await test("date-input: a parent that commits after a tick keeps unparseable text", async () => {
+    const url = `/@fs/${repoRoot.replace(/^\//, "")}ui/date-input/date-input.jsx`
+    await page.evaluate(async (url) => {
+      const reactMod = await import("/@id/react")
+      const React = reactMod.default ?? reactMod
+      const domMod = await import("/@id/react-dom/client")
+      const createRoot = domMod.createRoot ?? domMod.default.createRoot
+      const { DateInput } = await import(url)
+      function Host() {
+        const [d, setD] = React.useState(new Date(2026, 0, 15))
+        return React.createElement(React.Fragment, null,
+          React.createElement(DateInput, { value: d, onChange: (x) => setTimeout(() => setD(x), 0), "data-pg": "dp-async-bad" }),
+          React.createElement("span", { "data-pg": "dp-async-bad-state" }, d ? "set" : "none"))
+      }
+      const host = document.createElement("div")
+      document.body.appendChild(host)
+      const root = createRoot(host)
+      window.__asyncBadTeardown = () => { root.unmount(); host.remove() }
+      root.render(React.createElement(Host))
+    }, url)
+    const field = page.locator('[data-pg="dp-async-bad"]')
+    await field.waitFor()
+    eq(await field.inputValue(), "Jan 15, 2026", "parent's date shown first")
+    await field.fill("xyz")
+    await field.blur()
+    await page.locator('[data-pg="dp-async-bad-state"]', { hasText: "none" }).waitFor()
+    eq(await field.inputValue(), "xyz", "unparseable text kept after the late commit")
+    eq(await field.getAttribute("aria-invalid"), "true", "aria-invalid kept")
+    eq(await page.locator('[data-pg="dp-async-bad"] + .date-input-live').textContent(), "Unrecognised date format", "error announcement kept")
+    await page.evaluate(() => window.__asyncBadTeardown())
+  })
+
+  await test("date-input: pt-BR, the parent setting the shown date clears aria-invalid", async () => {
+    const url = `/@fs/${repoRoot.replace(/^\//, "")}ui/date-input/date-input.jsx`
+    await page.evaluate(async (url) => {
+      const reactMod = await import("/@id/react")
+      const React = reactMod.default ?? reactMod
+      const domMod = await import("/@id/react-dom/client")
+      const createRoot = domMod.createRoot ?? domMod.default.createRoot
+      const { DateInput } = await import(url)
+      function Host() {
+        const [d, setD] = React.useState(new Date(2026, 0, 15))
+        return React.createElement(React.Fragment, null,
+          React.createElement(DateInput, { locale: "pt-BR", value: d, onChange: setD, "data-pg": "dp-ptbr-same" }),
+          React.createElement("button", { "data-pg": "dp-ptbr-same-set", onClick: () => setD(new Date(2026, 0, 15)) }, "Set"))
+      }
+      const host = document.createElement("div")
+      document.body.appendChild(host)
+      const root = createRoot(host)
+      window.__ptbrSameTeardown = () => { root.unmount(); host.remove() }
+      root.render(React.createElement(Host))
+    }, url)
+    const field = page.locator('[data-pg="dp-ptbr-same"]')
+    await field.waitFor()
+    eq(await field.inputValue(), "15 de jan. de 2026", "parent's date shown first")
+    await field.focus()
+    await field.blur()
+    eq(await field.getAttribute("aria-invalid"), "true", "precondition: formatted pt-BR text is rejected on blur")
+    await page.locator('[data-pg="dp-ptbr-same-set"]').click()
+    eq(await field.inputValue(), "15 de jan. de 2026", "field shows the parent's date")
+    eq(await field.getAttribute("aria-invalid"), null, "aria-invalid removed")
+    eq(await page.locator('[data-pg="dp-ptbr-same"] + .date-input-live').textContent(), "", "error announcement cleared")
+    await page.evaluate(() => window.__ptbrSameTeardown())
   })
 }

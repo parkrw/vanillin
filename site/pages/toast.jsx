@@ -15,6 +15,7 @@ if (typeof window !== "undefined") window.__toast = toast
 export default function ToastPage() {
   const [visibleToasts, setVisibleToasts] = useState(3)
   const [secondToaster, setSecondToaster] = useState(false)
+  const [formSubmits, setFormSubmits] = useState(0)
 
   return (
     <>
@@ -29,7 +30,16 @@ export default function ToastPage() {
         visibleToasts={visibleToasts}
       />
       {secondToaster && (
-        <Toaster position="top-left" data-pg="toaster-second" visibleToasts={10} />
+        <form
+          data-pg="toaster-form"
+          data-submits={formSubmits}
+          onSubmit={(e) => {
+            e.preventDefault()
+            setFormSubmits((n) => n + 1)
+          }}
+        >
+          <Toaster position="top-left" data-pg="toaster-second" visibleToasts={10} closeButton />
+        </form>
       )}
 
       <InstallSnippet slug="toast" />

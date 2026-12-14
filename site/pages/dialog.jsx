@@ -162,7 +162,7 @@ import "./ui/dialog/dialog.css"
           </Dialog>
         </ComponentPreview>
         <p className="pg-desc">
-          <code>dismissible={"{false}"}</code> blocks the backdrop click and Escape, and <code>showCloseButton={"{false}"}</code> removes the X. Together they leave the footer as the only way out, which is what <code>alert-dialog</code> ships preconfigured.
+          <code>dismissible={"{false}"}</code> blocks the backdrop click, and <code>showCloseButton={"{false}"}</code> removes the X. Together they leave the footer and Escape as the only ways out, which is what <code>alert-dialog</code> ships preconfigured.
         </p>
       </section>
 
@@ -249,8 +249,8 @@ import "./ui/dialog/dialog.css"
         <h3>Alert Dialog</h3>
         <p>
           <code>alert-dialog</code> is a thin re-export of <code>dialog</code> with{" "}
-          <code>dismissible=false</code>, so clicking the backdrop or pressing Escape
-          does not close it. Use it for destructive confirmations.
+          <code>dismissible=false</code>, so clicking the backdrop does not close it;
+          Escape still does. Use it for destructive confirmations.
         </p>
         <ComponentPreview code={`<AlertDialog>
   <AlertDialogTrigger as={Button} variant="destructive">
@@ -345,7 +345,7 @@ import "./ui/dialog/dialog.css"
 
       <ApiReference title="DialogContent" props={[
         { name: "showCloseButton", type: "boolean", default: "true", description: "Show the X close button" },
-        { name: "dismissible", type: "boolean", default: "true", description: "Allow closing via backdrop click or Escape" },
+        { name: "dismissible", type: "boolean", default: "true", description: "Allow closing via backdrop click; Escape always closes" },
         { name: "className", type: "string", description: "Additional CSS classes" },
       ]} />
     </>
