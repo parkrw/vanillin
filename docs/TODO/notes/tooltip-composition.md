@@ -26,7 +26,7 @@ Three cases, all measured on task 88's console showcase:
 </Tooltip>
 ```
 
-React's `onFocus` maps to `focusin`, which bubbles, so keyboard focus on the inner button still opens the tooltip. Give the span `display: inline-flex` or it collapses the layout. Cost: `aria-describedby` lands on the span, not the button — so the button still needs its own `aria-label`. `site/pages/avatar.jsx:217` uses the same `as="span"` wrapper for a non-interactive target.
+React's `onFocus` maps to `focusin`, which bubbles, so keyboard focus on the inner button still opens the tooltip. Give the span `display: inline-flex` or it collapses the layout. Cost: `aria-describedby` lands on the span, not the button — so the button still needs its own `aria-label`. The "Avatar in Tooltip" section of `site/pages/avatar.jsx` uses the same `as="span"` wrapper for a non-interactive target.
 
 **A plain icon button** — no conflict, use `TooltipTrigger as={Button}` directly.
 

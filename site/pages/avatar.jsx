@@ -1,4 +1,7 @@
+import { useState } from "react"
 import { Avatar, AvatarImage, AvatarFallback } from "../../ui/avatar/avatar.jsx"
+import { Button } from "../../ui/button/button.jsx"
+import "../../ui/button/button.css"
 import "../../ui/avatar/avatar.css"
 import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from "../../ui/tooltip/tooltip.jsx"
 import "../../ui/tooltip/tooltip.css"
@@ -8,6 +11,8 @@ import { ApiReference } from "../api-reference.jsx"
 import "../code-example.css"
 import "../install-snippet.css"
 import "../api-reference.css"
+
+const BROKEN = "data:image/png,"
 
 const PORTRAIT =
   "data:image/svg+xml," +
@@ -20,6 +25,8 @@ const PORTRAIT =
   )
 
 export default function AvatarPage() {
+  const [swapSrc, setSwapSrc] = useState(BROKEN)
+
   return (
     <>
       <h2>Avatar</h2>
@@ -80,6 +87,34 @@ import "./ui/avatar/avatar.css"
             <Avatar>
               <AvatarFallback>JD</AvatarFallback>
             </Avatar>
+          </div>
+        </ComponentPreview>
+      </section>
+
+      <section className="pg-section">
+        <h3>Changing the image</h3>
+        <p className="pg-desc">A new <code>src</code> gets its own try: after a broken image, a working one shows, and a switch back to the broken one shows the initials again.</p>
+        <ComponentPreview code={`const [src, setSrc] = useState("/broken.png")
+
+<Avatar>
+  <AvatarImage src={src} alt="Casey Nolan" />
+  <AvatarFallback>CN</AvatarFallback>
+</Avatar>
+<Button variant="outline" onClick={() => setSrc("/avatar.jpg")}>
+  Use a working image
+</Button>`}>
+          <div className="pg-row" style={{ alignItems: "center" }} data-pg="avatar-swap">
+            <Avatar>
+              <AvatarImage src={swapSrc} alt="Casey Nolan" />
+              <AvatarFallback>CN</AvatarFallback>
+            </Avatar>
+            <Button
+              variant="outline"
+              onClick={() => setSwapSrc((s) => (s === BROKEN ? PORTRAIT : BROKEN))}
+              data-pg="avatar-swap-toggle"
+            >
+              {swapSrc === BROKEN ? "Use a working image" : "Use a broken image"}
+            </Button>
           </div>
         </ComponentPreview>
       </section>
