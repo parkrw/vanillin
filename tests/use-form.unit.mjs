@@ -1074,6 +1074,24 @@ await test("radio group: one shared register() drops the field when every radio 
   eq(called, true, "an unmounted group no longer blocks submit")
 })
 
+await test("radio group: a shared register() keeps the radio still mounted when another unmounts", async () => {
+  const control = createFormControl({ defaultValues: { color: "a" } })
+  const reg = control.register("color")
+  const a = radio("a")
+  const b = radio("b")
+  const dropA = reg.ref(a)
+  reg.ref(b)
+  eq(a.checked, true, "default checked")
+  // React 19 calls a stable ref's returned cleanup for the one node that left, instead of ref(null).
+  dropA()
+  await afterCommit()
+  b.checked = true
+  await reg.onChange({ target: b })
+  eq((await submitted(control)).color, "b", "submit sends the mounted pick")
+  control.setValue("color", "b")
+  eq(b.checked, true, "setValue still drives the mounted radio")
+})
+
 /* ------------------------------------------------------------------ */
 /*  Summary                                                           */
 /* ------------------------------------------------------------------ */
