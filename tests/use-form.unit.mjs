@@ -1197,6 +1197,17 @@ await test("valueAsNumber: a select submits the picked option's number", async (
   eq((await submitted(control)).n, 2)
 })
 
+await test("valueAsNumber: a checkbox stores its checked state on change and submit", async () => {
+  const control = createFormControl({ defaultValues: { agree: false } })
+  const reg = control.register("agree", { valueAsNumber: true })
+  const el = { nodeName: "INPUT", type: "checkbox", checked: false, value: "on", valueAsNumber: NaN }
+  reg.ref(el)
+  el.checked = true
+  await reg.onChange({ target: el })
+  eq(control.getValues("agree"), true, "change")
+  eq((await submitted(control)).agree, true, "submit")
+})
+
 await test("valueAsDate: a date input submits its Date", async () => {
   const control = createFormControl({ defaultValues: { day: null } })
   const day = new Date(Date.UTC(2026, 11, 14))
