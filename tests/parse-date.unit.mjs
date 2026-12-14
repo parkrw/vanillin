@@ -205,8 +205,14 @@ test("2025-3-4 (unpadded ISO) in en-US = March 4", () => {
   dateEq(parseDate("2025-3-4", { locale: "en-US", referenceDate: REF }), 2025, 2, 4, "unpadded ISO")
 })
 
-test("invalid ISO date (2025-02-30) returns null", () => {
-  eq(parseDate("2025-02-30", { locale: "en-US", referenceDate: REF }), null, "2025-02-30")
+test("impossible ISO dates return null", () => {
+  for (const s of ["2025-02-30", "2025-02-29", "2025-13-01", "2025-00-10"]) {
+    eq(parseDate(s, { locale: "en-US", referenceDate: REF }), null, s)
+  }
+})
+
+test("2024-02-29 (leap day) = Feb 29", () => {
+  dateEq(parseDate("2024-02-29", { locale: "de-DE", referenceDate: REF }), 2024, 1, 29, "leap day")
 })
 
 test("04-03-2025 in de-DE keeps day-month-year", () => {
