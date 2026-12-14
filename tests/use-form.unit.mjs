@@ -1060,6 +1060,20 @@ await test("radio group: unmounting the last radio keeps the field on the rest",
   eq(control._fields.color, undefined, "dropped once every radio is gone")
 })
 
+await test("radio group: one shared register() drops the field when every radio unmounts", async () => {
+  const control = createFormControl({ defaultValues: { color: "" } })
+  const reg = control.register("color", { required: "pick one" })
+  reg.ref(radio("a"))
+  reg.ref(radio("b"))
+  reg.ref(null)
+  reg.ref(null)
+  await afterCommit()
+  eq(control._fields.color, undefined, "dropped once every radio is gone")
+  let called = false
+  await control.handleSubmit(() => (called = true))()
+  eq(called, true, "an unmounted group no longer blocks submit")
+})
+
 /* ------------------------------------------------------------------ */
 /*  Summary                                                           */
 /* ------------------------------------------------------------------ */
