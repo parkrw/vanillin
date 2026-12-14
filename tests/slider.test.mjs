@@ -5,6 +5,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
   const thumb = (label) => page.locator(`.slider[aria-label="${label}"] .slider-thumb`)
   const now = async (loc) => Number(await loc.getAttribute("aria-valuenow"))
   const clickAt = async (label, ratioX, ratioY = 0.5) => {
+    await page.locator(`.slider[aria-label="${label}"]`).scrollIntoViewIfNeeded()
     const box = await page.locator(`.slider[aria-label="${label}"]`).boundingBox()
     await page.mouse.click(box.x + box.width * ratioX, box.y + box.height * ratioY)
   }
@@ -112,6 +113,79 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     const thumbs = page.locator('.slider[aria-label="Range"] .slider-thumb')
     eq(await now(thumbs.nth(0)), 25, "lower unchanged")
     near(await now(thumbs.nth(1)), 90, 2, "upper follows click")
+  })
+
+  const renderProbe = (id, sliders) =>
+    page.evaluate(
+      async ({ sliderUrl, id, sliders }) => {
+        const reactModule = await import("/@id/react")
+        const createElement = reactModule.createElement ?? reactModule.default.createElement
+        const domModule = await import("/@id/react-dom/client")
+        const createRoot = domModule.createRoot ?? domModule.default.createRoot
+        const { Slider } = await import(sliderUrl)
+        const host = document.createElement("div")
+        host.id = id
+        host.style.cssText = "width: 200px; display: grid; gap: 2rem"
+        document.body.appendChild(host)
+        createRoot(host).render(
+          sliders.map(([label, defaultValue]) => createElement(Slider, { key: label, defaultValue, "aria-label": label })),
+        )
+        await new Promise((resolve) => setTimeout(resolve, 50))
+      },
+      { sliderUrl: `/@fs/${repoRoot.replace(/^\//, "")}ui/slider/slider.jsx`, id, sliders },
+    )
+  const ends = (label) => [
+    page.getByRole("slider", { name: `${label} minimum`, exact: true }),
+    page.getByRole("slider", { name: `${label} maximum`, exact: true }),
+  ]
+  const drag = async (label, fromX, toX) => {
+    await page.locator(`.slider[aria-label="${label}"]`).scrollIntoViewIfNeeded()
+    const box = await page.locator(`.slider[aria-label="${label}"]`).boundingBox()
+    const y = box.y + box.height / 2
+    await page.mouse.move(box.x + box.width * fromX, y)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width * toX, y, { steps: 8 })
+    // React renders a pointermove in a task after the event; wait for the last move's value.
+    await page
+      .waitForFunction(
+        ({ label, target }) =>
+          [...document.querySelectorAll(`.slider[aria-label="${label}"] .slider-thumb`)].some(
+            (thumb) => Math.abs(Number(thumb.getAttribute("aria-valuenow")) - target) <= 2,
+          ),
+        { label, target: toX * 100 },
+        { timeout: 2000 },
+      )
+      .catch(() => {})
+    await page.mouse.up()
+  }
+
+  await test("a drag pulls stacked thumbs apart in either direction", async () => {
+    await renderProbe("stack-probe", [["Stack up", [50, 50]], ["Stack down", [50, 50]], ["Stack click", [50, 50]], ["Meet", [25, 75]]])
+    const [upMin, upMax] = ends("Stack up")
+    eq(await now(upMin), 50, "minimum starts stacked")
+    eq(await now(upMax), 50, "maximum starts stacked")
+    await drag("Stack up", 0.5, 0.8)
+    eq(await now(upMin), 50, "minimum stays")
+    near(await now(upMax), 80, 2, "maximum follows the pointer up")
+    const [downMin, downMax] = ends("Stack down")
+    await drag("Stack down", 0.5, 0.2)
+    near(await now(downMin), 20, 2, "minimum follows the pointer down")
+    eq(await now(downMax), 50, "maximum stays")
+  })
+
+  await test("a click above stacked thumbs moves the upper one", async () => {
+    await clickAt("Stack click", 0.9)
+    const [min, max] = ends("Stack click")
+    eq(await now(min), 50, "minimum stays")
+    near(await now(max), 90, 2, "maximum jumps")
+  })
+
+  await test("a thumb dragged into the other hands the drag over", async () => {
+    await drag("Meet", 0.25, 0.9)
+    const [min, max] = ends("Meet")
+    eq(await now(min), 75, "minimum stops at the maximum")
+    near(await now(max), 90, 2, "maximum carries on")
+    eq(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "Meet maximum", "focus follows the moving thumb")
   })
 
   await test("controlled demo updates output", async () => {
