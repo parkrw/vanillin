@@ -393,6 +393,7 @@ function LoopChangingDemo() {
       <div style={{ display: "flex", gap: "0.5rem", marginBlockEnd: "0.5rem" }}>
         <Button variant="outline" size="sm" onClick={() => setCount(5)}>5 slides</Button>
         <Button variant="outline" size="sm" onClick={() => setCount(2)}>2 slides</Button>
+        <Button variant="outline" size="sm" onClick={() => setCount(1)}>1 slide</Button>
         <Button variant="outline" size="sm" onClick={() => setCount(0)}>None</Button>
       </div>
       <Carousel opts={{ loop: true }} data-pg="c-loop-changing">

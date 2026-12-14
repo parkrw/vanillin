@@ -618,6 +618,12 @@ export default async function run({ page, baseUrl, test, eq, near }) {
       !document.querySelector('[data-pg="c-loop-changing"] .carousel-next').disabled)
     eq(await prev.isDisabled(), false, "prev enabled once slides arrive")
 
+    await pick("1 slide").click()
+    await page.waitForFunction(() =>
+      document.querySelectorAll('[data-pg="c-loop-changing"] .carousel-item:not([data-carousel-clone])').length === 1)
+    eq(await prev.isDisabled(), false, "prev stays enabled with one slide")
+    eq(await next.isDisabled(), false, "next stays enabled with one slide")
+
     await pick("None").click()
     await page.waitForFunction(() =>
       document.querySelector('[data-pg="c-loop-changing"] .carousel-next').disabled)
