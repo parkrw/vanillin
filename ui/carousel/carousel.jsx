@@ -319,7 +319,7 @@ export function Carousel({
  * backward past the start). Trailing = copies of the first M real items
  * (shown when scrolling forward past the end).
  *
- * Returns { lead, trail } in [1, N].  Falls back to N (clone-all)
+ * Returns { lead, trail } in [0, N].  Falls back to N (clone-all)
  * when the viewport cannot be measured (e.g. display:none container).
  */
 function computeCloneCounts(el, vertical) {
@@ -621,7 +621,8 @@ export function CarouselContent({ className, children, ...props }) {
   if (loop) {
     const childArray = Children.toArray(children)
     const N = childArray.length
-    const { lead, trail } = cloneCounts
+    const lead = Math.min(cloneCounts.lead, N)
+    const trail = Math.min(cloneCounts.trail, N)
 
     // Leading clones: copies of the last `lead` real items
     const leadingClones = []
