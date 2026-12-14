@@ -9,7 +9,7 @@ const RadioGroupContext = createContext(null)
  * variant: default (a dot per item, labelled beside it)
  *        | segmented (items render their children as one row of fused buttons)
  * Controlled via `value` + `onValueChange`, uncontrolled via `defaultValue`.
- * Arrow keys move focus and select (roving tabindex).
+ * Arrow keys move focus and select (roving tabindex); Tab or a click focus alone leaves the selection as it is.
  */
 export function RadioGroup({
   value,
@@ -17,9 +17,12 @@ export function RadioGroup({
   onValueChange,
   variant = "default",
   className,
+  onKeyDownCapture,
+  onKeyDown,
   ...props
 }) {
   const ref = useRef(null)
+  const keying = useRef(false)
   const [current, setValue] = useControllableState({
     value,
     defaultValue,
@@ -27,11 +30,19 @@ export function RadioGroup({
   })
   useRovingFocus(ref, { orientation: "both", selector: '[role="radio"]' })
   return (
-    <RadioGroupContext.Provider value={{ current, setValue, variant }}>
+    <RadioGroupContext.Provider value={{ current, setValue, variant, keying }}>
       <div
         ref={ref}
         role="radiogroup"
         className={cn("radio-group", variant === "segmented" && "radio-group--segmented", className)}
+        onKeyDownCapture={(event) => {
+          onKeyDownCapture?.(event)
+          keying.current = true
+        }}
+        onKeyDown={(event) => {
+          keying.current = false
+          onKeyDown?.(event)
+        }}
         {...props}
       />
     </RadioGroupContext.Provider>
@@ -39,7 +50,7 @@ export function RadioGroup({
 }
 
 export function RadioGroupItem({ value, className, onClick, onFocus, children, ...props }) {
-  const { current, setValue, variant } = useContext(RadioGroupContext)
+  const { current, setValue, variant, keying } = useContext(RadioGroupContext)
   const checked = current === value
   return (
     <button
@@ -54,7 +65,7 @@ export function RadioGroupItem({ value, className, onClick, onFocus, children, .
       }}
       onFocus={(event) => {
         onFocus?.(event)
-        setValue(value)
+        if (keying.current) setValue(value)
       }}
       {...props}
     >

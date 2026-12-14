@@ -58,6 +58,30 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     eq((await status.textContent()).includes("default"), true)
   })
 
+  await test("tabbing into a group with no value leaves it unchecked; arrows and Space select", async () => {
+    const none = page.locator('[data-pg="rg-none"]')
+    const monthly = none.locator("#rg-monthly")
+    const yearly = none.locator("#rg-yearly")
+    const checked = () => none.locator('[role="radio"]').evaluateAll((els) => els.map((el) => el.getAttribute("aria-checked")).join(","))
+    eq(await checked(), "false,false", "precondition: nothing checked")
+    await monthly.focus()
+    eq(await checked(), "false,false", "programmatic focus leaves it unchecked")
+    await page.keyboard.press("Shift+Tab")
+    eq(await monthly.evaluate((el) => el === document.activeElement), false, "Shift+Tab left the group")
+    await page.keyboard.press("Tab")
+    eq(await page.evaluate(() => document.activeElement.id), "rg-monthly", "Tab lands on the first item")
+    eq(await checked(), "false,false", "Tab leaves it unchecked")
+    await page.keyboard.press("ArrowDown")
+    eq(await page.evaluate(() => document.activeElement.id), "rg-yearly")
+    eq(await checked(), "false,true", "ArrowDown selects the item it moves to")
+    await monthly.focus()
+    eq(await checked(), "false,true", "focus after a keyboard selection still selects nothing")
+    await page.keyboard.press(" ")
+    eq(await checked(), "true,false", "Space selects the focused item")
+    await yearly.click()
+    eq(await checked(), "false,true", "a click selects")
+  })
+
   const segmented = page.locator('[data-pg="rg-segmented"]')
   const segmentedItems = segmented.locator('[role="radio"]')
   const segmentedRtl = page.locator('[data-pg="rg-segmented-rtl"]')
@@ -217,8 +241,8 @@ export default async function run({ page, baseUrl, test, eq, near }) {
   })
 
   await test("segmented: a focused item's edge sits above a checked neighbour's", async () => {
-    // Focus selects, so a focused item is unchecked only when a controlled
-    // parent refuses the change; data-state is swapped by hand to stage that.
+    // A focused item is unchecked when a controlled parent refuses the change;
+    // data-state is swapped by hand to stage that.
     await segmentedItems.nth(0).focus()
     await page.keyboard.press("ArrowRight")
     const week = segmentedItems.nth(1)

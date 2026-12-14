@@ -118,6 +118,34 @@ import "./ui/radio-group/radio-group.css"
       </section>
 
       <section className="pg-section">
+        <h3>No Default Value</h3>
+        <ComponentPreview code={`<RadioGroup aria-label="Billing">
+  <div className="pg-row">
+    <RadioGroupItem value="monthly" id="rg-monthly" />
+    <Label htmlFor="rg-monthly">Monthly</Label>
+  </div>
+  <div className="pg-row">
+    <RadioGroupItem value="yearly" id="rg-yearly" />
+    <Label htmlFor="rg-yearly">Yearly</Label>
+  </div>
+</RadioGroup>`}>
+          <RadioGroup aria-label="Billing" data-pg="rg-none">
+            <div className="pg-row">
+              <RadioGroupItem value="monthly" id="rg-monthly" />
+              <Label htmlFor="rg-monthly">Monthly</Label>
+            </div>
+            <div className="pg-row">
+              <RadioGroupItem value="yearly" id="rg-yearly" />
+              <Label htmlFor="rg-yearly">Yearly</Label>
+            </div>
+          </RadioGroup>
+        </ComponentPreview>
+        <p className="pg-desc">
+          Without a value every item starts unchecked. Tab reaches the first item and leaves it unchecked; an arrow key, Space or a click picks one.
+        </p>
+      </section>
+
+      <section className="pg-section">
         <h3>Disabled Item</h3>
         <ComponentPreview code={`<RadioGroup defaultValue="active">
   <div className="pg-row">
