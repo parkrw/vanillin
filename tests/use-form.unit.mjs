@@ -1036,6 +1036,17 @@ await test("radio group: setValue and reset check the matching radio", () => {
   eq(group.some((r) => r.el.checked), false, "null unchecks all")
 })
 
+await test("radio group: a re-render's detach and reattach keeps the field", async () => {
+  const control = createFormControl({ defaultValues: { color: "a" } })
+  const group = radioGroup(control, ["a", "b", "c"])
+  for (const r of group) r.reg.ref(null)
+  for (const r of group) r.reg.ref(r.el)
+  await afterCommit()
+  ok(control._fields.color, "field kept")
+  control.setValue("color", "c")
+  eq(group.map((r) => r.el.checked).join(), "false,false,true", "every radio still driven")
+})
+
 await test("radio group: unmounting the last radio keeps the field on the rest", async () => {
   const control = createFormControl({ defaultValues: { color: "" } })
   const group = radioGroup(control, ["a", "b", "c"])
