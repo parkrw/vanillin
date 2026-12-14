@@ -183,6 +183,10 @@ test("init resolves aliases through a tsconfig with trailing commas in an object
   initResolvesAliasThrough(dir, '{\n  "compilerOptions": {\n    "paths": { "@/*": ["./src/*",], },\n  },\n}\n')
 })
 
+test("init resolves aliases through a CRLF tsconfig with trailing commas", (dir) => {
+  initResolvesAliasThrough(dir, '{\r\n"compilerOptions": {\r\n"paths": { "@/*": ["./src/*",\r\n], }, // alias\r\n},\r\n}\r\n')
+})
+
 test("init resolves aliases through a tsconfig with a trailing comma before a comment", (dir) => {
   initResolvesAliasThrough(dir, '{"compilerOptions":{"paths":{"@/*":["./src/*"]}, // alias\n}}\n')
 })

@@ -209,7 +209,8 @@ export { STYLESHEETS }
  * alias specifiers. Handles the one shape that matters — `"@/*": ["./src/*"]` —
  * because that is what an alias in components.json actually points through.
  *
- * JSON with comments is tolerated: tsconfig.json is JSONC in practice.
+ * JSON with comments and trailing commas is tolerated: tsconfig.json is JSONC in
+ * practice.
  */
 export function aliasResolver(root) {
   for (const name of ["tsconfig.json", "jsconfig.json"]) {
