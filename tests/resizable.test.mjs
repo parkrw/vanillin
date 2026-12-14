@@ -90,6 +90,33 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     eq(unchanged, 50, "ArrowUp is a no-op for horizontal")
   })
 
+  await test("arrow keys move the handle the way they point, in ltr and rtl", async () => {
+    await resetPage()
+
+    const one = await panel("r-rtl", "rtl-one").boundingBox()
+    const two = await panel("r-rtl", "rtl-two").boundingBox()
+    eq(one.x > two.x, true, "rtl: first panel sits on the right")
+
+    for (const pg of ["r-horizontal", "r-rtl"]) {
+      const h = handle(pg)
+      await h.focus()
+      const x0 = (await h.boundingBox()).x
+      const now0 = Number(await h.getAttribute("aria-valuenow"))
+
+      await page.keyboard.press("ArrowRight")
+      const x1 = (await h.boundingBox()).x
+      eq(x1 > x0 + 1, true, `${pg}: ArrowRight moves the handle right (${x0} -> ${x1})`)
+      eq(
+        Number(await h.getAttribute("aria-valuenow")),
+        pg === "r-rtl" ? now0 - 5 : now0 + 5,
+        `${pg}: first panel ${pg === "r-rtl" ? "shrinks" : "grows"} by the step`
+      )
+
+      await page.keyboard.press("ArrowLeft")
+      near((await h.boundingBox()).x, x0, 1, `${pg}: ArrowLeft moves it back`)
+    }
+  })
+
   // ——— ARIA attributes ———
 
   await test("aria attributes: role, orientation, valuenow, controls", async () => {

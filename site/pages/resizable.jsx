@@ -1,4 +1,5 @@
 import { useRef, useState } from "react"
+import { DirectionProvider } from "../../lib/direction.jsx"
 import {
   ResizablePanelGroup,
   ResizablePanel,
@@ -134,6 +135,38 @@ import "./ui/resizable/resizable.css"
         </ComponentPreview>
         <p className="pg-desc">
           A vertical group reports <code>aria-orientation="horizontal"</code> on its separator: the separator line runs horizontally even though the split is vertical.
+        </p>
+      </section>
+
+      <section className="pg-section">
+        <h3>RTL</h3>
+        <ComponentPreview code={`<DirectionProvider dir="rtl">
+  <ResizablePanelGroup direction="horizontal">
+    <ResizablePanel id="rtl-one" defaultSize={50} minSize={20}>
+      واحد
+    </ResizablePanel>
+    <ResizableHandle />
+    <ResizablePanel id="rtl-two" defaultSize={50} minSize={20}>
+      اثنان
+    </ResizablePanel>
+  </ResizablePanelGroup>
+</DirectionProvider>`}>
+          <DirectionProvider dir="rtl">
+            <div data-pg="r-rtl" style={frameStyle}>
+              <ResizablePanelGroup direction="horizontal">
+                <ResizablePanel id="rtl-one" defaultSize={50} minSize={20}>
+                  <div style={panelStyle}>واحد</div>
+                </ResizablePanel>
+                <ResizableHandle />
+                <ResizablePanel id="rtl-two" defaultSize={50} minSize={20}>
+                  <div style={panelStyle}>اثنان</div>
+                </ResizablePanel>
+              </ResizablePanelGroup>
+            </div>
+          </DirectionProvider>
+        </ComponentPreview>
+        <p className="pg-desc">
+          The first panel sits on the right. Dragging the separator and pressing an arrow key both move it the way the pointer or the arrow points.
         </p>
       </section>
 
