@@ -71,7 +71,7 @@ const [date, setDate] = useState(null)
           <div>
             <p className="pg-desc" style={{ marginBlockEnd: "0.5rem" }}>
               Type a natural date (<code>tomorrow</code>, <code>next fri</code>, <code>3/4/25</code>)
-              and blur to parse. The calendar, Today and Clear set the value, and the field follows each change; unparseable text stays until the value changes.
+              and blur to parse. The calendar, Today and Clear set the value, and the field follows each change; unparseable text stays until the value becomes a date.
             </p>
             <div style={{ display: "flex", gap: "0.5rem", alignItems: "start", flexWrap: "wrap" }}>
               <DateInput

@@ -44,13 +44,11 @@ export function DateInput({
   const [error, setError] = useState(null)
   const [announcement, setAnnouncement] = useState("")
   const [syncedShown, setSyncedShown] = useState(shown)
-  const [failedParse, setFailedParse] = useState(false)
   const inputRef = useRef(null)
 
-  if (failedParse) setFailedParse(false)
   if (shown !== syncedShown) {
     setSyncedShown(shown)
-    if (text !== shown && !failedParse) {
+    if (text !== shown && !(error && !shown)) {
       setText(shown)
       setError(null)
       setAnnouncement("")
@@ -84,7 +82,6 @@ export function DateInput({
       setAnnouncement(`Date set to ${formatted}`)
     } else {
       // Keep the text as-is, mark invalid
-      setFailedParse(true)
       setDate(null)
       setError("Unrecognised date format")
       setAnnouncement("Unrecognised date format")
