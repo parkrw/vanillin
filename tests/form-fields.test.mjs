@@ -191,7 +191,7 @@ export default async function run({ page, baseUrl, test, eq }) {
   await test("FormFieldBinding binds an arbitrary control", async () => {
     const w = await wiring(page, "ff-budget")
     eq(w.idSuffix, "-form-item", "control id is the FormItem id")
-    eq(w.labelText, "Budget", "label points at the slider")
+    eq(w.labelCount, 0, "a grouped field's label has no for: a thumb is not labelable")
 
     await page.locator('[data-pg="ff-budget"] [role="slider"]').focus()
     await page.keyboard.press("ArrowRight")
@@ -202,6 +202,34 @@ export default async function run({ page, baseUrl, test, eq }) {
       await page.locator('[data-pg="ff-hatch-result"]').textContent()
     )
     eq(data.budget, 41, "the adapted value round-tripped as a number")
+  })
+
+  await test("a slider field names and describes its thumb from the label and description", async () => {
+    const thumb = page.getByRole("slider", { name: "Budget" })
+    eq(await thumb.count(), 1, "the thumb takes the field label as its name")
+    const description = await thumb.evaluate((el) =>
+      el.getAttribute("aria-describedby").split(" ").map((id) => document.getElementById(id).textContent).join(" ")
+    )
+    eq(description, "Anything from 10 to 100.", "the thumb is described by the field description")
+    eq(await thumb.getAttribute("aria-invalid"), null, "aria-invalid unset while valid")
+  })
+
+  await test("an invalid slider field marks its thumb invalid and describes it with the error", async () => {
+    const thumb = page.getByRole("slider", { name: "Budget" })
+    await thumb.focus()
+    await page.keyboard.press("Home")
+    eq(await thumb.getAttribute("aria-valuenow"), "0", "precondition: the budget is below the minimum")
+    await page.locator('[data-pg="ff-hatch-submit"]').click()
+    await page.waitForSelector('[data-pg="ff-budget"] [role="slider"][aria-invalid="true"]')
+
+    const described = await thumb.evaluate((el) =>
+      el.getAttribute("aria-describedby").split(" ").map((id) => document.getElementById(id).textContent).join(" | ")
+    )
+    eq(described, "Anything from 10 to 100. | Set a budget of at least 10.", "the error joins the thumb's description")
+
+    await thumb.focus()
+    await page.keyboard.press("End")
+    await page.waitForSelector('[data-pg="ff-budget"] [role="slider"]:not([aria-invalid])')
   })
 
   /* ────────────────────────────────────────────────────────────────── */
