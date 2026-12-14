@@ -605,4 +605,59 @@ export default async function run({ page, baseUrl, test, eq, near }) {
       !document.querySelector('[data-pg="c-loop-changing"] .carousel-item'))
     eq(JSON.stringify(await counts()), JSON.stringify({ reals: 0, clones: 0, maxSrc: -1 }), "back to no slides and no clones")
   })
+  await test("loop: with no slides Previous and Next are disabled until slides arrive", async () => {
+    const pick = (name) => page.locator('[data-pg="c-loop-changing"]').locator("xpath=..").getByRole("button", { name, exact: true })
+    const prev = el("c-loop-changing", ".carousel-previous")
+    const next = el("c-loop-changing", ".carousel-next")
+    eq(await page.locator('[data-pg="c-loop-changing"] .carousel-item').count(), 0, "starts with no slides")
+    eq(await prev.isDisabled(), true, "prev disabled with no slides")
+    eq(await next.isDisabled(), true, "next disabled with no slides")
+
+    await pick("5 slides").click()
+    await page.waitForFunction(() =>
+      !document.querySelector('[data-pg="c-loop-changing"] .carousel-next').disabled)
+    eq(await prev.isDisabled(), false, "prev enabled once slides arrive")
+
+    await pick("1 slide").click()
+    await page.waitForFunction(() =>
+      document.querySelectorAll('[data-pg="c-loop-changing"] .carousel-item:not([data-carousel-clone])').length === 1)
+    eq(await prev.isDisabled(), false, "prev stays enabled with one slide")
+    eq(await next.isDisabled(), false, "next stays enabled with one slide")
+
+    await pick("None").click()
+    await page.waitForFunction(() =>
+      document.querySelector('[data-pg="c-loop-changing"] .carousel-next').disabled)
+    eq(await prev.isDisabled(), true, "prev disabled again once slides empty")
+  })
+
+  await test("Previous and Next inside a form leave it unsubmitted", async () => {
+    // The form attribute ties each button to a form outside the React tree, so the docs page needs no form of its own.
+    await page.evaluate(() => {
+      const form = document.createElement("form")
+      form.id = "carousel-nav-form"
+      window.__carouselSubmits = 0
+      form.addEventListener("submit", (e) => { e.preventDefault(); window.__carouselSubmits++ })
+      const plain = document.createElement("button")
+      plain.id = "carousel-nav-form-plain"
+      plain.textContent = "plain"
+      form.append(plain)
+      document.body.append(form)
+      for (const b of document.querySelectorAll('[data-pg="c-basic"] .carousel-nav')) b.setAttribute("form", form.id)
+    })
+    try {
+      await page.locator("#carousel-nav-form-plain").click()
+      eq(await page.evaluate(() => window.__carouselSubmits), 1, "a button with no type submits the form")
+
+      await el("c-basic", ".carousel-next").click()
+      eq(await page.evaluate(() => window.__carouselSubmits), 1, "Next adds no submit")
+      eq(await el("c-basic", ".carousel-previous").getAttribute("type"), "button", "Previous is type=button")
+    } finally {
+      await page.evaluate(() => {
+        document.getElementById("carousel-nav-form").remove()
+        for (const b of document.querySelectorAll('[data-pg="c-basic"] .carousel-nav')) b.removeAttribute("form")
+        delete window.__carouselSubmits
+      })
+      await resetScroll("c-basic")
+    }
+  })
 }

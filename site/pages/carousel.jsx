@@ -237,7 +237,7 @@ import "./ui/carousel/carousel.css"
           slides are cloned before and after the real set; when scroll settles on
           a clone the container jumps invisibly to the corresponding real slide.
           Clones are <code>aria-hidden</code> and <code>inert</code> so keyboard
-          users never land on them. Both nav buttons stay enabled.
+          users never land on them. Both nav buttons stay enabled while there is at least one slide.
         </p>
         <ComponentPreview code={`<Carousel opts={{ loop: true }}>
   <CarouselContent>
@@ -393,6 +393,7 @@ function LoopChangingDemo() {
       <div style={{ display: "flex", gap: "0.5rem", marginBlockEnd: "0.5rem" }}>
         <Button variant="outline" size="sm" onClick={() => setCount(5)}>5 slides</Button>
         <Button variant="outline" size="sm" onClick={() => setCount(2)}>2 slides</Button>
+        <Button variant="outline" size="sm" onClick={() => setCount(1)}>1 slide</Button>
         <Button variant="outline" size="sm" onClick={() => setCount(0)}>None</Button>
       </div>
       <Carousel opts={{ loop: true }} data-pg="c-loop-changing">
