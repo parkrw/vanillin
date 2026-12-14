@@ -191,9 +191,26 @@ test("03/04/2025 in en-US = March 4", () => {
   dateEq(parseDate("03/04/2025", { locale: "en-US", referenceDate: REF }), 2025, 2, 4, "en-US padded")
 })
 
-test("2025-03-04 in de-DE (year.month.day order via Intl)", () => {
-  // de-DE numeric order is day.month.year
+test("4.3.2025 in de-DE = 4 March (day.month.year)", () => {
   dateEq(parseDate("4.3.2025", { locale: "de-DE", referenceDate: REF }), 2025, 2, 4, "de-DE dot")
+})
+
+test("2025-03-04 = March 4 in every locale", () => {
+  for (const locale of ["en-US", "en-GB", "de-DE", "sv-SE", "ja-JP"]) {
+    dateEq(parseDate("2025-03-04", { locale, referenceDate: REF }), 2025, 2, 4, `ISO ${locale}`)
+  }
+})
+
+test("2025-3-4 (unpadded ISO) in en-US = March 4", () => {
+  dateEq(parseDate("2025-3-4", { locale: "en-US", referenceDate: REF }), 2025, 2, 4, "unpadded ISO")
+})
+
+test("invalid ISO date (2025-02-30) returns null", () => {
+  eq(parseDate("2025-02-30", { locale: "en-US", referenceDate: REF }), null, "2025-02-30")
+})
+
+test("04-03-2025 in de-DE keeps day-month-year", () => {
+  dateEq(parseDate("04-03-2025", { locale: "de-DE", referenceDate: REF }), 2025, 2, 4, "de-DE dash")
 })
 
 test("12/25 in en-US = Dec 25 of ref year", () => {
