@@ -107,4 +107,4 @@ Spawning parallel workers in git worktrees works; the job is coordination.
 - Stage diffs and stop. No AI attribution in commits — no `Co-Authored-By`, no trailers.
 - The ~500-net-line branch-size hook is advisory. Never split or restructure work because of it.
 - Every task ships its prose in the same PR as its code.
-- Pushing `main` deploys `site/dist` to GitHub Pages, **gated on CI**: the `checks` job (`npm run contracts` freshness, `npm run changelog:guard`, `npm run contrast -- --strict`) and all eight `test` shards. PRs run the same jobs. A flaky timing test (issues labelled `ci`; older ones in `docs/ISSUES.md` §G) can block a deploy — re-run the job, don't weaken the gate.
+- Pushing `main` deploys `site/dist` to GitHub Pages, **gated on CI**: the `checks` job (`npm run contracts` freshness, `npm run changelog:guard`, `npm run contrast -- --strict`), all eight `test` shards and all ten `test-webkit` shards. PRs run the same jobs. A flaky timing test (issues labelled `ci`; older ones in `docs/ISSUES.md` §G) can block a deploy — re-run the job, don't weaken the gate.
