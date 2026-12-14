@@ -977,6 +977,79 @@ await test("dropping the only failing field notifies a valid form", async () => 
 })
 
 /* ------------------------------------------------------------------ */
+/*  Native radio groups                                               */
+/* ------------------------------------------------------------------ */
+
+const radio = (value) => ({ nodeName: "INPUT", type: "radio", value, checked: false })
+
+/** Registers one radio per value under "color", as `{...register("color")}` on each. */
+function radioGroup(control, values) {
+  return values.map((value) => {
+    const reg = control.register("color")
+    const el = radio(value)
+    reg.ref(el)
+    return { reg, el }
+  })
+}
+
+/** What a click does in the browser: checks one radio, unchecks the rest, fires change on it. */
+function pick(group, i) {
+  group.forEach((r, j) => (r.el.checked = i === j))
+  return group[i].reg.onChange({ target: group[i].el })
+}
+
+async function submitted(control) {
+  let values
+  await control.handleSubmit((v) => (values = v))()
+  return values
+}
+
+await test("radio group: registering keeps each value and checks the default", () => {
+  const control = createFormControl({ defaultValues: { color: "b" } })
+  const group = radioGroup(control, ["a", "b", "c"])
+  eq(group.map((r) => r.el.value).join(), "a,b,c", "values untouched")
+  eq(group.map((r) => r.el.checked).join(), "false,true,false", "default checked")
+})
+
+await test("radio group: submit sends the radio the user picked", async () => {
+  const control = createFormControl({ defaultValues: { color: "b" } })
+  const group = radioGroup(control, ["a", "b", "c"])
+  await pick(group, 0)
+  eq((await submitted(control)).color, "a")
+})
+
+await test("radio group: none checked submits the form's value", async () => {
+  const control = createFormControl({ defaultValues: { color: "" } })
+  radioGroup(control, ["a", "b"])
+  eq((await submitted(control)).color, "")
+})
+
+await test("radio group: setValue and reset check the matching radio", () => {
+  const control = createFormControl({ defaultValues: { color: 2 } })
+  const group = radioGroup(control, ["1", "2", "3"])
+  eq(group[1].el.checked, true, "a number default checks its radio")
+  control.setValue("color", "1")
+  eq(group.map((r) => r.el.checked).join(), "true,false,false", "setValue")
+  control.reset()
+  eq(group.map((r) => r.el.checked).join(), "false,true,false", "reset")
+  control.reset({ color: null })
+  eq(group.some((r) => r.el.checked), false, "null unchecks all")
+})
+
+await test("radio group: unmounting the last radio keeps the field on the rest", async () => {
+  const control = createFormControl({ defaultValues: { color: "" } })
+  const group = radioGroup(control, ["a", "b", "c"])
+  group[2].reg.ref(null)
+  await afterCommit()
+  ok(control._fields.color, "field kept")
+  control.setValue("color", "b")
+  eq(group[1].el.checked, true, "remaining radios still driven")
+  for (const r of group.slice(0, 2)) r.reg.ref(null)
+  await afterCommit()
+  eq(control._fields.color, undefined, "dropped once every radio is gone")
+})
+
+/* ------------------------------------------------------------------ */
 /*  Summary                                                           */
 /* ------------------------------------------------------------------ */
 
