@@ -179,7 +179,7 @@ async function suite({ page, baseUrl, test, eq, requested, pageErrors, setServe 
     eq(items.slice(1).map((item) => item.split(":")[0] + " " + item.split(" ").at(-1)).join("|"), "Console demo #console|Order demo #order")
     // The panel slides over from Docs', and WebKit can move it between two reads.
     await openPanel.evaluate(async (panel) => {
-      for (let last = NaN, x; (x = panel.getBoundingClientRect().x) !== last; last = x) await new Promise((resolve) => setTimeout(resolve, 100))
+      for (let last = NaN, x, i = 0; i < 30 && (x = panel.getBoundingClientRect().x) !== last; last = x, i++) await new Promise((resolve) => setTimeout(resolve, 100))
     })
     const looks = await openPanel.locator(".pg-menu-link").evaluateAll((els) =>
       els.map((el) => {
