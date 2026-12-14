@@ -86,4 +86,37 @@ export default async function run({ page, baseUrl, test, eq }) {
     eq(await state().textContent(), "none", "cleared")
     eq(await input().getAttribute("aria-invalid"), null, "aria-invalid removed")
   })
+
+  const todayText = () =>
+    page.evaluate(() => new Intl.DateTimeFormat("en-US", { dateStyle: "medium" }).format(new Date()))
+
+  await test("date-input: a date the parent sets replaces the typed text", async () => {
+    await input().fill("1/15/2026")
+    await input().blur()
+    eq(await input().inputValue(), "Jan 15, 2026", "typed date shown first")
+    await page.locator('[data-pg="dp-typed-today"]').click()
+    eq(await input().inputValue(), await todayText(), "field shows the parent's date")
+  })
+
+  await test("date-input: a day picked in the calendar shows in the field", async () => {
+    await input().fill("1/15/2026")
+    await input().blur()
+    await page.locator('[data-pg="dp-typed-trigger"]').click()
+    await page.locator('[data-pg="dp-typed-calendar"] [data-day-key="2026-01-20"]').click()
+    eq(await state().textContent(), "2026-01-20", "value is the picked day")
+    eq(await input().inputValue(), "Jan 20, 2026", "field shows the picked day")
+  })
+
+  await test("date-input: a date the parent sets after unparseable text clears aria-invalid", async () => {
+    await input().fill("1/15/2026")
+    await input().blur()
+    await input().fill("xyz")
+    await input().blur()
+    eq(await input().inputValue(), "xyz", "unparseable text kept after the value is cleared")
+    eq(await input().getAttribute("aria-invalid"), "true", "aria-invalid set")
+    await page.locator('[data-pg="dp-typed-today"]').click()
+    eq(await input().inputValue(), await todayText(), "field shows the parent's date")
+    eq(await input().getAttribute("aria-invalid"), null, "aria-invalid removed")
+    eq(await page.locator(".date-input-live").first().textContent(), "", "error announcement cleared")
+  })
 }

@@ -64,11 +64,14 @@ const [date, setDate] = useState(null)
   value={date}
   onChange={setDate}
   placeholder="Type a date…"
-/>`}>
+/>
+<Button variant="outline" onClick={() => setDate(new Date())}>
+  Today
+</Button>`}>
           <div>
             <p className="pg-desc" style={{ marginBlockEnd: "0.5rem" }}>
               Type a natural date (<code>tomorrow</code>, <code>next fri</code>, <code>3/4/25</code>)
-              and blur to parse. The calendar syncs.
+              and blur to parse. The calendar and the Today button set the value, and the field shows it.
             </p>
             <div style={{ display: "flex", gap: "0.5rem", alignItems: "start" }}>
               <DateInput
@@ -104,6 +107,13 @@ const [date, setDate] = useState(null)
                   />
                 </PopoverContent>
               </Popover>
+              <Button
+                variant="outline"
+                onClick={() => setTypedDate(new Date(new Date().setHours(0, 0, 0, 0)))}
+                data-pg="dp-typed-today"
+              >
+                Today
+              </Button>
             </div>
             <p className="pg-desc">
               Selected:{" "}

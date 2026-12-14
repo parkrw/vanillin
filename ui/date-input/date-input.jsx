@@ -37,14 +37,24 @@ export function DateInput({
     onChange,
   })
 
+  const shown = date ? formatDateLocale(date, locale) : ""
   // The raw text the user sees — kept separate from the Date value
   // so unparseable text is never silently discarded.
-  const [text, setText] = useState(() =>
-    date ? formatDateLocale(date, locale) : ""
-  )
+  const [text, setText] = useState(shown)
   const [error, setError] = useState(null)
   const [announcement, setAnnouncement] = useState("")
+  const [syncedShown, setSyncedShown] = useState(shown)
   const inputRef = useRef(null)
+
+  if (shown !== syncedShown) {
+    setSyncedShown(shown)
+    const parsed = parseDate(text, { locale })
+    if ((parsed ? formatDateLocale(parsed.date, locale) : "") !== shown) {
+      setText(shown)
+      setError(null)
+      setAnnouncement("")
+    }
+  }
 
   function handleChange(e) {
     setText(e.target.value)
