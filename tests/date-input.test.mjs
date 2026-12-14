@@ -243,4 +243,37 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     eq(await page.locator('[data-pg="dp-async-bad"] + .date-input-live').textContent(), "Unrecognised date format", "error announcement kept")
     await page.evaluate(() => window.__asyncBadTeardown())
   })
+
+  await test("date-input: pt-BR, the parent setting the shown date clears aria-invalid", async () => {
+    const url = `/@fs/${repoRoot.replace(/^\//, "")}ui/date-input/date-input.jsx`
+    await page.evaluate(async (url) => {
+      const reactMod = await import("/@id/react")
+      const React = reactMod.default ?? reactMod
+      const domMod = await import("/@id/react-dom/client")
+      const createRoot = domMod.createRoot ?? domMod.default.createRoot
+      const { DateInput } = await import(url)
+      function Host() {
+        const [d, setD] = React.useState(new Date(2026, 0, 15))
+        return React.createElement(React.Fragment, null,
+          React.createElement(DateInput, { locale: "pt-BR", value: d, onChange: setD, "data-pg": "dp-ptbr-same" }),
+          React.createElement("button", { "data-pg": "dp-ptbr-same-set", onClick: () => setD(new Date(2026, 0, 15)) }, "Set"))
+      }
+      const host = document.createElement("div")
+      document.body.appendChild(host)
+      const root = createRoot(host)
+      window.__ptbrSameTeardown = () => { root.unmount(); host.remove() }
+      root.render(React.createElement(Host))
+    }, url)
+    const field = page.locator('[data-pg="dp-ptbr-same"]')
+    await field.waitFor()
+    eq(await field.inputValue(), "15 de jan. de 2026", "parent's date shown first")
+    await field.focus()
+    await field.blur()
+    eq(await field.getAttribute("aria-invalid"), "true", "precondition: formatted pt-BR text is rejected on blur")
+    await page.locator('[data-pg="dp-ptbr-same-set"]').click()
+    eq(await field.inputValue(), "15 de jan. de 2026", "field shows the parent's date")
+    eq(await field.getAttribute("aria-invalid"), null, "aria-invalid removed")
+    eq(await page.locator('[data-pg="dp-ptbr-same"] + .date-input-live').textContent(), "", "error announcement cleared")
+    await page.evaluate(() => window.__ptbrSameTeardown())
+  })
 }

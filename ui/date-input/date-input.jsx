@@ -48,7 +48,7 @@ export function DateInput({
 
   if (shown !== syncedShown) {
     setSyncedShown(shown)
-    if (text !== shown && !(error && !shown)) {
+    if (shown ? text !== shown || error : text && !error) {
       setText(shown)
       setError(null)
       setAnnouncement("")
