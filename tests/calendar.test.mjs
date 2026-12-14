@@ -112,6 +112,88 @@ export default async function run({ page, baseUrl, test, eq }) {
     eq(await day("cal-disabled", "2026-01-13").isDisabled(), false, "a Tuesday after it is enabled")
   })
 
+  await test("disabled days: the tab stop falls to the first enabled day in view", async () => {
+    eq(await day("cal-disabled", "2026-01-01").isDisabled(), true, "the first of the month is disabled")
+    const stops = cal("cal-disabled").locator('[data-day-key][tabindex="0"]')
+    eq(await stops.count(), 1, "one tab stop")
+    eq(await stops.first().getAttribute("data-day-key"), "2026-01-12", "first enabled day holds it")
+    await cal("cal-disabled").locator('[aria-label="Next month"]').focus()
+    await page.keyboard.press("Tab")
+    eq(await focusedKey(), "2026-01-12", "Tab from the nav reaches the grid")
+  })
+
+  await test("disabled today: the tab stop moves past it", async () => {
+    const { todayKey, tomorrowKey, sameMonth } = await page.evaluate(() => {
+      const pad = (n) => String(n).padStart(2, "0")
+      const key = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+      const now = new Date()
+      const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
+      return { todayKey: key(now), tomorrowKey: key(next), sameMonth: next.getMonth() === now.getMonth() }
+    })
+    eq(await day("cal-past", todayKey).isDisabled(), true, "today is disabled")
+    const stops = cal("cal-past").locator('[data-day-key][tabindex="0"]:not([disabled])')
+    // on the last day of a month nothing in view is enabled, so no day can hold the stop
+    eq(await stops.count(), sameMonth ? 1 : 0, "one enabled tab stop when any day is enabled")
+    if (sameMonth) eq(await stops.first().getAttribute("data-day-key"), tomorrowKey, "tomorrow holds it")
+  })
+
+  await test("disabled days: arrows, Home and End step over them", async () => {
+    await day("cal-disabled", "2026-01-16").focus()
+    await page.keyboard.press("ArrowRight")
+    eq(await focusedKey(), "2026-01-19", "Friday → Monday over the weekend")
+    await page.keyboard.press("ArrowLeft")
+    eq(await focusedKey(), "2026-01-16", "Monday → Friday")
+    await day("cal-disabled", "2026-01-14").focus()
+    await page.keyboard.press("Home")
+    eq(await focusedKey(), "2026-01-12", "Home lands on the week's first enabled day")
+    await page.keyboard.press("End")
+    eq(await focusedKey(), "2026-01-16", "End lands on the week's last enabled day")
+    await day("cal-disabled", "2026-01-12").focus()
+    await page.keyboard.press("ArrowUp")
+    eq(await focusedKey(), "2026-01-12", "no enabled day above: focus stays")
+    eq(
+      await cal("cal-disabled").locator(".calendar-caption-label").textContent(),
+      "January 2026",
+      "and the month stays"
+    )
+  })
+
+  await test("disabled days: PageUp and PageDown step over them in the page direction", async () => {
+    await day("cal-disabled", "2026-01-30").focus()
+    await page.keyboard.press("PageDown")
+    eq(await focusedKey(), "2026-03-02", "Feb 28 is a Saturday: on through the weekend to Monday")
+    await page.keyboard.press("PageUp")
+    eq(await focusedKey(), "2026-02-02", "back a month to an enabled Monday")
+    await page.keyboard.press("PageUp")
+    eq(await focusedKey(), "2026-02-02", "everything before the cutoff is disabled: focus stays")
+    eq(
+      await cal("cal-disabled").locator(".calendar-caption-label").textContent(),
+      "February 2026",
+      "and the month stays"
+    )
+  })
+
+  await test("keys in the dropdowns and nav buttons stay with those controls", async () => {
+    const year = cal("cal-dropdown").locator('[aria-label="Year"]')
+    await year.focus()
+    await page.keyboard.press("ArrowDown")
+    await page.keyboard.press("Escape")
+    eq(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "Year", "Year select keeps focus")
+    await year.selectOption("2027")
+    eq(await year.inputValue(), "2027", "the year changed")
+    eq(
+      await page.evaluate(() => document.activeElement?.getAttribute("aria-label")),
+      "Year",
+      "a picked year keeps focus on the select"
+    )
+    await year.selectOption("2026")
+    const next = cal("cal-single").locator('[aria-label="Next month"]')
+    await next.focus()
+    await page.keyboard.press("ArrowRight")
+    await page.keyboard.press("End")
+    eq(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "Next month", "nav button keeps focus")
+  })
+
   await test("today is marked in the current month", async () => {
     const key = await page.evaluate(() => {
       const now = new Date()
@@ -138,6 +220,12 @@ export default async function run({ page, baseUrl, test, eq }) {
       false,
       "next month is in bounds"
     )
+  })
+
+  await test("bounds: Home steps back inside the bounds", async () => {
+    await day("cal-bounded", "2026-01-02").focus()
+    await page.keyboard.press("Home")
+    eq(await focusedKey(), "2026-01-01", "Home lands on the week's first in-bounds day")
   })
 
   await test("dropdown caption jumps month and year", async () => {

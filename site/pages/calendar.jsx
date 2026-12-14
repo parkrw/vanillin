@@ -106,6 +106,24 @@ const [date, setDate] = useState(new Date())
       </section>
 
       <section className="pg-section">
+        <h3>Disabled: today and every day before it</h3>
+        <ComponentPreview code={`<Calendar
+  mode="single"
+  disabled={(date) => date < new Date()}
+  locale="en-US"
+/>`}>
+          <div style={framed}>
+            <Calendar
+              mode="single"
+              disabled={(date) => date < new Date()}
+              locale="en-US"
+              data-pg="cal-past"
+            />
+          </div>
+        </ComponentPreview>
+      </section>
+
+      <section className="pg-section">
         <h3>No outside days, bounded to 2026</h3>
         <ComponentPreview code={`<Calendar
   mode="single"

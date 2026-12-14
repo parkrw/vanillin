@@ -193,12 +193,15 @@ export function Calendar({
   )
 
   // The roving tab stop: wherever focus was left, else the selection, else
-  // today, else the first of the month — as long as it is in view.
+  // today, else the first enabled day — as long as it is in view and enabled.
   const activeDate = useMemo(() => {
-    const candidates = [focused, firstSelectedDate(mode, value), today]
-    for (const candidate of candidates) if (candidate && inView(candidate)) return candidate
+    const reachable = (date) => !!date && inView(date) && !isDisabled(date)
+    const preferred = [focused, firstSelectedDate(mode, value), today].find(reachable)
+    if (preferred) return preferred
+    for (let date = startOfMonth(displayed); inView(date); date = addDays(date, 1))
+      if (!isDisabled(date)) return date
     return startOfMonth(displayed)
-  }, [displayed, focused, inView, mode, today, value])
+  }, [displayed, focused, inView, isDisabled, mode, today, value])
 
   useEffect(() => {
     const key = pendingFocusRef.current
@@ -217,8 +220,12 @@ export function Calendar({
   )
 
   const moveFocus = useCallback(
-    (target) => {
-      if (outOfBounds(target)) return
+    (start, step) => {
+      let target = start
+      for (let tries = 0; isDisabled(target); tries++) {
+        if (tries === 366) return
+        target = addDays(target, step)
+      }
       setFocused(target)
       pendingFocusRef.current = dayKey(target)
       if (inView(target)) return
@@ -227,7 +234,7 @@ export function Calendar({
       const before = monthKey(target) < monthKey(months[0])
       setDisplayed(before ? startOfMonth(target) : addMonths(startOfMonth(target), 1 - months.length))
     },
-    [inView, months, outOfBounds, setDisplayed]
+    [inView, isDisabled, months, setDisplayed]
   )
 
   const focusDay = useCallback((date) => {
@@ -259,6 +266,7 @@ export function Calendar({
   )
 
   const onKeyDown = (event) => {
+    if (event.target.dataset?.dayKey === undefined) return
     const horizontal = direction === "rtl" ? -1 : 1
     const steps = {
       ArrowLeft: -horizontal,
@@ -269,19 +277,20 @@ export function Calendar({
 
     if (steps[event.key] !== undefined) {
       event.preventDefault()
-      moveFocus(addDays(activeDate, steps[event.key]))
+      moveFocus(addDays(activeDate, steps[event.key]), steps[event.key])
       return
     }
     if (event.key === "Home" || event.key === "End") {
       event.preventDefault()
       const offset = (activeDate.getDay() - weekStart + 7) % 7
-      moveFocus(addDays(activeDate, event.key === "Home" ? -offset : 6 - offset))
+      const home = event.key === "Home"
+      moveFocus(addDays(activeDate, home ? -offset : 6 - offset), home ? 1 : -1)
       return
     }
     if (event.key === "PageUp" || event.key === "PageDown") {
       event.preventDefault()
       const step = event.key === "PageUp" ? -1 : 1
-      moveFocus(addMonths(activeDate, event.shiftKey ? step * 12 : step))
+      moveFocus(addMonths(activeDate, event.shiftKey ? step * 12 : step), step)
     }
   }
 
@@ -322,7 +331,7 @@ export function Calendar({
       <div className="calendar-months">
         {months.map((monthStart, index) => (
           <CalendarMonth
-            key={monthKey(monthStart)}
+            key={index}
             month={monthStart}
             captionId={`${captionId}-${index}`}
             captionLayout={captionLayout}
