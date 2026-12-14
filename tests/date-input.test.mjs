@@ -213,4 +213,34 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     eq(await field.getAttribute("aria-invalid"), null, "aria-invalid removed")
     await page.evaluate(() => window.__rejectTeardown())
   })
+
+  await test("date-input: a parent that commits after a tick keeps the announcement", async () => {
+    const url = `/@fs/${repoRoot.replace(/^\//, "")}ui/date-input/date-input.jsx`
+    await page.evaluate(async (url) => {
+      const reactMod = await import("/@id/react")
+      const React = reactMod.default ?? reactMod
+      const domMod = await import("/@id/react-dom/client")
+      const createRoot = domMod.createRoot ?? domMod.default.createRoot
+      const { DateInput } = await import(url)
+      function Host() {
+        const [d, setD] = React.useState(null)
+        return React.createElement(React.Fragment, null,
+          React.createElement(DateInput, { value: d, onChange: (x) => setTimeout(() => setD(x), 0), "data-pg": "dp-async" }),
+          React.createElement("span", { "data-pg": "dp-async-state" }, d ? "set" : "none"))
+      }
+      const host = document.createElement("div")
+      document.body.appendChild(host)
+      const root = createRoot(host)
+      window.__asyncTeardown = () => { root.unmount(); host.remove() }
+      root.render(React.createElement(Host))
+    }, url)
+    const field = page.locator('[data-pg="dp-async"]')
+    await field.waitFor()
+    await field.fill("1/15/2026")
+    await field.blur()
+    await page.locator('[data-pg="dp-async-state"]', { hasText: "set" }).waitFor()
+    eq(await field.inputValue(), "Jan 15, 2026", "field reformatted")
+    eq(await page.locator('[data-pg="dp-async"] + .date-input-live').textContent(), "Date set to Jan 15, 2026", "interpretation announced")
+    await page.evaluate(() => window.__asyncTeardown())
+  })
 }

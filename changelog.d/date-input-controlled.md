@@ -1,1 +1,1 @@
-fix(date-input): field shows a value the parent sets
+fix(date-input): field follows a controlled value
