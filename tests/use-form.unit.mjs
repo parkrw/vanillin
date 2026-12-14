@@ -1158,6 +1158,20 @@ await test("valueAsNumber: a filled text input passes required and submits its n
   eq(values?.age, 42, "submit")
 })
 
+await test("valueAsNumber: a whitespace-only text input reads as NaN, not 0", async () => {
+  const control = createFormControl({ defaultValues: { age: 0 } })
+  const reg = control.register("age", { valueAsNumber: true, required: "Required" })
+  const el = { nodeName: "INPUT", type: "text", value: "", valueAsNumber: NaN }
+  reg.ref(el)
+  el.value = "   "
+  await reg.onChange({ target: el })
+  eq(Number.isNaN(control.getValues("age")), true, "change")
+  let called = false
+  await control.handleSubmit(() => (called = true))()
+  eq(called, false, "submit blocked")
+  eq(control._formState.errors.age?.type, "required", "submit")
+})
+
 await test("valueAsNumber: a select submits the picked option's number", async () => {
   const control = createFormControl({ defaultValues: { n: 1 } })
   const reg = control.register("n", { valueAsNumber: true })
