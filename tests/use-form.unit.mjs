@@ -1248,6 +1248,34 @@ await test("min with required: an empty field fails as required", async () => {
   eq(control._formState.errors.age?.type, "required")
 })
 
+await test("minLength: an empty optional field passes", async () => {
+  const control = createFormControl({ defaultValues: { name: "" } })
+  control.register("name", { minLength: 3 })
+  eq(await control.trigger("name"), true, "trigger")
+  eq(control._formState.errors.name, undefined, "no error")
+  control.reset()
+  eq(control._formState.isValid, true, "isValid after reset")
+})
+
+await test("minLength: a short value fails with the rule's message", async () => {
+  const control = createFormControl({ defaultValues: { name: "a" } })
+  control.register("name", { minLength: 3 })
+  eq(await control.trigger("name"), false, "default message")
+  eq(control._formState.errors.name?.message, "Min length is 3")
+
+  const custom = createFormControl({ defaultValues: { name: " " } })
+  custom.register("name", { minLength: { value: 3, message: "Too short" } })
+  eq(await custom.trigger("name"), false, "whitespace is a value, not empty")
+  eq(custom._formState.errors.name?.message, "Too short")
+})
+
+await test("minLength with required: an empty field fails as required", async () => {
+  const control = createFormControl({ defaultValues: { name: "" } })
+  control.register("name", { required: "Required", minLength: 3 })
+  eq(await control.trigger("name"), false)
+  eq(control._formState.errors.name?.type, "required")
+})
+
 /* ------------------------------------------------------------------ */
 /*  Summary                                                           */
 /* ------------------------------------------------------------------ */
