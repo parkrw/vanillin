@@ -192,6 +192,23 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     eq(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "Meet maximum", "focus follows the moving thumb")
   })
 
+  await test("a single move past the other thumb hands the drag over", async () => {
+    await renderProbe("flick-probe", [["Flick", [25, 75]]])
+    const [min, max] = ends("Flick")
+    eq(await now(min), 25, "minimum starts at 25")
+    eq(await now(max), 75, "maximum starts at 75")
+    await page.locator('.slider[aria-label="Flick"]').scrollIntoViewIfNeeded()
+    const box = await page.locator('.slider[aria-label="Flick"]').boundingBox()
+    const y = box.y + box.height / 2
+    await page.mouse.move(box.x + box.width * 0.25, y)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width * 0.9, y)
+    await page.waitForTimeout(100)
+    await page.mouse.up()
+    eq(await now(min), 75, "minimum stops at the maximum")
+    near(await now(max), 90, 2, "maximum takes the rest of the move")
+  })
+
   await test("controlled demo updates output", async () => {
     await thumb("Volume").focus()
     await page.keyboard.press("ArrowRight")
