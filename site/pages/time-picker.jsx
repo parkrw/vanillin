@@ -18,7 +18,7 @@ export default function TimePickerPage() {
   return (
     <>
       <h2>Time Picker</h2>
-      <p>Segmented hour / minute / second fields with arrow-key stepping and locale-aware 12- or 24-hour display. The value is a plain <code>{"{ hour, minute, second }"}</code> object, not a <code>Date</code>.</p>
+      <p>Segmented hour / minute / second fields you type digits into or step with the arrow keys, with locale-aware 12- or 24-hour display. The value is a plain <code>{"{ hour, minute, second }"}</code> object, not a <code>Date</code>.</p>
 
       <InstallSnippet slug="time-picker" />
 
