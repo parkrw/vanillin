@@ -373,4 +373,57 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
     eq(out.consumerType, "submit", "a consumer type wins")
   })
 
+
+  await test("every kit trigger rendered as={Button} carries type=button", async () => {
+    const types = await page.evaluate(async (root) => {
+      const reactModule = await import("/@id/react")
+      const h = reactModule.createElement ?? reactModule.default.createElement
+      const domModule = await import("/@id/react-dom/client")
+      const createRoot = domModule.createRoot ?? domModule.default.createRoot
+      const load = (slug) => import(`/@fs/${root}ui/${slug}/${slug}.jsx`)
+      const { Button } = await load("button")
+      const popover = await load("popover")
+      const tooltip = await load("tooltip")
+      const dropdown = await load("dropdown-menu")
+      const menubar = await load("menubar")
+      const nav = await load("navigation-menu")
+      const select = await load("select")
+      const collapsible = await load("collapsible")
+      const attachment = await load("attachment")
+      const sidebar = await load("sidebar")
+      const t = (Trigger) => h(Trigger, { as: Button, "data-probe": "" }, "T")
+      const cases = {
+        PopoverTrigger: h(popover.Popover, null, t(popover.PopoverTrigger)),
+        TooltipTrigger: h(tooltip.TooltipProvider, null, h(tooltip.Tooltip, null, t(tooltip.TooltipTrigger))),
+        DropdownMenuTrigger: h(dropdown.DropdownMenu, null, t(dropdown.DropdownMenuTrigger)),
+        MenubarTrigger: h(menubar.Menubar, null, h(menubar.MenubarMenu, { value: "m" }, t(menubar.MenubarTrigger))),
+        NavigationMenuTrigger: h(nav.NavigationMenu, null, h(nav.NavigationMenuList, null, h(nav.NavigationMenuItem, { value: "n" }, t(nav.NavigationMenuTrigger)))),
+        SelectTrigger: h(select.Select, null, t(select.SelectTrigger)),
+        CollapsibleTrigger: h(collapsible.Collapsible, null, t(collapsible.CollapsibleTrigger)),
+        AttachmentTrigger: t(attachment.AttachmentTrigger),
+        SidebarTrigger: h(sidebar.SidebarProvider, null, t(sidebar.SidebarTrigger)),
+        SidebarGroupAction: h(sidebar.SidebarProvider, null, t(sidebar.SidebarGroupAction)),
+        SidebarMenuButton: h(sidebar.SidebarProvider, null, t(sidebar.SidebarMenuButton)),
+        SidebarMenuAction: h(sidebar.SidebarProvider, null, t(sidebar.SidebarMenuAction)),
+      }
+      const settle = () => new Promise((resolve) => setTimeout(resolve, 60))
+      const out = {}
+      for (const [name, element] of Object.entries(cases)) {
+        const host = document.createElement("div")
+        document.body.appendChild(host)
+        const reactRoot = createRoot(host, { identifierPrefix: `trigger-type-${name}-` })
+        reactRoot.render(h("form", null, element))
+        await settle()
+        const probe = host.querySelector("[data-probe]")
+        out[name] = probe ? `${probe.tagName.toLowerCase()} ${probe.getAttribute("type")}` : "not rendered"
+        reactRoot.unmount()
+        host.remove()
+      }
+      await settle()
+      return out
+    }, repoRoot.replace(/^\//, ""))
+
+    for (const [name, type] of Object.entries(types)) eq(type, "button button", name)
+  })
+
 }
