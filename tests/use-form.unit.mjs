@@ -1145,6 +1145,29 @@ await test("valueAsNumber: required rejects an empty number input on change and 
   eq(await optional.trigger("age"), true, "an empty optional field passes min")
 })
 
+await test("valueAsNumber: a filled text input passes required and submits its number", async () => {
+  const control = createFormControl({ defaultValues: { age: 0 } })
+  const reg = control.register("age", { valueAsNumber: true, required: "Required" })
+  const el = { nodeName: "INPUT", type: "text", valueAsNumber: NaN }
+  reg.ref(el)
+  el.value = "42"
+  await reg.onChange({ target: el })
+  let values
+  await control.handleSubmit((v) => (values = v))()
+  eq(control._formState.errors.age?.type, undefined, "no required error")
+  eq(values?.age, 42, "submit")
+})
+
+await test("valueAsNumber: a select submits the picked option's number", async () => {
+  const control = createFormControl({ defaultValues: { n: 1 } })
+  const reg = control.register("n", { valueAsNumber: true })
+  const el = { nodeName: "SELECT", type: "select-one", value: "1" }
+  reg.ref(el)
+  el.value = "2"
+  await reg.onChange({ target: el })
+  eq((await submitted(control)).n, 2)
+})
+
 await test("valueAsDate: a date input submits its Date", async () => {
   const control = createFormControl({ defaultValues: { day: null } })
   const day = new Date(Date.UTC(2026, 11, 14))
