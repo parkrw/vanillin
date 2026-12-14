@@ -9,7 +9,7 @@ const RadioGroupContext = createContext(null)
  * variant: default (a dot per item, labelled beside it)
  *        | segmented (items render their children as one row of fused buttons)
  * Controlled via `value` + `onValueChange`, uncontrolled via `defaultValue`.
- * Arrow keys move focus and select (roving tabindex); Tab or a click focus alone leaves the selection as it is.
+ * Arrow keys move focus and select (roving tabindex); Tab or programmatic focus alone leaves the selection as it is.
  */
 export function RadioGroup({
   value,
