@@ -117,6 +117,8 @@ export default async function run({ page, baseUrl, test, eq, near }) {
       await waitForScrollAt("c-basic", Math.min(await slideOffset("c-basic", i), end))
     }
     near(await scrollLeftOf("c-basic"), end, 2, "at the end of the track")
+    // The buttons follow the scroll position a render later.
+    await page.waitForFunction(() => document.querySelector('[data-pg="c-basic"] .carousel-next').disabled).catch(() => {})
     eq(await el("c-basic", ".carousel-next").isDisabled(), true, "next disabled at end")
     eq(await el("c-basic", ".carousel-previous").isDisabled(), false, "prev still enabled")
   })

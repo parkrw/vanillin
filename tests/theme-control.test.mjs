@@ -4,21 +4,10 @@
  * from. Density scales padding through --space-*, never height.
  */
 
+import { openRoute } from "./route.mjs"
+
 export default async function run({ page, baseUrl, test, eq, near }) {
-  // The outgoing page stays in main, hidden, until the lazy page for `route`
-  // commits, so a selector alone can match the page being left.
-  // A goto to the current URL does nothing in Chrome and reloads the page in WebKit.
-  const open = async (route) => {
-    if (!page.url().endsWith(`/#${route}`)) await page.goto(`${baseUrl}/#${route}`)
-    await page.waitForFunction((route) => {
-      const sections = [...document.querySelectorAll("main .pg-section")]
-      return (
-        document.querySelector(`.pg-nav-link[href="#${route}"]`)?.dataset.active === "true" &&
-        sections.length > 0 &&
-        sections.every((section) => section.getClientRects().length)
-      )
-    }, route)
-  }
+  const open = (route) => openRoute(page, baseUrl, route)
   /**
    * Opens `route` with `vars` on the root and returns, for each selector in
    * `selectors`, the first match's box height and width and its computed

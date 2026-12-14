@@ -4,6 +4,8 @@
  * component of another kind.
  */
 
+import { openRoute } from "./route.mjs"
+
 const BTN = ".btn"
 const INPUT = ".input"
 const SELECT_TRIGGER = '[data-pg="sel-trigger"]'
@@ -34,7 +36,7 @@ export default async function run({ page, baseUrl, test, eq }) {
     )
 
   const open = async (slug, selector) => {
-    await page.goto(`${baseUrl}/#${slug}`)
+    await openRoute(page, baseUrl, slug)
     await page.waitForSelector(selector)
   }
 
