@@ -5,13 +5,27 @@
  */
 
 export default async function run({ page, baseUrl, test, eq, near }) {
+  // The outgoing page stays in main, hidden, until the lazy page for `route`
+  // commits, so a selector alone can match the page being left.
+  // A goto to the current URL does nothing in Chrome and reloads the page in WebKit.
+  const open = async (route) => {
+    if (!page.url().endsWith(`/#${route}`)) await page.goto(`${baseUrl}/#${route}`)
+    await page.waitForFunction((route) => {
+      const sections = [...document.querySelectorAll("main .pg-section")]
+      return (
+        document.querySelector(`.pg-nav-link[href="#${route}"]`)?.dataset.active === "true" &&
+        sections.length > 0 &&
+        sections.every((section) => section.getClientRects().length)
+      )
+    }, route)
+  }
   /**
    * Opens `route` with `vars` on the root and returns, for each selector in
    * `selectors`, the first match's box height and width and its computed
    * inline padding.
    */
   const boxes = async (route, selectors, { vars = {}, dark = false } = {}) => {
-    await page.goto(`${baseUrl}/#${route}`)
+    await open(route)
     for (const s of selectors) await page.waitForSelector(s, { state: "attached" })
     return page.evaluate(
       ({ selectors, vars, dark }) => {
@@ -101,8 +115,7 @@ export default async function run({ page, baseUrl, test, eq, near }) {
    * transitions some controls run, and returns `fn`'s result in the page.
    */
   const settled = async (route, scale, fn) => {
-    await page.goto(`${baseUrl}/#${route}`)
-    await page.waitForSelector("h2")
+    await open(route)
     await page.evaluate((s) => document.documentElement.style.setProperty("--control-scale", s), scale)
     await page.waitForFunction(() => !document.getAnimations().some((a) => a instanceof CSSTransition))
     const out = await page.evaluate(fn)
@@ -111,8 +124,7 @@ export default async function run({ page, baseUrl, test, eq, near }) {
   }
 
   await test("--control-scale on a subtree leaves its controls alone; a step set there moves them", async () => {
-    await page.goto(`${baseUrl}/#button`)
-    await page.waitForSelector("main .btn")
+    await open("button")
     const r = await page.evaluate((sel) => {
       const btn = document.querySelector(`main ${sel}`)
       const host = btn.parentElement
@@ -157,7 +169,8 @@ export default async function run({ page, baseUrl, test, eq, near }) {
       return { h: a.height, offset: a.top + a.height / 2 - (top + bottom) / 2 }
     })
     near(r.h, 24.89, 0.01, "trigger height")
-    near(r.offset, 0, 0.05, "trigger off center")
+    // WebKit sets the line of a middle-aligned cell half a pixel lower than Chrome.
+    near(r.offset, 0, 0.5, "trigger off center")
   })
 
   await test("calendar days and their nav buttons follow the small step", async () => {
@@ -209,8 +222,7 @@ export default async function run({ page, baseUrl, test, eq, near }) {
    * { k: tag.classes, w, h }.
    */
   const targets = async (route, scale, { density = false, rtl = false, dark = false } = {}) => {
-    await page.goto(`${baseUrl}/#${route}`)
-    await page.waitForSelector("h2")
+    await open(route)
     await page.evaluate(
       ({ scale, density, rtl, dark }) => {
         const root = document.documentElement
@@ -267,8 +279,7 @@ export default async function run({ page, baseUrl, test, eq, near }) {
 
   await test("at 0.75 the inner icon buttons stay square at 24px, tab triggers and sidebar sub-buttons are 24px tall, and a chip's body still shrinks", async () => {
     const read = async (route, scale, sel) => {
-      await page.goto(`${baseUrl}/#${route}`)
-      await page.waitForSelector("h2")
+      await open(route)
       await page.evaluate((s) => document.documentElement.style.setProperty("--control-scale", s), scale)
       await page.waitForFunction(() => !document.getAnimations().some((a) => a instanceof CSSTransition))
       const box = await page.evaluate((s) => {
@@ -302,10 +313,8 @@ export default async function run({ page, baseUrl, test, eq, near }) {
   await test("a chip's remove button keeps a 24px circle clear of every other target at 0.75 and at 1", async () => {
     for (const route of ["badge", "combobox"]) {
       for (const scale of ["1", "0.75"]) {
-        await page.goto(`${baseUrl}/#button`)
-        await page.waitForSelector("main .btn")
-        await page.goto(`${baseUrl}/#${route}`)
-        await page.waitForSelector("h2")
+        await open("button")
+        await open(route)
         if (route === "combobox") {
           await page.locator('[data-pg="cbx-multi-input"]').click()
           await page.waitForSelector('[data-pg="cbx-multi-content"]:popover-open')

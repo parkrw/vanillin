@@ -22,8 +22,12 @@ export default async function run({ page, baseUrl, test, eq }) {
 
   const createRadius = () =>
     page.locator(".pg-ss-actions .btn").last().evaluate((el) => getComputedStyle(el).borderTopLeftRadius)
+  // The fill transitions to a new brand; read it once it has arrived.
   const createFill = () =>
-    page.locator(".pg-ss-actions .btn").last().evaluate((el) => getComputedStyle(el).backgroundColor)
+    page.locator(".pg-ss-actions .btn").last().evaluate(async (el) => {
+      await Promise.all(el.getAnimations().map((animation) => animation.finished))
+      return getComputedStyle(el).backgroundColor
+    })
 
   for (const scheme of ["light", "dark"]) {
     await test(`${scheme}: no preview card clips a control at radius 20, any density, 1024-1440px`, async () => {
@@ -49,7 +53,12 @@ export default async function run({ page, baseUrl, test, eq }) {
           await page.locator('.pg-ss-controls [role="radiogroup"][aria-label="Density"]').getByText(density, { exact: true }).click()
           // The chart re-measures its container after a resize; let it settle.
           await page.waitForTimeout(300)
-          for (const line of await overflowsInCards()) found.push(`${width} ${density}: ${line}`)
+          let lines = await overflowsInCards()
+          for (let i = 0; i < 20 && lines.length; i++) {
+            await page.waitForTimeout(100)
+            lines = await overflowsInCards()
+          }
+          for (const line of lines) found.push(`${width} ${density}: ${line}`)
         }
       }
       eq(found.length, 0, found.slice(0, 5).join(" | "))

@@ -63,7 +63,20 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     const y = box.y + box.height / 2
     await page.mouse.move(box.x + box.width * 0.8, y)
     await page.mouse.down()
+    near(await now(thumb("Default")), 80, 2, "the press sets the value")
     await page.mouse.move(box.x + box.width * 0.3, y, { steps: 5 })
+    // React renders a pointermove at continuous priority, in a task after the
+    // event, so the last move's value can land after mouse.move resolves.
+    await page
+      .waitForFunction(
+        () => {
+          const value = document.querySelector('.slider[aria-label="Default"] .slider-thumb').getAttribute("aria-valuenow")
+          return Math.abs(Number(value) - 30) <= 2
+        },
+        null,
+        { timeout: 2000 }
+      )
+      .catch(() => {})
     const during = await now(thumb("Default"))
     await page.mouse.up()
     near(during, 30, 2, "mid-drag value")

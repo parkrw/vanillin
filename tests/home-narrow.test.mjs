@@ -39,6 +39,8 @@ export default async function run({ page, baseUrl, test, eq }) {
     for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: 900 })
       await page.waitForTimeout(250)
+      // A chart redraws at its new width a ResizeObserver callback and a render later.
+      for (let i = 0; i < 20 && (await escapes()).length; i++) await page.waitForTimeout(100)
       eq(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0, `${width}: sideways scroll`)
       for (const section of SECTIONS) {
         const box = await page.locator(section).evaluate((el) => {

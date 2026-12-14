@@ -60,12 +60,9 @@ jobs:
           VANILLIN_TEST_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
 
   # The same suite on WebKit, in more shards than Chrome's so each finishes with
-  # them: a full WebKit run took about 11 minutes locally. Soft for now: a red
-  # WebKit shard leaves its job green with its failures in the summary and the
-  # log artifact, and build does not need these jobs, so the Pages deploy still
-  # gates on Chrome alone. Make them required once the issues filed from the
-  # first run (#185-#188) are closed: drop the step's continue-on-error and add
-  # test-webkit to build's needs.
+  # them: a full WebKit run took about 11 minutes locally. build needs these
+  # jobs, so a red WebKit shard blocks the Pages deploy as a Chrome one does;
+  # its failures are in the job summary and the log artifact.
   test-webkit:
     name: test-webkit (${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ubuntu-latest
@@ -100,20 +97,19 @@ jobs:
       # playwright-core bump, it fetches the matching WebKit build.
       - run: npx playwright-core install webkit
       - id: suite
-        continue-on-error: true
         shell: bash
         run: npm test 2>&1 | tee webkit.txt
-      # A failed run with no "N/M passed" line never finished, so that is an
-      # error even while the job is soft. `FAIL  ` with two spaces is the
-      # runner's result line; unit suites print their own `FAIL ` detail.
-      - if: steps.suite.outcome == 'failure'
+      # A failed run with no "N/M passed" line never finished, and says so.
+      # `FAIL  ` with two spaces is the runner's result line; unit suites
+      # print their own `FAIL ` detail.
+      - if: failure() && steps.suite.outcome == 'failure'
         shell: bash
         run: |
           if ! grep -qE '^[0-9]+/[0-9]+ passed$' webkit.txt; then
             echo "::error::the WebKit run stopped before its results; see webkit.txt"
             exit 1
           fi
-          echo "::warning::$(grep -c '^FAIL  ' webkit.txt) WebKit test failures; see the job summary"
+          echo "::error::$(grep -c '^FAIL  ' webkit.txt) WebKit test failures; see the job summary"
           { echo "### WebKit failures, shard $VANILLIN_TEST_SHARD"; echo '```'; grep '^FAIL  ' webkit.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - if: always()
         uses: actions/upload-artifact@v4
@@ -122,7 +118,7 @@ jobs:
           path: webkit.txt
 
   build:
-    needs: [checks, test]
+    needs: [checks, test, test-webkit]
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:

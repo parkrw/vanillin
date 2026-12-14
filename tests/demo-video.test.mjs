@@ -177,6 +177,10 @@ async function suite({ page, baseUrl, test, eq, requested, pageErrors, setServe 
     )
     eq(items[0], "Demo video: Programmatic media generation with Claude Code. null")
     eq(items.slice(1).map((item) => item.split(":")[0] + " " + item.split(" ").at(-1)).join("|"), "Console demo #console|Order demo #order")
+    // The panel slides over from Docs', and WebKit can move it between two reads.
+    await openPanel.evaluate(async (panel) => {
+      for (let last = NaN, x; (x = panel.getBoundingClientRect().x) !== last; last = x) await new Promise((resolve) => setTimeout(resolve, 100))
+    })
     const looks = await openPanel.locator(".pg-menu-link").evaluateAll((els) =>
       els.map((el) => {
         const rect = el.getBoundingClientRect()
@@ -230,7 +234,8 @@ async function suite({ page, baseUrl, test, eq, requested, pageErrors, setServe 
     await page.locator('[data-pg="cmd-palette-input"]').fill("Demo video")
     await page.keyboard.press("Enter")
     await playing()
-    eq(await page.locator('[data-pg="cmd-palette"]').count(), 0, "the palette closed")
+    // The palette leaves once its exit animation ends, which can be after the video starts.
+    await page.locator('[data-pg="cmd-palette"]').waitFor({ state: "detached" })
     await page.keyboard.press("Escape")
     await dialog.waitFor({ state: "detached" })
     eq(await page.evaluate(() => document.activeElement?.getAttribute("data-pg")), "search-trigger")

@@ -27,18 +27,35 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     )
   }
 
+  const scrollLeftOf = (pg) =>
+    page.evaluate((pg) => document.querySelector(`[data-pg="${pg}"] .carousel-content`).scrollLeft, pg)
+
   const scrollTopOf = (pg) =>
     page.evaluate((pg) => document.querySelector(`[data-pg="${pg}"] .carousel-content`).scrollTop, pg)
 
-  // A smooth scroll can start after waitForSnap's first two samples, which then
-  // read as settled; waiting for the move first makes the snap wait meaningful.
-  const waitForScrollTopToLeave = (pg, from) =>
-    page.waitForFunction(
-      ({ pg, from }) =>
-        Math.abs(document.querySelector(`[data-pg="${pg}"] .carousel-content`).scrollTop - from) > 0.5,
-      { pg, from },
-      { polling: 16, timeout: 5000 }
+  /** Distance along the scroll axis from the first slide to slide `index`. */
+  const slideOffset = (pg, index, prop = "scrollLeft") =>
+    page.evaluate(
+      ({ pg, index, prop }) => {
+        const items = document.querySelectorAll(`[data-pg="${pg}"] .carousel-item`)
+        const edge = prop === "scrollTop" ? "offsetTop" : "offsetLeft"
+        return items[index][edge] - items[0][edge]
+      },
+      { pg, index, prop }
     )
+
+  // On Linux WebKit a smooth scroll runs off the main thread, and scrollTop can
+  // stand still for 250ms partway, which waitForSnap takes for settled. Where
+  // the destination is known, wait for it; the caller's assertion reports a miss.
+  const waitForScrollAt = (pg, to, prop = "scrollLeft") =>
+    page
+      .waitForFunction(
+        ({ pg, to, prop }) =>
+          Math.abs(document.querySelector(`[data-pg="${pg}"] .carousel-content`)[prop] - to) < 1,
+        { pg, to, prop },
+        { polling: 16, timeout: 5000 }
+      )
+      .catch(() => {})
 
   /** Reset scroll position to the start. */
   const resetScroll = async (pg) => {
@@ -76,30 +93,30 @@ export default async function run({ page, baseUrl, test, eq, near }) {
 
   await test("clicking next advances the snap position", async () => {
     await resetScroll("c-basic")
+    const second = await slideOffset("c-basic", 1)
     await el("c-basic", ".carousel-next").click()
-    await waitForSnap("c-basic")
-    const scroll = await page.evaluate(() =>
-      document.querySelector('[data-pg="c-basic"] .carousel-content').scrollLeft
-    )
-    eq(scroll > 10, true, `scrollLeft increased (${scroll})`)
+    await waitForScrollAt("c-basic", second)
+    near(await scrollLeftOf("c-basic"), second, 2, "on the second slide")
   })
 
   await test("clicking prev goes back to start", async () => {
     // at slide 2 from the previous test
     await el("c-basic", ".carousel-previous").click()
-    await waitForSnap("c-basic")
-    const scroll = await page.evaluate(() =>
-      document.querySelector('[data-pg="c-basic"] .carousel-content').scrollLeft
-    )
-    near(scroll, 0, 2, "scrolled back to start")
+    await waitForScrollAt("c-basic", 0)
+    near(await scrollLeftOf("c-basic"), 0, 2, "scrolled back to start")
   })
 
   await test("next disabled at the last slide", async () => {
     await resetScroll("c-basic")
-    for (let i = 0; i < 4; i++) {
+    const end = await page.evaluate(() => {
+      const content = document.querySelector('[data-pg="c-basic"] .carousel-content')
+      return content.scrollWidth - content.clientWidth
+    })
+    for (let i = 1; i <= 4; i++) {
       await el("c-basic", ".carousel-next").click()
-      await waitForSnap("c-basic")
+      await waitForScrollAt("c-basic", Math.min(await slideOffset("c-basic", i), end))
     }
+    near(await scrollLeftOf("c-basic"), end, 2, "at the end of the track")
     eq(await el("c-basic", ".carousel-next").isDisabled(), true, "next disabled at end")
     eq(await el("c-basic", ".carousel-previous").isDisabled(), false, "prev still enabled")
   })
@@ -109,19 +126,14 @@ export default async function run({ page, baseUrl, test, eq, near }) {
   await test("keyboard ArrowRight advances, ArrowLeft goes back", async () => {
     await resetScroll("c-basic")
     await el("c-basic").focus()
+    const second = await slideOffset("c-basic", 1)
     await page.keyboard.press("ArrowRight")
-    await waitForSnap("c-basic")
-    const after = await page.evaluate(() =>
-      document.querySelector('[data-pg="c-basic"] .carousel-content').scrollLeft
-    )
-    eq(after > 10, true, `ArrowRight advanced (scrollLeft=${after})`)
+    await waitForScrollAt("c-basic", second)
+    near(await scrollLeftOf("c-basic"), second, 2, "ArrowRight advanced one slide")
 
     await page.keyboard.press("ArrowLeft")
-    await waitForSnap("c-basic")
-    const back = await page.evaluate(() =>
-      document.querySelector('[data-pg="c-basic"] .carousel-content').scrollLeft
-    )
-    near(back, 0, 2, "ArrowLeft returned to start")
+    await waitForScrollAt("c-basic", 0)
+    near(await scrollLeftOf("c-basic"), 0, 2, "ArrowLeft returned to start")
   })
 
   // ---- Pointer swipe ----
@@ -134,14 +146,11 @@ export default async function run({ page, baseUrl, test, eq, near }) {
 
     await page.mouse.move(cx, cy)
     await page.mouse.down()
+    const second = await slideOffset("c-basic", 1)
     await page.mouse.move(cx - 80, cy, { steps: 5 })
     await page.mouse.up()
-    await waitForSnap("c-basic")
-
-    const scroll = await page.evaluate(() =>
-      document.querySelector('[data-pg="c-basic"] .carousel-content').scrollLeft
-    )
-    eq(scroll > 10, true, `swipe advanced (scrollLeft=${scroll})`)
+    await waitForScrollAt("c-basic", second)
+    near(await scrollLeftOf("c-basic"), second, 2, "swipe advanced one slide")
   })
 
   await test("small pointer drag snaps back", async () => {
@@ -154,7 +163,7 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     await page.mouse.down()
     await page.mouse.move(cx - 20, cy, { steps: 3 })
     await page.mouse.up()
-    await waitForSnap("c-basic")
+    await waitForScrollAt("c-basic", 0)
 
     const scroll = await page.evaluate(() =>
       document.querySelector('[data-pg="c-basic"] .carousel-content').scrollLeft
@@ -178,7 +187,7 @@ export default async function run({ page, baseUrl, test, eq, near }) {
       const held = await content.evaluate((c) => c.scrollLeft)
       eq(held >= 10, true, `drag ${i} moved the track (scrollLeft=${held})`)
       await page.mouse.up()
-      await waitForSnap("c-basic")
+      await waitForScrollAt("c-basic", 0)
       eq(await content.getAttribute("data-dragging"), null, `drag ${i} ended`)
       near(await content.evaluate((c) => c.scrollLeft), 0, 2, `drag ${i} snapped back`)
     }
@@ -201,7 +210,7 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     await content.evaluate((c, x) => {
       c.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerType: "mouse", buttons: 0, clientX: x }))
     }, cx - 20)
-    await waitForSnap("c-basic")
+    await waitForScrollAt("c-basic", 0)
     eq(await content.getAttribute("data-dragging"), null, "drag ended")
     eq(await content.evaluate((c) => c.style.scrollSnapType), "", "snapping restored")
     near(await content.evaluate((c) => c.scrollLeft), 0, 2, "snapped back to start")
@@ -213,19 +222,16 @@ export default async function run({ page, baseUrl, test, eq, near }) {
   await test("vertical: ArrowDown advances, ArrowUp returns", async () => {
     await resetScroll("c-vertical")
     eq(await scrollTopOf("c-vertical"), 0, "starts at the top")
+    const second = await slideOffset("c-vertical", 1, "scrollTop")
     await el("c-vertical").focus()
     eq(await page.evaluate(() => document.activeElement?.dataset.pg), "c-vertical", "c-vertical has focus")
     await page.keyboard.press("ArrowDown")
-    await waitForScrollTopToLeave("c-vertical", 0)
-    await waitForSnap("c-vertical", "scrollTop")
-    const after = await scrollTopOf("c-vertical")
-    eq(after > 10, true, `ArrowDown advanced (scrollTop=${after})`)
+    await waitForScrollAt("c-vertical", second, "scrollTop")
+    near(await scrollTopOf("c-vertical"), second, 2, "ArrowDown advanced one slide")
 
     await page.keyboard.press("ArrowUp")
-    await waitForScrollTopToLeave("c-vertical", after)
-    await waitForSnap("c-vertical", "scrollTop")
-    const back = await scrollTopOf("c-vertical")
-    near(back, 0, 2, "ArrowUp returned to start")
+    await waitForScrollAt("c-vertical", 0, "scrollTop")
+    near(await scrollTopOf("c-vertical"), 0, 2, "ArrowUp returned to start")
   })
 
   await test("vertical: prev disabled at start, next enabled", async () => {
