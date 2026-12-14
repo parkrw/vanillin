@@ -1172,6 +1172,21 @@ await test("valueAsNumber: a whitespace-only text input reads as NaN, not 0", as
   eq(control._formState.errors.age?.type, "required", "submit")
 })
 
+await test("valueAsNumber: a date input keeps its timestamp and passes required", async () => {
+  const control = createFormControl({ defaultValues: { day: null } })
+  const reg = control.register("day", { valueAsNumber: true, required: "Required" })
+  const el = { nodeName: "INPUT", type: "date", value: "", valueAsNumber: NaN }
+  reg.ref(el)
+  const day = Date.UTC(2026, 11, 14)
+  Object.assign(el, { value: "2026-12-14", valueAsNumber: day })
+  await reg.onChange({ target: el })
+  eq(control.getValues("day"), day, "change")
+  let values
+  await control.handleSubmit((v) => (values = v))()
+  eq(control._formState.errors.day?.type, undefined, "no required error")
+  eq(values?.day, day, "submit")
+})
+
 await test("valueAsNumber: a select submits the picked option's number", async () => {
   const control = createFormControl({ defaultValues: { n: 1 } })
   const reg = control.register("n", { valueAsNumber: true })
