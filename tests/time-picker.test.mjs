@@ -1,3 +1,5 @@
+import { openRoute } from "./route.mjs"
+
 export default async function run({ page, baseUrl, test, eq }) {
   await page.goto(`${baseUrl}/#time-picker`)
   await page.locator('[data-pg="dp-time-12h"]').waitFor()
@@ -111,5 +113,64 @@ export default async function run({ page, baseUrl, test, eq }) {
     const newMeridiem = await seg("dp-time-12h", "meridiem").inputValue()
     eq(newMeridiem, "AM", "toggled to AM")
     eq(await state("dp-time-12h").textContent(), "02:30", "toggled to AM time")
+  })
+  await test("time-picker 12h: typing 0 then 9 sets hour 9 and moves to minute", async () => {
+    await page.reload()
+    await openRoute(page, baseUrl, "time-picker")
+    eq(await state("dp-time-12h").textContent(), "14:30", "starts 14:30")
+    await seg("dp-time-12h", "hour").focus()
+    await page.keyboard.type("0")
+    eq(await state("dp-time-12h").textContent(), "14:30", "a lone 0 waits for the second digit")
+    eq(await page.evaluate(() => document.activeElement?.dataset?.segment), "hour", "focus stays on hour after one digit")
+    await page.keyboard.type("9")
+    eq(await state("dp-time-12h").textContent(), "21:30", "09 PM")
+    eq(await page.evaluate(() => document.activeElement?.dataset?.segment), "minute", "focus moved to minute")
+  })
+
+  await test("time-picker 12h: typed minute digits replace the shown minute", async () => {
+    await page.keyboard.type("4")
+    eq(await state("dp-time-12h").textContent(), "21:04", "first digit")
+    eq(await page.evaluate(() => document.activeElement?.dataset?.segment), "minute", "focus stays on minute")
+    await page.keyboard.type("5")
+    eq(await state("dp-time-12h").textContent(), "21:45", "second digit")
+    eq(await page.evaluate(() => document.activeElement?.dataset?.segment), "meridiem", "focus moved to meridiem")
+  })
+
+  await test("time-picker 12h: typing a and p sets the meridiem", async () => {
+    await page.keyboard.type("a")
+    eq(await seg("dp-time-12h", "meridiem").inputValue(), "AM", "shows AM")
+    eq(await state("dp-time-12h").textContent(), "09:45", "a sets AM")
+    await page.keyboard.type("p")
+    eq(await state("dp-time-12h").textContent(), "21:45", "p sets PM")
+  })
+
+  await test("time-picker 12h: a second digit past 12 starts a new hour", async () => {
+    await seg("dp-time-12h", "hour").focus()
+    await page.keyboard.type("13")
+    eq(await state("dp-time-12h").textContent(), "15:45", "13 reads as 3 PM")
+    eq(await page.evaluate(() => document.activeElement?.dataset?.segment), "minute", "focus moved to minute")
+  })
+
+  await test("time-picker 24h: a first digit above 2 completes the hour", async () => {
+    await seg("dp-time-24h", "hour").focus()
+    await page.keyboard.type("9")
+    eq(await state("dp-time-24h").textContent(), "09:30", "hour 9")
+    eq(await page.evaluate(() => document.activeElement?.dataset?.segment), "minute", "focus moved to minute")
+  })
+
+  await test("time-picker 24h: refocusing a segment starts a new entry", async () => {
+    await seg("dp-time-24h", "hour").focus()
+    await page.keyboard.type("1")
+    eq(await state("dp-time-24h").textContent(), "01:30", "hour 1")
+    await seg("dp-time-24h", "minute").focus()
+    await seg("dp-time-24h", "hour").focus()
+    await page.keyboard.type("5")
+    eq(await state("dp-time-24h").textContent(), "05:30", "5 after refocus, not 15")
+  })
+
+  await test("time-picker with seconds: typing sets the second", async () => {
+    await seg("dp-time-sec", "second").focus()
+    await page.keyboard.type("07")
+    eq(await state("dp-time-sec").textContent(), "09:15:07", "second 07")
   })
 }
