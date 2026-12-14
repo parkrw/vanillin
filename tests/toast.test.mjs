@@ -647,6 +647,50 @@ export default async function run({ page, baseUrl, test, eq }) {
     eq(await allToasts().count(), 0, "dismissed via close button")
   })
 
+  await test("action, cancel and close inside a form run their handlers and do not submit it", async () => {
+    await clearAll()
+    const form = page.locator('[data-pg="toaster-form"]')
+    const formToast = () => page.locator('.toaster[data-pg="toaster-second"] .toast').first()
+    const submits = () => form.getAttribute("data-submits")
+    await page.mouse.move(0, 0)
+    await page.locator('[data-pg="second-toaster"]').click()
+    try {
+      await waitFor(async () => (await form.count()) === 1)
+      eq(await submits(), "0", "precondition: no submits yet")
+      await page.evaluate(() => { window.__toastHits = [] })
+
+      for (const [kind, selector] of [["action", ".toast-action"], ["cancel", ".toast-cancel"], ["close", ".toast-close"]]) {
+        await page.evaluate((kind) => {
+          const hit = () => window.__toastHits.push(kind)
+          window.__toast(`Form ${kind}`, {
+            duration: Infinity,
+            action: kind === "action" ? { label: "Apply", onClick: hit } : undefined,
+            cancel: kind === "cancel" ? { label: "Discard", onClick: hit } : undefined,
+          })
+        }, kind)
+        await waitFor(async () => (await formToast().count()) === 1, `${kind} toast in the form`)
+        const t = formToast()
+        await settle(t)
+        eq(await t.evaluate((el) => el.closest("form") !== null), true, `precondition: the ${kind} toast sits inside the form`)
+        const box = await t.boundingBox()
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+        await t.locator(selector).click()
+        await waitFor(async () => (await allToasts().count()) === 0, `${kind} dismissed`)
+        eq(await submits(), "0", `${kind} did not submit the form`)
+        await page.mouse.move(0, 0)
+      }
+      eq((await page.evaluate(() => window.__toastHits)).join(","), "action,cancel", "action and cancel handlers ran")
+
+      await form.evaluate((el) => el.requestSubmit())
+      await waitFor(async () => (await submits()) === "1", "form submits")
+      eq(await submits(), "1", "counter-precondition: the form still submits")
+    } finally {
+      await page.mouse.move(0, 0)
+      await page.locator('[data-pg="second-toaster"]').evaluate((el) => el.click())
+      await clearAll()
+    }
+  })
+
   await test("success/error/warning/info render with correct type", async () => {
     for (const type of ["Success", "Error", "Warning", "Info"]) {
       await page.locator(`button:has-text("${type}")`).click()
