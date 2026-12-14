@@ -51,7 +51,7 @@ const SWIPE = {
   left: { axis: "x", sign: -1 },
 }
 
-export function DrawerContent({ className, children, ...props }) {
+export function DrawerContent({ className, children, dismissible = true, ...props }) {
   const { swipeDirection, showSwipeHandle } = useContext(DrawerContext)
   const { setOpen } = useDialog()
   const { axis, sign } = SWIPE[swipeDirection]
@@ -101,6 +101,7 @@ export function DrawerContent({ className, children, ...props }) {
       className={cn("drawer", `drawer--${swipeDirection}`, className)}
       data-swipe-direction={swipeDirection}
       showCloseButton={false}
+      dismissible={dismissible}
       // Passing onPointerDown replaces DialogContent's backdrop-click
       // handler, so the outside-coordinate check is repeated here.
       onPointerDown={(event) => {
@@ -112,7 +113,7 @@ export function DrawerContent({ className, children, ...props }) {
           event.clientY < rect.top ||
           event.clientY > rect.bottom
         if (outside) {
-          setOpen(false)
+          if (dismissible) setOpen(false)
           return
         }
         swipeHandlers.onPointerDown(event)

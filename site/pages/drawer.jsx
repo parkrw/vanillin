@@ -348,12 +348,49 @@ import "./ui/drawer/drawer.css"
         </p>
       </section>
 
+      <section className="pg-section">
+        <h3>Not dismissible</h3>
+        <ComponentPreview code={`<Drawer>
+  <DrawerTrigger as={Button} variant="outline">Start sync</DrawerTrigger>
+  <DrawerContent dismissible={false}>
+    <DrawerHeader>
+      <DrawerTitle>Sync in progress</DrawerTitle>
+      <DrawerDescription>Keep this open until the sync finishes.</DrawerDescription>
+    </DrawerHeader>
+    <DrawerFooter>
+      <DrawerClose as={Button} variant="outline">Stop sync</DrawerClose>
+    </DrawerFooter>
+  </DrawerContent>
+</Drawer>`}>
+          <Drawer>
+            <DrawerTrigger as={Button} variant="outline">Start sync</DrawerTrigger>
+            <DrawerContent dismissible={false}>
+              <DrawerHeader>
+                <DrawerTitle>Sync in progress</DrawerTitle>
+                <DrawerDescription>Keep this open until the sync finishes.</DrawerDescription>
+              </DrawerHeader>
+              <DrawerFooter>
+                <DrawerClose as={Button} variant="outline">Stop sync</DrawerClose>
+              </DrawerFooter>
+            </DrawerContent>
+          </Drawer>
+        </ComponentPreview>
+        <p>
+          <code>dismissible=&#123;false&#125;</code> keeps the drawer open on a
+          press outside it. Escape and a swipe still close it.
+        </p>
+      </section>
+
       <ApiReference title="Drawer" props={[
         { name: "swipeDirection", type: '"down" | "up" | "left" | "right"', default: '"down"', description: "Edge the drawer anchors to and swipe direction for dismissal" },
         { name: "showSwipeHandle", type: "boolean", default: "true", description: "Show the grab handle that signals the swipe gesture" },
         { name: "open", type: "boolean", description: "Controlled open state" },
         { name: "defaultOpen", type: "boolean", default: "false", description: "Initial open state (uncontrolled)" },
         { name: "onOpenChange", type: "(open: boolean) => void", description: "Called when open state changes" },
+      ]} />
+
+      <ApiReference title="DrawerContent" props={[
+        { name: "dismissible", type: "boolean", default: "true", description: "Allow closing via a press outside the drawer; Escape and a swipe always close" },
       ]} />
     </>
   )
