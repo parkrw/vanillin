@@ -1249,12 +1249,14 @@ await test("min with required: an empty field fails as required", async () => {
 })
 
 await test("minLength: an empty optional field passes", async () => {
-  const control = createFormControl({ defaultValues: { name: "" } })
-  control.register("name", { minLength: 3 })
-  eq(await control.trigger("name"), true, "trigger")
-  eq(control._formState.errors.name, undefined, "no error")
-  control.reset()
-  eq(control._formState.isValid, true, "isValid after reset")
+  for (const value of ["", null, undefined]) {
+    const control = createFormControl({ defaultValues: { name: value } })
+    control.register("name", { minLength: 3 })
+    eq(await control.trigger("name"), true, `trigger for ${JSON.stringify(value)}`)
+    eq(control._formState.errors.name, undefined, `no error for ${JSON.stringify(value)}`)
+    control.reset()
+    eq(control._formState.isValid, true, `isValid for ${JSON.stringify(value)}`)
+  }
 })
 
 await test("minLength: a short value fails with the rule's message", async () => {
@@ -1262,6 +1264,9 @@ await test("minLength: a short value fails with the rule's message", async () =>
   control.register("name", { minLength: 3 })
   eq(await control.trigger("name"), false, "default message")
   eq(control._formState.errors.name?.message, "Min length is 3")
+
+  control.setValue("name", "abc")
+  eq(await control.trigger("name"), true, "a value at the limit passes")
 
   const custom = createFormControl({ defaultValues: { name: " " } })
   custom.register("name", { minLength: { value: 3, message: "Too short" } })
