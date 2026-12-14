@@ -122,6 +122,21 @@ export default async function run({ page, baseUrl, test, eq }) {
     eq(await focusedKey(), "2026-01-12", "Tab from the nav reaches the grid")
   })
 
+  await test("disabled today: the tab stop moves past it", async () => {
+    const { todayKey, tomorrowKey, sameMonth } = await page.evaluate(() => {
+      const pad = (n) => String(n).padStart(2, "0")
+      const key = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+      const now = new Date()
+      const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
+      return { todayKey: key(now), tomorrowKey: key(next), sameMonth: next.getMonth() === now.getMonth() }
+    })
+    eq(await day("cal-past", todayKey).isDisabled(), true, "today is disabled")
+    const stops = cal("cal-past").locator('[data-day-key][tabindex="0"]:not([disabled])')
+    // on the last day of a month nothing in view is enabled, so no day can hold the stop
+    eq(await stops.count(), sameMonth ? 1 : 0, "one enabled tab stop when any day is enabled")
+    if (sameMonth) eq(await stops.first().getAttribute("data-day-key"), tomorrowKey, "tomorrow holds it")
+  })
+
   await test("disabled days: arrows, Home and End step over them", async () => {
     await day("cal-disabled", "2026-01-16").focus()
     await page.keyboard.press("ArrowRight")
@@ -139,6 +154,21 @@ export default async function run({ page, baseUrl, test, eq }) {
     eq(
       await cal("cal-disabled").locator(".calendar-caption-label").textContent(),
       "January 2026",
+      "and the month stays"
+    )
+  })
+
+  await test("disabled days: PageUp and PageDown step over them in the page direction", async () => {
+    await day("cal-disabled", "2026-01-30").focus()
+    await page.keyboard.press("PageDown")
+    eq(await focusedKey(), "2026-03-02", "Feb 28 is a Saturday: on through the weekend to Monday")
+    await page.keyboard.press("PageUp")
+    eq(await focusedKey(), "2026-02-02", "back a month to an enabled Monday")
+    await page.keyboard.press("PageUp")
+    eq(await focusedKey(), "2026-02-02", "everything before the cutoff is disabled: focus stays")
+    eq(
+      await cal("cal-disabled").locator(".calendar-caption-label").textContent(),
+      "February 2026",
       "and the month stays"
     )
   })
