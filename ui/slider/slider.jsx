@@ -101,12 +101,15 @@ export function Slider({
   function handlePointerMove(event) {
     if (dragIndexRef.current < 0) return
     const next = valueFromPointer(event)
-    setThumbValue(dragIndexRef.current, next)
-    const index = unstack(dragIndexRef.current, next)
+    let index = dragIndexRef.current
+    setThumbValue(index, next)
+    for (let to = unstack(index, next); to !== index; to = unstack(index, next)) {
+      index = to
+      setThumbValue(index, next)
+    }
     if (index === dragIndexRef.current) return
     dragIndexRef.current = index
     thumbRefs.current[index]?.focus()
-    setThumbValue(index, next)
   }
 
   function handlePointerUp(event) {

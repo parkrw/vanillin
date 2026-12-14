@@ -125,7 +125,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
         const { Slider } = await import(sliderUrl)
         const host = document.createElement("div")
         host.id = id
-        host.style.cssText = "width: 200px; display: grid; gap: 2rem"
+        host.style.cssText = "width: 200px; display: grid; gap: 2rem; padding-block: 1rem"
         document.body.appendChild(host)
         createRoot(host).render(
           sliders.map(([label, defaultValue]) => createElement(Slider, { key: label, defaultValue, "aria-label": label })),
@@ -160,7 +160,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
   }
 
   await test("a drag pulls stacked thumbs apart in either direction", async () => {
-    await renderProbe("stack-probe", [["Stack up", [50, 50]], ["Stack down", [50, 50]], ["Stack click", [50, 50]], ["Stack click below", [50, 50]], ["Meet", [25, 75]]])
+    await renderProbe("stack-probe", [["Stack up", [50, 50]], ["Stack down", [50, 50]], ["Stack click", [50, 50]], ["Stack click below", [50, 50]], ["Meet", [25, 75]], ["Meet down", [25, 75]]])
     const [upMin, upMax] = ends("Stack up")
     eq(await now(upMin), 50, "minimum starts stacked")
     eq(await now(upMax), 50, "maximum starts stacked")
@@ -207,6 +207,32 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     await page.mouse.up()
     eq(await now(min), 75, "minimum stops at the maximum")
     near(await now(max), 90, 2, "maximum takes the rest of the move")
+  })
+
+  await test("a single move past two thumbs hands the drag to the last", async () => {
+    await renderProbe("flick3-probe", [["Flick three", [25, 50, 75]]])
+    const thumbs = [1, 2, 3].map((n) => page.getByRole("slider", { name: `Flick three ${n} of 3`, exact: true }))
+    eq(await now(thumbs[0]), 25, "first starts at 25")
+    eq(await now(thumbs[2]), 75, "third starts at 75")
+    await page.locator('.slider[aria-label="Flick three"]').scrollIntoViewIfNeeded()
+    const box = await page.locator('.slider[aria-label="Flick three"]').boundingBox()
+    const y = box.y + box.height / 2
+    await page.mouse.move(box.x + box.width * 0.25, y)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width * 0.9, y)
+    await page.waitForTimeout(100)
+    await page.mouse.up()
+    eq(await now(thumbs[0]), 50, "first stops at the second")
+    eq(await now(thumbs[1]), 75, "second stops at the third")
+    near(await now(thumbs[2]), 90, 2, "third takes the rest of the move")
+  })
+
+  await test("the upper thumb dragged into the lower hands the drag down", async () => {
+    await drag("Meet down", 0.75, 0.1)
+    const [min, max] = ends("Meet down")
+    near(await now(min), 10, 2, "minimum carries on down")
+    eq(await now(max), 25, "maximum stops at the minimum")
+    eq(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "Meet down minimum", "focus follows the moving thumb")
   })
 
   await test("controlled demo updates output", async () => {
