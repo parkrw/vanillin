@@ -84,7 +84,7 @@ export function DropdownMenuTrigger({ as: Comp = "button", onClick, onKeyDown, o
   return (
     <Comp
       ref={triggerRef}
-      type={Comp === "button" ? "button" : undefined}
+      type={typeof Comp === "string" && Comp !== "button" ? undefined : "button"}
       aria-haspopup="menu"
       aria-expanded={open ? "true" : "false"}
       aria-controls={contentId}

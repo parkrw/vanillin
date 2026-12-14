@@ -293,4 +293,84 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
 
     eq(probes.bodyOverflow, "", "probe mounts left the body scroll lock released")
   })
+
+  // Mounted ad hoc: the docs page has no form, and the dialog renders inline,
+  // so a trigger and a close button inside a form are its descendants.
+  await test("as={Button} trigger and close do not submit an enclosing form", async () => {
+    const out = await page.evaluate(async ([dialogUrl, buttonUrl]) => {
+      const reactModule = await import("/@id/react")
+      const h = reactModule.createElement ?? reactModule.default.createElement
+      const domModule = await import("/@id/react-dom/client")
+      const createRoot = domModule.createRoot ?? domModule.default.createRoot
+      const { Dialog, DialogTrigger, DialogContent, DialogTitle, DialogClose } = await import(dialogUrl)
+      const { Button } = await import(buttonUrl)
+
+      const settle = () => new Promise((resolve) => setTimeout(resolve, 60))
+      const waitFor = async (check) => {
+        for (let i = 0; i < 50 && !check(); i++) await settle()
+        return check()
+      }
+      let submits = 0
+      const host = document.createElement("div")
+      document.body.appendChild(host)
+      const root = createRoot(host, { identifierPrefix: "dialog-form-probe-" })
+      root.render(
+        h(
+          "form",
+          { onSubmit: (event) => { event.preventDefault(); submits++ } },
+          h(
+            Dialog,
+            null,
+            h(DialogTrigger, { as: Button, id: "form-probe-open" }, "Open"),
+            h(DialogTrigger, { as: "a", href: "#dialog", id: "form-probe-link" }, "Link"),
+            h(DialogTrigger, { as: Button, type: "submit", id: "form-probe-submit-type" }, "Typed"),
+            h(DialogContent, null, h(DialogTitle, null, "Probe"), h(DialogClose, { as: Button, id: "form-probe-close" }, "Close"))
+          ),
+          h(Button, { id: "form-probe-plain" }, "Plain")
+        )
+      )
+      await settle()
+      try {
+        const open = host.querySelector("#form-probe-open")
+        open.click()
+        const opened = await waitFor(() => host.querySelector('dialog[data-state="open"]'))
+        const close = host.querySelector("#form-probe-close")
+        const closeInForm = close?.closest("form") === host.querySelector("form")
+        close.click()
+        const closed = await waitFor(() => !host.querySelector('dialog[data-state="open"]'))
+        const afterDialog = submits
+        host.querySelector("#form-probe-plain").click()
+        await settle()
+        return {
+          opened: !!opened,
+          closed,
+          closeInForm,
+          afterDialog,
+          afterPlain: submits,
+          openType: open.getAttribute("type"),
+          closeType: close.getAttribute("type"),
+          linkHasType: host.querySelector("#form-probe-link").hasAttribute("type"),
+          consumerType: host.querySelector("#form-probe-submit-type").getAttribute("type"),
+        }
+      } finally {
+        root.unmount()
+        host.remove()
+        await settle()
+      }
+    }, [
+      `/@fs/${repoRoot.replace(/^\//, "")}ui/dialog/dialog.jsx`,
+      `/@fs/${repoRoot.replace(/^\//, "")}ui/button/button.jsx`,
+    ])
+
+    eq(out.opened, true, "trigger opened the dialog")
+    eq(out.closeInForm, true, "close button sits inside the form")
+    eq(out.closed, true, "close button closed the dialog")
+    eq(out.afterDialog, 0, "opening and closing submitted nothing")
+    eq(out.afterPlain, 1, "a typeless Button in the same form does submit")
+    eq(out.openType, "button", "as={Button} trigger renders type=button")
+    eq(out.closeType, "button", "as={Button} close renders type=button")
+    eq(out.linkHasType, false, "as=\"a\" trigger renders no type")
+    eq(out.consumerType, "submit", "a consumer type wins")
+  })
+
 }

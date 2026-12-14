@@ -40,7 +40,7 @@ export function PopoverTrigger({ as: Comp = "button", onClick, ...props }) {
   return (
     <Comp
       ref={triggerRef}
-      type={Comp === "button" ? "button" : undefined}
+      type={typeof Comp === "string" && Comp !== "button" ? undefined : "button"}
       aria-haspopup="dialog"
       aria-expanded={open ? "true" : "false"}
       aria-controls={contentId}
