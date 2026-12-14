@@ -1098,6 +1098,8 @@ await test("min and max: an empty optional field passes both", async () => {
     control.register("age", { min: 18, max: { value: 99, message: "Too old" } })
     eq(await control.trigger("age"), true, `trigger for ${JSON.stringify(value)}`)
     eq(control._formState.errors.age, undefined, `no error for ${JSON.stringify(value)}`)
+    control.reset()
+    eq(control._formState.isValid, true, `isValid for ${JSON.stringify(value)}`)
   }
 })
 
