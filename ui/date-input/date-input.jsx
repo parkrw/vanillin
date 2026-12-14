@@ -47,9 +47,9 @@ export function DateInput({
   const [emitted, setEmitted] = useState(null)
   const inputRef = useRef(null)
 
+  if (emitted !== null) setEmitted(null)
   if (shown !== syncedShown) {
     setSyncedShown(shown)
-    setEmitted(null)
     if (shown !== emitted) {
       setText(shown)
       setError(null)

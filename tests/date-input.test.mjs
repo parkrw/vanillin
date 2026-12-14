@@ -181,4 +181,36 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     eq(await field.inputValue(), "", "field emptied")
     await page.evaluate(() => window.__ptbrCtlTeardown())
   })
+
+  await test("date-input: parent reset after a rejected clear empties the field", async () => {
+    const url = `/@fs/${repoRoot.replace(/^\//, "")}ui/date-input/date-input.jsx`
+    await page.evaluate(async (url) => {
+      const reactMod = await import("/@id/react")
+      const React = reactMod.default ?? reactMod
+      const domMod = await import("/@id/react-dom/client")
+      const createRoot = domMod.createRoot ?? domMod.default.createRoot
+      const { DateInput } = await import(url)
+      function Host() {
+        const [d, setD] = React.useState(new Date(2026, 0, 15))
+        return React.createElement(React.Fragment, null,
+          React.createElement(DateInput, { value: d, onChange: (x) => x && setD(x), "data-pg": "dp-reject" }),
+          React.createElement("button", { "data-pg": "dp-reject-reset", onClick: () => setD(null) }, "Reset"))
+      }
+      const host = document.createElement("div")
+      document.body.appendChild(host)
+      const root = createRoot(host)
+      window.__rejectTeardown = () => { root.unmount(); host.remove() }
+      root.render(React.createElement(Host))
+    }, url)
+    const field = page.locator('[data-pg="dp-reject"]')
+    await field.waitFor()
+    eq(await field.inputValue(), "Jan 15, 2026", "parent's date shown first")
+    await field.fill("xyz")
+    await field.blur()
+    eq(await field.getAttribute("aria-invalid"), "true", "unparseable text marked invalid")
+    await page.locator('[data-pg="dp-reject-reset"]').click()
+    eq(await field.inputValue(), "", "field follows the parent's reset")
+    eq(await field.getAttribute("aria-invalid"), null, "aria-invalid removed")
+    await page.evaluate(() => window.__rejectTeardown())
+  })
 }
