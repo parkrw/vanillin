@@ -196,7 +196,7 @@ test("4.3.2025 in de-DE = 4 March (day.month.year)", () => {
 })
 
 test("2025-03-04 = March 4 in every locale", () => {
-  for (const locale of ["en-US", "en-GB", "de-DE", "sv-SE", "ja-JP"]) {
+  for (const locale of ["en-US", "en-GB", "de-DE", "sv-SE", "ja-JP", "th-TH"]) {
     dateEq(parseDate("2025-03-04", { locale, referenceDate: REF }), 2025, 2, 4, `ISO ${locale}`)
   }
 })
@@ -332,7 +332,7 @@ test("th-TH reads the Buddhist-era year back as the Gregorian year", () => {
   dateEq(parseDate("4 มี.ค. 2568", { locale: "th-TH", referenceDate: REF }), 2025, 2, 4, "th-TH")
 })
 
-test("th-TH reads a Buddhist-era year in every form, so Feb 29 of a common year returns null", () => {
+test("th-TH reads a Buddhist-era year in its month-name and numeric forms, so Feb 29 of a common year returns null", () => {
   for (const s of ["29 ก.พ. 2567", "ก.พ. 29 2567", "29/2/2567"]) {
     dateEq(parseDate(s, { locale: "th-TH", referenceDate: REF }), 2024, 1, 29, `th-TH leap ${s}`)
   }
