@@ -417,14 +417,20 @@ function EscapeHatchDemo() {
       <p className="pg-description">
         <code>Slider</code> is a good example of why the hatch exists: it takes
         and emits an array, so the value needs adapting in both directions.
+        Its thumbs are not labelable elements, so the binding takes{" "}
+        <code>grouped</code>: the label then names every thumb through{" "}
+        <code>aria-labelledby</code>, and the description and error reach them
+        too.
       </p>
 
       <ComponentPreview code={`<FormFieldBinding
   controlled
+  grouped
   name="budget"
   control={control}
+  rules={{ min: { value: 10, message: "Set a budget of at least 10." } }}
   label="Budget"
-  description="Anything from 0 to 100."
+  description="Anything from 10 to 100."
   render={({ field }) => (
     <FormControl
       as={Slider}
@@ -441,10 +447,12 @@ function EscapeHatchDemo() {
           >
             <FormFieldBinding
               controlled
+              grouped
               name="budget"
               control={control}
+              rules={{ min: { value: 10, message: "Set a budget of at least 10." } }}
               label="Budget"
-              description="Anything from 0 to 100."
+              description="Anything from 10 to 100."
               render={({ field }) => (
                 <FormControl
                   as={Slider}

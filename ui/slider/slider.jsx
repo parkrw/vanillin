@@ -189,6 +189,8 @@ export function Slider({
             id={thumbId}
             role="slider"
             {...nameAttrs}
+            aria-describedby={props["aria-describedby"]}
+            aria-invalid={props["aria-invalid"]}
             aria-valuemin={min}
             aria-valuemax={max}
             aria-valuenow={current}
