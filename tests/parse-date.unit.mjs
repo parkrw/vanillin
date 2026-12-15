@@ -341,6 +341,13 @@ test("th-TH reads a Buddhist-era year in every form, so Feb 29 of a common year 
   }
   dateEq(parseDate("มี.ค. 4 2568", { locale: "th-TH", referenceDate: REF }), 2025, 2, 4, "th-TH month first")
   dateEq(parseDate("4/3/2568", { locale: "th-TH", referenceDate: REF }), 2025, 2, 4, "th-TH numeric")
+  dateEq(parseDate("4/3/2025", { locale: "th-TH", referenceDate: REF }), 1482, 2, 4, "th-TH Gregorian-typed year")
+})
+
+test("a calendar whose year offset changes over time reads a typed year as Gregorian", () => {
+  dateEq(parseDate("2025/9/4", { locale: "ja-JP-u-ca-japanese", referenceDate: REF }), 2025, 8, 4, "ja-JP japanese")
+  dateEq(parseDate("4/3/2025", { locale: "he-IL-u-ca-hebrew", referenceDate: REF }), 2025, 2, 4, "he-IL hebrew")
+  dateEq(parseDate("114/9/4", { locale: "zh-TW-u-ca-roc", referenceDate: REF }), 2025, 8, 4, "precondition: a fixed offset applies")
 })
 
 test("en-GB reads Sep as well as the Sept it writes", () => {
