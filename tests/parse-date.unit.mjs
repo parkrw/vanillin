@@ -356,6 +356,11 @@ test("a two-digit year in a fixed-offset calendar resolves in that calendar's er
   dateEq(parseDate("1/1/68", { locale: "en-US", referenceDate: REF }), 1968, 0, 1, "Gregorian window unchanged")
 })
 
+test("a two-digit year windows around a reference date before year 1000", () => {
+  dateEq(parseDate("1/1/68", { locale: "en-US", referenceDate: new Date(500, 0, 1) }), 468, 0, 1, "en-US 68 near 500")
+  dateEq(parseDate("1/1/68", { locale: "th-TH", referenceDate: new Date(300, 0, 1) }), 225, 0, 1, "th-TH 68 near BE 843")
+})
+
 test("zh-TW-u-ca-roc reads a year under 100 as written, since ROC writes them in full", () => {
   const text = formatDateLocale(new Date(1925, 8, 4), "zh-TW-u-ca-roc")
   eq(text, "民國14年9月4日", "precondition: ROC writes a two-digit year")
