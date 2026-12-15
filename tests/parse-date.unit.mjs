@@ -196,7 +196,7 @@ test("4.3.2025 in de-DE = 4 March (day.month.year)", () => {
 })
 
 test("2025-03-04 = March 4 in every locale", () => {
-  for (const locale of ["en-US", "en-GB", "de-DE", "sv-SE", "ja-JP"]) {
+  for (const locale of ["en-US", "en-GB", "de-DE", "sv-SE", "ja-JP", "th-TH"]) {
     dateEq(parseDate("2025-03-04", { locale, referenceDate: REF }), 2025, 2, 4, `ISO ${locale}`)
   }
 })
@@ -330,6 +330,37 @@ for (const locale of ROUND_TRIP_LOCALES) {
 test("th-TH reads the Buddhist-era year back as the Gregorian year", () => {
   eq(formatDateLocale(new Date(2025, 2, 4), "th-TH").endsWith("2568"), true, "precondition: th-TH writes 2568")
   dateEq(parseDate("4 มี.ค. 2568", { locale: "th-TH", referenceDate: REF }), 2025, 2, 4, "th-TH")
+})
+
+test("th-TH reads a Buddhist-era year in its month-name and numeric forms, so Feb 29 of a common year returns null", () => {
+  for (const s of ["29 ก.พ. 2567", "ก.พ. 29 2567", "29/2/2567"]) {
+    dateEq(parseDate(s, { locale: "th-TH", referenceDate: REF }), 2024, 1, 29, `th-TH leap ${s}`)
+  }
+  for (const s of ["29 ก.พ. 2568", "ก.พ. 29 2568", "29/2/2568"]) {
+    eq(parseDate(s, { locale: "th-TH", referenceDate: REF }), null, `th-TH ${s}`)
+  }
+  dateEq(parseDate("มี.ค. 4 2568", { locale: "th-TH", referenceDate: REF }), 2025, 2, 4, "th-TH month first")
+  dateEq(parseDate("4/3/2568", { locale: "th-TH", referenceDate: REF }), 2025, 2, 4, "th-TH numeric")
+  dateEq(parseDate("4/3/2025", { locale: "th-TH", referenceDate: REF }), 1482, 2, 4, "th-TH Gregorian-typed year")
+})
+
+test("a calendar whose year offset changes over time reads a typed year as Gregorian", () => {
+  dateEq(parseDate("2025/9/4", { locale: "ja-JP-u-ca-japanese", referenceDate: REF }), 2025, 8, 4, "ja-JP japanese")
+  dateEq(parseDate("4/3/2025", { locale: "he-IL-u-ca-hebrew", referenceDate: REF }), 2025, 2, 4, "he-IL hebrew")
+  dateEq(parseDate("114/9/4", { locale: "zh-TW-u-ca-roc", referenceDate: REF }), 2025, 8, 4, "precondition: a fixed offset applies")
+})
+
+test("en-GB reads Sep as well as the Sept it writes", () => {
+  eq(formatDateLocale(new Date(2025, 8, 4), "en-GB"), "4 Sept 2025", "precondition: en-GB writes Sept")
+  dateEq(parseDate("4 Sep 2025", { locale: "en-GB", referenceDate: REF }), 2025, 8, 4, "4 Sep 2025")
+  dateEq(parseDate("Sep 4", { locale: "en-GB", referenceDate: REF }), 2026, 8, 4, "Sep 4")
+  dateEq(parseDate("4 Sept 2025", { locale: "en-GB", referenceDate: REF }), 2025, 8, 4, "4 Sept 2025")
+})
+
+test("a three-letter stem reads only when one month owns it", () => {
+  dateEq(parseDate("4 jan 2025", { locale: "fr-FR", referenceDate: REF }), 2025, 0, 4, "fr-FR jan")
+  dateEq(parseDate("4 juil 2025", { locale: "fr-FR", referenceDate: REF }), 2025, 6, 4, "fr-FR juil")
+  eq(parseDate("4 jui 2025", { locale: "fr-FR", referenceDate: REF }), null, "fr-FR jui is juin or juillet")
 })
 
 test("the locale format reads loosely typed literals and ASCII digits", () => {
