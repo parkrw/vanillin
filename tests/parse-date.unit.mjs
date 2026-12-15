@@ -344,6 +344,31 @@ test("th-TH reads a Buddhist-era year in its month-name and numeric forms, so Fe
   dateEq(parseDate("4/3/2025", { locale: "th-TH", referenceDate: REF }), 1482, 2, 4, "th-TH Gregorian-typed year")
 })
 
+test("a two-digit year in a fixed-offset calendar resolves in that calendar's era", () => {
+  dateEq(parseDate("4/3/68", { locale: "th-TH", referenceDate: REF }), 2025, 2, 4, "th-TH 68 is 2568")
+  dateEq(parseDate("4 มี.ค. 68", { locale: "th-TH", referenceDate: REF }), 2025, 2, 4, "th-TH month name 68")
+  dateEq(parseDate("4/3/90", { locale: "th-TH", referenceDate: REF }), 1947, 2, 4, "th-TH 90 is past the +20 window, so 2490")
+  dateEq(parseDate("4/3/89", { locale: "th-TH", referenceDate: REF }), 2046, 2, 4, "th-TH 89 is the +20 cutoff")
+  dateEq(parseDate("4/3/68", { locale: "th-TH", referenceDate: new Date(1999, 0, 1) }), 1925, 2, 4, "th-TH window follows the reference year")
+  dateEq(parseDate("4 ก.ย. 90", { locale: "th-TH", referenceDate: REF }), 1947, 8, 4, "th-TH medium format 90")
+  dateEq(parseDate("平成7年3月4日", { locale: "ja-JP-u-ca-japanese", referenceDate: REF }), 1995, 2, 4, "an era year stays literal")
+  dateEq(parseDate("Mar 4, 25", { locale: "en-US", referenceDate: REF }), 2025, 2, 4, "en-US medium format 25")
+  dateEq(parseDate("1/1/68", { locale: "en-US", referenceDate: REF }), 1968, 0, 1, "Gregorian window unchanged")
+})
+
+test("a two-digit year windows around a reference date before year 1000", () => {
+  dateEq(parseDate("1/1/68", { locale: "en-US", referenceDate: new Date(500, 0, 1) }), 468, 0, 1, "en-US 68 near 500")
+  dateEq(parseDate("1/1/68", { locale: "th-TH", referenceDate: new Date(300, 0, 1) }), 225, 0, 1, "th-TH 68 near BE 843")
+})
+
+test("zh-TW-u-ca-roc reads a year under 100 as written, since ROC writes them in full", () => {
+  const text = formatDateLocale(new Date(1925, 8, 4), "zh-TW-u-ca-roc")
+  eq(text, "民國14年9月4日", "precondition: ROC writes a two-digit year")
+  dateEq(parseDate(text, { locale: "zh-TW-u-ca-roc", referenceDate: REF }), 1925, 8, 4, `ROC ${text}`)
+  dateEq(parseDate("14/9/4", { locale: "zh-TW-u-ca-roc", referenceDate: REF }), 1925, 8, 4, "ROC numeric 14")
+  dateEq(parseDate("114/9/4", { locale: "zh-TW-u-ca-roc", referenceDate: REF }), 2025, 8, 4, "ROC numeric 114")
+})
+
 test("a calendar whose year offset changes over time reads a typed year as Gregorian", () => {
   dateEq(parseDate("2025/9/4", { locale: "ja-JP-u-ca-japanese", referenceDate: REF }), 2025, 8, 4, "ja-JP japanese")
   dateEq(parseDate("4/3/2025", { locale: "he-IL-u-ca-hebrew", referenceDate: REF }), 2025, 2, 4, "he-IL hebrew")
