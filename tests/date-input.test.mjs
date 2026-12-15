@@ -152,6 +152,31 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     await page.evaluate(() => window.__ptbrTeardown())
   })
 
+  await test("date-input: an untouched pt-BR date keeps its value on blur", async () => {
+    const url = `/@fs/${repoRoot.replace(/^\//, "")}ui/date-input/date-input.jsx`
+    await page.evaluate(async (url) => {
+      const reactMod = await import("/@id/react")
+      const React = reactMod.default ?? reactMod
+      const domMod = await import("/@id/react-dom/client")
+      const createRoot = domMod.createRoot ?? domMod.default.createRoot
+      const { DateInput } = await import(url)
+      const host = document.createElement("div")
+      document.body.appendChild(host)
+      const root = createRoot(host)
+      window.__ptbrKeepTeardown = () => { root.unmount(); host.remove() }
+      root.render(React.createElement(DateInput, { locale: "pt-BR", defaultValue: new Date(2026, 0, 15), "data-pg": "dp-ptbr-keep" }))
+    }, url)
+    const field = page.locator('[data-pg="dp-ptbr-keep"]')
+    await field.waitFor()
+    eq(await field.inputValue(), "15 de jan. de 2026", "default date shown first")
+    await field.focus()
+    await field.blur()
+    eq(await field.inputValue(), "15 de jan. de 2026", "text unchanged")
+    eq(await field.getAttribute("aria-invalid"), null, "no aria-invalid")
+    eq(await page.locator('[data-pg="dp-ptbr-keep"] + .date-input-live').textContent(), "Date set to 15 de jan. de 2026", "date kept")
+    await page.evaluate(() => window.__ptbrKeepTeardown())
+  })
+
   await test("date-input: pt-BR, the parent clearing the value empties the field", async () => {
     const url = `/@fs/${repoRoot.replace(/^\//, "")}ui/date-input/date-input.jsx`
     await page.evaluate(async (url) => {
