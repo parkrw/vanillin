@@ -315,6 +315,43 @@ export default async function run({ page, baseUrl, test, eq }) {
     eq(await weekNumbers.nth(1).textContent(), "2", "then week 2")
   })
 
+  await test("two months: an outside day yields its key and tab stop to its own month", async () => {
+    const next = cal("cal-range").locator('[aria-label="Next month"]')
+    await next.click()
+    await next.click()
+    const grids = cal("cal-range").locator(".calendar-month")
+    eq(await grids.first().locator(".calendar-caption-label").textContent(), "March 2026")
+    const outsideCopy = grids.first().locator('[data-day="April 1, 2026"]')
+    eq(await outsideCopy.getAttribute("data-outside"), "", "March's grid shows April 1 as an outside day")
+    eq(await outsideCopy.getAttribute("data-day-key"), null, "the outside copy carries no key")
+    eq(await day("cal-range", "2026-04-01").count(), 1, "one button holds April 1's key")
+
+    await day("cal-range", "2026-03-31").focus()
+    eq(await cal("cal-range").locator('[tabindex="0"]').count(), 1, "one tab stop in the root")
+    await page.keyboard.press("ArrowRight")
+    eq(await focusedKey(), "2026-04-01", "ArrowRight from March 31 reaches April 1")
+    eq(
+      await page.evaluate(() => document.activeElement.closest(".calendar-month") === document.querySelectorAll('[data-pg="cal-range"] .calendar-month')[1]),
+      true,
+      "focus landed in April's grid"
+    )
+    eq(await cal("cal-range").locator('[tabindex="0"]').count(), 1, "still one tab stop")
+
+    await outsideCopy.focus()
+    await page.keyboard.press("ArrowRight")
+    eq(await focusedKey(), "2026-04-02", "arrows still work from the outside copy")
+
+    const prev = cal("cal-range").locator('[aria-label="Previous month"]')
+    await prev.click()
+    await prev.click()
+  })
+
+  await test("one month: outside days keep their key and stay out of the tab order", async () => {
+    eq(await day("cal-multiple", "2025-12-28").getAttribute("data-outside"), "", "outside day")
+    eq(await day("cal-multiple", "2025-12-28").getAttribute("tabindex"), "-1", "not a tab stop")
+    eq(await cal("cal-multiple").locator('[tabindex="0"]').count(), 1, "one tab stop in the root")
+  })
+
   await test("rtl: arrow keys mirror and the locale sets the week start", async () => {
     eq(
       await cal("cal-rtl").locator(".calendar-weekday").first().getAttribute("abbr"),

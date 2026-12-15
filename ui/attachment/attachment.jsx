@@ -76,7 +76,7 @@ export function AttachmentAction({ className, ...props }) {
  * that makes the whole card clickable; actions stay above it.
  */
 export function AttachmentTrigger({ as: Comp = "button", className, ...props }) {
-  return <Comp type={Comp === "button" ? "button" : undefined} className={cn("attachment-trigger", className)} {...props} />
+  return <Comp type={typeof Comp === "string" && Comp !== "button" ? undefined : "button"} className={cn("attachment-trigger", className)} {...props} />
 }
 
 /*

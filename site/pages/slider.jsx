@@ -40,8 +40,9 @@ import "./ui/slider/slider.css"
         <h3>Range (two thumbs)</h3>
         <p>
           Pass two entries in the value array for a range slider. Each
-          thumb clamps at the other so they cannot cross. Clicking the
-          track moves the nearest thumb.
+          thumb clamps at the other so they cannot cross: dragging one into
+          the other hands the drag over, which also pulls two thumbs on the
+          same value apart. Clicking the track moves the nearest thumb.
         </p>
         <div className="pg-row" style={{ width: "60%" }}>
           <Slider defaultValue={[25, 75]} aria-label="Range" />

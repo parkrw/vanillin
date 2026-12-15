@@ -109,8 +109,7 @@ export function Carousel({
 
     let prev, next
     if (loop) {
-      prev = true
-      next = true
+      prev = next = getItems().length > 0
     } else {
       const max = vertical
         ? el.scrollHeight - el.clientHeight
@@ -135,7 +134,7 @@ export function Carousel({
       if (p !== idx) { queueMicrotask(() => emit("select")); return idx }
       return p
     })
-  }, [direction, emit, loop, snapIndex, vertical])
+  }, [direction, emit, getItems, loop, snapIndex, vertical])
 
   /** Compute the scroll offset delta to align a given element to the current snap alignment. */
   const alignOffset = useCallback(
@@ -392,7 +391,7 @@ export function CarouselContent({ className, children, ...props }) {
     ro.observe(el)
     syncState()
     return () => { el.removeEventListener("scroll", syncState); ro.disconnect() }
-  }, [contentRef, syncState])
+  }, [contentRef, syncState, childCount])
 
   /* ---- loop: measure clone counts, recompute on resize / item change ---- */
   useLayoutEffect(() => {
@@ -694,6 +693,7 @@ export function CarouselPrevious({ className, as: Comp = "button", ...props }) {
   const { scrollPrev, canScrollPrev, orientation } = useCarousel()
   return (
     <Comp
+      type={typeof Comp === "string" && Comp !== "button" ? undefined : "button"}
       className={cn("btn btn--outline btn--icon carousel-nav carousel-previous", className)}
       disabled={!canScrollPrev}
       aria-label="Previous slide"
@@ -714,6 +714,7 @@ export function CarouselNext({ className, as: Comp = "button", ...props }) {
   const { scrollNext, canScrollNext, orientation } = useCarousel()
   return (
     <Comp
+      type={typeof Comp === "string" && Comp !== "button" ? undefined : "button"}
       className={cn("btn btn--outline btn--icon carousel-nav carousel-next", className)}
       disabled={!canScrollNext}
       aria-label="Next slide"

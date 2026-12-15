@@ -146,7 +146,7 @@ export function MenubarTrigger({ as: Comp = "button", onClick, onKeyDown, onPoin
   return (
     <Comp
       ref={triggerRef}
-      type={Comp === "button" ? "button" : undefined}
+      type={typeof Comp === "string" && Comp !== "button" ? undefined : "button"}
       role="menuitem"
       aria-haspopup="menu"
       aria-expanded={open ? "true" : "false"}

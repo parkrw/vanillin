@@ -43,6 +43,8 @@ export function TimePicker({
   const minuteRef = useRef(null)
   const secondRef = useRef(null)
   const meridiemRef = useRef(null)
+  const typed = useRef("")
+  const resetTyped = () => { typed.current = "" }
 
   const refs = [hourRef, minuteRef]
   if (showSeconds) refs.push(secondRef)
@@ -89,6 +91,7 @@ export function TimePicker({
     const { key } = e
     if (key === "ArrowUp" || key === "ArrowDown") {
       e.preventDefault()
+      resetTyped()
       const dir = key === "ArrowUp" ? 1 : -1
 
       if (segment === "hour") {
@@ -123,44 +126,27 @@ export function TimePicker({
     }
   }
 
-  /** Numeric segments: type digits to set value, auto-advance when full */
   function handleSegmentInput(e, segment, ref) {
-    const raw = e.target.value.replace(/\D/g, "")
-    if (!raw) return
+    const d = e.nativeEvent.data
+    if (!/^\d$/.test(d ?? "")) return
+    const max = segment === "hour" ? hourMax : 59
+    const lo = segment === "hour" ? hourMin : 0
 
-    let n = parseInt(raw, 10)
+    let digits = typed.current + d
+    if (digits.length > 1 && (Number(digits) > max || Number(digits) < lo)) digits = d
+    const n = Number(digits)
+    const complete = digits.length === 2 || n * 10 > max
+    typed.current = complete ? "" : digits
 
-    if (segment === "hour") {
-      if (is12h) {
-        if (n > 12) n = 12
-        if (n < 1) n = 1
-        // Convert display hour back to 24h
-        const isPM = time.hour >= 12
-        let h24 = n === 12 ? 0 : n
-        if (isPM) h24 += 12
-        update({ hour: h24 })
-      } else {
-        if (n > 23) n = 23
-        update({ hour: n })
-      }
-      if (raw.length >= 2) focusNext(ref)
-    } else if (segment === "minute") {
-      if (n > 59) n = 59
-      update({ minute: n })
-      if (raw.length >= 2) focusNext(ref)
-    } else if (segment === "second") {
-      if (n > 59) n = 59
-      update({ second: n })
-      if (raw.length >= 2) focusNext(ref)
+    if (n >= lo) {
+      if (segment === "hour") update({ hour: is12h ? (n % 12) + (time.hour >= 12 ? 12 : 0) : n })
+      else update({ [segment]: n })
     }
-
-    // Reset displayed value after handling
-    e.target.value = ""
+    if (complete) focusNext(ref)
   }
 
   function handleMeridiemInput(e) {
-    const c = e.target.value.toUpperCase()
-    e.target.value = ""
+    const c = e.nativeEvent.data?.toUpperCase()
     if (c === "A" && time.hour >= 12) update({ hour: time.hour - 12 })
     else if (c === "P" && time.hour < 12) update({ hour: time.hour + 12 })
   }
@@ -181,6 +167,7 @@ export function TimePicker({
         value={pad(displayHour)}
         onKeyDown={(e) => handleSegmentKeyDown(e, "hour", hourRef)}
         onInput={(e) => handleSegmentInput(e, "hour", hourRef)}
+        onFocus={resetTyped}
         disabled={disabled}
         data-segment="hour"
       />
@@ -191,6 +178,7 @@ export function TimePicker({
         value={pad(time.minute)}
         onKeyDown={(e) => handleSegmentKeyDown(e, "minute", minuteRef)}
         onInput={(e) => handleSegmentInput(e, "minute", minuteRef)}
+        onFocus={resetTyped}
         disabled={disabled}
         data-segment="minute"
       />
@@ -203,6 +191,7 @@ export function TimePicker({
             value={pad(time.second)}
             onKeyDown={(e) => handleSegmentKeyDown(e, "second", secondRef)}
             onInput={(e) => handleSegmentInput(e, "second", secondRef)}
+            onFocus={resetTyped}
             disabled={disabled}
             data-segment="second"
           />

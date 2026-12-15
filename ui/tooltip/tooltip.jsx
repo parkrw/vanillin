@@ -126,7 +126,7 @@ export function TooltipTrigger({
   return (
     <Comp
       ref={triggerRef}
-      type={Comp === "button" ? "button" : undefined}
+      type={typeof Comp === "string" && Comp !== "button" ? undefined : "button"}
       aria-describedby={open ? contentId : undefined}
       data-state={open ? "open" : "closed"}
       onPointerEnter={(e) => {

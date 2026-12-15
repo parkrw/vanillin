@@ -17,7 +17,7 @@
  */
 
 import { spawnSync } from "node:child_process"
-import { readFileSync, readSync, realpathSync, existsSync, readdirSync, mkdirSync, mkdtempSync, writeFileSync, rmSync } from "node:fs"
+import { readFileSync, readSync, realpathSync, existsSync, readdirSync, mkdirSync, mkdtempSync, writeFileSync, rmSync, accessSync, chmodSync, renameSync, statSync, lstatSync, constants } from "node:fs"
 import { tmpdir } from "node:os"
 import { resolve, dirname, join, isAbsolute, relative, basename } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -209,7 +209,8 @@ export { STYLESHEETS }
  * alias specifiers. Handles the one shape that matters — `"@/*": ["./src/*"]` —
  * because that is what an alias in components.json actually points through.
  *
- * JSON with comments is tolerated: tsconfig.json is JSONC in practice.
+ * JSON with comments and trailing commas is tolerated: tsconfig.json is JSONC in
+ * practice.
  */
 export function aliasResolver(root) {
   for (const name of ["tsconfig.json", "jsconfig.json"]) {
@@ -236,13 +237,17 @@ export function aliasResolver(root) {
 }
 
 /**
- * Read a project config file, tolerating comments (tsconfig.json is JSONC in
- * practice) and returning null rather than throwing — none of these files is
- * required, so an unreadable one just means "no hint available".
+ * Read a project config file, tolerating comments, trailing commas and a
+ * byte-order mark (tsconfig.json is JSONC in practice) and returning null
+ * rather than throwing — none of these files is required, so an unreadable one
+ * just means "no hint available".
  */
 function readJsonc(root, name) {
   try {
-    const raw = readFileSync(join(root, name), "utf8").replace(/("(?:\\.|[^"\\])*")|\/\*[\s\S]*?\*\/|\/\/.*/g, "$1")
+    const raw = readFileSync(join(root, name), "utf8")
+      .replace(/^\uFEFF/, "")
+      .replace(/("(?:\\.|[^"\\])*")|\/\*[\s\S]*?\*\/|\/\/.*/g, "$1")
+      .replace(/("(?:\\.|[^"\\])*")|,(?=\s*[}\]])/g, "$1")
     return JSON.parse(raw)
   } catch {
     return null
@@ -1681,7 +1686,26 @@ function cmdBuild(project) {
 /** Write a file, creating its directory. Used for every generated output. */
 export function writeFileAtomic(path, contents) {
   mkdirSync(dirname(path), { recursive: true })
-  writeFileSync(path, contents)
+  let target = path
+  let mode
+  if (existsSync(path)) {
+    target = realpathSync(path)
+    accessSync(target, constants.W_OK)
+    mode = statSync(target).mode & 0o7777
+  } else if (lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink()) {
+    writeFileSync(path, contents)
+    return
+  }
+  const tmp = join(dirname(target), `.${basename(target)}.${process.pid}.tmp`)
+  try {
+    writeFileSync(tmp, contents)
+    if (mode !== undefined) chmodSync(tmp, mode)
+    renameSync(tmp, target)
+  } catch (err) {
+    rmSync(tmp, { force: true })
+    if (err.code !== "EACCES" && err.code !== "EPERM") throw err
+    writeFileSync(target, contents)
+  }
 }
 
 // ── entry ───────────────────────────────────────────────────────────

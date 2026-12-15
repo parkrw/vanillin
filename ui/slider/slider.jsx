@@ -74,15 +74,23 @@ export function Slider({
     return snapToStep(min + ratio * (max - min), min, max, step)
   }
 
+  function unstack(index, next) {
+    const prev = valuesRef.current
+    while (next > prev[index] && prev[index + 1] === prev[index]) index++
+    while (next < prev[index] && prev[index - 1] === prev[index]) index--
+    return index
+  }
+
   function handlePointerDown(event) {
     if (disabled || event.button !== 0) return
     event.preventDefault()
     const next = valueFromPointer(event)
-    const index = valuesRef.current.reduce(
+    const nearest = valuesRef.current.reduce(
       (closest, current, i) =>
         Math.abs(current - next) < Math.abs(valuesRef.current[closest] - next) ? i : closest,
       0,
     )
+    const index = unstack(nearest, next)
     dragIndexRef.current = index
     setDragging(true)
     rootRef.current.setPointerCapture(event.pointerId)
@@ -92,7 +100,16 @@ export function Slider({
 
   function handlePointerMove(event) {
     if (dragIndexRef.current < 0) return
-    setThumbValue(dragIndexRef.current, valueFromPointer(event))
+    const next = valueFromPointer(event)
+    let index = dragIndexRef.current
+    setThumbValue(index, next)
+    for (let to = unstack(index, next); to !== index; to = unstack(index, next)) {
+      index = to
+      setThumbValue(index, next)
+    }
+    if (index === dragIndexRef.current) return
+    dragIndexRef.current = index
+    thumbRefs.current[index]?.focus()
   }
 
   function handlePointerUp(event) {

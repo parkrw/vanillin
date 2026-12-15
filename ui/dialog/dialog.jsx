@@ -52,7 +52,7 @@ export function DialogTrigger({ as: Comp = "button", onClick, ...props }) {
   const { open, setOpen, openerRef } = useContext(DialogContext)
   return (
     <Comp
-      type={Comp === "button" ? "button" : undefined}
+      type={typeof Comp === "string" && Comp !== "button" ? undefined : "button"}
       aria-haspopup="dialog"
       data-state={open ? "open" : "closed"}
       onClick={(event) => {
@@ -222,7 +222,7 @@ export function DialogClose({ as: Comp = "button", onClick, ...props }) {
   const { setOpen } = useContext(DialogContext)
   return (
     <Comp
-      type={Comp === "button" ? "button" : undefined}
+      type={typeof Comp === "string" && Comp !== "button" ? undefined : "button"}
       onClick={(event) => {
         onClick?.(event)
         if (!event.defaultPrevented) setOpen(false)

@@ -6,9 +6,9 @@ export function Avatar({ className, ...props }) {
 }
 
 export function AvatarImage({ className, src, alt, onError: onErrorProp, ...props }) {
-  const [failed, setFailed] = useState(false)
+  const [failedSrc, setFailedSrc] = useState(null)
 
-  if (failed || !src) return null
+  if (!src || src === failedSrc) return null
 
   return (
     <img
@@ -16,7 +16,7 @@ export function AvatarImage({ className, src, alt, onError: onErrorProp, ...prop
       src={src}
       alt={alt}
       onError={(e) => {
-        setFailed(true)
+        setFailedSrc(src)
         onErrorProp?.(e)
       }}
       {...props}

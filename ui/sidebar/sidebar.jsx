@@ -245,7 +245,7 @@ export function SidebarTrigger({ as: Comp = "button", className, onClick, ...pro
   const { toggleSidebar } = useSidebar()
   return (
     <Comp
-      type={Comp === "button" ? "button" : undefined}
+      type={typeof Comp === "string" && Comp !== "button" ? undefined : "button"}
       data-sidebar="trigger"
       aria-label="Toggle Sidebar"
       className={cn("sidebar-trigger", className)}
@@ -352,7 +352,7 @@ export function SidebarGroupLabel({ as: Comp = "div", className, ...props }) {
 export function SidebarGroupAction({ as: Comp = "button", className, ...props }) {
   return (
     <Comp
-      type={Comp === "button" ? "button" : undefined}
+      type={typeof Comp === "string" && Comp !== "button" ? undefined : "button"}
       data-sidebar="group-action"
       className={cn("sidebar-group-action", className)}
       {...props}
@@ -395,7 +395,7 @@ export function SidebarMenuButton({
 
   const button = (
     <Comp
-      type={Comp === "button" ? "button" : undefined}
+      type={typeof Comp === "string" && Comp !== "button" ? undefined : "button"}
       data-sidebar="menu-button"
       data-size={size}
       data-active={isActive}
@@ -432,7 +432,7 @@ export function SidebarMenuButton({
 export function SidebarMenuAction({ as: Comp = "button", showOnHover = false, className, ...props }) {
   return (
     <Comp
-      type={Comp === "button" ? "button" : undefined}
+      type={typeof Comp === "string" && Comp !== "button" ? undefined : "button"}
       data-sidebar="menu-action"
       className={cn(
         "sidebar-menu-action",
