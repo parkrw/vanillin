@@ -1,4 +1,4 @@
-import { parseDate } from "../lib/parse-date.js"
+import { formatDateLocale, parseDate } from "../lib/parse-date.js"
 
 /**
  * Table-driven tests for lib/parse-date.js.
@@ -305,6 +305,55 @@ test("de-DE month name: 4 März (German)", () => {
 
 test("de-DE short month name: 4 mär", () => {
   dateEq(parseDate("4 mär", { locale: "de-DE", referenceDate: REF }), 2026, 2, 4, "de-DE short month")
+})
+
+/* ------------------------------------------------------------------ */
+/*  Locale: reading back formatDateLocale                             */
+/* ------------------------------------------------------------------ */
+
+const ROUND_TRIP_LOCALES = [
+  "pt-BR", "zh-CN", "ru-RU", "uk-UA", "vi-VN", "ar-EG", "he-IL", "th-TH",
+  "en-US", "de-DE", "fr-FR", "es-ES", "ja-JP", "ko-KR", "sv-SE", "hi-IN",
+  "bn-BD", "my-MM",
+]
+const ROUND_TRIP_DATES = [new Date(2025, 2, 4), new Date(2025, 11, 31), new Date(2024, 1, 29)]
+
+for (const locale of ROUND_TRIP_LOCALES) {
+  test(`${locale} reads back every date formatDateLocale writes`, () => {
+    for (const d of ROUND_TRIP_DATES) {
+      const text = formatDateLocale(d, locale)
+      dateEq(parseDate(text, { locale, referenceDate: REF }), d.getFullYear(), d.getMonth(), d.getDate(), `${locale} ${text}`)
+    }
+  })
+}
+
+test("th-TH reads the Buddhist-era year back as the Gregorian year", () => {
+  eq(formatDateLocale(new Date(2025, 2, 4), "th-TH").endsWith("2568"), true, "precondition: th-TH writes 2568")
+  dateEq(parseDate("4 มี.ค. 2568", { locale: "th-TH", referenceDate: REF }), 2025, 2, 4, "th-TH")
+})
+
+test("the locale format reads loosely typed literals and ASCII digits", () => {
+  dateEq(parseDate("4 de mar de 2025", { locale: "pt-BR", referenceDate: REF }), 2025, 2, 4, "pt-BR no dot")
+  dateEq(parseDate("2025 年 3 月 4 日", { locale: "zh-CN", referenceDate: REF }), 2025, 2, 4, "zh-CN spaced")
+  dateEq(parseDate("4/3/2025", { locale: "ar-EG", referenceDate: REF }), 2025, 2, 4, "ar-EG ASCII")
+})
+
+test("junk in the locale's format returns null", () => {
+  for (const s of ["4 de xyz de 2025", "32 de mar. de 2025", "29 de fev. de 2025"]) {
+    eq(parseDate(s, { locale: "pt-BR", referenceDate: REF }), null, `pt-BR ${s}`)
+  }
+  for (const s of ["2025年13月4日", "2025年2月30日", "2025年3月", "abc年3月4日"]) {
+    eq(parseDate(s, { locale: "zh-CN", referenceDate: REF }), null, `zh-CN ${s}`)
+  }
+})
+
+test("a calendar whose months are not Gregorian never reads back a wrong date", () => {
+  for (const locale of ["fa-IR", "ja-JP-u-ca-japanese", "zh-CN-u-ca-chinese"]) {
+    for (const d of ROUND_TRIP_DATES) {
+      const result = parseDate(formatDateLocale(d, locale), { locale, referenceDate: REF })
+      if (result) eq(result.date.getTime(), d.getTime(), `${locale} ${d.toDateString()}`)
+    }
+  }
 })
 
 /* ------------------------------------------------------------------ */
