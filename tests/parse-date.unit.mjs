@@ -344,6 +344,14 @@ test("th-TH reads a Buddhist-era year in its month-name and numeric forms, so Fe
   dateEq(parseDate("4/3/2025", { locale: "th-TH", referenceDate: REF }), 1482, 2, 4, "th-TH Gregorian-typed year")
 })
 
+test("a two-digit year in a fixed-offset calendar resolves in that calendar's era", () => {
+  dateEq(parseDate("4/3/68", { locale: "th-TH", referenceDate: REF }), 2025, 2, 4, "th-TH 68 is 2568")
+  dateEq(parseDate("4 มี.ค. 68", { locale: "th-TH", referenceDate: REF }), 2025, 2, 4, "th-TH month name 68")
+  dateEq(parseDate("4/3/90", { locale: "th-TH", referenceDate: REF }), 1947, 2, 4, "th-TH 90 is past the +20 window, so 2490")
+  dateEq(parseDate("14/9/4", { locale: "zh-TW-u-ca-roc", referenceDate: REF }), 2025, 8, 4, "ROC 14 is 114")
+  dateEq(parseDate("1/1/68", { locale: "en-US", referenceDate: REF }), 1968, 0, 1, "Gregorian window unchanged")
+})
+
 test("a calendar whose year offset changes over time reads a typed year as Gregorian", () => {
   dateEq(parseDate("2025/9/4", { locale: "ja-JP-u-ca-japanese", referenceDate: REF }), 2025, 8, 4, "ja-JP japanese")
   dateEq(parseDate("4/3/2025", { locale: "he-IL-u-ca-hebrew", referenceDate: REF }), 2025, 2, 4, "he-IL hebrew")
