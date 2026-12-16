@@ -26,6 +26,7 @@ const edges = [
   ["Step past the end", { step: 12, steps: 9 }],
   ["Negative step", { step: -2, steps: 9 }],
   ["No step given", { steps: 9 }],
+  ["One step short", { step: 399, steps: 400, live: true }],
   ["Percent past 100", { step: 1, steps: 4, pct: 140 }],
   ["Percent below 0", { step: 1, steps: 4, pct: -10 }],
 ]

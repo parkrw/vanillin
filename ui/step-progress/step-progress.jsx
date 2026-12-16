@@ -11,7 +11,7 @@ export function StepProgress({ step, steps, pct, label = "Progress", live = fals
   return (
     <div className={cn("step-progress", className)} data-state={live ? "live" : "settled"} {...props}>
       <Progress
-        value={Math.round(fill)}
+        value={fill}
         tone={tone}
         aria-label={label}
         aria-valuetext={total > 0 ? `Step ${done} of ${total}` : "No steps"}

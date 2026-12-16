@@ -59,6 +59,12 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     eq(JSON.stringify([under.now, under.text, under.ratio]), JSON.stringify(["0", "Step 1 of 4", 0]))
   })
 
+  await test("a live run one step short of the end is not marked complete", async () => {
+    const r = await page.locator(`${bar("One step short")} [role="progressbar"]`).evaluate((el) => ({ state: el.dataset.state, now: Number(el.getAttribute("aria-valuenow")) }))
+    eq(r.state, "loading", JSON.stringify(r))
+    eq(r.now < 100, true, JSON.stringify(r))
+  })
+
   await test("the bar is 6rem wide beside a 1em spinner, centered in a row", async () => {
     const g = await page.locator('[data-pg="sp-table"] .step-progress').first().evaluate((root) => {
       const rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
