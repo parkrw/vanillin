@@ -148,6 +148,36 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     await blur()
   })
 
+  await test("an unfocusable target keeps the tabindex it already had", async () => {
+    const target = page.locator("#skip-link-demo-main-rtl")
+    await target.evaluate((el) => {
+      el.setAttribute("tabindex", "0")
+      el.style.display = "none"
+    })
+    try {
+      await link("skip-link-rtl").focus()
+      await page.keyboard.press("Enter")
+      eq(await page.evaluate(() => document.activeElement.classList.contains("skip-link")), true, "precondition: focus stays on the link")
+      eq(await target.getAttribute("tabindex"), "0")
+    } finally {
+      await target.evaluate((el) => {
+        el.style.display = ""
+        el.removeAttribute("tabindex")
+      })
+      await blur()
+    }
+  })
+
+  await test("a click whose default is already prevented does not skip", async () => {
+    await link("skip-link-default").evaluate((el) => el.addEventListener("click", (event) => event.preventDefault(), { once: true }))
+    await link("skip-link-default").focus()
+    await page.keyboard.press("Enter")
+    eq(await page.evaluate(() => document.activeElement.classList.contains("skip-link")), true, "focus stays on the link")
+    await page.keyboard.press("Enter")
+    eq(await page.evaluate(() => document.activeElement.id), "skip-link-demo-main", "counter: the next press skips")
+    await blur()
+  })
+
   await test("the focused link's text meets contrast in both schemes", async () => {
     const check = async (dark) => {
       await page.evaluate((dark) => document.documentElement.classList.toggle("dark", dark), dark)

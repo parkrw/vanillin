@@ -9,12 +9,12 @@ export function SkipLink({
 }) {
   function handleClick(event) {
     onClick?.(event)
-    if (event.defaultPrevented || !target.startsWith("#")) return
+    if (event.defaultPrevented) return
     event.preventDefault()
     const el = event.currentTarget.ownerDocument.getElementById(target.slice(1))
     if (!el) return
     el.focus()
-    if (el.ownerDocument.activeElement === el) return
+    if (el.ownerDocument.activeElement === el || el.hasAttribute("tabindex")) return
     el.setAttribute("tabindex", "-1")
     el.focus()
     if (el.ownerDocument.activeElement !== el) el.removeAttribute("tabindex")
