@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "name": "stepper",
+  "kitVersion": "0.1.0",
+  "source": "github:parkrw/vanillin@v0.1.0",
+  "requires": [],
+  "files": {
+    "stepper.css": "sha256-wlHpjEkVrqCafU3fuNvnGhF8VAs/AT1xwvzeCD0hr6Y=",
+    "stepper.jsx": "sha256-U17ykW8wxLS7Fz127wwOeK47t/Xse8TiF8walqZHj2w="
+  }
+}

@@ -820,6 +820,17 @@
         "cn.js"
       ]
     },
+    "stepper": {
+      "type": "ui",
+      "files": [
+        "stepper.css",
+        "stepper.jsx"
+      ],
+      "requires": [],
+      "lib": [
+        "cn.js"
+      ]
+    },
     "switch": {
       "type": "ui",
       "files": [
