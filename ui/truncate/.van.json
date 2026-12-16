@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "name": "truncate",
+  "kitVersion": "0.1.0",
+  "source": "github:parkrw/vanillin@v0.1.0",
+  "requires": [
+    "tooltip"
+  ],
+  "files": {
+    "truncate.css": "sha256-nRx5ieqmvSFTXg8aWHKTTKt9YfkBAiW6X6UlKESTsJ8=",
+    "truncate.jsx": "sha256-5Wn7TL5xGbAoMapquPA0oIceJK2M536Ga6vradQa7CI="
+  }
+}

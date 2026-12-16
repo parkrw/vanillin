@@ -1,0 +1,83 @@
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import { cn } from "../../lib/cn.js"
+import { Portal } from "../../lib/portal.jsx"
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../tooltip/tooltip.jsx"
+
+const CONTROL =
+  "a[href], button, summary, [role=button], [role=link], [role=menuitem], [role=option], [role=tab]"
+
+export function Truncate({ text, delay, onClipChange, className, ...props }) {
+  const run = useRef(null)
+  const timer = useRef(0)
+  const report = useRef(onClipChange)
+  report.current = onClipChange
+  const [clipped, setClipped] = useState(null)
+  const [control, setControl] = useState(null)
+  const [open, setOpen] = useState(false)
+  const whole = Boolean(clipped && text && !onClipChange)
+
+  useLayoutEffect(() => {
+    const el = run.current
+    const measure = () => {
+      setClipped(el.scrollWidth > el.clientWidth)
+      setOpen(false)
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [text])
+
+  useLayoutEffect(() => {
+    setControl(run.current.parentElement.parentElement?.closest(CONTROL) ?? null)
+  }, [])
+
+  useEffect(() => {
+    if (clipped !== null) report.current?.(clipped)
+  }, [clipped])
+
+  useEffect(() => {
+    if (!control || !whole) return
+    const show = (event) => {
+      if (event.pointerType === "touch") return
+      clearTimeout(timer.current)
+      const wait = event.type === "focus" ? 0 : (delay ?? 0)
+      if (wait > 0) timer.current = setTimeout(() => setOpen(true), wait)
+      else setOpen(true)
+    }
+    const hide = () => {
+      clearTimeout(timer.current)
+      setOpen(false)
+    }
+    const listeners = { pointerenter: show, pointerleave: hide, focus: show, blur: hide }
+    for (const [type, listener] of Object.entries(listeners)) control.addEventListener(type, listener)
+    return () => {
+      clearTimeout(timer.current)
+      for (const [type, listener] of Object.entries(listeners)) control.removeEventListener(type, listener)
+    }
+  }, [control, whole, delay])
+
+  const tip = (
+    <Tooltip open={open && whole} onOpenChange={setOpen}>
+      <TooltipTrigger
+        as="span"
+        className={cn("truncate", control && "truncate--control", className)}
+        tabIndex={whole && !control ? 0 : undefined}
+        aria-describedby={undefined}
+        {...props}
+      >
+        <span ref={run} className="truncate-text">
+          {text}
+        </span>
+      </TooltipTrigger>
+      {whole && (
+        <Portal>
+          <TooltipContent className="truncate-tooltip" aria-hidden="true">
+            {text}
+          </TooltipContent>
+        </Portal>
+      )}
+    </Tooltip>
+  )
+  return delay === undefined ? tip : <TooltipProvider delayDuration={delay}>{tip}</TooltipProvider>
+}

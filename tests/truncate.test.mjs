@@ -1,0 +1,197 @@
+import { openRoute } from "./route.mjs"
+
+const LONG = "Production East Datacenter 1 — primary database cluster"
+const EMAIL = "test.account+billing@example.com"
+const REPORTED = "Reporting replica EU West 1 — nightly finance exports"
+const RESIZED = "Staging West Datacenter 2 — secondary cache cluster"
+
+export default async function run({ page, baseUrl, test, eq, near }) {
+  await openRoute(page, baseUrl, "truncate")
+
+  const measure = (sel) =>
+    page.locator(`${sel} .truncate-text`).first().evaluate((el) => ({
+      clipped: el.scrollWidth > el.clientWidth,
+      widths: `${el.scrollWidth}/${el.clientWidth}`,
+      tabindex: el.parentElement.getAttribute("tabindex"),
+      overflow: getComputedStyle(el).textOverflow,
+      space: getComputedStyle(el).whiteSpace,
+    }))
+  const tip = (text) =>
+    page.evaluate((text) => {
+      const found = [...document.querySelectorAll(".truncate-tooltip")].filter((el) => el.textContent === text)
+      return found.map((el) => ({ open: el.matches(":popover-open"), hidden: el.getAttribute("aria-hidden"), parent: el.parentElement.tagName }))
+    }, text)
+  const waitTip = (text, open) =>
+    page.waitForFunction(
+      ([text, open]) => {
+        const el = [...document.querySelectorAll(".truncate-tooltip")].find((t) => t.textContent === text)
+        return open ? !!el?.matches(":popover-open") : !el?.matches(":popover-open")
+      },
+      [text, open],
+    )
+  const away = () => page.mouse.move(1, 1)
+  const setWidth = (sel, width) => page.locator(sel).evaluate((el, width) => (el.style.inlineSize = width), width)
+  const tabStop = (sel, want) =>
+    page.waitForFunction(([sel, want]) => document.querySelector(sel)?.getAttribute("tabindex") === want, [sel, want])
+
+  await test("truncate: text that fits has no tooltip and no tab stop", async () => {
+    const m = await measure('[data-pg="tr-fit"]')
+    eq(m.clipped, false, m.widths)
+    eq(m.tabindex, null)
+    await page.locator('[data-pg="tr-fit"]').hover()
+    eq((await tip("web-01")).length, 0)
+    await away()
+  })
+
+  await test("truncate: clipped text ends in an ellipsis and takes a tab stop that shows it whole", async () => {
+    const m = await measure('[data-pg="tr-clipped"]')
+    eq(m.clipped, true, m.widths)
+    eq(m.overflow, "ellipsis")
+    eq(m.space, "nowrap")
+    eq(m.tabindex, "0")
+    const clipped = page.locator('[data-pg="tr-clipped"]')
+    eq(await clipped.getAttribute("aria-describedby"), null)
+    eq(JSON.stringify(await tip(LONG)), JSON.stringify([{ open: false, hidden: "true", parent: "BODY" }]))
+    await clipped.focus()
+    await waitTip(LONG, true)
+    await clipped.blur()
+    await waitTip(LONG, false)
+    await clipped.hover()
+    await waitTip(LONG, true)
+    await away()
+    await waitTip(LONG, false)
+  })
+
+  await test("truncate: Escape closes an open tooltip", async () => {
+    const clipped = page.locator('[data-pg="tr-clipped"]')
+    await clipped.focus()
+    await waitTip(LONG, true)
+    await page.keyboard.press("Escape")
+    await waitTip(LONG, false)
+    await clipped.blur()
+  })
+
+  await test("truncate: clipped text in a control shows the whole text through the control", async () => {
+    const button = page.locator('[data-pg="tr-control"] button')
+    const m = await measure('[data-pg="tr-control"]')
+    eq(m.clipped, true, m.widths)
+    eq(m.tabindex, null)
+    eq(await button.evaluate((el) => el.textContent), EMAIL)
+    eq(await button.evaluate((el) => getComputedStyle(el.querySelector(".truncate")).pointerEvents), "none")
+    eq(await button.evaluate((el) => !!el.querySelector(".tooltip")), false)
+    await button.focus()
+    await waitTip(EMAIL, true)
+    await button.blur()
+    await waitTip(EMAIL, false)
+    const corner = await button.evaluate((el) => {
+      const b = el.getBoundingClientRect()
+      const t = el.querySelector(".truncate").getBoundingClientRect()
+      const x = b.left + 2
+      const y = b.top + 2
+      return { x, y, outside: x < t.left || y < t.top }
+    })
+    eq(corner.outside, true, "the hover point is the button's padding")
+    await page.mouse.move(corner.x, corner.y)
+    await waitTip(EMAIL, true)
+    await page.locator('[data-pg="tr-control"] .truncate-text').hover()
+    eq((await tip(EMAIL))[0].open, true, "moving onto the text keeps it open")
+    await away()
+    await waitTip(EMAIL, false)
+  })
+
+  await test("truncate: an empty cell renders nothing clipped", async () => {
+    const states = await page
+      .locator('[data-pg="tr-table"] tbody .truncate')
+      .evaluateAll((els) => els.map((el) => ({ text: el.textContent, tabindex: el.getAttribute("tabindex") })))
+    eq(states.length, 6)
+    eq(JSON.stringify(states.filter((s) => s.text === "")), JSON.stringify([{ text: "", tabindex: null }]))
+    eq(states.some((s) => s.tabindex === "0"), true, "a long name in the table is clipped")
+  })
+
+  await test("truncate: delay holds the hover reveal back, and focus shows it at once", async () => {
+    const delayed = page.locator('[data-pg="tr-delay"] .truncate')
+    const key = await delayed.textContent()
+    eq((await measure('[data-pg="tr-delay"]')).clipped, true)
+    await delayed.hover()
+    const started = Date.now()
+    eq((await tip(key))[0].open, false, "closed right after the hover")
+    await waitTip(key, true)
+    const waited = Date.now() - started
+    eq(waited >= 400, true, `opened after ${waited}ms`)
+    await away()
+    await waitTip(key, false)
+    await delayed.focus()
+    eq((await tip(key))[0].open, true)
+    await delayed.blur()
+    await waitTip(key, false)
+  })
+
+  await test("truncate: onClipChange reports the clip, and no tooltip or tab stop is drawn", async () => {
+    const box = '[data-pg="tr-report"] > div'
+    const status = (want) =>
+      page.waitForFunction((want) => document.querySelector('[data-pg="tr-report"] .tr-status').textContent === want, want)
+    await setWidth(box, "10rem")
+    await status("Clipped")
+    const m = await measure('[data-pg="tr-report"]')
+    eq(m.clipped, true, m.widths)
+    eq(m.tabindex, null)
+    await page.locator('[data-pg="tr-report"] .truncate').hover()
+    eq((await tip(REPORTED)).length, 0)
+    await away()
+    await setWidth(box, "60rem")
+    await status("Fits")
+    eq((await measure('[data-pg="tr-report"]')).clipped, false)
+    await setWidth(box, "14rem")
+  })
+
+  await test("truncate: a resize closes an open tooltip, and widening to fit drops it", async () => {
+    const box = '[data-pg="tr-resize"]'
+    const trigger = '[data-pg="tr-resize"] .truncate'
+    await tabStop(trigger, "0")
+    await page.locator(trigger).focus()
+    await waitTip(RESIZED, true)
+    await setWidth(box, "13rem")
+    await waitTip(RESIZED, false)
+    eq(await page.locator(trigger).getAttribute("tabindex"), "0", "still clipped after a small resize")
+    await setWidth(box, "60rem")
+    await tabStop(trigger, null)
+    eq((await measure(box)).clipped, false)
+    eq((await tip(RESIZED)).length, 0)
+    await setWidth(box, "14rem")
+    await tabStop(trigger, "0")
+  })
+
+  await test("truncate: RTL clips at the left end, LTR at the right", async () => {
+    const ends = (sel) =>
+      page.locator(`${sel} .truncate-text`).first().evaluate((el) => {
+        const node = el.firstChild
+        const range = document.createRange()
+        const glyph = (i) => {
+          range.setStart(node, i)
+          range.setEnd(node, i + 1)
+          const r = range.getBoundingClientRect()
+          return { left: r.left, right: r.right }
+        }
+        range.selectNodeContents(node)
+        const all = range.getBoundingClientRect()
+        const box = el.getBoundingClientRect()
+        return {
+          dir: getComputedStyle(el).direction,
+          clipped: el.scrollWidth > el.clientWidth,
+          left: box.left,
+          right: box.right,
+          first: glyph(0),
+          text: { left: all.left, right: all.right },
+        }
+      })
+    const rtl = await ends('[data-pg="tr-rtl"]')
+    eq(rtl.dir, "rtl")
+    eq(rtl.clipped, true)
+    near(rtl.first.right, rtl.right, 2, "the first letter sits at the right edge")
+    eq(rtl.text.left < rtl.left - 20, true, `the text runs past the left edge: ${rtl.text.left} < ${rtl.left}`)
+    const ltr = await ends('[data-pg="tr-clipped"]')
+    eq(ltr.dir, "ltr")
+    near(ltr.first.left, ltr.left, 2, "the first letter sits at the left edge")
+    eq(ltr.text.right > ltr.right + 20, true, `the text runs past the right edge: ${ltr.text.right} > ${ltr.right}`)
+  })
+}

@@ -1,0 +1,19 @@
+.truncate {
+  display: block;
+  min-inline-size: 0;
+}
+
+.truncate--control {
+  pointer-events: none;
+}
+
+.truncate-text {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.truncate-tooltip {
+  overflow-wrap: anywhere;
+}

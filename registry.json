@@ -929,6 +929,20 @@
         "use-controllable-state.js"
       ]
     },
+    "truncate": {
+      "type": "ui",
+      "files": [
+        "truncate.css",
+        "truncate.jsx"
+      ],
+      "requires": [
+        "tooltip"
+      ],
+      "lib": [
+        "cn.js",
+        "portal.jsx"
+      ]
+    },
     "typography": {
       "type": "ui",
       "files": [
