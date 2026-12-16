@@ -1382,6 +1382,20 @@
       "data-status": []
     }
   },
+  "step-progress": {
+    "classes": [
+      "progress",
+      "progress-indicator",
+      "spinner",
+      "step-progress"
+    ],
+    "data": {
+      "data-state": [
+        "live",
+        "settled"
+      ]
+    }
+  },
   "switch": {
     "classes": [
       "switch",
