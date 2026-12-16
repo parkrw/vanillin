@@ -199,6 +199,12 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     eq(await seen("cg-order"), json([["web-3", "web-1", "web-2"]]))
   })
 
+  await test("a disabled group's select-all still reads mixed while some options are checked", async () => {
+    await mount("cg-disabled-mixed", { label: "Machines", options: machines, value: ["web-1"], all: "Every machine", disabled: true })
+    eq(await box("cg-disabled-mixed", "web-1").getAttribute("aria-checked"), "true", "precondition: an option is checked")
+    eq(await box("cg-disabled-mixed", "Every machine").getAttribute("aria-checked"), "mixed")
+  })
+
   await test("the select-all is off when no option can change", async () => {
     await mount("cg-none-free", { label: "Machines", options: [machines[2]], all: "Every machine" })
     eq(await box("cg-none-free", "Every machine").isDisabled(), true)

@@ -27,8 +27,9 @@ export function CheckboxGroup({
   const enabled = disabled
     ? []
     : options.filter((option) => !option.disabled && !option.reason).map((option) => option.value)
-  const on = enabled.filter((v) => held.includes(v)).length
-  const allChecked = on === 0 ? false : on === enabled.length ? true : "indeterminate"
+  const shown = enabled.length ? enabled : options.map((option) => option.value)
+  const on = shown.filter((v) => held.includes(v)).length
+  const allChecked = on === 0 ? false : on === shown.length ? true : "indeterminate"
 
   const toggle = (v, next) =>
     setValue((prev) => {
