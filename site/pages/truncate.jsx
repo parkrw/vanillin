@@ -69,14 +69,14 @@ import "./ui/tooltip/tooltip.css"
         <h3>Inside a control</h3>
         <p>
           Clipped text inside a button or link takes no tab stop of its own: hovering or focusing
-          the control shows the whole text.
+          the control shows the whole text, after the same <code>delay</code> on hover.
         </p>
         <ComponentPreview code={`<Button variant="outline" style={{ inlineSize: "12rem" }}>
-  <Truncate text="test.account+billing@example.com" />
+  <Truncate text="test.account+billing@example.com" delay={500} />
 </Button>`}>
           <div data-pg="tr-control">
             <Button variant="outline" style={NARROW}>
-              <Truncate text="test.account+billing@example.com" />
+              <Truncate text="test.account+billing@example.com" delay={500} />
             </Button>
           </div>
         </ComponentPreview>
@@ -87,7 +87,7 @@ import "./ui/tooltip/tooltip.css"
         <ComponentPreview code={`<TableCell style={{ maxInlineSize: "10rem" }}>
   <Truncate text={server.name} />
 </TableCell>`}>
-          <div data-pg="tr-table">
+          <div data-pg="tr-table" style={{ inlineSize: "100%" }}>
             <Table>
               <TableHeader>
                 <TableRow>

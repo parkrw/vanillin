@@ -99,11 +99,34 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     await waitTip(EMAIL, false)
   })
 
+  await test("truncate: a control holds its hover reveal back by delay, and a touch never opens it", async () => {
+    const button = page.locator('[data-pg="tr-control"] button')
+    const enter = (pointerType) =>
+      button.evaluate((el, pointerType) => {
+        el.dispatchEvent(new PointerEvent("pointerleave", { pointerType }))
+        el.dispatchEvent(new PointerEvent("pointerenter", { pointerType }))
+      }, pointerType)
+    await enter("touch")
+    await page.waitForTimeout(800)
+    eq((await tip(EMAIL))[0].open, false, "a touch never opens it")
+    await enter("mouse")
+    const started = Date.now()
+    eq((await tip(EMAIL))[0].open, false, "closed right after a mouse enters")
+    await waitTip(EMAIL, true)
+    const waited = Date.now() - started
+    eq(waited >= 300, true, `opened after ${waited}ms`)
+    await button.evaluate((el) => el.dispatchEvent(new PointerEvent("pointerleave", { pointerType: "mouse" })))
+    await waitTip(EMAIL, false)
+  })
+
   await test("truncate: an empty cell renders nothing clipped", async () => {
     const states = await page
       .locator('[data-pg="tr-table"] tbody .truncate')
       .evaluateAll((els) => els.map((el) => ({ text: el.textContent, tabindex: el.getAttribute("tabindex") })))
     eq(states.length, 6)
+    const width = await page.locator('[data-pg="tr-table"]').evaluate((el) => el.getBoundingClientRect().width)
+    eq(width > 300, true, `the table is laid out at ${width}px`)
+    eq(states.find((s) => s.text === "web-01").tabindex, null, "a short name fits its cell")
     eq(JSON.stringify(states.filter((s) => s.text === "")), JSON.stringify([{ text: "", tabindex: null }]))
     eq(states.some((s) => s.tabindex === "0"), true, "a long name in the table is clipped")
   })
@@ -243,5 +266,31 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     eq(ltr.dir, "ltr")
     near(ltr.first.left, ltr.left, 2, "the first letter sits at the left edge")
     eq(ltr.text.right > ltr.right + 20, true, `the text runs past the right edge: ${ltr.text.right} > ${ltr.right}`)
+  })
+  await test("truncate: text that grows past an unchanged box is measured again", async () => {
+    const text = page.locator('[data-pg="tr-fit"] .truncate-text')
+    eq((await measure('[data-pg="tr-fit"]')).tabindex, null)
+    await text.evaluate((el) => (el.style.letterSpacing = "3rem"))
+    const state = await text.evaluate(
+      (el) =>
+        new Promise((resolve) =>
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() =>
+              setTimeout(
+                () =>
+                  resolve({
+                    clipped: el.scrollWidth > el.clientWidth,
+                    widths: `${el.scrollWidth}/${el.clientWidth}`,
+                    tabindex: el.parentElement.getAttribute("tabindex"),
+                  }),
+                50,
+              ),
+            ),
+          ),
+        ),
+    )
+    await text.evaluate((el) => (el.style.letterSpacing = ""))
+    eq(state.clipped, true, state.widths)
+    eq(state.tabindex, "0", "text that now overflows must take a tab stop")
   })
 }

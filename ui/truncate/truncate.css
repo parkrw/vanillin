@@ -8,7 +8,9 @@
 }
 
 .truncate-text {
-  display: block;
+  display: inline-block;
+  max-inline-size: 100%;
+  vertical-align: top;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
