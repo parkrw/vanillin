@@ -27,6 +27,7 @@ const SERVERS = [
 
 export default function TruncatePage() {
   const [clipped, setClipped] = useState(null)
+  const [short, setShort] = useState(false)
 
   return (
     <>
@@ -128,7 +129,7 @@ import "./ui/tooltip/tooltip.css"
         <h3>Reporting the clip</h3>
         <p>
           With <code>onClipChange</code> the caller hears whether the text is clipped and shows the
-          whole text its own way, so the component draws no tooltip. Drag the corner to resize.
+          whole text its own way, so the component draws no tooltip. Drag the corner to resize, or swap the name.
         </p>
         <ComponentPreview code={`const [clipped, setClipped] = useState(null)
 
@@ -136,8 +137,11 @@ import "./ui/tooltip/tooltip.css"
 <p>{clipped ? "Clipped" : "Fits"}</p>`}>
           <div data-pg="tr-report">
             <div style={RESIZABLE}>
-              <Truncate text={REPORTED} onClipChange={setClipped} />
+              <Truncate text={short ? "replica-01" : REPORTED} onClipChange={setClipped} />
             </div>
+            <Button variant="outline" size="sm" onClick={() => setShort(!short)}>
+              {short ? "Long name" : "Short name"}
+            </Button>
             <p className="tr-status" style={{ margin: 0 }}>{clipped ? "Clipped" : "Fits"}</p>
           </div>
         </ComponentPreview>

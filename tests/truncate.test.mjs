@@ -142,6 +142,19 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     await status("Fits")
     eq((await measure('[data-pg="tr-report"]')).clipped, false)
     await setWidth(box, "14rem")
+    await status("Clipped")
+  })
+
+  await test("truncate: a new text is measured again without a resize", async () => {
+    const swap = page.locator('[data-pg="tr-report"] button')
+    const status = (want) =>
+      page.waitForFunction((want) => document.querySelector('[data-pg="tr-report"] .tr-status').textContent === want, want)
+    eq(await swap.textContent(), "Short name")
+    await swap.click()
+    await status("Fits")
+    eq(await page.locator('[data-pg="tr-report"] .truncate').textContent(), "replica-01")
+    await swap.click()
+    await status("Clipped")
   })
 
   await test("truncate: a resize closes an open tooltip, and widening to fit drops it", async () => {
