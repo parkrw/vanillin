@@ -137,6 +137,51 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     eq(await focused(), "Add DNS server")
   })
 
+  await test("an Add that added nothing does not pull focus into a row that arrives later", async () => {
+    await page.evaluate(async ({ base }) => {
+      const reactMod = await import("/@id/react")
+      const React = reactMod.default ?? reactMod
+      const domMod = await import("/@id/react-dom/client")
+      const createRoot = domMod.createRoot ?? domMod.default.createRoot
+      const { FieldList } = await import(`${base}ui/field-list/field-list.jsx`)
+      const { Input } = await import(`${base}ui/input/input.jsx`)
+      const h = React.createElement
+      function List() {
+        const [items, setItems] = React.useState([{ key: "k0" }])
+        window.__flPush = () => setItems((held) => [...held, { key: `k${held.length}` }])
+        return h(
+          React.Fragment,
+          null,
+          h("input", { "aria-label": "Elsewhere" }),
+          h(FieldList, {
+            "data-pg": "fl-stale",
+            label: "DNS server",
+            items,
+            renderItem: (item, index) => h(Input, { "aria-label": `DNS server ${index + 1}` }),
+            onAdd: () => {},
+          }),
+        )
+      }
+      const host = document.createElement("div")
+      host.dataset.flHost = "fl-stale"
+      document.querySelector("main").appendChild(host)
+      const root = createRoot(host)
+      ;(window.__flUnmount ??= []).push(() => {
+        root.unmount()
+        host.remove()
+      })
+      root.render(h(List))
+    }, { base })
+    await add("fl-stale").waitFor()
+    await press(add("fl-stale"))
+    eq(await list("fl-stale").locator(".field-list-row").count(), 1, "precondition: Add added nothing")
+    await page.locator('[data-fl-host="fl-stale"]').getByRole("textbox", { name: "Elsewhere", exact: true }).focus()
+    await page.evaluate(() => window.__flPush())
+    await list("fl-stale").locator(".field-list-row").nth(1).waitFor()
+    eq(await list("fl-stale").locator(".field-list-row").count(), 2, "precondition: a row arrived from elsewhere")
+    eq(await focused(), "Elsewhere")
+  })
+
   await test("an empty list with no Add draws nothing", async () => {
     await mount("fl-nothing", { start: [], noAdd: true })
     eq(await page.locator('[data-fl-host="fl-nothing"]').evaluate((el) => el.innerHTML), "")

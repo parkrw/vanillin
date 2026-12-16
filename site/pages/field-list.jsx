@@ -83,7 +83,7 @@ export default function FieldListPage() {
           <Servers pg="fl-default" start={["1.1.1.1", "8.8.8.8"]} />
         </ComponentPreview>
         <p className="pg-desc">
-          The list draws what <code>items</code> holds and asks the owner to change it: Add calls <code>onAdd</code> and moves focus to the first control of the row that appears, and Remove calls <code>onRemove</code> with its item. Each item needs a stable <code>key</code>, so a removal leaves what was typed in the other rows where it was. After a removal, focus goes to the previous row's Remove, or the next row's when the first row went, or Add when none is left; an <code>onRemove</code> that moves focus itself, to ask first, keeps it.
+          The list draws what <code>items</code> holds and asks the owner to change it: Add calls <code>onAdd</code> and moves focus to the first control of the row that appears, and Remove calls <code>onRemove</code> with its item. Each item needs a stable <code>key</code>, so a removal leaves what was typed in the other rows where it was. After a removal, focus goes to the previous row's Remove, or the next row's when the previous row has none, or Add when neither has one; an <code>onRemove</code> that moves focus itself, to ask first, keeps it.
         </p>
       </section>
 

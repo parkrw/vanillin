@@ -18,7 +18,7 @@ const across = (cols) => (Number.isInteger(cols) && cols >= 1 ? cols : 1)
 
 const removeIn = (row) => row?.querySelector(":scope > .field-list-remove") ?? null
 
-const focusLost = () => !document.activeElement || document.activeElement === document.body
+const unclaimed = (target) => !document.activeElement || document.activeElement.contains(target)
 
 export function FieldList({
   label,
@@ -39,6 +39,7 @@ export function FieldList({
   ...props
 }) {
   const reasonId = useId()
+  const rootRef = useRef(null)
   const rowsRef = useRef(null)
   const addRef = useRef(null)
   const pending = useRef(null)
@@ -53,10 +54,10 @@ export function FieldList({
     const last = pending.current
     pending.current = null
     const rows = rowsRef.current ? [...rowsRef.current.children] : []
-    if (last?.added) {
+    if (last?.added && unclaimed(addRef.current)) {
       const row = rows[keys.findIndex((key) => !before.includes(key))]
       row?.querySelector(".field-list-fields")?.querySelector(TABBABLE)?.focus()
-    } else if (last && !keys.includes(last.removed) && focusLost()) {
+    } else if (last && !keys.includes(last.removed) && unclaimed(rootRef.current)) {
       ;(removeIn(rows[last.at - 1]) ?? removeIn(rows[last.at]) ?? addRef.current)?.focus()
     }
   })
@@ -65,6 +66,7 @@ export function FieldList({
 
   return (
     <div
+      ref={rootRef}
       className={cn("field-list", onRemove && "field-list--removable", className)}
       data-disabled={disabled ? "" : undefined}
       style={{ ...style, "--field-list-cols": across(cols) }}
