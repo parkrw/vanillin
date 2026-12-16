@@ -83,7 +83,7 @@ export default function CheckboxGroupPage() {
           />
         </ComponentPreview>
         <p className="pg-desc">
-          <code>all</code> adds a checkbox above the options. It reads mixed while some options are checked and checked when every one is, and it checks or clears only the options that can change. An option with a <code>reason</code> is held: it cannot be toggled, and the reason describes it.
+          <code>all</code> adds a checkbox above the options. It counts only the options that can change: it reads mixed while some of them are checked and checked when every one is, and a click checks or clears just those. When none can change, it is disabled and shows the state of every option. An option with a <code>reason</code> is held: it cannot be toggled, and the reason describes it.
         </p>
       </section>
 
