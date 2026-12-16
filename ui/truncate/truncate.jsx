@@ -21,7 +21,7 @@ const CONTROL = [
 ].join(", ")
 
 export function Truncate({ text, delay, onClipChange, className, ...props }) {
-  const run = useRef(null)
+  const [run, setRun] = useState(null)
   const timer = useRef(0)
   const report = useRef(onClipChange)
   report.current = onClipChange
@@ -31,12 +31,13 @@ export function Truncate({ text, delay, onClipChange, className, ...props }) {
   const [open, setOpen] = useState(false)
   const whole = Boolean(clipped && text && !onClipChange)
   const reveal = useCallback((next) => {
-    if (next) setDir(getComputedStyle(run.current).direction)
+    if (next) setDir(getComputedStyle(run).direction)
     setOpen(next)
-  }, [])
+  }, [run])
 
   useLayoutEffect(() => {
-    const el = run.current
+    if (!run) return
+    const el = run
     const range = document.createRange()
     const measure = () => {
       range.selectNodeContents(el)
@@ -47,11 +48,11 @@ export function Truncate({ text, delay, onClipChange, className, ...props }) {
     const observer = new ResizeObserver(measure)
     observer.observe(el)
     return () => observer.disconnect()
-  }, [text])
+  }, [run, text])
 
   useLayoutEffect(() => {
-    setControl(run.current.parentElement.parentElement?.closest(CONTROL) ?? null)
-  }, [])
+    setControl(run?.parentElement.parentElement?.closest(CONTROL) ?? null)
+  }, [run])
 
   useEffect(() => {
     if (clipped !== null) report.current?.(clipped)
@@ -87,7 +88,7 @@ export function Truncate({ text, delay, onClipChange, className, ...props }) {
         aria-describedby={undefined}
         {...props}
       >
-        <span ref={run} className="truncate-text">
+        <span ref={setRun} className="truncate-text">
           {text}
         </span>
       </TooltipTrigger>

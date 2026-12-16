@@ -149,6 +149,23 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     await waitTip(key, false)
   })
 
+  await test("truncate: a delay set after mount keeps measuring the clip", async () => {
+    const trigger = '[data-pg="tr-delay"] .truncate'
+    const toggle = page.locator('[data-pg="tr-delay-demo"] button')
+    await tabStop(trigger, "0")
+    eq(await toggle.textContent(), "Remove delay")
+    await toggle.click()
+    await toggle.click()
+    eq(await toggle.textContent(), "Remove delay")
+    await page.waitForTimeout(200)
+    eq(await page.locator(trigger).getAttribute("tabindex"), "0", "still clipped once delay is set")
+    await setWidth('[data-pg="tr-delay"]', "120rem")
+    await page.waitForTimeout(200)
+    eq(await page.locator(trigger).getAttribute("tabindex"), null, "widened to fit, the tab stop goes")
+    await setWidth('[data-pg="tr-delay"]', "12rem")
+    await tabStop(trigger, "0")
+  })
+
   await test("truncate: onClipChange reports the clip, and no tooltip or tab stop is drawn", async () => {
     const box = '[data-pg="tr-report"] > div'
     const status = (want) =>

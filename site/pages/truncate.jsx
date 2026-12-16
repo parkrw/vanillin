@@ -30,6 +30,7 @@ const SERVERS = [
 export default function TruncatePage() {
   const [clipped, setClipped] = useState(null)
   const [short, setShort] = useState(false)
+  const [delayed, setDelayed] = useState(true)
   const [shown, setShown] = useState({ region: true, owner: false })
 
   return (
@@ -149,8 +150,13 @@ import "./ui/tooltip/tooltip.css"
           still shows it at once.
         </p>
         <ComponentPreview code={`<Truncate text={key} delay={700} />`}>
-          <div style={NARROW} data-pg="tr-delay">
-            <Truncate text={KEY} delay={700} />
+          <div data-pg="tr-delay-demo">
+            <div style={NARROW} data-pg="tr-delay">
+              <Truncate text={KEY} delay={delayed ? 700 : undefined} />
+            </div>
+            <Button variant="outline" size="sm" onClick={() => setDelayed(!delayed)}>
+              {delayed ? "Remove delay" : "Add delay"}
+            </Button>
           </div>
         </ComponentPreview>
       </section>
