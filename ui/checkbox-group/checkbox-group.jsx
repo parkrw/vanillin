@@ -24,12 +24,16 @@ export function CheckboxGroup({
     onChange: onValueChange,
   })
   const held = current ?? []
-  const enabled = disabled
-    ? []
-    : options.filter((option) => !option.disabled && !option.reason).map((option) => option.value)
-  const shown = enabled.length ? enabled : options.map((option) => option.value)
-  const on = shown.filter((v) => held.includes(v)).length
-  const allChecked = on === 0 ? false : on === shown.length ? true : "indeterminate"
+  const isChecked = (option) => option.checked ?? held.includes(option.value)
+  const free = disabled ? [] : options.filter((option) => !option.disabled && !option.reason)
+  const enabled = free.map((option) => option.value)
+  const counted = free.length ? free : options
+  const allChecked =
+    counted.length && counted.every((option) => isChecked(option) === true)
+      ? true
+      : counted.some((option) => isChecked(option))
+        ? "indeterminate"
+        : false
 
   const toggle = (v, next) =>
     setValue((prev) => {
@@ -86,7 +90,7 @@ export function CheckboxGroup({
         })}
       {options.map((option, index) =>
         row(`option-${option.value}`, `${id}${index}`, option.label, [option.hint, option.reason], {
-          checked: option.checked ?? held.includes(option.value),
+          checked: isChecked(option),
           disabled: Boolean(option.disabled || option.reason),
           onCheckedChange: (next) => toggle(option.value, next),
         }),

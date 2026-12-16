@@ -246,6 +246,23 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     eq(await seen("cg-option-checked"), json([["web-1"]]))
   })
 
+  await test("the select-all reads checked when every option it counts shows checked", async () => {
+    await mount(
+      "cg-override-all",
+      {
+        label: "Machines",
+        all: "Every machine",
+        options: [
+          { value: "web-1", label: "web-1", checked: true },
+          { value: "web-2", label: "web-2", checked: true },
+        ],
+        value: [],
+      },
+      { owned: true },
+    )
+    eq(await states("cg-override-all"), "true,true,true")
+  })
+
   await test("each checkbox centers on its label's first line, its hint below", async () => {
     const geometry = await group("cg-default").evaluate((el) => {
       const rows = [...el.querySelectorAll(".checkbox-group-item")]

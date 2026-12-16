@@ -89,7 +89,13 @@ export default function CheckboxGroupPage() {
 
       <section className="pg-section">
         <h3>Disabled</h3>
-        <ComponentPreview code={`<CheckboxGroup label="Machines" all="Every machine" options={machines} disabled />`}>
+        <ComponentPreview code={`<CheckboxGroup
+  label="Machines"
+  all="Every machine"
+  options={machines}
+  defaultValue={["web-1"]}
+  disabled
+/>`}>
           <CheckboxGroup
             data-pg="cg-disabled"
             label="Machines"
@@ -107,7 +113,12 @@ export default function CheckboxGroupPage() {
       <section className="pg-section">
         <h3>Right to left</h3>
         <ComponentPreview code={`<div dir="rtl">
-  <CheckboxGroup label="Machines" all="Every machine" options={machines} />
+  <CheckboxGroup
+    label="Machines"
+    all="Every machine"
+    options={machines}
+    defaultValue={["web-1"]}
+  />
 </div>`}>
           <div dir="rtl">
             <CheckboxGroup
