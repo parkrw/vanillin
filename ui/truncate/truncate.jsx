@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { cn } from "../../lib/cn.js"
 import { Portal } from "../../lib/portal.jsx"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../tooltip/tooltip.jsx"
@@ -30,6 +30,10 @@ export function Truncate({ text, delay, onClipChange, className, ...props }) {
   const [dir, setDir] = useState(undefined)
   const [open, setOpen] = useState(false)
   const whole = Boolean(clipped && text && !onClipChange)
+  const reveal = useCallback((next) => {
+    if (next) setDir(getComputedStyle(run.current).direction)
+    setOpen(next)
+  }, [])
 
   useLayoutEffect(() => {
     const el = run.current
@@ -47,7 +51,6 @@ export function Truncate({ text, delay, onClipChange, className, ...props }) {
 
   useLayoutEffect(() => {
     setControl(run.current.parentElement.parentElement?.closest(CONTROL) ?? null)
-    setDir(getComputedStyle(run.current).direction)
   }, [])
 
   useEffect(() => {
@@ -60,8 +63,8 @@ export function Truncate({ text, delay, onClipChange, className, ...props }) {
       if (event.pointerType === "touch") return
       clearTimeout(timer.current)
       const wait = event.type === "focus" ? 0 : (delay ?? 0)
-      if (wait > 0) timer.current = setTimeout(() => setOpen(true), wait)
-      else setOpen(true)
+      if (wait > 0) timer.current = setTimeout(() => reveal(true), wait)
+      else reveal(true)
     }
     const hide = () => {
       clearTimeout(timer.current)
@@ -73,10 +76,10 @@ export function Truncate({ text, delay, onClipChange, className, ...props }) {
       clearTimeout(timer.current)
       for (const [type, listener] of Object.entries(listeners)) control.removeEventListener(type, listener)
     }
-  }, [control, whole, delay])
+  }, [control, whole, delay, reveal])
 
   const tip = (
-    <Tooltip open={open && whole} onOpenChange={setOpen}>
+    <Tooltip open={open && whole} onOpenChange={reveal}>
       <TooltipTrigger
         as="span"
         className={cn("truncate", control && "truncate--control", className)}

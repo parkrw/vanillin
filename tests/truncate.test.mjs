@@ -80,7 +80,7 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     eq(await button.evaluate((el) => getComputedStyle(el.querySelector(".truncate")).pointerEvents), "none")
     eq(await button.evaluate((el) => !!el.querySelector(".tooltip")), false)
     await button.focus()
-    await waitTip(EMAIL, true)
+    eq((await tip(EMAIL))[0].open, true, "focus opens it at once, without the hover delay")
     await button.blur()
     await waitTip(EMAIL, false)
     const corner = await button.evaluate((el) => {
@@ -325,5 +325,22 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     await page.keyboard.press("Escape")
     await page.locator('[data-pg="tr-menu"]').waitFor({ state: "hidden" })
     await away()
+  })
+  await test("truncate: the tooltip follows a direction change made after mount", async () => {
+    const box = page.locator('[data-pg="tr-default"]')
+    const clipped = page.locator('[data-pg="tr-clipped"]')
+    await box.evaluate((el) => el.setAttribute("dir", "rtl"))
+    eq(await clipped.locator(".truncate-text").evaluate((el) => getComputedStyle(el).direction), "rtl", "the text itself is now RTL")
+    eq(await clipped.getAttribute("tabindex"), "0", "still clipped")
+    await clipped.focus()
+    await waitTip(LONG, true)
+    const dir = await page.evaluate(
+      (text) => getComputedStyle([...document.querySelectorAll(".truncate-tooltip")].find((t) => t.textContent === text)).direction,
+      LONG,
+    )
+    await clipped.blur()
+    await waitTip(LONG, false)
+    await box.evaluate((el) => el.removeAttribute("dir"))
+    eq(dir, "rtl")
   })
 }
