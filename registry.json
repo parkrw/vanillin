@@ -773,6 +773,17 @@
         "cn.js"
       ]
     },
+    "skip-link": {
+      "type": "ui",
+      "files": [
+        "skip-link.css",
+        "skip-link.jsx"
+      ],
+      "requires": [],
+      "lib": [
+        "cn.js"
+      ]
+    },
     "slider": {
       "type": "ui",
       "files": [

@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "name": "skip-link",
+  "kitVersion": "0.1.0",
+  "source": "github:parkrw/vanillin@v0.1.0",
+  "requires": [],
+  "files": {
+    "skip-link.css": "sha256-J5RBPV5x0pM874TnofXNp8AztUERYTFKtsS2zLdkKxY=",
+    "skip-link.jsx": "sha256-rpZ+IC2878B39bA32bWszButrLsy7pjQhNJUbY+xVbI="
+  }
+}

@@ -1334,6 +1334,12 @@
     ],
     "data": {}
   },
+  "skip-link": {
+    "classes": [
+      "skip-link"
+    ],
+    "data": {}
+  },
   "slider": {
     "classes": [
       "slider",
