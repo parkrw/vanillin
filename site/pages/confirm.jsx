@@ -103,17 +103,20 @@ function PromptDemo() {
 function RenameDemo() {
   const [prompt, dialog] = usePrompt()
   const [name, setName] = useState("web-01")
+  const [answer, setAnswer] = useState("none")
   return (
     <div className="pg-row" data-pg="cf-rename">
       <Button
         variant="outline"
         onClick={async () => {
           const next = await prompt({ title: "Rename server", label: "Name", initial: name, confirmLabel: "Rename" })
+          setAnswer(show(next))
           if (next) setName(next)
         }}
       >
         Rename {name}
       </Button>
+      <span className="pg-prose" data-pg="cf-rename-answer">answer: {answer}</span>
       {dialog}
     </div>
   )

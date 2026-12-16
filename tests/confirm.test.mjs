@@ -220,6 +220,16 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     eq(await opener.textContent(), "Rename チーム")
   })
 
+  await test("an optional prompt answered blank resolves the empty string, not null", async () => {
+    await ask("cf-rename", "Rename")
+    await field().fill("   ")
+    eq(await button("Rename").isDisabled(), false, "precondition: blank is allowed")
+    await button("Rename").click()
+    await closed()
+    await waitAnswer("cf-rename", 'answer: ""')
+    eq(await answer("cf-rename"), 'answer: ""')
+  })
+
   await test("leaving a clean form asks nothing; an edited one asks, and Keep editing stays", async () => {
     const left = page.locator('[data-pg="cf-guard-left"]')
     eq(await left.textContent(), "left 0", "precondition")
@@ -260,6 +270,35 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     const rtl = await order("cf-rtl", "Archive project")
     eq(rtl.dir, "rtl")
     eq(rtl.confirmFirst, true, "RTL: Confirm sits left of Cancel")
+  })
+
+  await test("typedLabel replaces the typed field's label", async () => {
+    const label = await page.evaluate(async (url) => {
+      const reactModule = await import("/@id/react")
+      const h = reactModule.createElement ?? reactModule.default.createElement
+      const domModule = await import("/@id/react-dom/client")
+      const createRoot = domModule.createRoot ?? domModule.default.createRoot
+      const { useConfirm } = await import(url)
+      let askFn
+      function Owner() {
+        const [ask, dialog] = useConfirm()
+        askFn = ask
+        return dialog
+      }
+      const host = document.createElement("div")
+      document.body.appendChild(host)
+      const root = createRoot(host, { identifierPrefix: "confirm-label-" })
+      root.render(h(Owner))
+      await new Promise((resolve) => setTimeout(resolve, 60))
+      askFn({ title: "Drop table?", typed: "orders", typedLabel: "Table name" })
+      await new Promise((resolve) => setTimeout(resolve, 60))
+      const input = host.querySelector("dialog input")
+      const text = input ? [...input.labels].map((l) => l.textContent).join() : null
+      root.unmount()
+      host.remove()
+      return text
+    }, `/@fs/${repoRoot.replace(/^\//, "")}ui/confirm/confirm.jsx`)
+    eq(label, "Table name")
   })
 
   await test("an unanswered ask settles when its owner unmounts", async () => {
