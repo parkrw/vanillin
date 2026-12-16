@@ -1,0 +1,43 @@
+.field-list {
+  container-type: inline-size;
+  container-name: vanillin-field-list;
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+}
+
+.field-list-rows {
+  display: grid;
+  justify-self: stretch;
+  grid-template-columns: repeat(var(--field-list-cols, 1), minmax(0, 1fr));
+  gap: var(--space-2) var(--space-8);
+}
+
+.field-list-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: end;
+  column-gap: var(--space-2);
+}
+
+.field-list--removable .field-list-row {
+  grid-template-columns: minmax(0, 1fr) var(--control-height-md);
+}
+
+.field-list-fields {
+  grid-column: 1;
+  min-inline-size: 0;
+}
+
+.field-list-reason {
+  margin: 0;
+  font-size: var(--text-md);
+  line-height: calc(1.25rem * var(--text-scale));
+  color: var(--muted-foreground);
+}
+
+@container vanillin-field-list (max-width: 32rem) {
+  .field-list-rows {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -398,6 +398,19 @@
         "cn.js"
       ]
     },
+    "field-list": {
+      "type": "ui",
+      "files": [
+        "field-list.css",
+        "field-list.jsx"
+      ],
+      "requires": [
+        "button"
+      ],
+      "lib": [
+        "cn.js"
+      ]
+    },
     "form": {
       "type": "ui",
       "files": [

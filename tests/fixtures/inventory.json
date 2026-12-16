@@ -769,6 +769,23 @@
       "data-orientation": []
     }
   },
+  "field-list": {
+    "classes": [
+      "field-list",
+      "field-list--removable",
+      "field-list-add",
+      "field-list-fields",
+      "field-list-reason",
+      "field-list-remove",
+      "field-list-row",
+      "field-list-rows"
+    ],
+    "data": {
+      "data-disabled": [
+        ""
+      ]
+    }
+  },
   "form": {
     "classes": [
       "form",
