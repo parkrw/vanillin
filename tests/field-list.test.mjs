@@ -208,6 +208,46 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     eq(await focused(), "Add DNS server")
   })
 
+  await test("a ref the caller passes reaches the list and leaves the Remove handoff working", async () => {
+    await page.evaluate(async ({ base }) => {
+      const reactMod = await import("/@id/react")
+      const React = reactMod.default ?? reactMod
+      const domMod = await import("/@id/react-dom/client")
+      const createRoot = domMod.createRoot ?? domMod.default.createRoot
+      const { FieldList } = await import(`${base}ui/field-list/field-list.jsx`)
+      const { Input } = await import(`${base}ui/input/input.jsx`)
+      const h = React.createElement
+      function List() {
+        const ref = React.useRef(null)
+        const [items, setItems] = React.useState([{ key: "k0" }, { key: "k1" }, { key: "k2" }])
+        window.__flRef = ref
+        return h(FieldList, {
+          ref,
+          "data-pg": "fl-ref",
+          label: "DNS server",
+          items,
+          renderItem: (item, index) => h(Input, { "aria-label": `DNS server ${index + 1}` }),
+          onAdd: () => {},
+          onRemove: (gone) => setItems((held) => held.filter((item) => item.key !== gone.key)),
+        })
+      }
+      const host = document.createElement("div")
+      host.dataset.flHost = "fl-ref"
+      document.querySelector("main").appendChild(host)
+      const root = createRoot(host)
+      ;(window.__flUnmount ??= []).push(() => {
+        root.unmount()
+        host.remove()
+      })
+      root.render(h(List))
+    }, { base })
+    await remove("fl-ref", 2).waitFor()
+    eq(await page.evaluate(() => window.__flRef.current?.dataset.pg), "fl-ref", "precondition: the caller's ref holds the list")
+    await press(remove("fl-ref", 2))
+    eq(await list("fl-ref").locator(".field-list-row").count(), 2, "precondition: the row was removed")
+    eq(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "Remove DNS server 1")
+  })
+
   await test("past a pinned row, Remove hands focus to the next row's Remove", async () => {
     await mount("fl-past-pin", { start: ["a", "b", "c"], props: { min: 1 } })
     await press(remove("fl-past-pin", 2))

@@ -408,7 +408,8 @@
         "button"
       ],
       "lib": [
-        "cn.js"
+        "cn.js",
+        "compose-refs.js"
       ]
     },
     "form": {

@@ -1,5 +1,6 @@
-import { useId, useLayoutEffect, useRef } from "react"
+import { useId, useLayoutEffect, useMemo, useRef } from "react"
 import { cn } from "../../lib/cn.js"
+import { composeRefs } from "../../lib/compose-refs.js"
 import { Button } from "../button/button.jsx"
 
 const TABBABLE = [
@@ -36,10 +37,12 @@ export function FieldList({
   disabled = false,
   className,
   style,
+  ref,
   ...props
 }) {
   const reasonId = useId()
   const rootRef = useRef(null)
+  const rootRefs = useMemo(() => composeRefs(rootRef, ref), [ref])
   const rowsRef = useRef(null)
   const addRef = useRef(null)
   const pending = useRef(null)
@@ -66,7 +69,7 @@ export function FieldList({
 
   return (
     <div
-      ref={rootRef}
+      ref={rootRefs}
       className={cn("field-list", onRemove && "field-list--removable", className)}
       data-disabled={disabled ? "" : undefined}
       style={{ ...style, "--field-list-cols": across(cols) }}
