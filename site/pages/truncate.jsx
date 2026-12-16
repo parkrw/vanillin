@@ -4,6 +4,8 @@ import "../../ui/truncate/truncate.css"
 import "../../ui/tooltip/tooltip.css"
 import { Button } from "../../ui/button/button.jsx"
 import "../../ui/button/button.css"
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuCheckboxItem } from "../../ui/dropdown-menu/dropdown-menu.jsx"
+import "../../ui/dropdown-menu/dropdown-menu.css"
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "../../ui/table/table.jsx"
 import "../../ui/table/table.css"
 import { ComponentPreview } from "../code-example.jsx"
@@ -28,6 +30,7 @@ const SERVERS = [
 export default function TruncatePage() {
   const [clipped, setClipped] = useState(null)
   const [short, setShort] = useState(false)
+  const [shown, setShown] = useState({ region: true, owner: false })
 
   return (
     <>
@@ -79,6 +82,33 @@ import "./ui/tooltip/tooltip.css"
               <Truncate text="test.account+billing@example.com" delay={500} />
             </Button>
           </div>
+        </ComponentPreview>
+      </section>
+
+      <section className="pg-section">
+        <h3>In a menu</h3>
+        <ComponentPreview code={`<DropdownMenuCheckboxItem checked={shown} onCheckedChange={setShown}>
+  <Truncate text="Region and availability zone of the primary replica" />
+</DropdownMenuCheckboxItem>`}>
+          <DropdownMenu>
+            <DropdownMenuTrigger as={Button} variant="outline" data-pg="tr-menu-trigger">
+              Columns
+            </DropdownMenuTrigger>
+            <DropdownMenuContent style={NARROW} data-pg="tr-menu">
+              <DropdownMenuCheckboxItem
+                checked={shown.region}
+                onCheckedChange={(region) => setShown({ ...shown, region })}
+              >
+                <Truncate text="Region and availability zone of the primary replica" />
+              </DropdownMenuCheckboxItem>
+              <DropdownMenuCheckboxItem
+                checked={shown.owner}
+                onCheckedChange={(owner) => setShown({ ...shown, owner })}
+              >
+                <Truncate text="Owner" />
+              </DropdownMenuCheckboxItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </ComponentPreview>
       </section>
 

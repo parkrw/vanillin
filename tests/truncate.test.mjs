@@ -293,4 +293,37 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     eq(state.clipped, true, state.widths)
     eq(state.tabindex, "0", "text that now overflows must take a tab stop")
   })
+  await test("truncate: the tooltip of RTL text keeps the right-to-left direction", async () => {
+    const trigger = page.locator('[data-pg="tr-rtl"] .truncate')
+    const text = await trigger.textContent()
+    eq(await trigger.getAttribute("tabindex"), "0", "the RTL text is clipped")
+    await trigger.focus()
+    await waitTip(text, true)
+    const dir = await page.evaluate((text) => {
+      const el = [...document.querySelectorAll(".truncate-tooltip")].find((t) => t.textContent === text)
+      return getComputedStyle(el).direction
+    }, text)
+    await trigger.blur()
+    await waitTip(text, false)
+    eq(dir, "rtl")
+    const ltr = await page.evaluate(
+      (text) => getComputedStyle([...document.querySelectorAll(".truncate-tooltip")].find((t) => t.textContent === text)).direction,
+      LONG,
+    )
+    eq(ltr, "ltr", "an LTR tooltip stays LTR")
+  })
+
+  await test("truncate: clipped text in a menu checkbox item takes no tab stop of its own", async () => {
+    const text = "Region and availability zone of the primary replica"
+    await page.locator('[data-pg="tr-menu-trigger"]').click()
+    await page.locator('[data-pg="tr-menu"] .truncate').first().waitFor()
+    const m = await measure('[data-pg="tr-menu"] [role="menuitemcheckbox"]')
+    eq(m.clipped, true, m.widths)
+    eq(m.tabindex, null)
+    await page.locator('[data-pg="tr-menu"] [role="menuitemcheckbox"]').first().hover({ position: { x: 4, y: 4 } })
+    await waitTip(text, true)
+    await page.keyboard.press("Escape")
+    await page.locator('[data-pg="tr-menu"]').waitFor({ state: "hidden" })
+    await away()
+  })
 }

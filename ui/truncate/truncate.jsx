@@ -3,8 +3,22 @@ import { cn } from "../../lib/cn.js"
 import { Portal } from "../../lib/portal.jsx"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../tooltip/tooltip.jsx"
 
-const CONTROL =
-  "a[href], button, summary, [role=button], [role=link], [role=menuitem], [role=option], [role=tab]"
+const CONTROL = [
+  "a[href]",
+  "button",
+  "summary",
+  "[role=button]",
+  "[role=link]",
+  "[role=menuitem]",
+  "[role=menuitemcheckbox]",
+  "[role=menuitemradio]",
+  "[role=option]",
+  "[role=tab]",
+  "[role=checkbox]",
+  "[role=radio]",
+  "[role=switch]",
+  "[role=treeitem]",
+].join(", ")
 
 export function Truncate({ text, delay, onClipChange, className, ...props }) {
   const run = useRef(null)
@@ -13,6 +27,7 @@ export function Truncate({ text, delay, onClipChange, className, ...props }) {
   report.current = onClipChange
   const [clipped, setClipped] = useState(null)
   const [control, setControl] = useState(null)
+  const [dir, setDir] = useState(undefined)
   const [open, setOpen] = useState(false)
   const whole = Boolean(clipped && text && !onClipChange)
 
@@ -32,6 +47,7 @@ export function Truncate({ text, delay, onClipChange, className, ...props }) {
 
   useLayoutEffect(() => {
     setControl(run.current.parentElement.parentElement?.closest(CONTROL) ?? null)
+    setDir(getComputedStyle(run.current).direction)
   }, [])
 
   useEffect(() => {
@@ -74,7 +90,7 @@ export function Truncate({ text, delay, onClipChange, className, ...props }) {
       </TooltipTrigger>
       {whole && (
         <Portal>
-          <TooltipContent className="truncate-tooltip" aria-hidden="true">
+          <TooltipContent className="truncate-tooltip" dir={dir} aria-hidden="true">
             {text}
           </TooltipContent>
         </Portal>
