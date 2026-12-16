@@ -1,7 +1,8 @@
 import { useState } from "react"
 import { PasswordInput } from "../../ui/password-input/password-input.jsx"
 import { Field, FieldDescription, FieldError, FieldLabel } from "../../ui/field/field.jsx"
-import "../../ui/input-group/input-group.css"
+import { Button } from "../../ui/button/button.jsx"
+import "../../ui/button/button.css"
 import "../../ui/password-input/password-input.css"
 import "../../ui/field/field.css"
 import "../../ui/label/label.css"
@@ -16,6 +17,7 @@ const NARROW = { maxWidth: "24rem" }
 
 export default function PasswordInputPage() {
   const [visible, setVisible] = useState(false)
+  const [busy, setBusy] = useState(false)
 
   return (
     <>
@@ -36,7 +38,6 @@ export default function PasswordInputPage() {
       <section className="pg-section">
         <h3>Usage</h3>
         <ComponentPreview defaultTab="code" code={`import { PasswordInput } from "./ui/password-input/password-input"
-import "./ui/input-group/input-group.css"
 import "./ui/password-input/password-input.css"
 
 <PasswordInput aria-label="Password" autoComplete="current-password" />`}>
@@ -87,9 +88,18 @@ import "./ui/password-input/password-input.css"
 
       <section className="pg-section">
         <h3>Disabled</h3>
-        <ComponentPreview code={`<PasswordInput aria-label="Password" defaultValue="hunter2" disabled />`}>
+        <ComponentPreview code={`<PasswordInput aria-label="Password" defaultValue="hunter2" defaultVisible disabled />`}>
           <div className="pg-row" style={NARROW} data-pg="pw-disabled">
-            <PasswordInput aria-label="Password" defaultValue="hunter2" disabled />
+            <PasswordInput aria-label="Password" defaultValue="hunter2" defaultVisible disabled />
+          </div>
+        </ComponentPreview>
+        <ComponentPreview code={`<PasswordInput aria-label="Password" disabled={submitting} />`}>
+          <div>
+            <p className="pg-prose">A disabled field masks its password, and stays masked when it is enabled again, as after a rejected sign-in.</p>
+            <div className="pg-row" style={NARROW} data-pg="pw-busy">
+              <PasswordInput aria-label="Password" defaultValue="hunter2" disabled={busy} />
+              <Button variant="outline" onClick={() => setBusy((b) => !b)}>{busy ? "Enable" : "Disable"}</Button>
+            </div>
           </div>
         </ComponentPreview>
       </section>
@@ -112,10 +122,13 @@ import "./ui/password-input/password-input.css"
       </section>
 
       <section className="pg-section">
-        <h3>Labels</h3>
-        <ComponentPreview code={`<PasswordInput aria-label="API key" showLabel="Show API key" hideLabel="Hide API key" />`}>
-          <div className="pg-row" style={NARROW} data-pg="pw-labels">
-            <PasswordInput aria-label="API key" showLabel="Show API key" hideLabel="Hide API key" />
+        <h3>Label</h3>
+        <ComponentPreview code={`<PasswordInput aria-label="API key" toggleLabel="Show API key" />`}>
+          <div>
+            <p className="pg-prose">The toggle keeps one name and reports its state as pressed, so a screen reader hears "Show API key, pressed" once the key is shown.</p>
+            <div className="pg-row" style={NARROW} data-pg="pw-labels">
+              <PasswordInput aria-label="API key" toggleLabel="Show API key" />
+            </div>
           </div>
         </ComponentPreview>
       </section>
@@ -123,10 +136,10 @@ import "./ui/password-input/password-input.css"
       <section className="pg-section">
         <h3>Right to left</h3>
         <ComponentPreview code={`<div dir="rtl">
-  <PasswordInput aria-label="كلمة المرور" showLabel="إظهار كلمة المرور" hideLabel="إخفاء كلمة المرور" />
+  <PasswordInput aria-label="كلمة المرور" toggleLabel="إظهار كلمة المرور" />
 </div>`}>
           <div dir="rtl" style={NARROW} data-pg="pw-rtl">
-            <PasswordInput aria-label="كلمة المرور" showLabel="إظهار كلمة المرور" hideLabel="إخفاء كلمة المرور" />
+            <PasswordInput aria-label="كلمة المرور" toggleLabel="إظهار كلمة المرور" />
           </div>
         </ComponentPreview>
       </section>
@@ -135,10 +148,10 @@ import "./ui/password-input/password-input.css"
         { name: "visible", type: "boolean", description: "Controlled visibility" },
         { name: "defaultVisible", type: "boolean", default: "false", description: "Initial visibility when uncontrolled" },
         { name: "onVisibleChange", type: "(visible: boolean) => void", description: "Called when the toggle is pressed" },
-        { name: "showLabel", type: "string", default: '"Show password"', description: "The toggle's accessible name while the password is masked" },
-        { name: "hideLabel", type: "string", default: '"Hide password"', description: "Its name while the password is shown" },
-        { name: "disabled", type: "boolean", default: "false", description: "Disables the input and the toggle, and keeps the password masked" },
+        { name: "toggleLabel", type: "string", default: '"Show password"', description: "The toggle's accessible name; aria-pressed reports whether the password is shown" },
+        { name: "disabled", type: "boolean", default: "false", description: "Disables the input and the toggle, and masks the password" },
         { name: "className", type: "string", description: "Additional CSS classes on the group" },
+        { name: "style", type: "CSSProperties", description: "Inline style on the group" },
         { name: "...props", type: "InputHTMLAttributes", description: "Every other prop, id and aria-* included, goes to the input" },
       ]} />
     </>

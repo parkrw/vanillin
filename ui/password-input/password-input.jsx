@@ -1,3 +1,4 @@
+import { useEffect } from "react"
 import { cn } from "../../lib/cn.js"
 import { useControllableState } from "../../lib/use-controllable-state.js"
 import {
@@ -11,8 +12,7 @@ export function PasswordInput({
   visible: visibleProp,
   defaultVisible = false,
   onVisibleChange,
-  showLabel = "Show password",
-  hideLabel = "Hide password",
+  toggleLabel = "Show password",
   disabled = false,
   className,
   style,
@@ -24,6 +24,10 @@ export function PasswordInput({
     onChange: onVisibleChange,
   })
   const shown = visible && !disabled
+
+  useEffect(() => {
+    if (disabled && visible) setVisible(false)
+  }, [disabled, visible, setVisible])
 
   return (
     <InputGroup
@@ -45,7 +49,7 @@ export function PasswordInput({
         <InputGroupButton
           size="icon-xs"
           className="password-input-toggle"
-          aria-label={shown ? hideLabel : showLabel}
+          aria-label={toggleLabel}
           aria-pressed={shown}
           disabled={disabled}
           onClick={() => setVisible((v) => !v)}

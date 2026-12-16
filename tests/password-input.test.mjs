@@ -22,7 +22,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     await input("pw-default").fill("correct horse")
     await toggle("pw-default").click()
     eq(await input("pw-default").evaluate((el) => el.type), "text")
-    eq(await toggle("pw-default").getAttribute("aria-label"), "Hide password")
+    eq(await toggle("pw-default").getAttribute("aria-label"), "Show password")
     eq(await toggle("pw-default").getAttribute("aria-pressed"), "true")
     eq(await group("pw-default").getAttribute("data-state"), "visible")
 
@@ -53,12 +53,27 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     await toggle("pw-default").click()
   })
 
-  await test("a disabled password cannot be revealed", async () => {
+  await test("a disabled password stays masked, even one that asked to start visible", async () => {
     eq(await toggle("pw-disabled").isDisabled(), true)
     eq(await input("pw-disabled").isDisabled(), true)
+    eq(await group("pw-disabled").getAttribute("data-disabled"), "")
+    eq(await input("pw-disabled").evaluate((el) => el.type), "password")
+    eq(await toggle("pw-disabled").getAttribute("aria-pressed"), "false")
     await toggle("pw-disabled").evaluate((el) => el.click())
     eq(await input("pw-disabled").evaluate((el) => el.type), "password")
-    eq(await group("pw-disabled").getAttribute("data-disabled"), "")
+  })
+
+  await test("disabling a revealed password masks it, and enabling it again keeps it masked", async () => {
+    const flip = page.locator('[data-pg="pw-busy"] .btn')
+    await toggle("pw-busy").click()
+    eq(await input("pw-busy").evaluate((el) => el.type), "text", "precondition: revealed")
+    await flip.click()
+    eq(await input("pw-busy").isDisabled(), true, "precondition: disabled")
+    eq(await input("pw-busy").evaluate((el) => el.type), "password")
+    await flip.click()
+    eq(await input("pw-busy").isDisabled(), false, "precondition: enabled again")
+    eq(await input("pw-busy").evaluate((el) => el.type), "password")
+    eq(await toggle("pw-busy").getAttribute("aria-pressed"), "false")
   })
 
   await test("inside a field the input takes the field's label and description", async () => {
@@ -110,10 +125,12 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     eq(await both.evaluateAll((els) => els.map((el) => el.type).join()), "password,password")
   })
 
-  await test("showLabel and hideLabel name the toggle", async () => {
+  await test("toggleLabel names the toggle, and aria-pressed alone reports the state", async () => {
     eq(await toggle("pw-labels").getAttribute("aria-label"), "Show API key")
+    eq(await toggle("pw-labels").getAttribute("aria-pressed"), "false")
     await toggle("pw-labels").click()
-    eq(await toggle("pw-labels").getAttribute("aria-label"), "Hide API key")
+    eq(await toggle("pw-labels").getAttribute("aria-label"), "Show API key")
+    eq(await toggle("pw-labels").getAttribute("aria-pressed"), "true")
     await toggle("pw-labels").click()
   })
 
