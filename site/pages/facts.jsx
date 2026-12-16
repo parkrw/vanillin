@@ -194,7 +194,7 @@ import "./ui/facts/facts.css"
         { name: "items", type: "Array<Fact | null | false>", description: "The facts, in order. Null and false entries are skipped; with none left, nothing renders" },
         { name: "aria-label", type: "string", description: "Names the list for a screen reader" },
         { name: "ruled", type: "boolean", default: "true", description: "Draws a rule above the strip with margin around it. Set false inside a card or row" },
-        { name: "verbatim", type: "boolean", default: "false", description: "Prints labels as written instead of in small capitals" },
+        { name: "verbatim", type: "boolean", default: "false", description: "Prints labels as written instead of uppercase" },
         { name: "className", type: "string", description: "Additional CSS classes on the list" },
       ]} />
 
