@@ -79,7 +79,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
               if (opts.steal) elsewhere.current.focus()
               setItems((held) => held.filter((item) => item.key !== gone.key))
             }
-          if (opts.pinned) props.pinned = (item, index) => item.value === opts.pinned[0] && index === opts.pinned[1]
+          if (opts.pinned) props.pinned = (item, index) => item.value === opts.pinned[0] && (opts.pinned[1] === null || index === opts.pinned[1])
           return h(
             React.Fragment,
             null,
@@ -221,6 +221,9 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
 
   await test("an empty list with no Add draws nothing", async () => {
     await mount("fl-nothing", { start: [], noAdd: true })
+    await mount("fl-something", { start: ["a"], noAdd: true })
+    await list("fl-something").locator(".field-list-row").waitFor()
+    eq(await list("fl-something").locator(".field-list-add").count(), 0, "counter-precondition: a list with no Add and a row draws the row, rendered after the empty one")
     eq(await page.locator('[data-fl-host="fl-nothing"]').evaluate((el) => el.innerHTML), "")
   })
 
@@ -301,6 +304,14 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     await press(remove("fl-no-add", 2))
     eq(json(await values("fl-no-add")), json(["a"]), "precondition: the row was removed")
     eq(await list("fl-no-add").evaluate((el) => el.contains(document.activeElement)), true)
+  })
+
+  await test("with no Add, a removal before a pinned row hands focus to that row's first control", async () => {
+    await mount("fl-no-add-next", { start: ["a", "b"], noAdd: true, pinned: ["b", null] })
+    eq(await remove("fl-no-add-next", 2).count(), 0, "precondition: the second row is pinned")
+    await press(remove("fl-no-add-next", 1))
+    eq(json(await values("fl-no-add-next")), json(["b"]))
+    eq(await focused(), "DNS server 1")
   })
 
   await test("a removal that moved focus itself, as a question first does, keeps it there", async () => {
