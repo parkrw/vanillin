@@ -174,6 +174,43 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     await tabStop(trigger, "0")
   })
 
+  await test("truncate: text clipped by under a pixel still takes a tab stop", async () => {
+    const box = '[data-pg="tr-resize"]'
+    const trigger = `${box} .truncate`
+    await setWidth(box, "60rem")
+    await tabStop(trigger, null)
+    const natural = await page.locator(`${box} .truncate-text`).evaluate((el) => {
+      const range = document.createRange()
+      range.selectNodeContents(el)
+      return range.getBoundingClientRect().width
+    })
+    for (let k = 4; k <= 60; k += 4) {
+      await setWidth(box, `${natural - k / 64}px`)
+      const state = await page.locator(`${box} .truncate-text`).evaluate(
+        (el) =>
+          new Promise((resolve) =>
+            requestAnimationFrame(() =>
+              requestAnimationFrame(() =>
+                setTimeout(() => {
+                  const range = document.createRange()
+                  range.selectNodeContents(el)
+                  resolve({
+                    overflow: range.getBoundingClientRect().width - el.getBoundingClientRect().width,
+                    widths: `${el.scrollWidth}/${el.clientWidth}`,
+                    tabindex: el.parentElement.getAttribute("tabindex"),
+                  })
+                }, 50),
+              ),
+            ),
+          ),
+      )
+      eq(state.overflow > 0, true, `k=${k}: the text overflows its box`)
+      eq(state.tabindex, "0", `overflow ${state.overflow}px, scroll/client ${state.widths}`)
+    }
+    await setWidth(box, "14rem")
+    await tabStop(trigger, "0")
+  })
+
   await test("truncate: RTL clips at the left end, LTR at the right", async () => {
     const ends = (sel) =>
       page.locator(`${sel} .truncate-text`).first().evaluate((el) => {

@@ -18,8 +18,10 @@ export function Truncate({ text, delay, onClipChange, className, ...props }) {
 
   useLayoutEffect(() => {
     const el = run.current
+    const range = document.createRange()
     const measure = () => {
-      setClipped(el.scrollWidth > el.clientWidth)
+      range.selectNodeContents(el)
+      setClipped(el.scrollWidth > el.clientWidth || range.getBoundingClientRect().width > el.getBoundingClientRect().width)
       setOpen(false)
     }
     measure()
