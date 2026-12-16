@@ -17,6 +17,11 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
   }
   const button = (name) => dialog.getByRole("button", { name, exact: true })
   const field = () => dialog.locator("input")
+  const focusedText = async () => {
+    await page.waitForFunction(() => document.activeElement?.closest("dialog.confirm")).catch(() => {})
+    return page.evaluate(() => document.activeElement?.textContent.trim() ?? null)
+  }
+  const labelled = (label) => dialog.getByLabel(label, { exact: true }).evaluate((el) => el === el.closest("dialog").querySelector("input"))
   const pressEnter = (init) =>
     field().evaluate((el, init) => {
       el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true, ...init }))
@@ -30,6 +35,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
   await test("confirm is an alertdialog named by its title, and Confirm resolves true", async () => {
     await ask("cf-confirm", "Archive project")
     eq(await dialog.getAttribute("role"), "alertdialog")
+    eq(await focusedText(), "Cancel", "opens on the least destructive button")
     eq(await dialog.evaluate((el) => document.getElementById(el.getAttribute("aria-labelledby"))?.textContent), "Archive this project?")
     await button("Confirm").click()
     await closed()
@@ -127,6 +133,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     await ask("cf-typed", "Delete account")
     const go = button("Delete account")
     eq(await field().evaluate((el) => document.activeElement === el), true, "the field takes focus")
+    eq(await labelled("Type ann@example.com to confirm"), true, "the default typed label names the field")
     eq(await go.isDisabled(), true, "empty")
     await field().fill("ann@example.co")
     eq(await go.isDisabled(), true, "near miss")
@@ -165,6 +172,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
   await test("a required prompt holds its button, caps its length and says why under the field", async () => {
     await ask("cf-prompt", "Refund order")
     const go = button("Confirm")
+    eq(await labelled("Reason"), true, "the label names the field")
     eq(await field().getAttribute("maxlength"), "200")
     eq(await go.isDisabled(), true, "empty")
     await field().fill("   ")
@@ -199,6 +207,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     const opener = page.locator('[data-pg="cf-rename"] > button')
     eq(await opener.textContent(), "Rename web-01", "precondition")
     await ask("cf-rename", "Rename")
+    eq(await labelled("Name"), true, "the label names the field")
     eq(await field().inputValue(), "web-01")
     eq(await field().getAttribute("maxlength"), null)
     await field().fill(" チーム ")
@@ -222,6 +231,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     await ask("cf-guard", "Close editor")
     eq(await dialog.evaluate((el) => document.getElementById(el.getAttribute("aria-labelledby"))?.textContent), "Discard your changes?")
     eq(await dialog.locator(".confirm-message").textContent(), "The note you typed is lost.")
+    eq(await focusedText(), "Keep editing", "opens on Keep editing, not Discard")
     await button("Keep editing").click()
     await closed()
     eq(await left.textContent(), "left 1", "stayed")
