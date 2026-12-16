@@ -3,6 +3,8 @@ import { openRoute } from "./route.mjs"
 export default async function run({ page, baseUrl, test, eq, near }) {
   await openRoute(page, baseUrl, "stepper")
 
+  const settle = () =>
+    page.waitForFunction(() => !document.getAnimations().some((a) => a instanceof CSSTransition))
   const rail = (pg) => page.locator(`[data-pg="${pg}"]`)
   const step = (pg, label) => rail(pg).locator(".stepper-step", { hasText: label })
   const description = (locator) =>
@@ -52,7 +54,7 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     eq(await description(step("stepper-states", "Configure")), null)
   })
 
-  await test("a step in error says so, by its reason or else plainly", async () => {
+  await test("a step in error says so, by its reason or else plainly, an empty reason included", async () => {
     eq(await step("stepper-states", "Source").getAttribute("data-state"), "error")
     eq(await description(step("stepper-states", "Source")), "Needs attention")
     eq(await description(step("stepper-states", "Build")), "Built 2 minutes ago.")
@@ -91,6 +93,35 @@ export default async function run({ page, baseUrl, test, eq, near }) {
   const rules = (pg) =>
     rail(pg).locator(".stepper-rule").evaluateAll((els) => els.map((r) => r.getBoundingClientRect().width))
 
+  await test("rules fill up to the current step wherever it sits", async () => {
+    const states = await rail("stepper-narrow").locator(".stepper-rule").evaluateAll((els) => els.map((r) => r.dataset.state))
+    eq(JSON.stringify(states), JSON.stringify(["complete", "complete", "incomplete"]))
+  })
+
+  await test("forced colors: the current tile takes Highlight and the error tile a dashed edge", async () => {
+    await page.emulateMedia({ forcedColors: "active" })
+    try {
+      await settle()
+      const read = (label) =>
+        step("stepper-states", label).evaluate((b) => {
+          const s = getComputedStyle(b.querySelector(".stepper-index"))
+          const probe = document.createElement("span")
+          probe.style.color = "Highlight"
+          b.appendChild(probe)
+          const highlight = getComputedStyle(probe).color
+          probe.remove()
+          return { bg: s.backgroundColor, edge: s.borderTopStyle, highlight }
+        })
+      const [current, error, done] = [await read("Configure"), await read("Source"), await read("Build")]
+      eq(current.bg, current.highlight, "current fill")
+      eq(error.edge, "dashed", "error edge")
+      eq(done.edge, "solid", "counter-precondition: a done tile keeps a solid edge")
+    } finally {
+      await page.emulateMedia({ forcedColors: "none" })
+      await settle()
+    }
+  }, { unsupported: { webkit: "no forced-color-adjust" } })
+
   await test("every rule grows from one basis, wider than its 1rem floor when there is room", async () => {
     const widths = await rules("stepper-default")
     eq(widths.length, 3)
@@ -126,8 +157,6 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     eq(ltr[0] < ltr[1], true, `counter-precondition: ltr lefts ${ltr}`)
   })
 
-  const settle = () =>
-    page.waitForFunction(() => !document.getAnimations().some((a) => a instanceof CSSTransition))
   const setDark = async (dark) => {
     await page.evaluate((d) => document.documentElement.classList.toggle("dark", d), dark)
     await settle()

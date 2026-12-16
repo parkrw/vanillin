@@ -5,17 +5,16 @@ const STATUSES = new Set(["done", "current", "upcoming", "error"])
 
 export function Stepper({ steps, onStep, className, ...props }) {
   const id = useId()
-  const shown = (steps ?? []).filter(Boolean)
-  if (!shown.length) return null
-  const statuses = shown.map((step) => (STATUSES.has(step.status) ? step.status : "upcoming"))
+  if (!steps?.length) return null
+  const statuses = steps.map((step) => (STATUSES.has(step.status) ? step.status : "upcoming"))
   const current = statuses.indexOf("current")
   const reached = current >= 0 ? current : statuses.lastIndexOf("done")
 
   return (
     <ol className={cn("stepper", className)} {...props}>
-      {shown.map((step, index) => {
+      {steps.map((step, index) => {
         const status = statuses[index]
-        const note = step.reason ?? (status === "error" ? "Needs attention" : null)
+        const note = step.reason || (status === "error" ? "Needs attention" : null)
         const noteId = `${id}-${index}`
         return (
           <li key={index} className="stepper-item">

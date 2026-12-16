@@ -118,4 +118,8 @@
     background-color: Highlight;
     color: HighlightText;
   }
+
+  .stepper-step[data-state="error"] .stepper-index {
+    border-style: dashed;
+  }
 }

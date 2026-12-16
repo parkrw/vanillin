@@ -5,7 +5,7 @@
   "source": "github:parkrw/vanillin@v0.1.0",
   "requires": [],
   "files": {
-    "stepper.css": "sha256-wlHpjEkVrqCafU3fuNvnGhF8VAs/AT1xwvzeCD0hr6Y=",
-    "stepper.jsx": "sha256-U17ykW8wxLS7Fz127wwOeK47t/Xse8TiF8walqZHj2w="
+    "stepper.css": "sha256-mHLl0P4Od2CelcBrdnCgHoM9AxtSLe6gcN0vGIXEIWY=",
+    "stepper.jsx": "sha256-vLv/Ri4o+umnz/7MB30WWMFyV7pc/rUYQW72Yo1h2nM="
   }
 }

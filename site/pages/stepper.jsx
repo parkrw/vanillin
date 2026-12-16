@@ -86,7 +86,7 @@ import "./ui/stepper/stepper.css"
             data-pg="stepper-states"
             aria-label="Deploy"
             steps={[
-              { label: "Source", status: "error" },
+              { label: "Source", status: "error", reason: "" },
               { label: "Build", status: "done", reason: "Built 2 minutes ago." },
               { label: "Configure", status: "current" },
               { label: "Release", held: true, reason: "Approve the change first." },
@@ -168,14 +168,14 @@ import "./ui/stepper/stepper.css"
           </div>
         </ComponentPreview>
         <p className="pg-desc">
-          The row runs from the inline start, so under <code>dir="rtl"</code> the first step sits on the right and the rules fill leftward.
+          The row runs from the inline start, so under <code>dir="rtl"</code> the first step sits on the right.
         </p>
       </section>
 
       <ApiReference props={[
         { name: "steps", type: "{ label, status?, held?, reason? }[]", description: "The steps in order. status is done, current, upcoming or error; any other value reads as upcoming" },
         { name: "steps[].held", type: "boolean", default: "false", description: "Marks the step aria-disabled; it stays focusable and still calls onStep" },
-        { name: "steps[].reason", type: "ReactNode", description: "The step's description, read by assistive technology; a step in error without one reads \"Needs attention\"" },
+        { name: "steps[].reason", type: "ReactNode", description: "The step's description, read by assistive technology; a step in error with none, or an empty one, reads \"Needs attention\"" },
         { name: "onStep", type: "(index: number) => void", description: "Called with the pressed step's index, held steps included" },
         { name: "className", type: "string", description: "Additional CSS classes on the list" },
       ]} />
