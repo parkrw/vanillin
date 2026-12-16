@@ -76,10 +76,11 @@ import "./ui/stepper/stepper.css"
         <ComponentPreview code={`<Stepper
   aria-label="Deploy"
   steps={[
-    { label: "Source", status: "error" },
+    { label: "Source", status: "error", reason: "" },
     { label: "Build", status: "done", reason: "Built 2 minutes ago." },
     { label: "Configure", status: "current" },
     { label: "Release", held: true, reason: "Approve the change first." },
+    { label: "Verify", status: "skipped" },
   ]}
 />`}>
           <Stepper
@@ -118,6 +119,20 @@ import "./ui/stepper/stepper.css"
         </ComponentPreview>
         <p className="pg-desc">
           <code>onStep</code> fires for a held step too, so the page can say why it waits. Review stays held until you reach Access.
+        </p>
+      </section>
+
+      <section className="pg-section">
+        <h3>Finished</h3>
+        <ComponentPreview code={`<Stepper aria-label="Checkout" steps={steps.map((step) => ({ ...step, status: "done" }))} />`}>
+          <Stepper
+            data-pg="stepper-finished"
+            aria-label="Checkout, finished"
+            steps={LABELS.slice(0, 3).map((label) => ({ label, status: "done" }))}
+          />
+        </ComponentPreview>
+        <p className="pg-desc">
+          With no current step, the rules fill up to the last step that is done.
         </p>
       </section>
 

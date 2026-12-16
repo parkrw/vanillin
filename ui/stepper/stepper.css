@@ -122,4 +122,9 @@
   .stepper-step[data-state="error"] .stepper-index {
     border-style: dashed;
   }
+
+  .stepper-step:focus-visible {
+    outline: var(--ring-width) solid Highlight;
+    outline-offset: var(--ring-offset);
+  }
 }

@@ -93,9 +93,15 @@ export default async function run({ page, baseUrl, test, eq, near }) {
   const rules = (pg) =>
     rail(pg).locator(".stepper-rule").evaluateAll((els) => els.map((r) => r.getBoundingClientRect().width))
 
+  const ruleStates = (pg) => rail(pg).locator(".stepper-rule").evaluateAll((els) => els.map((r) => r.dataset.state))
+
   await test("rules fill up to the current step wherever it sits", async () => {
-    const states = await rail("stepper-narrow").locator(".stepper-rule").evaluateAll((els) => els.map((r) => r.dataset.state))
-    eq(JSON.stringify(states), JSON.stringify(["complete", "complete", "incomplete"]))
+    eq(JSON.stringify(await ruleStates("stepper-narrow")), JSON.stringify(["complete", "complete", "incomplete"]))
+  })
+
+  await test("with no current step, rules fill up to the last step done", async () => {
+    eq(await rail("stepper-finished").locator('[aria-current="step"]').count(), 0, "precondition: no step is current")
+    eq(JSON.stringify(await ruleStates("stepper-finished")), JSON.stringify(["complete", "complete"]))
   })
 
   await test("forced colors: the current tile takes Highlight and the error tile a dashed edge", async () => {
@@ -119,6 +125,23 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     } finally {
       await page.emulateMedia({ forcedColors: "none" })
       await settle()
+    }
+  }, { unsupported: { webkit: "no forced-color-adjust" } })
+
+  await test("forced colors: a focused step keeps a visible outline", async () => {
+    await page.emulateMedia({ forcedColors: "active" })
+    try {
+      await step("stepper-states", "Build").focus()
+      await page.keyboard.press("Tab")
+      const s = await step("stepper-states", "Configure").evaluate((el) => {
+        const cs = getComputedStyle(el)
+        return { focused: el.matches(":focus-visible"), style: cs.outlineStyle, width: parseFloat(cs.outlineWidth) }
+      })
+      eq(s.focused, true, "precondition: Configure has keyboard focus")
+      eq(s.style !== "none", true, `outline-style is "${s.style}"`)
+      eq(s.width >= 2, true, `outline-width is ${s.width}px`)
+    } finally {
+      await page.emulateMedia({ forcedColors: "none" })
     }
   }, { unsupported: { webkit: "no forced-color-adjust" } })
 
