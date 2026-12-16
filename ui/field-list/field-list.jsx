@@ -19,7 +19,8 @@ const across = (cols) => (Number.isInteger(cols) && cols >= 1 ? cols : 1)
 
 const removeIn = (row) => row?.querySelector(":scope > .field-list-remove") ?? null
 
-const unclaimed = (target) => !document.activeElement || document.activeElement.contains(target)
+const unclaimed = (...targets) =>
+  !document.activeElement || targets.some((target) => target && document.activeElement.contains(target))
 
 export function FieldList({
   label,
@@ -57,7 +58,7 @@ export function FieldList({
     const last = pending.current
     pending.current = null
     const rows = rowsRef.current ? [...rowsRef.current.children] : []
-    if (last?.added && unclaimed(addRef.current)) {
+    if (last?.added && unclaimed(addRef.current, rootRef.current)) {
       const row = rows[keys.findIndex((key) => !before.includes(key))]
       row?.querySelector(".field-list-fields")?.querySelector(TABBABLE)?.focus()
     } else if (last && !keys.includes(last.removed) && unclaimed(rootRef.current)) {

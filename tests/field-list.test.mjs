@@ -15,7 +15,8 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
   const focused = () =>
     page.evaluate(() => {
       const el = document.activeElement
-      return el?.getAttribute("aria-label") ?? el?.textContent ?? el?.tagName
+      if (!el || el === document.body) return "BODY"
+      return el.getAttribute("aria-label") ?? el?.textContent ?? el?.tagName
     })
   const description = (locator) =>
     locator.evaluate((el) =>
@@ -180,6 +181,42 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     await list("fl-stale").locator(".field-list-row").nth(1).waitFor()
     eq(await list("fl-stale").locator(".field-list-row").count(), 2, "precondition: a row arrived from elsewhere")
     eq(await focused(), "Elsewhere")
+  })
+
+  await test("an Add whose row fills the list, so the caller drops onAdd, still hands focus to the new row", async () => {
+    await page.evaluate(async ({ base }) => {
+      const reactMod = await import("/@id/react")
+      const React = reactMod.default ?? reactMod
+      const domMod = await import("/@id/react-dom/client")
+      const createRoot = domMod.createRoot ?? domMod.default.createRoot
+      const { FieldList } = await import(`${base}ui/field-list/field-list.jsx`)
+      const { Input } = await import(`${base}ui/input/input.jsx`)
+      const h = React.createElement
+      function List() {
+        const [items, setItems] = React.useState([{ key: "k0" }])
+        return h(FieldList, {
+          "data-pg": "fl-full",
+          label: "DNS server",
+          items,
+          renderItem: (item, index) => h(Input, { "aria-label": `DNS server ${index + 1}` }),
+          onAdd: items.length < 2 ? () => setItems((held) => [...held, { key: `k${held.length}` }]) : undefined,
+        })
+      }
+      const host = document.createElement("div")
+      host.dataset.flHost = "fl-full"
+      document.querySelector("main").appendChild(host)
+      const root = createRoot(host)
+      ;(window.__flUnmount ??= []).push(() => {
+        root.unmount()
+        host.remove()
+      })
+      root.render(h(List))
+    }, { base })
+    await add("fl-full").waitFor()
+    await press(add("fl-full"))
+    eq(await list("fl-full").locator(".field-list-row").count(), 2, "precondition: the row was added")
+    eq(await add("fl-full").count(), 0, "precondition: the caller dropped Add")
+    eq(await focused(), "DNS server 2")
   })
 
   await test("an empty list with no Add draws nothing", async () => {
