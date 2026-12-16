@@ -125,7 +125,7 @@ import "./ui/step-progress/step-progress.css"
         <h3>In a table</h3>
         <p>The bar keeps a fixed width, so a column of them lines up whatever the step counts are.</p>
         <ComponentPreview code={`<TableCell>
-  <StepProgress label={job.name} step={job.step} steps={job.steps} pct={job.pct} live={job.live} />
+  <StepProgress className="job-progress" label={job.name} step={job.step} steps={job.steps} pct={job.pct} live={job.live} />
 </TableCell>`}>
           <div data-pg="sp-table" style={{ width: "100%" }}>
             <Table>
@@ -140,7 +140,7 @@ import "./ui/step-progress/step-progress.css"
                   <TableRow key={name}>
                     <TableCell>{name}</TableCell>
                     <TableCell>
-                      <StepProgress label={name} {...job} />
+                      <StepProgress className="job-progress" label={name} {...job} />
                     </TableCell>
                   </TableRow>
                 ))}
@@ -189,7 +189,7 @@ import "./ui/step-progress/step-progress.css"
 
       <ApiReference props={[
         { name: "step", type: "number", description: "The step the job is on. Held between 0 and steps" },
-        { name: "steps", type: "number", description: "How many steps the job has. 0 shows an empty bar" },
+        { name: "steps", type: "number", description: "How many steps the job has. 0 reads \"No steps\" and, without pct, shows an empty bar" },
         { name: "pct", type: "number", description: "Sets the fill as a percentage instead of step / steps. Held between 0 and 100" },
         { name: "label", type: "string", default: '"Progress"', description: "The bar's accessible name" },
         { name: "live", type: "boolean", default: "false", description: "Shows the spinner and marks the bar busy" },

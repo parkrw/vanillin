@@ -75,6 +75,20 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     near(g.barMid, g.spinMid, 1)
   })
 
+  await test("tone paints the bar through Progress's tone classes, and an untoned bar differs", async () => {
+    const bars = await page.locator('[data-pg="sp-tone"] .progress').evaluateAll((els) =>
+      els.map((el) => ({ tone: [...el.classList].filter((c) => c.startsWith("progress--")), fill: getComputedStyle(el.firstElementChild).backgroundColor })))
+    eq(JSON.stringify(bars.map((b) => b.tone)), JSON.stringify([["progress--success"], ["progress--warning"], ["progress--error"]]))
+    const plain = await page.locator('[data-pg="sp-live"] .progress-indicator').evaluate((el) => getComputedStyle(el).backgroundColor)
+    eq(new Set([...bars.map((b) => b.fill), plain]).size, 4, JSON.stringify([...bars.map((b) => b.fill), plain]))
+  })
+
+  await test("className joins the root class", async () => {
+    const classes = await page.locator('[data-pg="sp-table"] .step-progress').evaluateAll((els) => els.map((el) => el.className))
+    eq(classes.length, 4, "precondition: four jobs")
+    eq(classes.every((c) => c === "step-progress job-progress"), true, JSON.stringify(classes))
+  })
+
   await test("in a table the bars share one width and one start edge", async () => {
     const rects = await page.locator('[data-pg="sp-table"] .progress').evaluateAll((els) =>
       els.map((el) => { const r = el.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.width)] }))
@@ -110,9 +124,19 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     await page.locator(ADVANCE).evaluate((el) => el.style.setProperty("--motion-medium", "4s"))
     near(await fill(), 0.25, 0.01, "precondition: step 1 of 4")
     await page.locator(`${ADVANCE} button`).click()
-    await frames(10)
-    const mid = await fill()
-    eq(mid > 0.26 && mid < 0.49, true, `mid-transition fill ${mid}`)
+    const series = await page.locator(`${ADVANCE} .progress`).evaluate((t) => new Promise((done) => {
+      const out = []
+      const tick = () => {
+        const a = t.getBoundingClientRect()
+        const b = t.firstElementChild.getBoundingClientRect()
+        out.push(Math.max(0, Math.min(a.right, b.right) - a.left) / a.width)
+        if (out.length < 30) requestAnimationFrame(tick)
+        else done(out)
+      }
+      requestAnimationFrame(tick)
+    }))
+    eq(series.some((r) => r > 0.26 && r < 0.49), true, `a frame between steps 1 and 2: ${series.map((r) => r.toFixed(3)).join(" ")}`)
+    eq(series.at(-1) < 0.49, true, "still moving half a second into a 4s transition")
   })
 
   await test("reduced motion: the fill jumps to the next step", async () => {
