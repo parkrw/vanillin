@@ -1,6 +1,6 @@
 import { openRoute } from "./route.mjs"
 
-export default async function run({ page, baseUrl, test, eq, near }) {
+export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
   await openRoute(page, baseUrl, "facts")
 
   const list = (pg) => page.locator(`[data-pg="${pg}"]`)
@@ -50,6 +50,44 @@ export default async function run({ page, baseUrl, test, eq, near }) {
 
   await test("an empty-string or zero item from `cond && fact` is skipped", async () => {
     eq(JSON.stringify(await pairs("facts-falsy")), JSON.stringify([["Status", "Open"]]))
+  })
+
+  await test("a fact keeps its own value when an earlier fact drops out", async () => {
+    const factsUrl = `/@fs/${repoRoot.replace(/^\//, "")}ui/facts/facts.jsx`
+    const [before, after] = await page.evaluate(async (factsUrl) => {
+      const reactModule = await import("/@id/react")
+      const h = reactModule.createElement ?? reactModule.default.createElement
+      const Component = reactModule.Component ?? reactModule.default.Component
+      const domModule = await import("/@id/react-dom/client")
+      const createRoot = domModule.createRoot ?? domModule.default.createRoot
+      const { Facts } = await import(factsUrl)
+      const settle = () => new Promise((resolve) => setTimeout(resolve, 40))
+      class Seen extends Component {
+        constructor(props) {
+          super(props)
+          this.state = { first: props.start }
+        }
+        render() {
+          return h("span", null, this.state.first)
+        }
+      }
+      const host = document.createElement("div")
+      document.body.append(host)
+      const root = createRoot(host)
+      const pairs = () =>
+        [...host.querySelectorAll(".facts-item")].map((el) => [el.querySelector("dt").textContent, el.querySelector("dd").textContent])
+      const render = async (withA) => {
+        root.render(h(Facts, { items: [withA && { label: "A", value: h(Seen, { start: "a" }) }, { label: "B", value: h(Seen, { start: "b" }) }] }))
+        await settle()
+        return pairs()
+      }
+      const out = [await render(true), await render(false)]
+      root.unmount()
+      host.remove()
+      return out
+    }, factsUrl)
+    eq(JSON.stringify(before), JSON.stringify([["A", "a"], ["B", "b"]]), "precondition: each fact shows its own value")
+    eq(JSON.stringify(after), JSON.stringify([["B", "b"]]))
   })
 
   await test("an empty, missing or all-null items list renders nothing", async () => {

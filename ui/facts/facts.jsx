@@ -1,19 +1,21 @@
 import { cn } from "../../lib/cn.js"
 
 export function Facts({ items, verbatim = false, ruled = true, className, ...props }) {
-  const facts = (items || []).filter(Boolean)
-  if (!facts.length) return null
+  const list = items || []
+  if (!list.some(Boolean)) return null
   return (
     <dl
       className={cn("facts", !ruled && "facts--unruled", verbatim && "facts--verbatim", className)}
       {...props}
     >
-      {facts.map(({ label, value, wide, className: itemClassName }, index) => (
-        <div key={index} className={cn("facts-item", wide && "facts-item--wide", itemClassName)}>
-          <dt className="facts-label">{label}</dt>
-          <dd className="facts-value">{value}</dd>
-        </div>
-      ))}
+      {list.map((item, index) =>
+        item ? (
+          <div key={index} className={cn("facts-item", item.wide && "facts-item--wide", item.className)}>
+            <dt className="facts-label">{item.label}</dt>
+            <dd className="facts-value">{item.value}</dd>
+          </div>
+        ) : null,
+      )}
     </dl>
   )
 }
