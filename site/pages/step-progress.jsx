@@ -25,7 +25,9 @@ const edges = [
   ["No steps yet", { step: 0, steps: 0, live: true }],
   ["Step past the end", { step: 12, steps: 9 }],
   ["Negative step", { step: -2, steps: 9 }],
+  ["No step given", { steps: 9 }],
   ["Percent past 100", { step: 1, steps: 4, pct: 140 }],
+  ["Percent below 0", { step: 1, steps: 4, pct: -10 }],
 ]
 
 function Advance() {
@@ -163,7 +165,7 @@ import "./ui/step-progress/step-progress.css"
         <h3>Out of range</h3>
         <p>
           With no steps the bar is empty and reads &quot;No steps&quot;. A step past the end shows a full bar, a
-          negative step an empty one, and a percentage stays between 0 and 100.
+          negative or missing step an empty one, and a percentage stays between 0 and 100.
         </p>
         <ComponentPreview code={`<StepProgress step={0} steps={0} live />
 <StepProgress step={12} steps={9} />`}>

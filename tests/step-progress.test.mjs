@@ -50,9 +50,13 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     near(past.ratio, 1, 0.01)
     const negative = await read(bar("Negative step"))
     eq(JSON.stringify([negative.text, negative.ratio]), JSON.stringify(["Step 0 of 9", 0]))
+    const missing = await read(bar("No step given"))
+    eq(JSON.stringify([missing.text, missing.ratio]), JSON.stringify(["Step 0 of 9", 0]))
     const over = await read(bar("Percent past 100"))
     eq(over.now, "100")
     near(over.ratio, 1, 0.01)
+    const under = await read(bar("Percent below 0"))
+    eq(JSON.stringify([under.now, under.text, under.ratio]), JSON.stringify(["0", "Step 1 of 4", 0]))
   })
 
   await test("the bar is 6rem wide beside a 1em spinner, centered in a row", async () => {
