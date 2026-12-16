@@ -125,6 +125,18 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     eq(await both.evaluateAll((els) => els.map((el) => el.type).join()), "password,password")
   })
 
+  await test("a disabled field sharing controlled state does not block its enabled sibling's reveal", async () => {
+    const first = page.locator('[data-pg="pw-shared-disabled"] .password-input').first()
+    const second = page.locator('[data-pg="pw-shared-disabled"] .password-input').nth(1)
+    eq(await first.locator("input").evaluate((el) => el.type), "password", "precondition: masked")
+    await first.locator(".password-input-toggle").click()
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+    eq(await first.locator("input").evaluate((el) => el.type), "text")
+    eq(await first.locator(".password-input-toggle").getAttribute("aria-pressed"), "true")
+    eq(await second.locator("input").evaluate((el) => el.type), "password", "the disabled sibling stays masked")
+    await first.locator(".password-input-toggle").click()
+  })
+
   await test("toggleLabel names the toggle, and aria-pressed alone reports the state", async () => {
     eq(await toggle("pw-labels").getAttribute("aria-label"), "Show API key")
     eq(await toggle("pw-labels").getAttribute("aria-pressed"), "false")

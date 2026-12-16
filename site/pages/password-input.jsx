@@ -18,6 +18,7 @@ const NARROW = { maxWidth: "24rem" }
 export default function PasswordInputPage() {
   const [visible, setVisible] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [shared, setShared] = useState(false)
 
   return (
     <>
@@ -95,7 +96,7 @@ import "./ui/password-input/password-input.css"
         </ComponentPreview>
         <ComponentPreview code={`<PasswordInput aria-label="Password" disabled={submitting} />`}>
           <div>
-            <p className="pg-prose">A disabled field masks its password, and stays masked when it is enabled again, as after a rejected sign-in.</p>
+            <p className="pg-prose">A disabled field masks its password. An uncontrolled one stays masked when it is enabled again, as after a rejected sign-in.</p>
             <div className="pg-row" style={NARROW} data-pg="pw-busy">
               <PasswordInput aria-label="Password" defaultValue="hunter2" disabled={busy} />
               <Button variant="outline" onClick={() => setBusy((b) => !b)}>{busy ? "Enable" : "Disable"}</Button>
@@ -117,6 +118,16 @@ import "./ui/password-input/password-input.css"
               <PasswordInput aria-label="Confirm password" visible={visible} onVisibleChange={setVisible} />
             </div>
             <span className="pg-prose" data-pg="pw-controlled-state">{visible ? "visible" : "hidden"}</span>
+          </div>
+        </ComponentPreview>
+        <ComponentPreview code={`<PasswordInput aria-label="New password" visible={visible} onVisibleChange={setVisible} />
+<PasswordInput aria-label="Confirm password" visible={visible} onVisibleChange={setVisible} disabled={!newPassword} />`}>
+          <div style={NARROW}>
+            <p className="pg-prose">A disabled field in the pair renders masked and leaves the shared state to the owner.</p>
+            <div style={{ display: "grid", gap: "0.5rem" }} data-pg="pw-shared-disabled">
+              <PasswordInput aria-label="Account password" visible={shared} onVisibleChange={setShared} />
+              <PasswordInput aria-label="Repeat password" visible={shared} onVisibleChange={setShared} disabled />
+            </div>
           </div>
         </ComponentPreview>
       </section>
@@ -147,9 +158,9 @@ import "./ui/password-input/password-input.css"
       <ApiReference props={[
         { name: "visible", type: "boolean", description: "Controlled visibility" },
         { name: "defaultVisible", type: "boolean", default: "false", description: "Initial visibility when uncontrolled" },
-        { name: "onVisibleChange", type: "(visible: boolean) => void", description: "Called when the toggle is pressed" },
+        { name: "onVisibleChange", type: "(visible: boolean) => void", description: "Called when visibility changes: a toggle press, or an uncontrolled field masking itself when disabled" },
         { name: "toggleLabel", type: "string", default: '"Show password"', description: "The toggle's accessible name; aria-pressed reports whether the password is shown" },
-        { name: "disabled", type: "boolean", default: "false", description: "Disables the input and the toggle, and masks the password" },
+        { name: "disabled", type: "boolean", default: "false", description: "Disables the input and the toggle and renders the password masked; an uncontrolled field also resets to hidden" },
         { name: "className", type: "string", description: "Additional CSS classes on the group" },
         { name: "style", type: "CSSProperties", description: "Inline style on the group" },
         { name: "...props", type: "InputHTMLAttributes", description: "Every other prop, id and aria-* included, goes to the input" },

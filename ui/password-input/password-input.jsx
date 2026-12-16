@@ -24,10 +24,11 @@ export function PasswordInput({
     onChange: onVisibleChange,
   })
   const shown = visible && !disabled
+  const controlled = visibleProp !== undefined
 
   useEffect(() => {
-    if (disabled && visible) setVisible(false)
-  }, [disabled, visible, setVisible])
+    if (disabled && visible && !controlled) setVisible(false)
+  }, [disabled, visible, controlled, setVisible])
 
   return (
     <InputGroup
