@@ -54,8 +54,8 @@ export class ErrorBoundary extends Component {
       <Alert
         variant="destructive"
         className={cn("error-boundary", className)}
-        data-state={retrying ? "retrying" : "error"}
         {...props}
+        data-state={retrying ? "retrying" : "error"}
       >
         <AlertTitle>{name ? `${name} stopped working` : "Something went wrong"}</AlertTitle>
         <AlertDescription>
