@@ -1068,6 +1068,23 @@
     ],
     "data": {}
   },
+  "password-input": {
+    "classes": [
+      "password-input",
+      "password-input-icon",
+      "password-input-input",
+      "password-input-toggle"
+    ],
+    "data": {
+      "data-disabled": [
+        ""
+      ],
+      "data-state": [
+        "hidden",
+        "visible"
+      ]
+    }
+  },
   "popover": {
     "classes": [
       "popover",

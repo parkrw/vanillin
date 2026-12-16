@@ -646,6 +646,20 @@
         "cn.js"
       ]
     },
+    "password-input": {
+      "type": "ui",
+      "files": [
+        "password-input.css",
+        "password-input.jsx"
+      ],
+      "requires": [
+        "input-group"
+      ],
+      "lib": [
+        "cn.js",
+        "use-controllable-state.js"
+      ]
+    },
     "popover": {
       "type": "ui",
       "files": [

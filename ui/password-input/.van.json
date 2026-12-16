@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "name": "password-input",
+  "kitVersion": "0.1.0",
+  "source": "github:parkrw/vanillin@v0.1.0",
+  "requires": [
+    "input-group"
+  ],
+  "files": {
+    "password-input.css": "sha256-BdP+cNkuboDxF4p3GrJVDURJVl4ux0KD3BvuE3noSwU=",
+    "password-input.jsx": "sha256-LcoAppTCm3FRSVdN6cTSsVsb7po3A52tx5Ice6wwTPQ="
+  }
+}
