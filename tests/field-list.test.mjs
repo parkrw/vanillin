@@ -295,6 +295,14 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     eq(await focused(), "Add DNS server", "with no next row, focus goes to Add")
   })
 
+  await test("with no Add, a removal whose neighbors have no Remove keeps focus in the list", async () => {
+    await mount("fl-no-add", { start: ["a", "b"], noAdd: true, props: { min: 1 } })
+    eq(await add("fl-no-add").count(), 0, "precondition: no Add")
+    await press(remove("fl-no-add", 2))
+    eq(json(await values("fl-no-add")), json(["a"]), "precondition: the row was removed")
+    eq(await list("fl-no-add").evaluate((el) => el.contains(document.activeElement)), true)
+  })
+
   await test("a removal that moved focus itself, as a question first does, keeps it there", async () => {
     await mount("fl-steal", { start: ["a", "b"], steal: true })
     await press(remove("fl-steal", 2))
