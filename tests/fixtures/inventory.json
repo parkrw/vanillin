@@ -746,6 +746,18 @@
     ],
     "data": {}
   },
+  "facts": {
+    "classes": [
+      "facts",
+      "facts--unruled",
+      "facts--verbatim",
+      "facts-item",
+      "facts-item--wide",
+      "facts-label",
+      "facts-value"
+    ],
+    "data": {}
+  },
   "field": {
     "classes": [
       "field",
