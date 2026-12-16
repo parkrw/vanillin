@@ -82,6 +82,25 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     eq(await answer("cf-confirm"), "answer: true")
   })
 
+  await test("an ask during the closing animation reopens and answers once", async () => {
+    await ask("cf-confirm", "Archive project")
+    await button("Confirm").click()
+    const state = await page.evaluate(() => {
+      const el = document.querySelector("dialog.confirm")
+      const closing = el?.dataset.state
+      document.querySelector('[data-pg="cf-confirm"] > button').click()
+      return closing
+    })
+    eq(state, "closed", "precondition: asked again while the dialog was still closing")
+    await waitAnswer("cf-confirm", "answer: true")
+    eq(await answer("cf-confirm"), "answer: true", "the first ask answered true")
+    await opened()
+    await page.keyboard.press("Escape")
+    await closed()
+    await waitAnswer("cf-confirm", "answer: false")
+    eq(await answer("cf-confirm"), "answer: false", "the second ask answered false")
+  })
+
   for (const [how, leave] of [
     ["Escape", () => page.keyboard.press("Escape")],
     ["Confirm", () => button("Confirm").click()],

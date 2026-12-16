@@ -229,15 +229,15 @@ if (reason !== null) refund(reason)`}>
       </section>
 
       <ApiReference props={[
-        { name: "useConfirm()", type: "[confirm, dialog]", description: "confirm(options) returns a promise of true or false; render dialog once" },
-        { name: "usePrompt()", type: "[prompt, dialog]", description: "prompt(options) returns a promise of the trimmed text, or null when dismissed" },
+        { name: "useConfirm()", type: "[confirm, dialog]", description: "confirm(options) resolves true on the answering button, and false on Cancel, Escape, an outside click, a second ask or unmount; render dialog once" },
+        { name: "usePrompt()", type: "[prompt, dialog]", description: "prompt(options) resolves the trimmed text, empty included, and null wherever confirm resolves false" },
         { name: "useDiscardGuard(dirty, onLeave, message?)", type: "[leave, dialog]", description: "leave() calls onLeave at once when dirty is false, and asks Keep editing or Discard otherwise" },
         { name: "title", type: "ReactNode", description: "The question; names the dialog" },
         { name: "message", type: "string", description: "Detail under the title; line breaks are kept" },
         { name: "confirmLabel", type: "string", default: '"Confirm"', description: "The answering button" },
         { name: "cancelLabel", type: "string", default: '"Cancel"', description: "The dismissing button" },
         { name: "danger", type: "boolean", default: "false", description: "Paint the answering button destructive; Enter in a prompt no longer answers" },
-        { name: "typed", type: "string", description: "Confirm only: text to type, trimmed, before the button enables" },
+        { name: "typed", type: "string", description: "Confirm only: text the trimmed field must equal before the button enables" },
         { name: "typedLabel", type: "string", default: '"Type <typed> to confirm"', description: "Confirm only: the typed field's label" },
         { name: "label", type: "string", description: "Prompt only: the field's label" },
         { name: "required", type: "boolean", default: "false", description: "Prompt only: hold the button while the trimmed text is empty" },

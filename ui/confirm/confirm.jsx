@@ -41,7 +41,7 @@ function Ask({ options, prompt, settle }) {
   const answer = text.trim()
   const field = prompt || typed !== undefined
   const error = prompt ? (validate?.(answer) ?? null) : null
-  const ready = prompt ? !(required && answer === "") && !error : typed === undefined || answer === typed
+  const ready = prompt ? !(required && answer === "") && !error : typed === undefined || answer === typed.trim()
 
   const onKeyDown = (event) => {
     if (event.key !== "Enter" || event.nativeEvent.isComposing || event.keyCode === 229) return
