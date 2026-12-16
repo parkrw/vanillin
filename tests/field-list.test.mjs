@@ -168,6 +168,9 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     await press(remove("fl-past-pin", 2))
     eq(json(await values("fl-past-pin")), json(["a", "c"]))
     eq(await focused(), "Remove DNS server 2")
+    await press(remove("fl-past-pin", 2))
+    eq(json(await values("fl-past-pin")), json(["a"]))
+    eq(await focused(), "Add DNS server", "with no next row, focus goes to Add")
   })
 
   await test("a removal that moved focus itself, as a question first does, keeps it there", async () => {

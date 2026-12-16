@@ -119,7 +119,7 @@ export default function FieldListPage() {
           <Mounts />
         </ComponentPreview>
         <p className="pg-desc">
-          <code>cols</code> sets the rows that many across. Where the list is narrower than 32rem, they fall back to one column.
+          <code>cols</code> sets the rows that many across. In a list 32rem wide or narrower, they fall back to one column. The list takes its width from its parent, so inside a parent that shrinks to fit its content, give the list a width.
         </p>
       </section>
 
