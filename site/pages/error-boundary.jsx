@@ -102,7 +102,7 @@ function RtlDemo() {
           </Button>
         </div>
         <div data-pg="eb-rtl">
-          <ErrorBoundary name="Usage">
+          <ErrorBoundary name="Usage" data-state="idle">
             <Screen thrown={broken && { value: new Error("usage.series is not iterable") }}>The usage chart renders.</Screen>
           </ErrorBoundary>
         </div>
@@ -115,7 +115,7 @@ export default function ErrorBoundaryPage() {
   return (
     <>
       <h2>Error Boundary</h2>
-      <p>Catches an error thrown while its children render and shows it in place, with a Try again button, while the rest of the page keeps working.</p>
+      <p>Catches an error thrown while its children render or run effects, and shows it in place, with a Try again button, while the rest of the page keeps working.</p>
 
       <InstallSnippet slug="error-boundary" />
 
@@ -187,12 +187,12 @@ import "./ui/error-boundary/error-boundary.css"
 <ErrorBoundary name="Billing" resetKey={route} onRetry={refetch}>
   <Billing />
 </ErrorBoundary>`}>
-          <p className="pg-prose">Errors thrown in event handlers and async code never reach a boundary; only errors thrown while rendering do.</p>
+          <p className="pg-prose">Errors thrown in event handlers and async code never reach a boundary; only errors thrown while rendering or in effects do.</p>
         </ComponentPreview>
       </section>
 
       <ApiReference props={[
-        { name: "children", type: "ReactNode", description: "Rendered until one of them throws while rendering" },
+        { name: "children", type: "ReactNode", description: "Rendered until one of them throws while rendering or in an effect" },
         { name: "name", type: "string", description: 'Names the screen; the heading reads "<name> stopped working" instead of "Something went wrong"' },
         { name: "resetKey", type: "unknown", description: "A new value clears a caught error and renders the children again" },
         { name: "onRetry", type: "() => void | Promise<void>", description: "Runs when Try again is pressed, before the children render again. A rejection keeps the panel up and shows its message" },

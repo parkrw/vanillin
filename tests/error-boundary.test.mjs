@@ -78,8 +78,13 @@ async function suite({ page, test, eq, near }) {
 
   await test("Try again while the fault stands shows the panel again with focus kept on the button", async () => {
     await retry("eb-default").focus()
+    await retry("eb-default").evaluate((el) => (el.dataset.before = "retry"))
     await page.keyboard.press("Enter")
-    await page.waitForTimeout(100)
+    // React remounts a recovering boundary's subtree, so the button is a new node that never had focus.
+    await page.waitForFunction(() => {
+      const button = document.querySelector('[data-pg="eb-default"] .error-boundary-retry')
+      return button && !button.dataset.before
+    })
     eq(await panel("eb-default").count(), 1)
     eq(await panel("eb-default").getAttribute("data-state"), "error")
     eq((await text("eb-default")).includes("Invoices load here."), false)
@@ -115,13 +120,17 @@ async function suite({ page, test, eq, near }) {
 
   await test("a failed retry keeps the panel, says why, and ignores presses while it runs", async () => {
     await retry("eb-retry").focus()
-    await retry("eb-retry").evaluate((el) => {
+    const during = await retry("eb-retry").evaluate(async (el) => {
       el.click()
       el.click()
+      await new Promise((resolve) => setTimeout(resolve))
+      return {
+        state: el.closest(".error-boundary").dataset.state,
+        disabled: el.getAttribute("aria-disabled"),
+        cursor: getComputedStyle(el).cursor,
+      }
     })
-    eq(await panel("eb-retry").getAttribute("data-state"), "retrying")
-    eq(await retry("eb-retry").getAttribute("aria-disabled"), "true")
-    eq(await retry("eb-retry").evaluate((el) => getComputedStyle(el).cursor), "progress")
+    eq(JSON.stringify(during), JSON.stringify({ state: "retrying", disabled: "true", cursor: "progress" }))
     await panel("eb-retry").locator(".error-boundary-retry-error").waitFor()
     eq(await panel("eb-retry").locator(".error-boundary-retry-error").textContent(), "Retry failed: The account could not be re-read")
     eq(await panel("eb-retry").getAttribute("data-state"), "error")
@@ -150,6 +159,7 @@ async function suite({ page, test, eq, near }) {
     await panel("eb-default").waitFor()
     eq(await panel("eb-rtl").evaluate((el) => getComputedStyle(el).direction), "rtl")
     eq(await panel("eb-default").evaluate((el) => getComputedStyle(el).direction), "ltr")
+    eq(await panel("eb-rtl").getAttribute("data-state"), "error", "the panel's own data-state wins over the one the RTL demo passes")
     for (const [pg, edge] of [["eb-default", "left"], ["eb-rtl", "right"]]) {
       const title = await rect(panel(pg).locator(".alert-title"))
       const button = await rect(retry(pg))
