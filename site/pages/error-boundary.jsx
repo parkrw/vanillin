@@ -71,6 +71,7 @@ function RetryDemo() {
 
 function ResetDemo() {
   const [screen, setScreen] = useState("overview")
+  const reload = () => new Promise((_, reject) => setTimeout(() => reject(new Error("Usage could not be reloaded")), 300))
   return (
     <div style={{ display: "grid", gap: "0.75rem", maxWidth: "32rem" }}>
       <div className="pg-row" data-pg="eb-reset-nav">
@@ -81,7 +82,7 @@ function ResetDemo() {
         ))}
       </div>
       <div data-pg="eb-reset">
-        <ErrorBoundary resetKey={screen}>
+        <ErrorBoundary resetKey={screen} onRetry={reload}>
           <Screen thrown={screen === "usage" && { value: new TypeError("usage.series is not iterable") }}>
             The overview renders.
           </Screen>
@@ -102,7 +103,7 @@ function RtlDemo() {
           </Button>
         </div>
         <div data-pg="eb-rtl">
-          <ErrorBoundary name="Usage" data-state="idle">
+          <ErrorBoundary name="Usage" id="eb-rtl-panel" className="pg-eb-panel" data-state="idle">
             <Screen thrown={broken && { value: new Error("usage.series is not iterable") }}>The usage chart renders.</Screen>
           </ErrorBoundary>
         </div>
@@ -159,7 +160,7 @@ export default function ErrorBoundaryPage() {
 </ErrorBoundary>`}>
           <div>
             <p className="pg-prose">
-              The boundary holds its error until <code>resetKey</code> changes, so moving away from a broken screen does not land on the same error.
+              The boundary holds its error until <code>resetKey</code> changes, so moving away from a broken screen does not land on the same error. A retry still running when the key changes is dropped: here Usage's reload fails, and leaving while it runs keeps that failure off the next panel.
             </p>
             <ResetDemo />
           </div>

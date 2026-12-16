@@ -3,7 +3,7 @@ import { openRoute } from "./route.mjs"
 const LONG_ERROR =
   "GET https://api.example.com/v2/accounts/acct_7f3a91c2e8/subscriptions?expand=items.price failed: vms.map is not a function"
 
-export default async function run({ page, baseUrl, test, eq, near }) {
+export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
   await openRoute(page, baseUrl, "error-boundary")
   // React writes every error a boundary catches to console.error, and this suite throws on purpose.
   await page.evaluate(() => {
@@ -11,7 +11,7 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     console.error = () => {}
   })
   try {
-    await suite({ page, test, eq, near })
+    await suite({ page, repoRoot, test, eq, near })
   } finally {
     await page.evaluate(() => {
       console.error = window.__ebConsoleError
@@ -20,7 +20,7 @@ export default async function run({ page, baseUrl, test, eq, near }) {
   }
 }
 
-async function suite({ page, test, eq, near }) {
+async function suite({ page, repoRoot, test, eq, near }) {
   const box = (pg) => page.locator(`[data-pg="${pg}"]`)
   const panel = (pg) => box(pg).locator(".error-boundary")
   const retry = (pg) => panel(pg).locator(".error-boundary-retry")
@@ -152,6 +152,26 @@ async function suite({ page, test, eq, near }) {
     eq(await text("eb-reset"), "The overview renders.")
   })
 
+  await test("a retry still running when resetKey changes leaves no failure on the next panel", async () => {
+    const nav = (name) => page.locator('[data-pg="eb-reset-nav"] button', { hasText: name })
+    await nav("Usage").click()
+    await panel("eb-reset").waitFor()
+    await retry("eb-reset").click()
+    await panel("eb-reset").locator(".error-boundary-retry-error").waitFor()
+    eq(await panel("eb-reset").locator(".error-boundary-retry-error").textContent(), "Retry failed: Usage could not be reloaded", "the reload rejects when left to finish")
+    await retry("eb-reset").click()
+    eq(await panel("eb-reset").getAttribute("data-state"), "retrying")
+    await nav("Overview").click()
+    await gone("eb-reset")
+    await page.waitForTimeout(600)
+    await nav("Usage").click()
+    await panel("eb-reset").waitFor()
+    eq(await panel("eb-reset").getAttribute("data-state"), "error")
+    eq(await panel("eb-reset").locator(".error-boundary-retry-error").count(), 0, "the late rejection is dropped")
+    await nav("Overview").click()
+    await gone("eb-reset")
+  })
+
   await test("the button sits at the inline start, under the title, in both directions", async () => {
     await control("Throw an Error").click()
     await box("eb-rtl-break").click()
@@ -159,6 +179,8 @@ async function suite({ page, test, eq, near }) {
     await panel("eb-default").waitFor()
     eq(await panel("eb-rtl").evaluate((el) => getComputedStyle(el).direction), "rtl")
     eq(await panel("eb-default").evaluate((el) => getComputedStyle(el).direction), "ltr")
+    eq(await panel("eb-rtl").getAttribute("id"), "eb-rtl-panel", "a passed prop reaches the panel")
+    eq(await panel("eb-rtl").evaluate((el) => [...el.classList].join(" ")), "alert alert--destructive error-boundary pg-eb-panel")
     eq(await panel("eb-rtl").getAttribute("data-state"), "error", "the panel's own data-state wins over the one the RTL demo passes")
     for (const [pg, edge] of [["eb-default", "left"], ["eb-rtl", "right"]]) {
       const title = await rect(panel(pg).locator(".alert-title"))
@@ -172,5 +194,35 @@ async function suite({ page, test, eq, near }) {
     await retry("eb-default").click()
     await gone("eb-rtl")
     await gone("eb-default")
+  })
+
+  await test("a thrown value with no prototype still shows the panel", async () => {
+    const url = `/@fs/${repoRoot.replace(/^\//, "")}ui/error-boundary/error-boundary.jsx`
+    const result = await page.evaluate(async (url) => {
+      const reactMod = await import("/@id/react")
+      const h = reactMod.createElement ?? reactMod.default.createElement
+      const domMod = await import("/@id/react-dom/client")
+      const createRoot = domMod.createRoot ?? domMod.default.createRoot
+      const { ErrorBoundary } = await import(url)
+      const host = document.createElement("div")
+      document.body.append(host)
+      const uncaught = []
+      const root = createRoot(host, {
+        identifierPrefix: "eb-probe-",
+        onCaughtError: () => {},
+        onUncaughtError: (error) => uncaught.push(error?.message ?? "non-Error"),
+      })
+      function Boom() {
+        throw Object.create(null)
+      }
+      root.render(h(ErrorBoundary, null, h(Boom)))
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      const out = { panel: host.querySelectorAll(".error-boundary").length, uncaught }
+      root.unmount()
+      host.remove()
+      return out
+    }, url)
+    eq(JSON.stringify(result.uncaught), "[]", "nothing escapes the boundary")
+    eq(result.panel, 1, "the panel renders")
   })
 }
