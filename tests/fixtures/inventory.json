@@ -470,6 +470,20 @@
       "data-state": []
     }
   },
+  "checkbox-group": {
+    "classes": [
+      "checkbox-group",
+      "checkbox-group-item",
+      "checkbox-group-label",
+      "checkbox-group-text",
+      "field-set"
+    ],
+    "data": {
+      "data-disabled": [
+        ""
+      ]
+    }
+  },
   "collapsible": {
     "classes": [
       "collapsible",

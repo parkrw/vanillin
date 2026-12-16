@@ -85,6 +85,7 @@ export const categories = [
       "input-otp": { title: "Input OTP", page: lazy(() => import("./pages/input-otp.jsx")) },
       textarea: { title: "Textarea", page: lazy(() => import("./pages/textarea.jsx")) },
       checkbox: { title: "Checkbox", page: lazy(() => import("./pages/checkbox.jsx")) },
+      "checkbox-group": { title: "Checkbox Group", page: lazy(() => import("./pages/checkbox-group.jsx")) },
       "radio-group": { title: "Radio Group", page: lazy(() => import("./pages/radio-group.jsx")) },
       switch: { title: "Switch", page: lazy(() => import("./pages/switch.jsx")) },
       select: { title: "Select", page: lazy(() => import("./pages/select.jsx")) },
