@@ -54,6 +54,37 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     eq(await description(step("stepper-states", "Configure")), null)
   })
 
+  await test("a held step fades by --disabled-opacity, and a pressable one does not", async () => {
+    const opacity = (label) => step("stepper-states", label).evaluate((el) => getComputedStyle(el).opacity)
+    const token = await rail("stepper-states").evaluate((el) => getComputedStyle(el).getPropertyValue("--disabled-opacity").trim())
+    eq(await opacity("Release"), token)
+    eq(await opacity("Configure"), "1")
+  })
+
+  await test("a keyboard-focused step draws the --ring halo inside the rail's padding", async () => {
+    await step("stepper-default", "Compute").focus()
+    await page.keyboard.press("Tab")
+    const r = await step("stepper-default", "Storage").evaluate((el) => {
+      const ol = el.closest(".stepper")
+      const probe = document.createElement("span")
+      probe.style.color = "var(--ring)"
+      ol.appendChild(probe)
+      const ring = getComputedStyle(probe).color
+      probe.remove()
+      const cs = getComputedStyle(ol)
+      return {
+        focused: el.matches(":focus-visible"),
+        shadow: getComputedStyle(el).boxShadow,
+        ring,
+        extent: parseFloat(cs.getPropertyValue("--ring-offset")) + parseFloat(cs.getPropertyValue("--ring-width")),
+        pad: parseFloat(cs.paddingBlockStart),
+      }
+    })
+    eq(r.focused, true, "precondition: Storage has keyboard focus")
+    eq(r.shadow.includes(r.ring), true, `box-shadow ${r.shadow} carries ${r.ring}`)
+    eq(r.extent > 0 && r.pad >= r.extent, true, `padding ${r.pad}px holds a ${r.extent}px ring`)
+  })
+
   await test("a step in error says so, by its reason or else plainly, an empty reason included", async () => {
     eq(await step("stepper-states", "Source").getAttribute("data-state"), "error")
     eq(await description(step("stepper-states", "Source")), "Needs attention")
@@ -120,6 +151,19 @@ export default async function run({ page, baseUrl, test, eq, near }) {
         })
       const [current, error, done] = [await read("Configure"), await read("Source"), await read("Build")]
       eq(current.bg, current.highlight, "current fill")
+      const rails = await rail("stepper-states").evaluate((ol) => {
+        const probe = document.createElement("span")
+        ol.appendChild(probe)
+        const sys = (c) => {
+          probe.style.color = c
+          return getComputedStyle(probe).color
+        }
+        const out = { highlight: sys("Highlight"), gray: sys("GrayText"), rules: [...ol.querySelectorAll(".stepper-rule")].map((r) => [r.dataset.state, getComputedStyle(r).backgroundColor]) }
+        probe.remove()
+        return out
+      })
+      eq(rails.highlight !== rails.gray, true, "counter-precondition: the two system colors differ")
+      for (const [state, bg] of rails.rules) eq(bg, state === "complete" ? rails.highlight : rails.gray, `${state} rule`)
       eq(error.edge, "dashed", "error edge")
       eq(done.edge, "solid", "counter-precondition: a done tile keeps a solid edge")
     } finally {
