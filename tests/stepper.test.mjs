@@ -26,6 +26,10 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     }))
   })
 
+  await test("a className joins the list's own class", async () => {
+    eq(await rail("stepper-default").getAttribute("class"), "stepper pg-stepper-demo")
+  })
+
   await test("only the current step carries aria-current=step", async () => {
     const current = await rail("stepper-default").locator(".stepper-step").evaluateAll((els) => els.map((b) => b.getAttribute("aria-current")))
     eq(JSON.stringify(current), JSON.stringify([null, "step", null, null]))
@@ -89,6 +93,8 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     eq(await step("stepper-states", "Source").getAttribute("data-state"), "error")
     eq(await description(step("stepper-states", "Source")), "Needs attention")
     eq(await description(step("stepper-states", "Build")), "Built 2 minutes ago.")
+    eq(await step("stepper-states", "Notify").getAttribute("data-state"), "error")
+    eq(await description(step("stepper-states", "Notify")), "No webhook is set.")
   })
 
   await test("a status the stepper does not know reads as upcoming", async () => {

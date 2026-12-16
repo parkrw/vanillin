@@ -51,7 +51,7 @@ export default function StepperPage() {
   ]}
   onStep={(index) => goTo(index)}
 />`}>
-          <Stepper data-pg="stepper-default" aria-label="Create instance" steps={at(1)} />
+          <Stepper data-pg="stepper-default" className="pg-stepper-demo" aria-label="Create instance" steps={at(1)} />
         </ComponentPreview>
         <p className="pg-desc">
           The current step carries <code>aria-current="step"</code> and a filled tile. Rules up to it fill with the primary color, and the rest stay muted.
@@ -81,6 +81,7 @@ import "./ui/stepper/stepper.css"
     { label: "Configure", status: "current" },
     { label: "Release", held: true, reason: "Approve the change first." },
     { label: "Verify", status: "skipped" },
+    { label: "Notify", status: "error", reason: "No webhook is set." },
   ]}
 />`}>
           <Stepper
@@ -92,6 +93,7 @@ import "./ui/stepper/stepper.css"
               { label: "Configure", status: "current" },
               { label: "Release", held: true, reason: "Approve the change first." },
               { label: "Verify", status: "skipped" },
+              { label: "Notify", status: "error", reason: "No webhook is set." },
             ]}
           />
         </ComponentPreview>
