@@ -1,0 +1,81 @@
+import { Component, createRef } from "react"
+import { cn } from "../../lib/cn.js"
+import { Alert, AlertTitle, AlertDescription } from "../alert/alert.jsx"
+import { Button } from "../button/button.jsx"
+
+const describe = (error) => error?.message || String(error)
+
+export class ErrorBoundary extends Component {
+  state = { caught: false, error: null, retrying: false, failed: null }
+  attempt = 0
+  busy = false
+  refocus = false
+  button = createRef()
+
+  static getDerivedStateFromError(error) {
+    return { caught: true, error }
+  }
+
+  componentDidUpdate(prevProps, prevState) {
+    if (this.state.caught && prevState.caught && !Object.is(prevProps.resetKey, this.props.resetKey)) return this.reset()
+    if (!this.refocus) return
+    this.refocus = false
+    if (this.state.caught) this.button.current?.focus()
+  }
+
+  reset = () => {
+    this.attempt++
+    this.busy = false
+    this.refocus = !!this.button.current?.contains(document.activeElement)
+    this.setState({ caught: false, error: null, retrying: false, failed: null })
+  }
+
+  retry = async () => {
+    if (this.busy) return
+    this.busy = true
+    const attempt = ++this.attempt
+    this.setState({ retrying: true, failed: null })
+    try {
+      await this.props.onRetry?.()
+    } catch (error) {
+      if (attempt !== this.attempt) return
+      this.busy = false
+      this.setState({ retrying: false, failed: { error } })
+      return
+    }
+    if (attempt === this.attempt) this.reset()
+  }
+
+  render() {
+    const { children, name, resetKey, onRetry, className, ...props } = this.props
+    const { caught, error, retrying, failed } = this.state
+    if (!caught) return children
+    return (
+      <Alert
+        variant="destructive"
+        className={cn("error-boundary", className)}
+        data-state={retrying ? "retrying" : "error"}
+        {...props}
+      >
+        <AlertTitle>{name ? `${name} stopped working` : "Something went wrong"}</AlertTitle>
+        <AlertDescription>
+          <p className="error-boundary-message">{describe(error)}</p>
+          {failed && <p className="error-boundary-retry-error">Retry failed: {describe(failed.error)}</p>}
+        </AlertDescription>
+        <div className="error-boundary-actions">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            ref={this.button}
+            className="error-boundary-retry"
+            aria-disabled={retrying || undefined}
+            onClick={this.retry}
+          >
+            Try again
+          </Button>
+        </div>
+      </Alert>
+    )
+  }
+}

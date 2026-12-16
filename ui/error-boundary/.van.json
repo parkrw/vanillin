@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "name": "error-boundary",
+  "kitVersion": "0.1.0",
+  "source": "github:parkrw/vanillin@v0.1.0",
+  "requires": [
+    "alert",
+    "button"
+  ],
+  "files": {
+    "error-boundary.css": "sha256-AAZkDttMt5JX02sPAH93vR/KaUzqEG7Gfum81cUQdgk=",
+    "error-boundary.jsx": "sha256-zFgMAf+hde+I9zVu8yR8G2p3Gu4Hi6ZC985k9xx0elM="
+  }
+}
