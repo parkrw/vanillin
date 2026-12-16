@@ -879,6 +879,20 @@
         "use-controllable-state.js"
       ]
     },
+    "timeline": {
+      "type": "ui",
+      "files": [
+        "timeline.css",
+        "timeline.jsx"
+      ],
+      "requires": [
+        "spinner",
+        "status-dot"
+      ],
+      "lib": [
+        "cn.js"
+      ]
+    },
     "toast": {
       "type": "ui",
       "files": [
