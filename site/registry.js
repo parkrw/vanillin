@@ -164,6 +164,7 @@ export const categories = [
     entries: {
       dialog: { title: "Dialog", page: lazy(() => import("./pages/dialog.jsx")) },
       "alert-dialog": { title: "Alert Dialog", page: lazy(() => import("./pages/alert-dialog.jsx")) },
+      confirm: { title: "Confirm", page: lazy(() => import("./pages/confirm.jsx")) },
       sheet: { title: "Sheet", page: lazy(() => import("./pages/sheet.jsx")) },
       drawer: { title: "Drawer", page: lazy(() => import("./pages/drawer.jsx")) },
       popover: { title: "Popover", page: lazy(() => import("./pages/popover.jsx")) },

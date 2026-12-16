@@ -547,6 +547,15 @@
       "data-value": []
     }
   },
+  "confirm": {
+    "classes": [
+      "confirm",
+      "confirm-error",
+      "confirm-field",
+      "confirm-message"
+    ],
+    "data": {}
+  },
   "context-menu": {
     "classes": [
       "context-menu"

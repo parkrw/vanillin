@@ -249,6 +249,21 @@
         "use-highlight.js"
       ]
     },
+    "confirm": {
+      "type": "ui",
+      "files": [
+        "confirm.css",
+        "confirm.jsx"
+      ],
+      "requires": [
+        "alert-dialog",
+        "button",
+        "dialog",
+        "input",
+        "label"
+      ],
+      "lib": []
+    },
     "context-menu": {
       "type": "ui",
       "files": [
