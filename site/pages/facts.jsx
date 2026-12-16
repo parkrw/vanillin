@@ -122,7 +122,7 @@ import "./ui/facts/facts.css"
 
       <section className="pg-section">
         <h3>Missing facts</h3>
-        <p>A null or false item is skipped, so a fact can be left out inline. A list with no facts renders nothing.</p>
+        <p>A falsy item is skipped, so a fact can be left out inline with `&&`. A list with no facts renders nothing.</p>
         <ComponentPreview code={`<Facts aria-label="Ticket" items={[
   { label: "Status", value: "Open" },
   ticket.assignee && { label: "Assignee", value: ticket.assignee },
@@ -136,6 +136,12 @@ import "./ui/facts/facts.css"
               style={strip}
               aria-label="Ticket"
               items={[{ label: "Status", value: "Open" }, false, null, { label: "Priority", value: "High" }]}
+            />
+            <Facts
+              data-pg="facts-falsy"
+              style={strip}
+              aria-label="Ticket"
+              items={[{ label: "Status", value: "Open" }, "" && { label: "Assignee", value: "" }, 0 && { label: "Owner", value: 0 }]}
             />
             <div data-pg="facts-empty">
               <Facts aria-label="Nothing" items={[]} />
@@ -191,7 +197,7 @@ import "./ui/facts/facts.css"
       </section>
 
       <ApiReference props={[
-        { name: "items", type: "Array<Fact | null | false>", description: "The facts, in order. Null and false entries are skipped; with none left, nothing renders" },
+        { name: "items", type: "Array<Fact | falsy>", description: "The facts, in order. Falsy entries are skipped; with none left, nothing renders" },
         { name: "aria-label", type: "string", description: "Names the list for a screen reader" },
         { name: "ruled", type: "boolean", default: "true", description: "Draws a rule above the strip with margin around it. Set false inside a card or row" },
         { name: "verbatim", type: "boolean", default: "false", description: "Prints labels as written instead of uppercase" },

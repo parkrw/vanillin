@@ -1,7 +1,7 @@
 import { cn } from "../../lib/cn.js"
 
 export function Facts({ items, verbatim = false, ruled = true, className, ...props }) {
-  const facts = (items || []).filter((item) => item != null && item !== false)
+  const facts = (items || []).filter(Boolean)
   if (!facts.length) return null
   return (
     <dl

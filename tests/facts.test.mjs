@@ -48,6 +48,10 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     eq(JSON.stringify(await pairs("facts-missing")), JSON.stringify([["Status", "Open"], ["Priority", "High"]]))
   })
 
+  await test("an empty-string or zero item from `cond && fact` is skipped", async () => {
+    eq(JSON.stringify(await pairs("facts-falsy")), JSON.stringify([["Status", "Open"]]))
+  })
+
   await test("an empty, missing or all-null items list renders nothing", async () => {
     const host = list("facts-empty")
     eq(await host.count(), 1, "the empty fixture is on the page")
@@ -157,22 +161,35 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     const m = await list("facts-rtl").evaluate((dl) => {
       const r = (el) => el.getBoundingClientRect()
       const [first, second] = dl.children
+      const range = document.createRange()
+      range.selectNodeContents(first.querySelector("dt"))
+      const text = range.getBoundingClientRect()
       return {
         dir: getComputedStyle(dl).direction,
         dlRight: r(dl).right,
+        firstLeft: r(first).left,
         firstRight: r(first).right,
         secondRight: r(second).right,
-        termRight: r(first.querySelector("dt")).right,
+        textLeft: text.left,
+        textRight: text.right,
       }
     })
     eq(m.dir, "rtl")
     near(m.firstRight, m.dlRight, 1, "the first fact hugs the inline start, on the right")
     eq(m.secondRight < m.firstRight, true, "the second fact sits to its left")
-    near(m.termRight, m.firstRight, 1, "the label starts at the right edge")
+    eq(m.textLeft - m.firstLeft > 10, true, "the label text is narrower than its fact, so its side is measurable")
+    near(m.textRight, m.firstRight, 1, "the label text starts at the right edge")
     const ltr = await list("facts-default").evaluate((dl) => {
       const [first, second] = dl.children
-      return first.getBoundingClientRect().x < second.getBoundingClientRect().x
+      const range = document.createRange()
+      range.selectNodeContents(first.querySelector("dt"))
+      return {
+        order: first.getBoundingClientRect().x < second.getBoundingClientRect().x,
+        textLeft: range.getBoundingClientRect().left,
+        firstLeft: first.getBoundingClientRect().left,
+      }
     })
-    eq(ltr, true, "left to right, the first fact sits at the left")
+    eq(ltr.order, true, "left to right, the first fact sits at the left")
+    near(ltr.textLeft, ltr.firstLeft, 1, "left to right, the label text starts at the left edge")
   })
 }
