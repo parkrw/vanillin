@@ -40,7 +40,7 @@ export default function CheckboxGroupPage() {
 
 <CheckboxGroup
   label="Machines"
-  hint="Two machines at most."
+  hint="Restarted together tonight."
   options={[
     { value: "web-1", label: "web-1" },
     { value: "web-2", label: "web-2", hint: "Powered off" },
@@ -53,7 +53,7 @@ export default function CheckboxGroupPage() {
             <CheckboxGroup
               data-pg="cg-default"
               label="Machines"
-              hint="Two machines at most."
+              hint="Restarted together tonight."
               options={machines}
               value={value}
               onValueChange={setValue}
@@ -62,7 +62,7 @@ export default function CheckboxGroupPage() {
           </div>
         </ComponentPreview>
         <p className="pg-desc">
-          The value lists checked options in the order they were checked. A disabled option keeps its place in the value, and a value no option offers stays in it untouched. A hint below an option describes that checkbox alone.
+          A check appends its value to the list and a second check removes it; the select-all appends what it checks in the options' order. A disabled option keeps its place in the value, and a value no option offers stays in it untouched. A hint below an option describes that checkbox alone.
         </p>
       </section>
 

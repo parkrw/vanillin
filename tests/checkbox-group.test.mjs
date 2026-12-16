@@ -158,7 +158,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
   await test("an option's hint describes its own checkbox, and the group's hint the group", async () => {
     eq(await description(box("cg-default", "web-2")), "Powered off")
     eq(await box("cg-default", "web-1").getAttribute("aria-describedby"), null)
-    eq(await description(group("cg-default")), "Two machines at most.")
+    eq(await description(group("cg-default")), "Restarted together tonight.")
     eq(await group("cg-all").getAttribute("aria-describedby"), null, "no hint leaves the group undescribed")
   })
 
@@ -193,6 +193,12 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     eq(await box("cg-held", "Every machine").getAttribute("aria-checked"), "false")
   })
 
+  await test("the select-all appends what it checks in the options' order, after the values already held", async () => {
+    await mount("cg-order", { label: "Machines", options: [...machines.slice(0, 2), { value: "web-3", label: "web-3" }], value: ["web-3"], all: "Every machine" })
+    await label("cg-order", "Every machine").click()
+    eq(await seen("cg-order"), json([["web-3", "web-1", "web-2"]]))
+  })
+
   await test("the select-all is off when no option can change", async () => {
     await mount("cg-none-free", { label: "Machines", options: [machines[2]], all: "Every machine" })
     eq(await box("cg-none-free", "Every machine").isDisabled(), true)
@@ -202,6 +208,16 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     eq(await group("cg-disabled").evaluate((el) => el.disabled), true)
     const disabled = await group("cg-disabled").locator('[role="checkbox"]').evaluateAll((els) => els.map((el) => el.matches(":disabled")))
     eq(json(disabled), json([true, true, true, true]))
+    const fade = await group("cg-disabled").evaluate((el) => {
+      const probe = document.createElement("span")
+      probe.style.opacity = "var(--disabled-opacity)"
+      el.append(probe)
+      const faded = getComputedStyle(probe).opacity
+      probe.remove()
+      return { faded, labels: [...el.querySelectorAll("label")].map((label) => getComputedStyle(label).opacity) }
+    })
+    eq(fade.faded !== "1", true, "precondition: the disabled opacity token fades")
+    eq(json(fade.labels), json(Array(4).fill(fade.faded)), "every label fades with the group")
     const before = await states("cg-disabled")
     await label("cg-disabled", "web-2").click({ force: true })
     eq(await states("cg-disabled"), before)
