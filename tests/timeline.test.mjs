@@ -93,12 +93,16 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     const edges = await steps("tl-edges")
     const queued = edges.find((s) => s.title.startsWith("Queued"))
     const unset = edges.find((s) => s.title === "No state at all")
-    eq(JSON.stringify([queued.state, queued.markLabel, unset.state, unset.markLabel]), JSON.stringify(["waiting", "Waiting", "waiting", "Waiting"]))
+    const inherited = edges.find((s) => s.title.startsWith("A state named"))
+    eq(
+      JSON.stringify([queued, unset, inherited].map((s) => [s.state, s.markLabel])),
+      JSON.stringify([["waiting", "Waiting"], ["waiting", "Waiting"], ["waiting", "Waiting"]]),
+    )
   })
 
   await test("null and false steps are skipped, and an empty list renders nothing", async () => {
-    eq((await steps("tl-edges")).length, 4)
-    eq(await page.locator('[data-pg="tl-single"] .timeline').count(), 1, "the empty timeline renders no list")
+    eq((await steps("tl-edges")).length, 5)
+    eq(await page.locator('[data-pg="tl-single"] .timeline').count(), 1, "the empty and all-null timelines render no list")
     eq(await page.locator('[data-pg="tl-single"] .timeline-item').count(), 1, "precondition: the single timeline rendered")
   })
 
@@ -234,6 +238,44 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     near(first.connectorRect.right, second.markRect.left - (second.markRect.left - second.itemRect.left), 0.5, "it reaches the next step")
     eq(list.at(-1).connectorDisplay, "none", "the last step draws none")
   })
+
+  await test("a locale from DirectionProvider reads the time", async () => {
+    const at = Date.UTC(2026, 11, 16, 9, 2)
+    const [expected, fallback] = await page.evaluate((at) => [
+      new Intl.DateTimeFormat("ar-EG", { dateStyle: "medium", timeStyle: "short" }).format(at),
+      new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(at),
+    ], at)
+    const time = await page.locator('[data-pg="tl-rtl"] .timeline-time').first().textContent()
+    eq(expected !== fallback, true, "precondition: the two locales read differently")
+    eq(time, expected)
+  })
+
+  const narrow = page.locator('[data-pg="tl-narrow"] .timeline')
+
+  await test("a horizontal list takes a Tab stop that draws the focus ring; a vertical one takes none", async () => {
+    const before = await narrow.evaluate((el) => ({ tab: el.tabIndex, over: el.scrollWidth > el.clientWidth, ring: getComputedStyle(el).boxShadow }))
+    eq(before.over, true, "precondition: the narrow list overflows")
+    eq(before.tab, 0)
+    eq(before.ring, "none", "counter-precondition: no ring before focus")
+    eq(await page.locator('[data-pg="tl-default"]').evaluate((el) => el.getAttribute("tabindex")), null, "vertical has no Tab stop")
+    await page.locator('[data-pg="tl-horizontal"]').focus()
+    await page.keyboard.press("Tab")
+    eq(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "Deploy, narrow", "Tab reaches the narrow list")
+    const ring = await narrow.evaluate((el) => getComputedStyle(el).boxShadow)
+    eq(ring !== "none", true, `focus draws the ring (${ring})`)
+    await narrow.evaluate((el) => el.blur())
+  })
+
+  await test(
+    "the arrow keys scroll a Tab-focused horizontal list",
+    async () => {
+      await narrow.focus()
+      await page.keyboard.press("ArrowRight")
+      await page.waitForFunction(() => document.querySelector('[data-pg="tl-narrow"] .timeline').scrollLeft > 0)
+      await narrow.evaluate((el) => { el.scrollLeft = 0; el.blur() })
+    },
+    { unsupported: { webkit: "arrow keys scroll the last-clicked box, not a scroller focused by Tab or focus()" } },
+  )
 
   await test("right to left mirrors the track and the steps", async () => {
     const [vertical, horizontal] = await page.locator('[data-pg="tl-rtl"] .timeline').evaluateAll((lists) =>

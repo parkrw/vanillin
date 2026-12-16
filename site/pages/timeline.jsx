@@ -29,6 +29,7 @@ const EDGES = [
   false,
   { key: "queued", title: "Queued, a state it does not know", state: "queued" },
   { key: "unset", title: "No state at all" },
+  { key: "inherited", title: "A state named after an object method", state: "toString" },
   { key: "bad-time", title: "A time it cannot read", state: "done", at: "not a date" },
 ]
 
@@ -89,7 +90,10 @@ import "./ui/spinner/spinner.css"
         <ComponentPreview code={`<Timeline aria-label="Deploy" orientation="horizontal" items={steps} />`}>
           <Timeline data-pg="tl-horizontal" aria-label="Deploy across" orientation="horizontal" items={DEPLOY} />
         </ComponentPreview>
-        <p className="pg-desc">The steps run across and scroll sideways when they do not fit. Each title sits over its time.</p>
+        <p className="pg-desc">The steps run across and scroll sideways when they do not fit. Each title sits over its time. The list takes a Tab stop so the arrow keys can scroll it.</p>
+        <div data-pg="tl-narrow" style={{ inlineSize: "16rem" }}>
+          <Timeline aria-label="Deploy, narrow" orientation="horizontal" items={DEPLOY} />
+        </div>
       </section>
 
       <section className="pg-section">
@@ -107,8 +111,9 @@ import "./ui/spinner/spinner.css"
           />
         </ComponentPreview>
         <p className="pg-desc">
-          Without <code>formatAt</code>, a time reads through <code>Intl.DateTimeFormat</code> in the browser&apos;s locale.
-          One it cannot read shows no time.
+          Without <code>formatAt</code>, a time reads through <code>Intl.DateTimeFormat</code> in the locale of the nearest{" "}
+          <code>DirectionProvider</code>, or the browser&apos;s, and a time it cannot read shows none. A <code>formatAt</code> of
+          your own receives every <code>at</code> that is not null.
         </p>
       </section>
 
@@ -120,6 +125,7 @@ import "./ui/spinner/spinner.css"
   false,
   { key: "queued", title: "Queued, a state it does not know", state: "queued" },
   { key: "unset", title: "No state at all" },
+  { key: "inherited", title: "A state named after an object method", state: "toString" },
   { key: "bad-time", title: "A time it cannot read", state: "done", at: "not a date" },
 ]} />`}>
           <div data-pg="tl-edges" style={{ maxInlineSize: "20rem" }}>
@@ -133,31 +139,36 @@ import "./ui/spinner/spinner.css"
         <div className="pg-row" data-pg="tl-single">
           <Timeline aria-label="One step" items={[{ key: "only", title: "Only step", state: "done" }]} />
           <Timeline aria-label="Nothing" items={[]} />
+          <Timeline aria-label="Only gaps" items={[null, false]} />
         </div>
       </section>
 
       <section className="pg-section">
         <h3>Right to left</h3>
-        <ComponentPreview code={`<DirectionProvider dir="rtl">
+        <ComponentPreview code={`<DirectionProvider dir="rtl" locale="ar-EG">
   <Timeline aria-label="النشر" items={steps} />
 </DirectionProvider>`}>
-          <DirectionProvider dir="rtl">
+          <DirectionProvider dir="rtl" locale="ar-EG">
             <div className="pg-row" data-pg="tl-rtl">
               <Timeline aria-label="النشر" items={RTL} />
               <Timeline aria-label="النشر أفقيا" orientation="horizontal" items={RTL} />
             </div>
           </DirectionProvider>
         </ComponentPreview>
-        <p className="pg-desc">The track and the connectors mirror; times stay isolated from the reading direction.</p>
+        <p className="pg-desc">The track and the connectors mirror, times read in the provider&apos;s locale, and each time stays isolated from the reading direction.</p>
       </section>
 
       <ApiReference props={[
         { name: "items", type: "{ key?, title, detail?, state?, at? }[]", description: "The steps, in order. null and false entries are skipped; an empty list renders nothing" },
+        { name: "items[].key", type: "string | number", default: "index", description: "React key for the step; give one when steps can be inserted or removed" },
+        { name: "items[].title", type: "ReactNode", description: "What the step does" },
+        { name: "items[].detail", type: "ReactNode", description: "A muted line under the title" },
         { name: "items[].state", type: '"done" | "running" | "error" | "waiting"', default: '"waiting"', description: "Draws the mark and names it to assistive technology. Any other value reads as waiting" },
         { name: "items[].at", type: "number | string | Date", description: "When the step happened, shown after the title" },
         { name: "orientation", type: '"vertical" | "horizontal"', default: '"vertical"', description: "Stack the steps, or run them across" },
         { name: "formatAt", type: "(at) => ReactNode", default: "Intl.DateTimeFormat", description: "Turns an item's at into the text shown" },
         { name: "className", type: "string", description: "Additional CSS classes" },
+        { name: "...props", type: "OlHTMLAttributes", description: "Reach the <ol>; name the list with aria-label" },
       ]} />
     </>
   )

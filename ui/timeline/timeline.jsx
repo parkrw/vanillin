@@ -1,4 +1,6 @@
+import { useMemo } from "react"
 import { cn } from "../../lib/cn.js"
+import { useLocale } from "../../lib/direction.jsx"
 import { Spinner } from "../spinner/spinner.jsx"
 import { StatusDot } from "../status-dot/status-dot.jsx"
 
@@ -9,23 +11,29 @@ const MARKS = {
   waiting: { tone: "neutral", label: "Waiting" },
 }
 
-const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" })
-
-function formatDateTime(at) {
-  const date = new Date(at)
-  return Number.isNaN(date.getTime()) ? null : dateTime.format(date)
-}
-
-export function Timeline({ items, orientation = "vertical", formatAt = formatDateTime, className, ...props }) {
+export function Timeline({ items, orientation = "vertical", formatAt, className, ...props }) {
+  const locale = useLocale()
+  const formatDateTime = useMemo(() => {
+    const format = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" })
+    return (at) => {
+      const date = new Date(at)
+      return Number.isNaN(date.getTime()) ? null : format.format(date)
+    }
+  }, [locale])
   const steps = items?.filter(Boolean) ?? []
   if (steps.length === 0) return null
 
   return (
-    <ol className={cn("timeline", className)} data-orientation={orientation} {...props}>
+    <ol
+      className={cn("timeline", className)}
+      data-orientation={orientation}
+      tabIndex={orientation === "horizontal" ? 0 : undefined}
+      {...props}
+    >
       {steps.map((step, i) => {
         const state = Object.hasOwn(MARKS, step.state) ? step.state : "waiting"
         const { tone, label } = MARKS[state]
-        const at = step.at == null ? null : formatAt(step.at)
+        const at = step.at == null ? null : (formatAt ?? formatDateTime)(step.at)
         return (
           <li key={step.key ?? i} className="timeline-item" data-state={state}>
             <span className="timeline-track">

@@ -890,7 +890,8 @@
         "status-dot"
       ],
       "lib": [
-        "cn.js"
+        "cn.js",
+        "direction.jsx"
       ]
     },
     "toast": {
