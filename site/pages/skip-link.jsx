@@ -101,7 +101,8 @@ import "./ui/skip-link/skip-link.css"
       </section>
 
       <ApiReference title="SkipLink" props={[
-        { name: "target", type: "string", default: '"#main"', description: "Hash of the element to focus. A missing target makes activation do nothing" },
+        { name: "target", type: "string", default: '"#main"', description: "Hash (#id) of the element to focus. A missing or unfocusable target makes activation do nothing; a value without # navigates as a plain link" },
+        { name: "onClick", type: "(event) => void", description: "Runs before the skip; calling event.preventDefault() cancels it" },
         { name: "children", type: "ReactNode", default: '"Skip to main content"', description: "Link text" },
         { name: "className", type: "string", description: "Additional CSS classes" },
       ]} />

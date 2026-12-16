@@ -5,7 +5,7 @@
   "source": "github:parkrw/vanillin@v0.1.0",
   "requires": [],
   "files": {
-    "skip-link.css": "sha256-J5RBPV5x0pM874TnofXNp8AztUERYTFKtsS2zLdkKxY=",
-    "skip-link.jsx": "sha256-rpZ+IC2878B39bA32bWszButrLsy7pjQhNJUbY+xVbI="
+    "skip-link.css": "sha256-72ACPEWgDcZJIpmSPHWDJ02PsZPl6EmJbqChUDXJcK8=",
+    "skip-link.jsx": "sha256-7vmaItL2oTkuX/wzVczt+m/RC4wr8Zszq35QNJKIlLM="
   }
 }

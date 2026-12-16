@@ -129,6 +129,25 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     eq(errors.join(" | "), "")
   })
 
+  await test("a target that cannot take focus is left without a tabindex", async () => {
+    const target = page.locator("#skip-link-demo-main-rtl")
+    eq(await target.getAttribute("tabindex"), null, "precondition: no tabindex")
+    await target.evaluate((el) => (el.style.display = "none"))
+    try {
+      await link("skip-link-rtl").focus()
+      await page.keyboard.press("Enter")
+      eq(await page.evaluate(() => document.activeElement.classList.contains("skip-link")), true, "focus stays on the link")
+      eq(await target.getAttribute("tabindex"), null)
+    } finally {
+      await target.evaluate((el) => (el.style.display = ""))
+      await blur()
+    }
+    await link("skip-link-rtl").focus()
+    await page.keyboard.press("Enter")
+    eq(await page.evaluate(() => document.activeElement.id), "skip-link-demo-main-rtl", "counter: shown again, it takes focus")
+    await blur()
+  })
+
   await test("the focused link's text meets contrast in both schemes", async () => {
     const check = async (dark) => {
       await page.evaluate((dark) => document.documentElement.classList.toggle("dark", dark), dark)

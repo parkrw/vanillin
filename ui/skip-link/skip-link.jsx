@@ -17,6 +17,7 @@ export function SkipLink({
     if (el.ownerDocument.activeElement === el) return
     el.setAttribute("tabindex", "-1")
     el.focus()
+    if (el.ownerDocument.activeElement !== el) el.removeAttribute("tabindex")
   }
 
   return (
