@@ -20,7 +20,7 @@
   column-gap: var(--space-2);
 }
 
-.field-list--removable .field-list-row {
+.field-list--removable > .field-list-rows > .field-list-row {
   grid-template-columns: minmax(0, 1fr) var(--control-height-md);
 }
 

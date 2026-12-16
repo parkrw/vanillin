@@ -421,6 +421,47 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     near((await rect(box("fl-keep", 1))).right, (await rect(list("fl-keep").locator(".field-list-row"))).right, 0.5)
   })
 
+  await test("a list with no Remove inside a row of a list with Remove gives its fields the whole row", async () => {
+    await page.evaluate(async ({ base }) => {
+      const reactMod = await import("/@id/react")
+      const React = reactMod.default ?? reactMod
+      const domMod = await import("/@id/react-dom/client")
+      const createRoot = domMod.createRoot ?? domMod.default.createRoot
+      const { FieldList } = await import(`${base}ui/field-list/field-list.jsx`)
+      const { Input } = await import(`${base}ui/input/input.jsx`)
+      const h = React.createElement
+      const inner = h(FieldList, {
+        "data-pg": "fl-inner",
+        label: "address",
+        items: [{ key: "i0" }],
+        renderItem: () => h(Input, { "aria-label": "Address 1" }),
+      })
+      const host = document.createElement("div")
+      host.dataset.flHost = "fl-nest"
+      host.style.cssText = "inline-size: 40rem"
+      document.querySelector("main").appendChild(host)
+      const root = createRoot(host)
+      ;(window.__flUnmount ??= []).push(() => {
+        root.unmount()
+        host.remove()
+      })
+      root.render(
+        h(FieldList, {
+          "data-pg": "fl-outer",
+          label: "network",
+          items: [{ key: "o0" }],
+          renderItem: () => inner,
+          onRemove: () => {},
+        }),
+      )
+    }, { base })
+    const row = list("fl-inner").locator(".field-list-row")
+    await row.waitFor()
+    eq(await list("fl-outer").locator(":scope > .field-list-rows > .field-list-row > .field-list-remove").count(), 1, "precondition: the outer list has a Remove")
+    eq(await list("fl-inner").locator(".field-list-remove").count(), 0, "precondition: the inner list has none")
+    near((await rect(list("fl-inner").getByRole("textbox", { name: "Address 1", exact: true }))).right, (await rect(row)).right, 0.5)
+  })
+
   await test("cols={2} sets the rows two across, --space-8 apart, and a count that is not whole sets one", async () => {
     await mount("fl-two", { start: ["a", "b"], props: { cols: 2 } })
     const one = await rect(list("fl-two").locator(".field-list-row").nth(0))
