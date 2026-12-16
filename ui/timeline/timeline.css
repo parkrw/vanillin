@@ -92,6 +92,13 @@
   box-shadow: 0 0 0 var(--ring-offset) var(--background), 0 0 0 calc(var(--ring-offset) + var(--ring-width)) var(--ring);
 }
 
+@media (forced-colors: active) {
+  .timeline[data-orientation="horizontal"]:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}
+
 .timeline[data-orientation="horizontal"] .timeline-item {
   flex-direction: column;
   gap: var(--space-2);

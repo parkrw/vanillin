@@ -90,7 +90,7 @@ import "./ui/spinner/spinner.css"
         <ComponentPreview code={`<Timeline aria-label="Deploy" orientation="horizontal" items={steps} />`}>
           <Timeline data-pg="tl-horizontal" aria-label="Deploy across" orientation="horizontal" items={DEPLOY} />
         </ComponentPreview>
-        <p className="pg-desc">The steps run across and scroll sideways when they do not fit. Each title sits over its time. The list takes a Tab stop so the arrow keys can scroll it.</p>
+        <p className="pg-desc">The steps run across and scroll sideways when they do not fit. Each title sits over its time. The list takes a Tab stop; once focused, Chrome scrolls it with the arrow keys, while Safari scrolls only the box last clicked.</p>
         <div data-pg="tl-narrow" style={{ inlineSize: "16rem" }}>
           <Timeline aria-label="Deploy, narrow" orientation="horizontal" items={DEPLOY} />
         </div>

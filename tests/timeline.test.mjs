@@ -266,6 +266,23 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     await narrow.evaluate((el) => el.blur())
   })
 
+  await test("forced colors: a Tab-focused horizontal list keeps a visible focus outline", async () => {
+    await page.emulateMedia({ forcedColors: "active" })
+    try {
+      await page.locator('[data-pg="tl-horizontal"]').focus()
+      await page.keyboard.press("Tab")
+      const s = await page.locator('[data-pg="tl-narrow"] .timeline').evaluate((el) => ({
+        focused: el === document.activeElement && el.matches(":focus-visible"),
+        outline: getComputedStyle(el).outlineStyle,
+      }))
+      eq(s.focused, true, "precondition: Tab put :focus-visible on the narrow list")
+      eq(s.outline !== "none", true, `forced colors removes the box-shadow ring, so an outline must paint (outline-style ${s.outline})`)
+    } finally {
+      await page.locator('[data-pg="tl-narrow"] .timeline').evaluate((el) => el.blur())
+      await page.emulateMedia({ forcedColors: "none" })
+    }
+  })
+
   await test(
     "the arrow keys scroll a Tab-focused horizontal list",
     async () => {
@@ -295,14 +312,28 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
   })
 
   await test("nothing moves but the spinner", async () => {
-    const moving = await page.evaluate(() =>
-      document
-        .getAnimations()
-        .map((a) => a.effect?.target)
-        .filter((el) => el?.closest?.(".timeline"))
+    const animated = await page.evaluate(() =>
+      [...document.querySelectorAll(".timeline, .timeline *")]
+        .filter((el) => getComputedStyle(el).animationName !== "none")
         .map((el) => el.getAttribute("class")),
     )
-    eq(moving.length > 0, true, "precondition: the running steps spin")
-    eq(JSON.stringify([...new Set(moving)]), JSON.stringify(["spinner"]))
+    eq(JSON.stringify([...new Set(animated)]), JSON.stringify(["spinner"]), "only the spinner declares an animation")
+    const spinner = page.locator('[data-pg="tl-default"] .spinner')
+    const box = await spinner.evaluate((el) => {
+      el.scrollIntoView({ block: "center" })
+      const r = el.getBoundingClientRect()
+      return { x: r.left, y: r.top, width: r.width, height: r.height }
+    })
+    const first = await page.screenshot({ clip: box })
+    await page.waitForTimeout(150)
+    const second = await page.screenshot({ clip: box })
+    eq(first.equals(second), false, "the spinner paints a different frame 150ms later")
+    const dot = await page.locator('[data-pg="tl-default"] .status-dot').first().evaluate((el) => {
+      const r = el.getBoundingClientRect()
+      return { x: r.left, y: r.top, width: r.width, height: r.height }
+    })
+    const still = await page.screenshot({ clip: dot })
+    await page.waitForTimeout(150)
+    eq(still.equals(await page.screenshot({ clip: dot })), true, "counter-precondition: a done mark paints the same frame")
   })
 }
