@@ -122,6 +122,11 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     eq(address.y > phone.y, true, "the wide fact starts its own row")
   })
 
+  await test("a list's class lands on the dl beside its block and modifier classes", async () => {
+    eq(await list("facts-unruled").getAttribute("class"), "facts facts--unruled invoice-facts")
+    eq(await list("facts-verbatim").getAttribute("class"), "facts facts--verbatim")
+  })
+
   await test("an item's class lands on its fact beside the base classes", async () => {
     eq(JSON.stringify(await list("facts-wide").evaluate((dl) => [...dl.children].map((el) => el.className))),
       JSON.stringify(["facts-item", "facts-item", "facts-item facts-item--wide contact-address"]))

@@ -68,6 +68,7 @@ import "./ui/facts/facts.css"
           <Facts
             data-pg="facts-unruled"
             style={strip}
+            className="invoice-facts"
             aria-label="Invoice"
             ruled={false}
             items={[
