@@ -515,7 +515,8 @@ export default function ConfigurationPage() {
         the page, and those would draw through it. They set <code>--layer-sidebar</code>,{" "}
         <code>--layer-toast</code> and <code>--layer-navigation</code>, the
         z-index of the sidebar, the toaster and the navigation menu&apos;s
-        dropdown panel. The defaults are 10, 9999 and 50. Raise one above
+        dropdown panel. The defaults are 10, 9999 and 50. The skip link sits
+        one above the toaster, so <code>toast</code> moves it too. Raise one above
         your app&apos;s own fixed header or sticky toolbar to draw that
         component over it, or lower it to draw the component under.
       </p>
