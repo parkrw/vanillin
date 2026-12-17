@@ -1486,6 +1486,24 @@
       ]
     }
   },
+  "timeline": {
+    "classes": [
+      "timeline",
+      "timeline-connector",
+      "timeline-content",
+      "timeline-detail",
+      "timeline-head",
+      "timeline-item",
+      "timeline-mark",
+      "timeline-time",
+      "timeline-title",
+      "timeline-track"
+    ],
+    "data": {
+      "data-orientation": [],
+      "data-state": []
+    }
+  },
   "toast": {
     "classes": [
       "toast",

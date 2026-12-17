@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "name": "timeline",
+  "kitVersion": "0.1.0",
+  "source": "github:parkrw/vanillin@v0.1.0",
+  "requires": [
+    "spinner",
+    "status-dot"
+  ],
+  "files": {
+    "timeline.css": "sha256-ztthItg7JyxoHY2zq0WYeqwmzeLI0mGvORkSR5hKUmU=",
+    "timeline.jsx": "sha256-9s2RPeRzaWocnWpwnGPQ5GWGvlXc+SZBt5ydsyNSKD0="
+  }
+}
