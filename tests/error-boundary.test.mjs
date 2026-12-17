@@ -2,6 +2,7 @@ import { openRoute } from "./route.mjs"
 
 const LONG_ERROR =
   "GET https://api.example.com/v2/accounts/acct_7f3a91c2e8/subscriptions?expand=items.price failed: vms.map is not a function"
+const GENERIC = "An unexpected error occurred."
 
 export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
   await openRoute(page, baseUrl, "error-boundary")
@@ -45,12 +46,13 @@ async function suite({ page, repoRoot, test, eq, near }) {
     eq(await panel("eb-default").getAttribute("role"), "alert")
     eq(await panel("eb-default").getAttribute("data-state"), "error")
     eq(await panel("eb-default").locator(".alert-title").textContent(), "Something went wrong")
-    eq(await panel("eb-default").locator(".error-boundary-message").textContent(), LONG_ERROR)
+    eq(await panel("eb-default").locator(".error-boundary-message").textContent(), GENERIC)
+    eq((await text("eb-default")).includes("acct_7f3a91c2e8"), false, "the thrown URL stays off the panel")
     eq((await text("eb-default")).includes("Invoices load here."), false, "the child is no longer rendered")
     eq(await box("eb-chrome").isVisible(), true, "the sibling outside the boundary still renders")
   })
 
-  await test("the panel paints in the destructive color and wraps a long message inside itself", async () => {
+  await test("the panel paints in the destructive color", async () => {
     const colors = await panel("eb-default").evaluate((el) => {
       const probe = document.createElement("span")
       probe.style.color = "var(--destructive)"
@@ -65,15 +67,6 @@ async function suite({ page, repoRoot, test, eq, near }) {
     })
     eq(colors.title, colors.destructive)
     eq(colors.chrome === colors.destructive, false, "the page text is not destructive, so the match means something")
-    const message = await panel("eb-default").locator(".error-boundary-message").evaluate((el) => ({
-      lines: Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)),
-      overflow: el.scrollWidth - el.clientWidth,
-    }))
-    eq(message.lines > 1, true, `the message wraps onto ${message.lines} lines`)
-    eq(message.overflow, 0, "no part of the URL runs past the message box")
-    const outer = await rect(panel("eb-default"))
-    const inner = await rect(panel("eb-default").locator(".error-boundary-message"))
-    eq(inner.right <= outer.right, true, `message right ${inner.right} within panel right ${outer.right}`)
   })
 
   await test("Try again while the fault stands shows the panel again with focus kept on the button", async () => {
@@ -100,7 +93,7 @@ async function suite({ page, repoRoot, test, eq, near }) {
   })
 
   await test("a thrown string and a thrown null still show the panel", async () => {
-    for (const [button, shown] of [["Throw a string", "quota exceeded"], ["Throw null", "null"]]) {
+    for (const [button, shown] of [["Throw a string", GENERIC], ["Throw null", GENERIC]]) {
       await control(button).click()
       await panel("eb-default").waitFor()
       eq(await panel("eb-default").locator(".error-boundary-message").textContent(), shown)
@@ -221,7 +214,7 @@ async function suite({ page, repoRoot, test, eq, near }) {
 
   const probe = (scenario) =>
     page.evaluate(
-      async ({ url, scenario }) => {
+      async ({ url, scenario, long }) => {
         const reactMod = await import("/@id/react")
         const React = reactMod.createElement ? reactMod : reactMod.default
         const h = React.createElement
@@ -250,23 +243,39 @@ async function suite({ page, repoRoot, test, eq, near }) {
           describe: () => {
             throw new Error(`GET ${SECRET} failed: 502`)
           },
+          default: () => {
+            throw new Error(`GET ${SECRET} failed: 502`)
+          },
+          long: () => {
+            throw new Error(long)
+          },
         }[scenario]
-        const props =
-          scenario === "describe"
-            ? { onRetry: () => Promise.reject(new Error(`upstream said: ${SECRET}`)), describe: () => "Billing could not load. Reference E502." }
-            : null
+        const rejects = () => Promise.reject(new Error(`upstream said: ${SECRET}`))
+        const props = {
+          describe: { onRetry: rejects, describe: () => "Billing could not load. Reference E502." },
+          default: { onRetry: rejects },
+          effect: { describe: (error) => error.message },
+          long: { describe: (error) => error.message },
+        }[scenario]
+        if (scenario === "long") host.style.inlineSize = "24rem"
         root.render(h(ErrorBoundary, props, h(Child)))
         await new Promise((resolve) => setTimeout(resolve, 100))
-        if (scenario === "describe") {
+        const message = host.querySelector(".error-boundary-message")
+        const wrap = message && {
+          lines: Math.round(message.getBoundingClientRect().height / parseFloat(getComputedStyle(message).lineHeight)),
+          overflow: message.scrollWidth - message.clientWidth,
+          inside: message.getBoundingClientRect().right <= host.querySelector(".error-boundary").getBoundingClientRect().right,
+        }
+        if (scenario === "describe" || scenario === "default") {
           host.querySelector(".error-boundary-retry").click()
           await new Promise((resolve) => setTimeout(resolve, 100))
         }
-        const out = { panel: host.querySelectorAll(".error-boundary").length, text: host.innerText, uncaught }
+        const out = { panel: host.querySelectorAll(".error-boundary").length, text: host.innerText, uncaught, wrap }
         root.unmount()
         host.remove()
         return out
       },
-      { url: `/@fs/${repoRoot.replace(/^\//, "")}ui/error-boundary/error-boundary.jsx`, scenario },
+      { url: `/@fs/${repoRoot.replace(/^\//, "")}ui/error-boundary/error-boundary.jsx`, scenario, long: LONG_ERROR },
     )
 
   await test("a thrown value with no prototype still shows the panel", async () => {
@@ -275,7 +284,7 @@ async function suite({ page, repoRoot, test, eq, near }) {
     eq(result.panel, 1, "the panel renders")
   })
 
-  await test("an error thrown in an effect shows the panel with that error's message", async () => {
+  await test("an error thrown in an effect shows the panel, and describe can show its message", async () => {
     const result = await probe("effect")
     eq(result.panel, 1)
     eq(result.text.includes("chart.resize is not a function"), true, result.text)
@@ -288,5 +297,21 @@ async function suite({ page, repoRoot, test, eq, near }) {
     eq(result.text.includes("sk_live_51Hx"), false, "neither the render error nor the onRetry rejection reaches the panel")
     eq(result.text.includes("Billing could not load. Reference E502."), true, result.text)
     eq(result.text.includes("Retry failed: Billing could not load. Reference E502."), true, "the rejection goes through describe too")
+  })
+
+  await test("without describe, neither a thrown message nor an onRetry rejection reaches the panel", async () => {
+    const result = await probe("default")
+    eq(result.panel, 1)
+    eq(result.text.includes("sk_live_51Hx"), false, result.text)
+    eq(result.text.includes(GENERIC), true, result.text)
+    eq(result.text.includes(`Retry failed: ${GENERIC}`), true, "the retry ran and failed")
+  })
+
+  await test("a long message shown through describe wraps inside the panel", async () => {
+    const result = await probe("long")
+    eq(result.text.includes(LONG_ERROR), true, "describe shows the thrown text")
+    eq(result.wrap.lines > 1, true, `the message wraps onto ${result.wrap.lines} lines`)
+    eq(result.wrap.overflow, 0, "no part of the URL runs past the message box")
+    eq(result.wrap.inside, true, "the message stays within the panel")
   })
 }

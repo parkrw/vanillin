@@ -59,7 +59,7 @@ function RetryDemo() {
         <Button size="sm" variant="secondary" data-pg="eb-corrupt" onClick={corrupt}>Corrupt the payload</Button>
       </div>
       <div data-pg="eb-retry">
-        <ErrorBoundary name="Billing" onRetry={refetch}>
+        <ErrorBoundary name="Billing" onRetry={refetch} describe={(error) => error.message}>
           <Screen thrown={payload === "bad" && { value: new TypeError("account.subscriptions is undefined") }}>
             Billing is up to date.
           </Screen>
@@ -82,7 +82,7 @@ function ResetDemo() {
         ))}
       </div>
       <div data-pg="eb-reset">
-        <ErrorBoundary resetKey={screen} onRetry={reload}>
+        <ErrorBoundary resetKey={screen} onRetry={reload} describe={(error) => error.message}>
           <Screen thrown={screen === "usage" && { value: new TypeError("usage.series is not iterable") }}>
             The overview renders.
           </Screen>
@@ -127,7 +127,7 @@ export default function ErrorBoundaryPage() {
 </ErrorBoundary>`}>
           <div>
             <p className="pg-prose">
-              Throw something, then press Try again: the children render again and throw again while the fault stands. Press Fix, then Try again, and the screen comes back. Anything thrown is caught, a string or null included.
+              Throw something, then press Try again: the children render again and throw again while the fault stands. Press Fix, then Try again, and the screen comes back. Anything thrown is caught, a string or null included, and the panel keeps the thrown text to itself.
             </p>
             <DefaultDemo />
           </div>
@@ -138,6 +138,7 @@ export default function ErrorBoundaryPage() {
         <h3>Refetch before retrying</h3>
         <ComponentPreview code={`<ErrorBoundary
   name="Billing"
+  describe={(error) => error.message}
   onRetry={async () => {
     await refetchAccount()
   }}
@@ -146,7 +147,7 @@ export default function ErrorBoundaryPage() {
 </ErrorBoundary>`}>
           <div>
             <p className="pg-prose">
-              When the fault is in data the owner holds, rendering again throws again. <code>onRetry</code> runs first and the children render once it resolves. Here the first refetch fails: the panel stays, says why, and Try again can be pressed again. <code>name</code> names the screen in the heading.
+              When the fault is in data the owner holds, rendering again throws again. <code>onRetry</code> runs first and the children render once it resolves. Here the first refetch fails: the panel stays, says why, and Try again can be pressed again. <code>name</code> names the screen in the heading, and <code>describe</code> shows the thrown text.
             </p>
             <RetryDemo />
           </div>
@@ -188,7 +189,7 @@ import "./ui/error-boundary/error-boundary.css"
 <ErrorBoundary name="Billing" resetKey={route} onRetry={refetch}>
   <Billing />
 </ErrorBoundary>`}>
-          <p className="pg-prose">The panel shows the error's own message, so a support ticket carries it; pass <code>describe</code> to word it yourself when that text should not reach a customer.</p>
+          <p className="pg-prose">The panel says only that an unexpected error occurred, so URLs and vendor replies in a thrown message stay off a customer's screen. Pass <code>describe</code> to word it yourself, or <code>{"(error) => error.message"}</code> to show the thrown text.</p>
         </ComponentPreview>
       </section>
 
@@ -196,8 +197,8 @@ import "./ui/error-boundary/error-boundary.css"
         { name: "children", type: "ReactNode", description: "Rendered until one of them throws while rendering or in an effect" },
         { name: "name", type: "string", description: 'Names the screen; the heading reads "<name> stopped working" instead of "Something went wrong"' },
         { name: "resetKey", type: "unknown", description: "A new value clears a caught error and renders the children again" },
-        { name: "onRetry", type: "() => void | Promise<void>", description: "Runs when Try again is pressed, before the children render again. A rejection keeps the panel up and shows its message" },
-        { name: "describe", type: "(error: unknown) => ReactNode", default: "the error's message", description: "Words what the panel says about a caught error or a failed retry. Pass one to keep internal text, such as URLs or vendor replies, off a customer's screen" },
+        { name: "onRetry", type: "() => void | Promise<void>", description: "Runs when Try again is pressed, before the children render again. A rejection keeps the panel up and says the retry failed" },
+        { name: "describe", type: "(error: unknown) => ReactNode", default: '"An unexpected error occurred."', description: "Words what the panel says about a caught error or a failed retry. (error) => error.message shows the thrown text" },
         { name: "className", type: "string", description: "Additional CSS classes on the panel" },
       ]} />
     </>

@@ -3,14 +3,7 @@ import { cn } from "../../lib/cn.js"
 import { Alert, AlertTitle, AlertDescription } from "../alert/alert.jsx"
 import { Button } from "../button/button.jsx"
 
-const describeError = (error) => {
-  try {
-    const message = error?.message
-    return typeof message === "string" && message ? message : String(error)
-  } catch {
-    return Object.prototype.toString.call(error)
-  }
-}
+const describeError = () => "An unexpected error occurred."
 
 export class ErrorBoundary extends Component {
   state = { caught: false, error: null, retrying: false, failed: null }
