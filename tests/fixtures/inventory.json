@@ -1172,6 +1172,20 @@
       ]
     }
   },
+  "page-header": {
+    "classes": [
+      "page-header",
+      "page-header-actions",
+      "page-header-end",
+      "page-header-slot",
+      "page-header-subtitle",
+      "page-header-subtitle-row",
+      "page-header-title",
+      "page-header-title-row",
+      "page-header-titles"
+    ],
+    "data": {}
+  },
   "pagination": {
     "classes": [
       "btn",
@@ -1805,5 +1819,26 @@
       "typography"
     ],
     "data": {}
+  },
+  "wizard": {
+    "classes": [
+      "dialog",
+      "wizard",
+      "wizard-body",
+      "wizard-error",
+      "wizard-footer",
+      "wizard-head",
+      "wizard-panel",
+      "wizard-rail",
+      "wizard-reason"
+    ],
+    "data": {
+      "data-state": [
+        "active",
+        "busy",
+        "idle",
+        "inactive"
+      ]
+    }
   }
 }

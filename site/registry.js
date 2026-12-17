@@ -98,6 +98,7 @@ export const categories = [
       "field-list": { title: "Field List", page: lazy(() => import("./pages/field-list.jsx")) },
       form: { title: "Form", page: lazy(() => import("./pages/form.jsx")) },
       "form-fields": { title: "Form Fields", page: lazy(() => import("./pages/form-fields.jsx")) },
+      wizard: { title: "Wizard", page: lazy(() => import("./pages/wizard.jsx")) },
       "use-form": { title: "useForm", page: lazy(() => import("./pages/use-form.jsx")) },
       calendar: { title: "Calendar", page: lazy(() => import("./pages/calendar.jsx")) },
       "date-input": { title: "Date Input", page: lazy(() => import("./pages/date-input.jsx")) },
@@ -140,6 +141,7 @@ export const categories = [
       format: { title: "Format", page: lazy(() => import("./pages/format.jsx")) },
       marker: { title: "Marker", page: lazy(() => import("./pages/marker.jsx")) },
       panel: { title: "Panel", page: lazy(() => import("./pages/panel.jsx")) },
+      "page-header": { title: "Page Header", page: lazy(() => import("./pages/page-header.jsx")) },
     },
   },
   {
