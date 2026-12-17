@@ -1800,5 +1800,26 @@
       "typography"
     ],
     "data": {}
+  },
+  "wizard": {
+    "classes": [
+      "dialog",
+      "wizard",
+      "wizard-body",
+      "wizard-error",
+      "wizard-footer",
+      "wizard-head",
+      "wizard-panel",
+      "wizard-rail",
+      "wizard-reason"
+    ],
+    "data": {
+      "data-state": [
+        "active",
+        "busy",
+        "idle",
+        "inactive"
+      ]
+    }
   }
 }
