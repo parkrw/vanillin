@@ -387,6 +387,17 @@
         "cn.js"
       ]
     },
+    "facts": {
+      "type": "ui",
+      "files": [
+        "facts.css",
+        "facts.jsx"
+      ],
+      "requires": [],
+      "lib": [
+        "cn.js"
+      ]
+    },
     "field": {
       "type": "ui",
       "files": [
