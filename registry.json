@@ -158,6 +158,17 @@
         "cn.js"
       ]
     },
+    "card-row": {
+      "type": "ui",
+      "files": [
+        "card-row.css",
+        "card-row.jsx"
+      ],
+      "requires": [],
+      "lib": [
+        "cn.js"
+      ]
+    },
     "carousel": {
       "type": "ui",
       "files": [

@@ -150,6 +150,7 @@ export const categories = [
       "scroll-area": { title: "Scroll Area", page: lazy(() => import("./pages/scroll-area.jsx")) },
       skeleton: { title: "Skeleton", page: lazy(() => import("./pages/skeleton.jsx")) },
       carousel: { title: "Carousel", page: lazy(() => import("./pages/carousel.jsx")) },
+      "card-row": { title: "Card Row", page: lazy(() => import("./pages/card-row.jsx")) },
     },
   },
   {
