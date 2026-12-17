@@ -5,11 +5,11 @@ import { positionAnchored } from "../../lib/anchor-position.js"
 import { useAnchorPosition } from "../../lib/use-anchor-position.js"
 import { Button } from "../button/button.jsx"
 
-function sameOrigin(href) {
+function parse(href) {
   try {
-    return new URL(href, location.href).origin === location.origin
+    return new URL(href, location.href)
   } catch {
-    return false
+    return null
   }
 }
 
@@ -17,7 +17,9 @@ const plainClick = (event) =>
   event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey
 
 function TourCalloutLink({ href, label, onFollow }) {
-  const offSite = /^(https?:)?\/\//i.test(href) && !sameOrigin(href)
+  const url = parse(href)
+  const sameOrigin = url?.origin === location.origin
+  const offSite = !sameOrigin && (url?.protocol === "https:" || url?.protocol === "http:")
   return (
     <Button
       as="a"
@@ -26,7 +28,7 @@ function TourCalloutLink({ href, label, onFollow }) {
       href={href}
       {...(offSite ? { target: "_blank", rel: "noopener" } : {})}
       onClick={(event) => {
-        if (!onFollow || offSite || !plainClick(event) || !sameOrigin(href)) return
+        if (!onFollow || !sameOrigin || !plainClick(event)) return
         event.preventDefault()
         onFollow(href)
       }}

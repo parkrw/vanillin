@@ -75,6 +75,7 @@ function DefaultDemo() {
             links={[
               { label: "Filter syntax", href: "#popover" },
               { label: "Example dashboards", href: "https://example.com/dashboards" },
+              { label: "Mirror", href: " https://example.com/mirror" },
             ]}
             onFollow={setFollowed}
           >

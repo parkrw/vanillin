@@ -84,6 +84,13 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     eq(new URL(page.url()).hash, "#tour-callout", "no navigation")
   })
 
+  await test("a link whose href resolves to another origin opens a new tab, however it is spelled", async () => {
+    const mirror = callout.getByRole("link", { name: "Mirror" })
+    eq(await mirror.evaluate((a) => new URL(a.href).origin !== location.origin), true, "precondition: another origin")
+    eq(await mirror.getAttribute("target"), "_blank", "new tab")
+    eq(await mirror.getAttribute("rel"), "noopener", "no opener")
+  })
+
   await test("the step's image shows under the body within the callout's width", async () => {
     const img = callout.locator(".tour-callout-image")
     await page.waitForFunction(() => document.querySelector(".tour-callout-image")?.naturalWidth > 0)
