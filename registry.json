@@ -440,6 +440,20 @@
         "cn.js"
       ]
     },
+    "field-list": {
+      "type": "ui",
+      "files": [
+        "field-list.css",
+        "field-list.jsx"
+      ],
+      "requires": [
+        "button"
+      ],
+      "lib": [
+        "cn.js",
+        "compose-refs.js"
+      ]
+    },
     "form": {
       "type": "ui",
       "files": [

@@ -95,6 +95,7 @@ export const categories = [
       slider: { title: "Slider", page: lazy(() => import("./pages/slider.jsx")) },
       label: { title: "Label", page: lazy(() => import("./pages/label.jsx")) },
       field: { title: "Field", page: lazy(() => import("./pages/field.jsx")) },
+      "field-list": { title: "Field List", page: lazy(() => import("./pages/field-list.jsx")) },
       form: { title: "Form", page: lazy(() => import("./pages/form.jsx")) },
       "form-fields": { title: "Form Fields", page: lazy(() => import("./pages/form-fields.jsx")) },
       "use-form": { title: "useForm", page: lazy(() => import("./pages/use-form.jsx")) },
