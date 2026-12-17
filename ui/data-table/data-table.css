@@ -15,6 +15,10 @@
   max-inline-size: 16rem;
 }
 
+.panel-tools > .data-table-toolbar {
+  padding-block-end: 0;
+}
+
 /*
  * A wrap container wraps before it shrinks, so two 16rem inputs and a trigger
  * broke the 40rem docs column onto two rows. A small basis that grows to the

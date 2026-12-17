@@ -140,6 +140,7 @@ export const categories = [
       typography: { title: "Typography", page: lazy(() => import("./pages/typography.jsx")) },
       format: { title: "Format", page: lazy(() => import("./pages/format.jsx")) },
       marker: { title: "Marker", page: lazy(() => import("./pages/marker.jsx")) },
+      panel: { title: "Panel", page: lazy(() => import("./pages/panel.jsx")) },
       "page-header": { title: "Page Header", page: lazy(() => import("./pages/page-header.jsx")) },
     },
   },

@@ -2206,4 +2206,27 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     eq(ratios.light.ratio >= 3, true, `light: ${ratios.light.ratio}:1`)
     eq(ratios.dark.ratio >= 3, true, `dark: ${ratios.dark.ratio}:1`)
   })
+
+  await test("in a panel, the toolbar sits in the panel's head after its action and still drives the table", async () => {
+    const panel = page.locator('[data-pg="dt-panel"]')
+    await panel.waitFor()
+    const head = panel.locator(".panel-head")
+    const search = page.getByRole("searchbox", { name: "Search contacts" })
+    eq(await search.evaluate((el) => el.closest(".panel-head") !== null), true)
+    eq(await panel.locator(".panel-body .data-table-toolbar").count(), 0)
+    const labels = await head.locator(".panel-actions").evaluate((el) =>
+      [...el.querySelectorAll("button, input")].map((c) => c.getAttribute("aria-label") ?? c.textContent.trim()),
+    )
+    eq(JSON.stringify(labels), JSON.stringify(["New contact", "Search contacts", "Columns"]))
+    const rows = () => panel.locator(".panel-body tbody tr").count()
+    const all = await rows()
+    await search.fill("Carol")
+    await page.waitForFunction(() => document.querySelectorAll('[data-pg="dt-panel"] .panel-body tbody tr').length === 1)
+    eq(all > 1, true, `${all} rows before the search`)
+    await search.fill("")
+    await page.locator('[data-pg="dt-panel-columns"]').click()
+    await page.getByRole("menuitemcheckbox", { name: "Role" }).click()
+    await page.waitForFunction(() => document.querySelectorAll('[data-pg="dt-panel"] .panel-body thead th').length === 2)
+    await page.keyboard.press("Escape")
+  })
 }

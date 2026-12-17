@@ -31,6 +31,9 @@ import {
   useDataTableHighlight,
 } from "../../ui/data-table/data-table.jsx"
 import { DirectionProvider } from "../../lib/direction.jsx"
+import { Panel, PanelTools } from "../../ui/panel/panel.jsx"
+import "../../ui/panel/panel.css"
+import "../../ui/tooltip/tooltip.css"
 
 import "../../ui/table/table.css"
 import "../../ui/checkbox/checkbox.css"
@@ -777,6 +780,69 @@ function ServerSideDemo() {
 }
 
 // ── Focused demos ────────────────────────────────────────────────────
+
+function PanelDemo() {
+  const table = useDataTable({
+    data: sampleContacts,
+    columns: [
+      { accessorKey: "name", header: "Name" },
+      { accessorKey: "role", header: "Role" },
+      { accessorKey: "dept", header: "Department" },
+    ],
+  })
+  return (
+    <Panel level={4} title="Contacts" action={<Button size="sm">New contact</Button>} data-pg="dt-panel">
+      <PanelTools>
+        <div className="data-table-toolbar">
+          <Input
+            type="search"
+            className="data-table-filter"
+            aria-label="Search contacts"
+            placeholder="Search contacts..."
+            value={table.getState().globalFilter}
+            onChange={(e) => table.setGlobalFilter(e.target.value)}
+          />
+          <DropdownMenu>
+            <DropdownMenuTrigger as={Button} variant="outline" size="sm" data-pg="dt-panel-columns">
+              Columns
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {table.getAllColumns().map((column) => (
+                <DropdownMenuCheckboxItem
+                  key={column.id}
+                  checked={column.getIsVisible()}
+                  onCheckedChange={(value) => column.toggleVisibility(!!value)}
+                >
+                  {column.columnDef.header}
+                </DropdownMenuCheckboxItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </PanelTools>
+      <Table>
+        <TableHeader>
+          {table.getHeaderGroups().map((hg) => (
+            <TableRow key={hg.id}>
+              {hg.headers.map((header) => (
+                <TableHead key={header.id}>{flexRender(header.column.columnDef.header, header.getContext())}</TableHead>
+              ))}
+            </TableRow>
+          ))}
+        </TableHeader>
+        <TableBody>
+          {table.getRowModel().rows.map((row) => (
+            <TableRow key={row.id}>
+              {row.getVisibleCells().map((cell) => (
+                <TableCell key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</TableCell>
+              ))}
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </Panel>
+  )
+}
 
 function DefaultDemo() {
   const table = useDataTable({
@@ -1595,6 +1661,29 @@ const columns = [
           single row spanning all columns with a placeholder message.
           This handles both empty data and filters that match nothing.
         </p>
+      </section>
+
+      <section className="pg-section">
+        <h3>In a panel</h3>
+        <p>
+          Wrap the toolbar in <code>PanelTools</code> and a table inside a <code>Panel</code> shows its search and
+          column picker in the panel's head, after the panel's action. Outside a panel the toolbar stays above the table.
+        </p>
+        <ComponentPreview code={`<Panel title="Contacts" action={<Button size="sm">New contact</Button>}>
+  <PanelTools>
+    <div className="data-table-toolbar">
+      <Input type="search" className="data-table-filter" aria-label="Search contacts"
+        value={table.getState().globalFilter}
+        onChange={(e) => table.setGlobalFilter(e.target.value)} />
+      <DropdownMenu>…</DropdownMenu>
+    </div>
+  </PanelTools>
+  <Table>…</Table>
+</Panel>`}>
+          <div style={{ inlineSize: "100%" }}>
+            <PanelDemo />
+          </div>
+        </ComponentPreview>
       </section>
 
       <section className="pg-section" data-pg="dt">
