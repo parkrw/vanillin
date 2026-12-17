@@ -1,6 +1,7 @@
 import { openRoute } from "./route.mjs"
 
-export default async function run({ page, baseUrl, test, eq, near }) {
+export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
+  const kitUrl = `/@fs/${repoRoot.replace(/^\//, "")}ui/panel/panel.jsx`
   await openRoute(page, baseUrl, "panel")
   await page.mouse.move(1, 1)
 
@@ -191,6 +192,8 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     eq(JSON.stringify(order), JSON.stringify(["New server", "Search servers"]))
     const pad = await p.locator(".data-table-toolbar").evaluate((el) => getComputedStyle(el).paddingBlockEnd)
     eq(pad, "0px")
+    const loose = await pg("pn-loose").locator(".data-table-toolbar").evaluate((el) => getComputedStyle(el).paddingBlockEnd)
+    eq(loose, "16px")
     await search.fill("db")
     eq(JSON.stringify(await p.locator(".panel-body tbody tr td:first-child").allTextContents()), JSON.stringify(["db-01"]))
     await search.fill("")
@@ -237,6 +240,56 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     eq(await page.getByRole("searchbox", { name: "Search parts" }).evaluate((el) => !!el.closest("td")), true)
     eq(await page.getByRole("searchbox", { name: "Search headers" }).evaluate((el) => !!el.closest("th")), true)
     eq(await p.locator('[hidden] input[aria-label="Search archived"]').count(), 1)
+  })
+
+  await test("panel: titles an h2 by default, keeps a composed subtitle whole, draws no note without a title, and stops at details and popovers", async () => {
+    const got = await page.evaluate(async (kitUrl) => {
+      const react = await import("/@id/react")
+      const { createElement: h, Fragment } = react.createElement ? react : react.default
+      const dom = await import("/@id/react-dom/client")
+      const createRoot = dom.createRoot ?? dom.default.createRoot
+      const { Panel, PanelTools } = await import(kitUrl)
+      const host = document.createElement("div")
+      document.body.append(host)
+      const tool = (label) => h(PanelTools, null, h("input", { "aria-label": label }))
+      const root = createRoot(host)
+      root.render(
+        h(Fragment, null,
+          h(Panel, { title: "Spend", subtitle: h(Fragment, null, h("span", null, "$1,200"), h("span", null, "this month")), "data-case": "plain" },
+            tool("direct"),
+            h("details", { open: true }, h("summary", null, "More"), tool("in details")),
+            h("div", { popover: "manual" }, tool("in popover")),
+          ),
+          h(Panel, { note: "3 running", "data-case": "noted" }, h("p", null, "body")),
+        ),
+      )
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      const plain = host.querySelector('[data-case="plain"]')
+      const noted = host.querySelector('[data-case="noted"]')
+      const out = {
+        heading: plain.querySelector(".panel-title").tagName,
+        subtitle: plain.querySelector(".panel-subtitle").tagName,
+        parts: [...plain.querySelector(".panel-subtitle").children].map((el) => el.textContent),
+        clipped: plain.querySelector(".panel-subtitle .truncate-text") !== null,
+        head: [...plain.querySelectorAll(".panel-head input")].map((el) => el.getAttribute("aria-label")),
+        details: !!plain.querySelector('details input[aria-label="in details"]'),
+        popover: !!plain.querySelector('[popover] input[aria-label="in popover"]'),
+        notedHead: noted.querySelectorAll(".panel-head").length,
+        notedNote: noted.querySelectorAll(".panel-note").length,
+      }
+      root.unmount()
+      host.remove()
+      return out
+    }, kitUrl)
+    eq(got.heading, "H2")
+    eq(got.subtitle, "DIV")
+    eq(JSON.stringify(got.parts), JSON.stringify(["$1,200", "this month"]))
+    eq(got.clipped, false)
+    eq(JSON.stringify(got.head), JSON.stringify(["direct"]))
+    eq(got.details, true)
+    eq(got.popover, true)
+    eq(got.notedHead, 0)
+    eq(got.notedNote, 0)
   })
 
   await test("panel: tools in a dialog opened from a panel stay in the dialog", async () => {
