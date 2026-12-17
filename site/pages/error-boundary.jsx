@@ -188,7 +188,7 @@ import "./ui/error-boundary/error-boundary.css"
 <ErrorBoundary name="Billing" resetKey={route} onRetry={refetch}>
   <Billing />
 </ErrorBoundary>`}>
-          <p className="pg-prose">Errors thrown in event handlers and async code never reach a boundary; only errors thrown while rendering or in effects do.</p>
+          <p className="pg-prose">Errors thrown in event handlers and async code never reach a boundary; only errors thrown while rendering or in effects do. The panel shows the error's own message, so a support ticket carries it; pass <code>describe</code> to word it yourself when that text should not reach a customer.</p>
         </ComponentPreview>
       </section>
 
@@ -197,6 +197,7 @@ import "./ui/error-boundary/error-boundary.css"
         { name: "name", type: "string", description: 'Names the screen; the heading reads "<name> stopped working" instead of "Something went wrong"' },
         { name: "resetKey", type: "unknown", description: "A new value clears a caught error and renders the children again" },
         { name: "onRetry", type: "() => void | Promise<void>", description: "Runs when Try again is pressed, before the children render again. A rejection keeps the panel up and shows its message" },
+        { name: "describe", type: "(error: unknown) => ReactNode", default: "the error's message", description: "Words what the panel says about a caught error or a failed retry. Pass one to keep internal text, such as URLs or vendor replies, off a customer's screen" },
         { name: "className", type: "string", description: "Additional CSS classes on the panel" },
       ]} />
     </>

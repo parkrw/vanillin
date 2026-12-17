@@ -3,7 +3,7 @@ import { cn } from "../../lib/cn.js"
 import { Alert, AlertTitle, AlertDescription } from "../alert/alert.jsx"
 import { Button } from "../button/button.jsx"
 
-const describe = (error) => {
+const describeError = (error) => {
   try {
     const message = error?.message
     return typeof message === "string" && message ? message : String(error)
@@ -54,7 +54,7 @@ export class ErrorBoundary extends Component {
   }
 
   render() {
-    const { children, name, resetKey, onRetry, className, ...props } = this.props
+    const { children, name, resetKey, onRetry, describe = describeError, className, ...props } = this.props
     const { caught, error, retrying, failed } = this.state
     if (!caught) return children
     return (

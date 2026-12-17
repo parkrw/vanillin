@@ -219,33 +219,74 @@ async function suite({ page, repoRoot, test, eq, near }) {
     await gone("eb-default")
   })
 
+  const probe = (scenario) =>
+    page.evaluate(
+      async ({ url, scenario }) => {
+        const reactMod = await import("/@id/react")
+        const React = reactMod.createElement ? reactMod : reactMod.default
+        const h = React.createElement
+        const domMod = await import("/@id/react-dom/client")
+        const createRoot = domMod.createRoot ?? domMod.default.createRoot
+        const { ErrorBoundary } = await import(url)
+        const host = document.createElement("div")
+        document.body.append(host)
+        const uncaught = []
+        const root = createRoot(host, {
+          identifierPrefix: "eb-probe-",
+          onCaughtError: () => {},
+          onUncaughtError: (error) => uncaught.push(error?.message ?? "non-Error"),
+        })
+        const SECRET = "https://billing.internal:8443/v1/charges?api_key=sk_live_51Hx"
+        const Child = {
+          "no-prototype": () => {
+            throw Object.create(null)
+          },
+          effect: () => {
+            React.useEffect(() => {
+              throw new Error("chart.resize is not a function")
+            })
+            return h("p", null, "rendered")
+          },
+          describe: () => {
+            throw new Error(`GET ${SECRET} failed: 502`)
+          },
+        }[scenario]
+        const props =
+          scenario === "describe"
+            ? { onRetry: () => Promise.reject(new Error(`upstream said: ${SECRET}`)), describe: () => "Billing could not load. Reference E502." }
+            : null
+        root.render(h(ErrorBoundary, props, h(Child)))
+        await new Promise((resolve) => setTimeout(resolve, 100))
+        if (scenario === "describe") {
+          host.querySelector(".error-boundary-retry").click()
+          await new Promise((resolve) => setTimeout(resolve, 100))
+        }
+        const out = { panel: host.querySelectorAll(".error-boundary").length, text: host.innerText, uncaught }
+        root.unmount()
+        host.remove()
+        return out
+      },
+      { url: `/@fs/${repoRoot.replace(/^\//, "")}ui/error-boundary/error-boundary.jsx`, scenario },
+    )
+
   await test("a thrown value with no prototype still shows the panel", async () => {
-    const url = `/@fs/${repoRoot.replace(/^\//, "")}ui/error-boundary/error-boundary.jsx`
-    const result = await page.evaluate(async (url) => {
-      const reactMod = await import("/@id/react")
-      const h = reactMod.createElement ?? reactMod.default.createElement
-      const domMod = await import("/@id/react-dom/client")
-      const createRoot = domMod.createRoot ?? domMod.default.createRoot
-      const { ErrorBoundary } = await import(url)
-      const host = document.createElement("div")
-      document.body.append(host)
-      const uncaught = []
-      const root = createRoot(host, {
-        identifierPrefix: "eb-probe-",
-        onCaughtError: () => {},
-        onUncaughtError: (error) => uncaught.push(error?.message ?? "non-Error"),
-      })
-      function Boom() {
-        throw Object.create(null)
-      }
-      root.render(h(ErrorBoundary, null, h(Boom)))
-      await new Promise((resolve) => setTimeout(resolve, 100))
-      const out = { panel: host.querySelectorAll(".error-boundary").length, uncaught }
-      root.unmount()
-      host.remove()
-      return out
-    }, url)
+    const result = await probe("no-prototype")
     eq(JSON.stringify(result.uncaught), "[]", "nothing escapes the boundary")
     eq(result.panel, 1, "the panel renders")
+  })
+
+  await test("an error thrown in an effect shows the panel with that error's message", async () => {
+    const result = await probe("effect")
+    eq(result.panel, 1)
+    eq(result.text.includes("chart.resize is not a function"), true, result.text)
+    eq(result.text.includes("rendered"), false, "the child is replaced")
+  })
+
+  await test("describe words the message, keeping the thrown text off the panel", async () => {
+    const result = await probe("describe")
+    eq(result.panel, 1)
+    eq(result.text.includes("sk_live_51Hx"), false, "neither the render error nor the onRetry rejection reaches the panel")
+    eq(result.text.includes("Billing could not load. Reference E502."), true, result.text)
+    eq(result.text.includes("Retry failed: Billing could not load. Reference E502."), true, "the rejection goes through describe too")
   })
 }
