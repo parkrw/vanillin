@@ -364,6 +364,7 @@
         "popover",
         "scroll-area",
         "separator",
+        "shortcuts",
         "table"
       ],
       "lib": [
@@ -909,6 +910,20 @@
       ],
       "requires": [
         "dialog"
+      ],
+      "lib": [
+        "cn.js"
+      ]
+    },
+    "shortcuts": {
+      "type": "ui",
+      "files": [
+        "shortcuts.css",
+        "shortcuts.jsx"
+      ],
+      "requires": [
+        "dialog",
+        "kbd"
       ],
       "lib": [
         "cn.js"

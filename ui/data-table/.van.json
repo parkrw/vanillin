@@ -12,10 +12,11 @@
     "popover",
     "scroll-area",
     "separator",
+    "shortcuts",
     "table"
   ],
   "files": {
     "data-table.css": "sha256-Ub0r7Q/FWEM2RGzlIyyCxlYitWB5T08IXWDyM0sMQTA=",
-    "data-table.jsx": "sha256-In8stSvvPoRkQiTAaR+UNmgbcRgCNtc+PFJoxGWArdA="
+    "data-table.jsx": "sha256-IQbB58ne3MS9P/8vavvdfyZNDg3jkrp7XzHQiISRABs="
   }
 }

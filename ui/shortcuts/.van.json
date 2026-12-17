@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "name": "shortcuts",
+  "kitVersion": "0.1.0",
+  "source": "github:parkrw/vanillin@v0.1.0",
+  "requires": [
+    "dialog",
+    "kbd"
+  ],
+  "files": {
+    "shortcuts.css": "sha256-NLeujX1qVpUuaotLYDOyvONE3qg994XxonTyMLiea+0=",
+    "shortcuts.jsx": "sha256-dL++ibHx144+Ks74yxyd54bsdeMcImurwJmMD2ImUKM="
+  }
+}

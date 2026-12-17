@@ -19,6 +19,7 @@ import { ScrollArea, ScrollBar } from "../scroll-area/scroll-area.jsx"
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent } from "../dropdown-menu/dropdown-menu.jsx"
 import { useHighlight } from "../../lib/use-highlight.js"
 import { useDirection } from "../../lib/direction.jsx"
+import { useShortcuts } from "../shortcuts/shortcuts.jsx"
 
 // ── Inline SVG sort icons ───────────────────────────────────────────
 
@@ -298,6 +299,76 @@ export const DATA_TABLE_HIGHLIGHT = "vanillin-table-search"
  */
 export function useDataTableHighlight(bodyRef, query) {
   return useHighlight(bodyRef, query, { name: DATA_TABLE_HIGHLIGHT })
+}
+
+// ── Row keys ───────────────────────────────────────────────────────
+
+const ROW_OPEN = { "data-row-key": "open", "aria-keyshortcuts": "J K O" }
+const ROW_SELECT = { "data-row-key": "select", "aria-keyshortcuts": "X" }
+const ROW_SHORTCUTS = [
+  { key: "j", description: "Next row", repeat: true },
+  { key: "k", description: "Previous row", repeat: true },
+  { key: "o", description: "Open row" },
+  { key: "x", description: "Select row" },
+]
+
+const ownControls = (tr, selector) => [...tr.querySelectorAll(selector)].filter((el) => el.closest("tr") === tr)
+const isDataRow = (tr) => ownControls(tr, "[data-row-key]").length > 0
+const rowControl = (tr, kind) => ownControls(tr, `[data-row-key="${kind}"]`).find((el) => !el.matches(":disabled"))
+const rowTarget = (tr) => rowControl(tr, "open") ?? rowControl(tr, "select")
+
+function bodyRow(body, el) {
+  let tr = el instanceof Element ? el.closest("tr") : null
+  while (tr && tr.parentElement !== body) tr = tr.parentElement.closest("tr")
+  return tr
+}
+
+const keyedRefs = new Set()
+
+function keyedBody() {
+  const bodies = [...keyedRefs].map((ref) => ref.current).filter(Boolean)
+  const active = document.activeElement
+  const table = active?.closest("table")
+  const holding = bodies.filter((body) => body.parentElement === table || body.contains(active))
+  const innermost = holding.find((body) => !holding.some((other) => other !== body && body.contains(other)))
+  if (innermost) return innermost
+  return bodies
+    .filter((body) => body.getClientRects().length > 0)
+    .sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))[0]
+}
+
+export function useDataTableRowKeys(bodyRef) {
+  useEffect(() => {
+    keyedRefs.add(bodyRef)
+    return () => keyedRefs.delete(bodyRef)
+  }, [bodyRef])
+
+  const walk = (step) => () => {
+    const body = bodyRef.current
+    if (!body || keyedBody() !== body) return false
+    const rows = [...body.rows]
+    if (!rows.some(rowTarget)) return false
+    const at = rows.indexOf(bodyRow(body, document.activeElement))
+    const ahead = at < 0 ? rows : step > 0 ? rows.slice(at + 1) : rows.slice(0, at).reverse()
+    ahead.map(rowTarget).find(Boolean)?.focus()
+    return true
+  }
+
+  const press = (kind) => () => {
+    const body = bodyRef.current
+    if (!body || keyedBody() !== body) return false
+    let tr = bodyRow(body, document.activeElement)
+    while (tr && !isDataRow(tr) && !tr.classList.contains("data-table-group-row")) tr = tr.previousElementSibling
+    const control = tr && rowControl(tr, kind)
+    if (!control) return false
+    control.click()
+    return true
+  }
+
+  const runs = { j: walk(1), k: walk(-1), o: press("open"), x: press("select") }
+  useShortcuts(ROW_SHORTCUTS.map((shortcut) => ({ ...shortcut, run: runs[shortcut.key] })))
+
+  return { open: ROW_OPEN, select: ROW_SELECT, shortcuts: ROW_SHORTCUTS }
 }
 
 // ── Scroll container ───────────────────────────────────────────────
