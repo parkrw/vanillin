@@ -1,4 +1,4 @@
-import { Children, createContext, useCallback, useContext, useLayoutEffect, useMemo, useState } from "react"
+import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useState } from "react"
 import { createPortal } from "react-dom"
 import { cn } from "../../lib/cn.js"
 import { Truncate } from "../truncate/truncate.jsx"
@@ -67,15 +67,20 @@ export function PageHeader({ title, subtitle, titleAction, actions, actionsOn = 
   )
 }
 
-export function PageHeaderActions({ className, children, ...props }) {
+export function PageHeaderActions({ className, ...props }) {
   const { ready, slot, claim } = useContext(PageHeaderContext)
-  const filled = Children.toArray(children).length > 0
+  const [group, setGroup] = useState(null)
+  const [filled, setFilled] = useState(false)
+  useLayoutEffect(() => {
+    if (!group) return setFilled(false)
+    const check = () => setFilled(group.hasChildNodes())
+    check()
+    const observer = new MutationObserver(check)
+    observer.observe(group, { childList: true })
+    return () => observer.disconnect()
+  }, [group])
   useLayoutEffect(() => (filled && claim ? claim() : undefined), [filled, claim])
-  if (!ready || !filled) return null
-  const group = (
-    <div className={cn("page-header-actions", className)} {...props}>
-      {children}
-    </div>
-  )
-  return slot ? createPortal(group, slot) : group
+  if (!ready) return null
+  const actions = <div ref={setGroup} className={cn("page-header-actions", className)} {...props} />
+  return slot ? createPortal(actions, slot) : actions
 }

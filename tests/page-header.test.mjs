@@ -106,12 +106,30 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     eq(await end.evaluate((el) => getComputedStyle(el).display), "flex", "precondition: a filled end is shown")
     eq((await titlesWidth()) < headerWidth - 20, true, "precondition: the action takes room")
     await page.locator('[data-pg="ph-before-toggle"]').click()
-    await page.waitForFunction(() => !document.querySelector('[data-pg="ph-before"] .page-header-actions'))
+    await page.waitForFunction(() => !document.querySelector('[data-pg="ph-before"] .page-header-actions button'))
     eq(await end.evaluate((el) => getComputedStyle(el).display), "none")
     near(await titlesWidth(), headerWidth, 1)
     await page.locator('[data-pg="ph-before-toggle"]').click()
-    await page.waitForFunction(() => document.querySelector('[data-pg="ph-before"] .page-header-end .page-header-actions'))
+    await page.waitForFunction(() => document.querySelector('[data-pg="ph-before"] .page-header-end .page-header-actions button'))
     eq(await end.evaluate((el) => getComputedStyle(el).display), "flex")
+  })
+
+  await test("page-header: an action that renders nothing leaves the end taking no room", async () => {
+    const m = await header("ph-gated").evaluate((el) => ({
+      display: getComputedStyle(el.querySelector(".page-header-end")).display,
+      header: el.querySelector(".page-header").getBoundingClientRect().width,
+      titles: el.querySelector(".page-header-titles").getBoundingClientRect().width,
+    }))
+    eq(m.display, "none")
+    near(m.titles, m.header, 1)
+  })
+
+  await test("page-header: a caller's class and attributes reach the header and its actions", async () => {
+    const h = header("ph-portal")
+    eq(await h.locator(".page-header").evaluate((el) => el.className), "page-header pg-ph-backups")
+    const group = h.locator(".page-header-end .page-header-actions")
+    eq(await group.evaluate((el) => el.className), "page-header-actions pg-ph-backup-actions")
+    eq(await group.getAttribute("data-pg"), "ph-portal-actions")
   })
 
   await test("page-header: without a provider, actions render where they are written", async () => {

@@ -18,6 +18,10 @@ const PLACE = "Dallas, second hall, row three — racks 14 to 22 and the overflo
 const NARROW = { inlineSize: "26rem", maxInlineSize: "100%" }
 const RESIZABLE = { inlineSize: "100%", maxInlineSize: "100%", resize: "horizontal", overflow: "hidden" }
 
+function Gated() {
+  return null
+}
+
 function Pencil() {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg>
@@ -125,13 +129,14 @@ function BackupList() {
             <PageHeaderProvider>
               {headed && (
                 <PageHeader
+                  className="pg-ph-backups"
                   title="Backups"
                   subtitle="Nightly snapshots of every volume"
                   actions={<Button variant="outline">Schedule</Button>}
                 />
               )}
               <div data-pg="ph-portal-body">
-                <PageHeaderActions>
+                <PageHeaderActions className="pg-ph-backup-actions" data-pg="ph-portal-actions">
                   <Button>Back up now</Button>
                 </PageHeaderActions>
               </div>
@@ -152,7 +157,8 @@ function BackupList() {
   </PageHeaderActions>
   <PageHeader title="Clients" />
 </PageHeaderProvider>`}>
-          <div data-pg="ph-before" style={{ display: "grid", gap: "var(--space-4)", inlineSize: "100%" }}>
+          <div style={{ display: "grid", gap: "var(--space-6)", inlineSize: "100%" }}>
+          <div data-pg="ph-before" style={{ display: "grid", gap: "var(--space-4)" }}>
             <label style={{ display: "flex", alignItems: "center", gap: "var(--space-2)" }}>
               <Switch data-pg="ph-before-toggle" checked={canAdd} onCheckedChange={setCanAdd} />
               Can add clients
@@ -161,6 +167,15 @@ function BackupList() {
               <PageHeaderActions>{canAdd && <Button>New client</Button>}</PageHeaderActions>
               <PageHeader title="Clients" />
             </PageHeaderProvider>
+          </div>
+            <div data-pg="ph-gated">
+              <PageHeaderProvider>
+                <PageHeader title="Clients" />
+                <PageHeaderActions>
+                  <Gated />
+                </PageHeaderActions>
+              </PageHeaderProvider>
+            </div>
           </div>
         </ComponentPreview>
       </section>
