@@ -1,0 +1,64 @@
+.card-row {
+  --card-row-card-max: 18.125rem;
+  container: card-row / inline-size;
+}
+
+.card-row-grid {
+  --card-row-columns: 1;
+  --card-row-card: min(
+    var(--card-row-card-max),
+    (100% - (var(--card-row-columns) - 1) * var(--space-6)) / var(--card-row-columns)
+  );
+  --card-row-half: max(0px, (var(--card-row-card) - var(--space-6)) / 2);
+  display: grid;
+  grid-template-columns: repeat(var(--card-row-columns), var(--card-row-half) var(--card-row-half));
+  justify-content: center;
+  gap: var(--space-6);
+}
+
+.card-row-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-column: 1 / span 2;
+  min-inline-size: 0;
+}
+
+@container card-row (width >= 29rem) {
+  .card-row-grid {
+    --card-row-columns: var(--card-row-columns-2, 1);
+  }
+
+  .card-row-item {
+    grid-column: var(--card-row-at-2, 1 / span 2);
+  }
+}
+
+@container card-row (width >= 44.25rem) {
+  .card-row-grid {
+    --card-row-columns: var(--card-row-columns-3, 1);
+  }
+
+  .card-row-item {
+    grid-column: var(--card-row-at-3, 1 / span 2);
+  }
+}
+
+@container card-row (width >= 59.5rem) {
+  .card-row-grid {
+    --card-row-columns: var(--card-row-columns-4, 1);
+  }
+
+  .card-row-item {
+    grid-column: var(--card-row-at-4, 1 / span 2);
+  }
+}
+
+@container card-row (width >= 74.75rem) {
+  .card-row-grid {
+    --card-row-columns: var(--card-row-columns-5, 1);
+  }
+
+  .card-row-item {
+    grid-column: var(--card-row-at-5, 1 / span 2);
+  }
+}

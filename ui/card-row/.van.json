@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "name": "card-row",
+  "kitVersion": "0.1.0",
+  "source": "github:parkrw/vanillin@v0.1.0",
+  "requires": [],
+  "files": {
+    "card-row.css": "sha256-c7AYK4u9MMVRg9MneDHr6f3Cz2SJsOGGUoHHn5Gmc1E=",
+    "card-row.jsx": "sha256-joLgHtN21rHY0bTKHAwTZA2x23UqjzBptAz96SW/2Pw="
+  }
+}

@@ -208,6 +208,14 @@
     ],
     "data": {}
   },
+  "card-row": {
+    "classes": [
+      "card-row",
+      "card-row-grid",
+      "card-row-item"
+    ],
+    "data": {}
+  },
   "carousel": {
     "classes": [
       "btn",
