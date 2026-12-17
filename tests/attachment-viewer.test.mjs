@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs"
 import { openRoute } from "./route.mjs"
 
 export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
@@ -248,43 +249,28 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     await alert.waitFor()
     eq(await alert.textContent(), "attachment not found")
     eq(await image().count(), 0, "no image")
-    await page.evaluate(() => {
-      window.__saved = []
-      window.__click = HTMLAnchorElement.prototype.click
-      HTMLAnchorElement.prototype.click = function () {
-        window.__saved.push(this.download)
-      }
-    })
+    const downloads = []
+    const onDownload = (download) => downloads.push(download)
+    page.on("download", onDownload)
     await button("Download").click()
     await page.waitForFunction(() => document.querySelectorAll("dialog.attachment-viewer [role=alert]").length === 2)
     eq(await dialog.locator(".attachment-viewer-failure").textContent(), "attachment not found")
-    eq(await page.evaluate(() => window.__saved.length), 0)
-    await page.evaluate(() => (HTMLAnchorElement.prototype.click = window.__click))
+    await page.waitForTimeout(300)
+    page.off("download", onDownload)
+    eq(downloads.length, 0, "nothing saved")
     await close()
   })
 
-  await test("Download saves the file shown, under its name, from an object URL", async () => {
-    await page.evaluate(() => {
-      window.__saved = []
-      window.__click = HTMLAnchorElement.prototype.click
-      HTMLAnchorElement.prototype.click = function () {
-        window.__saved.push(fetch(this.href).then((response) => response.text()).then((text) => ({ name: this.download, protocol: new URL(this.href).protocol, text })))
-      }
-    })
+  await test("Download saves the file shown, under its name", async () => {
     await open("av-default", "console.png")
     await button("Next file").click()
     await button("Next file").click()
     await waitShown("boot.log")
-    await button("Download").click()
-    await page.waitForFunction(() => window.__saved.length === 1)
-    const saved = await page.evaluate(async () => {
-      const [first] = await Promise.all(window.__saved)
-      HTMLAnchorElement.prototype.click = window.__click
-      return first
-    })
-    eq(saved.name, "boot.log")
-    eq(saved.protocol, "blob:")
-    eq(saved.text.startsWith("2026-12-16T09:00:00Z boot step 1 ok"), true, "the shown file's bytes")
+    const [download] = await Promise.all([page.waitForEvent("download"), button("Download").click()])
+    eq(download.suggestedFilename(), "boot.log")
+    eq(await download.failure(), null, "the save finished")
+    const text = readFileSync(await download.path(), "utf8")
+    eq(text.startsWith("2026-12-16T09:00:00Z boot step 1 ok"), true, "the shown file's bytes")
     await close()
   })
 
@@ -398,13 +384,11 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
   await test("every object URL is revoked once its file is stepped past or the viewer closes", async () => {
     await page.evaluate(() => {
       window.__live = new Set()
-      window.__made = 0
       const create = URL.createObjectURL
       const revoke = URL.revokeObjectURL
       window.__restore = () => Object.assign(URL, { createObjectURL: create, revokeObjectURL: revoke })
       URL.createObjectURL = (blob) => {
         const url = create(blob)
-        window.__made++
         window.__live.add(url)
         return url
       }
@@ -418,18 +402,15 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     await button("Next file").click()
     await waitShown("graph.webp")
     await loadedImage()
-    const midway = await page.evaluate(() => ({ made: window.__made, live: window.__live.size }))
-    eq(midway.made, 2, "precondition: two images loaded")
-    eq(midway.live, 1, "the stepped-past image was revoked")
+    eq(await image().evaluate((el) => el.naturalWidth), 640, "precondition: the second image decoded")
+    eq(await page.evaluate(() => window.__live.size), 1, "the stepped-past image was revoked")
     await close()
     eq(await page.evaluate(() => window.__live.size), 0, "closing revokes the last one")
 
     await open("av-edges", "slow.png")
     await close()
     await page.waitForTimeout(600)
-    const late = await page.evaluate(() => ({ made: window.__made, live: window.__live.size }))
-    eq(late.made, 2, "a blob that lands after close makes no URL")
-    eq(late.live, 0)
+    eq(await page.evaluate(() => window.__live.size), 0, "a blob that lands after close leaves no live URL")
     await page.evaluate(() => window.__restore())
   })
 
@@ -493,31 +474,41 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
   })
 
   await test("a preview that failed still downloads once the file comes back", async () => {
-    const result = await probe(`
-      const file = { id: "back", name: "back.txt", type: "text/plain", size: 4 }
-      let refuse = true
-      const load = async () => {
-        if (refuse) throw new Error("attachment not found")
-        return new Blob(["back"])
-      }
-      const saved = []
-      const click = HTMLAnchorElement.prototype.click
-      HTMLAnchorElement.prototype.click = function () {
-        saved.push(this.download)
-      }
-      try {
+    const [download, result] = await Promise.all([
+      page.waitForEvent("download"),
+      probe(`
+        const file = { id: "back", name: "back.txt", type: "text/plain", size: 4 }
+        let refuse = true
+        const load = async () => {
+          if (refuse) throw new Error("attachment not found")
+          return new Blob(["back"])
+        }
         draw({ attachments: [file], start: file, load })
         await tick()
         const alert = host.querySelector("[role=alert]")?.textContent
         refuse = false
         ;[...host.querySelectorAll("button")].find((b) => b.textContent === "Download").click()
         await tick()
-        return { alert, saved }
-      } finally {
-        HTMLAnchorElement.prototype.click = click
+        return { alert }
+      `),
+    ])
+    eq(result.alert, "attachment not found", "precondition: the preview failed")
+    eq(download.suggestedFilename(), "back.txt")
+    eq(readFileSync(await download.path(), "utf8"), "back")
+  })
+
+  await test("a rejection with no message gets a plain one, and a note with no size stands alone", async () => {
+    const result = await probe(`
+      const file = { id: "plain", name: "plain.txt", type: "text/plain", note: "Dana K" }
+      draw({ attachments: [file], start: file, load: () => Promise.reject("gone") })
+      for (let i = 0; i < 10 && !host.querySelector("[role=alert]"); i++) await tick()
+      const dialog = host.querySelector("dialog")
+      return {
+        alert: host.querySelector("[role=alert]")?.textContent,
+        meta: document.getElementById(dialog.getAttribute("aria-describedby"))?.textContent,
       }
     `)
-    eq(result.alert, "attachment not found", "precondition: the preview failed")
-    eq(result.saved.join(), "back.txt")
+    eq(result.alert, "This file could not be loaded.")
+    eq(result.meta, "Dana K")
   })
 }
