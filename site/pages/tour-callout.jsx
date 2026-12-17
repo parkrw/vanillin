@@ -76,6 +76,7 @@ function DefaultDemo() {
               { label: "Filter syntax", href: "#popover" },
               { label: "Example dashboards", href: "https://example.com/dashboards" },
               { label: "Mirror", href: " https://example.com/mirror" },
+              { label: "Email us", href: "mailto:tours@example.com" },
             ]}
             onFollow={setFollowed}
           >
@@ -143,7 +144,12 @@ function WaitingDemo() {
 function ImageDemo() {
   const ref = useRef(null)
   const [src, setSrc] = useState("/tour-callout-missing.png")
-  const { step, start, props } = useTour(2)
+  const { step, start, props } = useTour(3)
+  const images = [
+    { src, alt: "The weekly report" },
+    { src: chart, alt: "A rising trend line" },
+    { src: "/tour-callout-missing-archive.png" },
+  ]
   return (
     <div className="pg-row" data-pg="tour-image">
       <Button ref={ref} variant="outline" data-pg="tour-image-anchor">Reports</Button>
@@ -151,10 +157,10 @@ function ImageDemo() {
         <TourCallout
           {...props}
           anchorRef={ref}
-          title={step === 1 ? "Weekly report" : "Trends"}
-          image={step === 1 ? { src, alt: "The weekly report" } : { src: chart, alt: "A rising trend line" }}
+          title={["Weekly report", "Trends", "Archive"][step - 1]}
+          image={images[step - 1]}
         >
-          {step === 1 ? "<b>Reports</b> arrive every Monday." : "Each report charts the week's trend."}
+          {["<b>Reports</b> arrive every Monday.", "Each report charts the week's trend.", "Past reports stay a year."][step - 1]}
         </TourCallout>
       )}
       <Button

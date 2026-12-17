@@ -1,6 +1,6 @@
 import { openRoute } from "./route.mjs"
 
-export default async function run({ page, baseUrl, test, eq, near }) {
+export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
   await openRoute(page, baseUrl, "tour-callout")
 
   const pg = (name) => page.locator(`[data-pg="${name}"]`)
@@ -91,6 +91,21 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     eq(await mirror.getAttribute("rel"), "noopener", "no opener")
   })
 
+  await test("a same-origin click with a modifier key is left to the browser, not onFollow", async () => {
+    const outcome = await callout.getByRole("link", { name: "Filter syntax" }).evaluate((a) => {
+      let prevented = null
+      window.addEventListener("click", (e) => { prevented = e.defaultPrevented; e.preventDefault() }, { once: true })
+      a.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey: true }))
+      return prevented
+    })
+    eq(outcome, false, "the browser's default stands")
+    eq(await pg("tour-followed").textContent(), "Followed #popover", "onFollow not called again")
+  })
+
+  await test("a link to another origin that is not http or https opens in place", async () => {
+    eq(await callout.getByRole("link", { name: "Email us" }).getAttribute("target"), null, "no new tab for mailto")
+  })
+
   await test("the step's image shows under the body within the callout's width", async () => {
     const img = callout.locator(".tour-callout-image")
     await page.waitForFunction(() => document.querySelector(".tour-callout-image")?.naturalWidth > 0)
@@ -153,6 +168,10 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     await waitShown("Trends")
     await page.waitForFunction(() => document.querySelector(".tour-callout-image")?.naturalWidth > 0)
     eq(await callout.locator(".tour-callout-missing").count(), 0, "no stale fallback")
+    await callout.getByRole("button", { name: "Next" }).click()
+    await waitShown("Archive")
+    await page.waitForFunction(() => !document.querySelector(".tour-callout:popover-open img"))
+    eq(await callout.locator(".tour-callout-missing").count(), 0, "a failed image with no alt leaves nothing")
     await callout.getByRole("button", { name: "Done" }).click()
     await waitGone()
   })
@@ -245,6 +264,44 @@ export default async function run({ page, baseUrl, test, eq, near }) {
       await page.evaluate(() => document.documentElement.classList.remove("dark"))
       await endAll()
     }
+  })
+
+await test("server rendering a step with links leaves the links in the markup", async () => {
+    const { createServer } = await import("vite")
+    const { default: react } = await import("@vitejs/plugin-react")
+    const { renderToString } = await import("react-dom/server")
+    const { createElement } = await import("react")
+    const vite = await createServer({ root: repoRoot, configFile: false, plugins: [react()], appType: "custom", logLevel: "silent", server: { middlewareMode: true, hmr: false } })
+    try {
+      const { TourCallout } = await vite.ssrLoadModule("/ui/tour-callout/tour-callout.jsx")
+      const html = renderToString(
+        createElement(TourCallout, { anchorRef: { current: null }, title: "Export", links: [{ label: "Docs", href: "/docs" }] }, "Body")
+      )
+      eq(/href="\/docs"/.test(html), true, "link rendered")
+    } finally {
+      await vite.close()
+    }
+  })
+
+  await test("inside a modal dialog the callout ends flush with its control once the dialog's entry animation ends", async () => {
+    await pg("tour-dialog-open").click()
+    await waitShown("Name it")
+    await page.waitForFunction(() => {
+      const d = document.querySelector("dialog[open]")
+      return d && d.getAnimations({ subtree: true }).length === 0
+    })
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+    const g = await page.evaluate(() => {
+      const c = document.querySelector(".tour-callout:popover-open").getBoundingClientRect()
+      const a = document.querySelector('[data-pg="tour-dialog-name"]').getBoundingClientRect()
+      return { right: c.right, top: c.top, anchorRight: a.right, anchorBottom: a.bottom }
+    })
+    near(g.right, g.anchorRight, 1, "end edges flush")
+    near(g.top, g.anchorBottom + 12, 1, "hangs 12px below")
+    await callout.getByRole("button", { name: "Done" }).click()
+    await waitGone()
+    await page.keyboard.press("Escape")
+    await page.waitForFunction(() => !document.querySelector("dialog[open]"))
   })
 
   await test("inside a modal dialog the callout stacks above it and Tab passes into and out of it", async () => {

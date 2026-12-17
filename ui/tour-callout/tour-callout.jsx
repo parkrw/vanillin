@@ -18,7 +18,7 @@ const plainClick = (event) =>
 
 function TourCalloutLink({ href, label, onFollow }) {
   const url = parse(href)
-  const sameOrigin = url?.origin === location.origin
+  const sameOrigin = url !== null && url.origin === location.origin
   const offSite = !sameOrigin && (url?.protocol === "https:" || url?.protocol === "http:")
   return (
     <Button
@@ -107,12 +107,22 @@ export function TourCallout({
     if (!anchor) return
     anchor.setAttribute("data-tour-callout-target", "")
     const place = () => placeNotch(floating, anchor, notch)
+    const settle = (event) => {
+      if (event.target instanceof Node && event.target.contains(anchor) && floating.matches(":popover-open")) {
+        positionAnchored(anchor, floating, placementRef.current)
+        place()
+      }
+    }
+    document.addEventListener("animationend", settle, true)
+    document.addEventListener("transitionend", settle, true)
     const moved = new MutationObserver(place)
     moved.observe(floating, { attributes: true, attributeFilter: ["style"] })
     const resized = new ResizeObserver(place)
     resized.observe(anchor)
     resized.observe(floating)
     return () => {
+      document.removeEventListener("animationend", settle, true)
+      document.removeEventListener("transitionend", settle, true)
       moved.disconnect()
       resized.disconnect()
       anchor.removeAttribute("data-tour-callout-target")
