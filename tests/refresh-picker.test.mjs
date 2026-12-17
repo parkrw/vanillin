@@ -331,6 +331,17 @@ async function onClock({ page, baseUrl, repoRoot, test, eq }) {
       await pick("manual")
     })
 
+    await test("a picker unmounted while hidden with a tick due does not read when shown", async () => {
+      await fresh()
+      await pick("15")
+      await rp(() => window.__rp.show("hidden"))
+      await wait(15)
+      await rp(() => window.__rp.unmount())
+      await rp(() => window.__rp.show("visible"))
+      eq(await reads(), 0)
+      await rp(() => window.__rp.mount())
+    })
+
     await test("an unmounted picker stops reading", async () => {
       await fresh()
       await pick("15")

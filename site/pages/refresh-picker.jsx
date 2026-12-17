@@ -69,7 +69,7 @@ export default function RefreshPickerPage() {
 
       <p>
         An auto-refresh interval for a live table or dashboard: Manual, 15 seconds, 30 seconds or 1 minute.
-        The pick is kept per page in local storage, a hidden tab waits until it is shown, and a tick that lands
+        The pick is kept per key in local storage, a hidden tab waits until it is shown, and a tick that lands
         during a slow read waits until that read has run past its deadline.
       </p>
 
