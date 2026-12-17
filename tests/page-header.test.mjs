@@ -115,7 +115,10 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
   })
 
   await test("page-header: an action that renders nothing leaves the end taking no room", async () => {
-    const m = await header("ph-gated").evaluate((el) => ({
+    const h = header("ph-gated")
+    eq(await h.locator(".page-header-end .page-header-actions").count(), 1, "precondition: the gated group landed in the header")
+    eq(await h.locator(".page-header-end .page-header-actions").evaluate((el) => el.hasChildNodes()), false, "precondition: it rendered nothing")
+    const m = await h.evaluate((el) => ({
       display: getComputedStyle(el.querySelector(".page-header-end")).display,
       header: el.querySelector(".page-header").getBoundingClientRect().width,
       titles: el.querySelector(".page-header-titles").getBoundingClientRect().width,
