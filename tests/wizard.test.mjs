@@ -264,6 +264,25 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     eq(await page.evaluate(() => document.activeElement?.id), "wz-refuse-size")
   })
 
+  await test("Create with the current step held and a step behind in error lands on the step behind", async () => {
+    await page.locator("#wz-quota").click()
+    await rail("wz-held", "Review").click()
+    await waitShown("wz-held", "Review")
+    await page.locator("#wz-quota").click()
+    await page.locator("#wz-terms").click()
+    try {
+      eq(await rail("wz-held", "Size").getAttribute("data-state"), "error", "precondition: Size cannot be passed")
+      eq(await button("wz-held", "Create").getAttribute("aria-disabled"), "true", "precondition: Review is held")
+      const before = await refusals("wz-held")
+      await pressHeld(button("wz-held", "Create"))
+      await page.waitForFunction((n) => document.querySelector('[data-pg="wz-held-readout"]').dataset.refusals === String(n), before + 1)
+      eq(await readout("wz-held").textContent(), "Held at size, asked for review.")
+      eq(await shown("wz-held"), "Size")
+    } finally {
+      await page.locator("#wz-terms").click()
+    }
+  })
+
   await test("while busy the submit sends once, and Back, the submit and the rail hold", async () => {
     const sent = page.locator('[data-pg="wz-sent"]')
     eq(await sent.textContent(), "Sent 0 times.", "precondition")

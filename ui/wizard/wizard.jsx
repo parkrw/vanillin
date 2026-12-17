@@ -86,9 +86,13 @@ export function Wizard({
   const submit = (event) => {
     event.preventDefault()
     if (busy || sending.current) return
-    if (held) return onBlocked?.({ held: current, asked: ids[at + 1] ?? current })
-    if (!last) return go(ids[at + 1])
-    if (blocker(current) !== current) return go(current)
+    const asked = last ? current : ids[at + 1]
+    const stop = ids.slice(0, at + 1).find((id) => !canPass(id))
+    if (stop !== undefined) {
+      onBlocked?.({ held: stop, asked })
+      return move(stop)
+    }
+    if (!last) return move(asked)
     sending.current = true
     queueMicrotask(() => {
       sending.current = false

@@ -350,11 +350,11 @@ import "./ui/wizard/wizard.css"
 
       <section className="pg-section">
         <h3>Single step and none</h3>
-        <ComponentPreview code={`<Wizard steps={[{ id: "upload", label: "Upload" }]} submitLabel="Upload">…</Wizard>
+        <ComponentPreview code={`<Wizard steps={[{ id: "upload", label: "Upload" }, needsReview && { id: "review", label: "Review" }]} submitLabel="Upload">…</Wizard>
 <Wizard steps={[]} />`}>
           <div data-pg="wz-single" style={DEMO}>
             <Wizard
-              steps={[{ id: "upload", label: "Upload" }]}
+              steps={[{ id: "upload", label: "Upload" }, false]}
               submitLabel="Upload"
               onSubmit={() => document.dispatchEvent(new CustomEvent("wz-upload"))}
             >
@@ -365,10 +365,11 @@ import "./ui/wizard/wizard.css"
           </div>
           <div data-pg="wz-empty">
             <Wizard steps={[]} />
+            <Wizard />
           </div>
         </ComponentPreview>
         <p className="pg-desc">
-          One step offers only its submit. An empty list draws nothing.
+          One step offers only its submit, and a falsy entry in the list is skipped, so a step can be conditional. An empty or missing list draws nothing.
         </p>
         <ComponentPreview code={`<Wizard steps={loaded ? steps : []} defaultStep="gone" submitLabel="Create">…</Wizard>`}>
           <LateDemo />
