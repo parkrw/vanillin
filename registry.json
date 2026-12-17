@@ -158,6 +158,17 @@
         "cn.js"
       ]
     },
+    "card-row": {
+      "type": "ui",
+      "files": [
+        "card-row.css",
+        "card-row.jsx"
+      ],
+      "requires": [],
+      "lib": [
+        "cn.js"
+      ]
+    },
     "carousel": {
       "type": "ui",
       "files": [
@@ -1052,6 +1063,22 @@
         "cn.js",
         "use-anchor-position.js",
         "use-controllable-state.js"
+      ]
+    },
+    "tour-callout": {
+      "type": "ui",
+      "files": [
+        "tour-callout.css",
+        "tour-callout.jsx"
+      ],
+      "requires": [
+        "button"
+      ],
+      "lib": [
+        "anchor-position.js",
+        "cn.js",
+        "direction.jsx",
+        "use-anchor-position.js"
       ]
     },
     "typography": {
