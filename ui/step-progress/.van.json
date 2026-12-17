@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "name": "step-progress",
+  "kitVersion": "0.1.0",
+  "source": "github:parkrw/vanillin@v0.1.0",
+  "requires": [
+    "progress",
+    "spinner"
+  ],
+  "files": {
+    "step-progress.css": "sha256-2cYy+gWLx/Csuy2chRG6spdgl81Kv3YKdvuSCB/mFvA=",
+    "step-progress.jsx": "sha256-C3QWzEuEZrrdVjTjrhpZlwWDbEW9DjXAqG0wzkgOtY4="
+  }
+}

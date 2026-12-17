@@ -1,0 +1,124 @@
+.timeline {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+}
+
+.timeline-item {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.timeline-track {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.timeline-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 1rem;
+  block-size: 1lh;
+}
+
+.timeline-connector {
+  flex: 1;
+  inline-size: var(--border-width);
+  background-color: var(--border);
+}
+
+.timeline-item:last-child .timeline-connector {
+  display: none;
+}
+
+.timeline-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  padding-block-end: var(--space-4);
+}
+
+.timeline-item:last-child .timeline-content {
+  padding-block-end: 0;
+}
+
+.timeline-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-2);
+}
+
+.timeline-title {
+  font-weight: var(--weight-medium);
+  overflow-wrap: anywhere;
+}
+
+.timeline-item[data-state="done"] .timeline-title {
+  font-weight: var(--weight-semibold);
+}
+
+.timeline-item[data-state="waiting"] .timeline-title {
+  font-weight: var(--weight-normal);
+  color: var(--muted-foreground);
+}
+
+.timeline-time {
+  font-size: var(--text-xs);
+  color: var(--muted-foreground);
+}
+
+.timeline-detail {
+  color: var(--muted-foreground);
+  overflow-wrap: anywhere;
+}
+
+.timeline[data-orientation="horizontal"] {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(8rem, 1fr);
+  overflow-x: auto;
+}
+
+.timeline[data-orientation="horizontal"]:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 var(--ring-offset) var(--background), 0 0 0 calc(var(--ring-offset) + var(--ring-width)) var(--ring);
+}
+
+@media (forced-colors: active) {
+  .timeline[data-orientation="horizontal"]:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}
+
+.timeline[data-orientation="horizontal"] .timeline-item {
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.timeline[data-orientation="horizontal"] .timeline-track {
+  flex-direction: row;
+}
+
+.timeline[data-orientation="horizontal"] .timeline-connector {
+  inline-size: auto;
+  block-size: var(--border-width);
+}
+
+.timeline[data-orientation="horizontal"] .timeline-content {
+  padding-block-end: 0;
+  padding-inline-end: var(--space-4);
+}
+
+.timeline[data-orientation="horizontal"] .timeline-head {
+  flex-direction: column;
+  align-items: flex-start;
+}

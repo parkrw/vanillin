@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "name": "facts",
+  "kitVersion": "0.1.0",
+  "source": "github:parkrw/vanillin@v0.1.0",
+  "requires": [],
+  "files": {
+    "facts.css": "sha256-cuVVWp0SveMAERKJFN0uBAeV+w+mgfO1IGtj7Y7vM0k=",
+    "facts.jsx": "sha256-gAUypnUBh0H6h+OobD+zhua/6t7dBM2hVyloJtC/Kl4="
+  }
+}
