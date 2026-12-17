@@ -477,6 +477,20 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     eq(await page.locator('[data-pg="wz-late-owned-step"]').textContent(), "The page holds step review.")
   })
 
+  await test("steps that arrive a second time show the owner's step when the list has it", async () => {
+    const late = wz("wz-late-owned")
+    const held = page.locator('[data-pg="wz-late-owned-step"]')
+    eq(await late.locator(".wizard-panel:not([hidden])").getAttribute("aria-label"), "Review", "precondition: the owner's step shows")
+    await late.locator("button", { hasText: "Clear draft" }).click()
+    await page.waitForFunction(() => !document.querySelector('[data-pg="wz-late-owned"] .wizard'))
+    eq(await held.textContent(), "The page holds step review.", "precondition: emptying moves no step")
+    await late.locator("button", { hasText: "Load saved draft" }).click()
+    await late.locator(".wizard").waitFor()
+    await page.waitForTimeout(100)
+    eq(await late.locator(".wizard-panel:not([hidden])").getAttribute("aria-label"), "Review")
+    eq(await held.textContent(), "The page holds step review.")
+  })
+
   await test("under dir=rtl the rail starts on the right and the footer's buttons sit at the inline end, on the left", async () => {
     const layout = (pg) =>
       wz(pg).evaluate((form) => {

@@ -42,7 +42,7 @@ export function Wizard({
   const ids = list.map((s) => s.id)
   const emptied = useRef(false)
   const shownOnce = useRef(false)
-  const restart = emptied.current && ids.length > 0
+  const restart = emptied.current && ids.length > 0 && step === undefined
   const current = restart ? (ids.includes(defaultStep) ? defaultStep : ids[0]) : ids.includes(value) ? value : ids[0]
   const seen = useRef(current)
   const sending = useRef(false)

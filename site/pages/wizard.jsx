@@ -200,8 +200,8 @@ function LateOwnedDemo() {
   const [step, setStep] = useState("review")
   return (
     <div data-pg="wz-late-owned" style={DEMO}>
-      <Button type="button" variant="outline" onClick={() => setLoaded(true)}>
-        Load saved draft
+      <Button type="button" variant="outline" onClick={() => setLoaded((was) => !was)}>
+        {loaded ? "Clear draft" : "Load saved draft"}
       </Button>
       <p className="pg-desc" data-pg="wz-late-owned-step">
         The page holds step {step}.
@@ -406,7 +406,7 @@ import "./ui/wizard/wizard.css"
           <LateOwnedDemo />
         </ComponentPreview>
         <p className="pg-desc">
-          Steps that arrive after mount show the owner's <code>step</code> or <code>defaultStep</code>, or the first step when the list lacks it, and take no focus from the page. A list that empties and refills starts over the same way. A step change made from outside the wizard leaves focus where it is.
+          Steps that arrive after mount show the owner's <code>step</code> or <code>defaultStep</code>, or the first step when the list lacks it, and take no focus from the page. Uncontrolled, a list that empties and refills starts over the same way; a controlled owner's <code>step</code> stands whenever the list holds it. A step change made from outside the wizard leaves focus where it is.
         </p>
       </section>
 
