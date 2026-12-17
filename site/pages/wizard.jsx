@@ -195,6 +195,28 @@ function LateDemo() {
   )
 }
 
+function LateOwnedDemo() {
+  const [loaded, setLoaded] = useState(false)
+  const [step, setStep] = useState("review")
+  return (
+    <div data-pg="wz-late-owned" style={DEMO}>
+      <Button type="button" variant="outline" onClick={() => setLoaded(true)}>
+        Load saved draft
+      </Button>
+      <p className="pg-desc" data-pg="wz-late-owned-step">
+        The page holds step {step}.
+      </p>
+      <Wizard steps={loaded ? STEPS : []} step={step} onStepChange={setStep}>
+        {STEPS.map((s) => (
+          <WizardPanel key={s.id} step={s.id}>
+            <p className="pg-desc">The {s.label.toLowerCase()} panel.</p>
+          </WizardPanel>
+        ))}
+      </Wizard>
+    </div>
+  )
+}
+
 export default function WizardPage() {
   return (
     <>
@@ -380,8 +402,11 @@ import "./ui/wizard/wizard.css"
         <ComponentPreview code={`<Wizard steps={loaded ? steps : []} defaultStep="gone">…</Wizard>`}>
           <LateDemo />
         </ComponentPreview>
+        <ComponentPreview code={`<Wizard steps={loaded ? steps : []} step={savedStep} onStepChange={setStep}>…</Wizard>`}>
+          <LateOwnedDemo />
+        </ComponentPreview>
         <p className="pg-desc">
-          Steps that arrive after mount show <code>defaultStep</code>, or the first step when the list lacks it, and take no focus from the page. A step change made from outside the wizard leaves focus where it is.
+          Steps that arrive after mount show the owner's <code>step</code> or <code>defaultStep</code>, or the first step when the list lacks it, and take no focus from the page. A list that empties and refills starts over the same way. A step change made from outside the wizard leaves focus where it is.
         </p>
       </section>
 

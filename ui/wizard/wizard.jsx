@@ -41,6 +41,7 @@ export function Wizard({
   const list = (steps ?? []).filter(Boolean)
   const ids = list.map((s) => s.id)
   const emptied = useRef(false)
+  const shownOnce = useRef(false)
   const restart = emptied.current && ids.length > 0
   const current = restart ? (ids.includes(defaultStep) ? defaultStep : ids[0]) : ids.includes(value) ? value : ids[0]
   const seen = useRef(current)
@@ -49,9 +50,10 @@ export function Wizard({
 
   useEffect(() => {
     if (current === undefined) {
-      emptied.current = true
+      emptied.current = shownOnce.current
       return
     }
+    shownOnce.current = true
     emptied.current = false
     if (current !== value) setValue(current)
   }, [current, value, setValue])
