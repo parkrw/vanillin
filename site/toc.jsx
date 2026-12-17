@@ -60,9 +60,11 @@ function useActiveHeading(headings, route) {
   useEffect(() => {
     if (!picked) return
     let nearest = Math.abs(window.scrollY - picked.restY)
+    let closingIn = nearest <= 1
     const onScroll = () => {
       const distance = Math.abs(window.scrollY - picked.restY)
-      if (distance > nearest + 1) setPicked(null)
+      if (distance < nearest) closingIn = true
+      if (closingIn && distance > nearest + 1) setPicked(null)
       nearest = Math.min(nearest, distance)
     }
     window.addEventListener("scroll", onScroll, { passive: true })

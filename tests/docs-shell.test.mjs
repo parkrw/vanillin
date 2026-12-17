@@ -241,6 +241,28 @@ export default async function run({ page, baseUrl, test, eq }) {
     eq((await active()).length, 1, "the observer's heading takes over")
   })
 
+  await test("a rail link clicked while an earlier click still scrolls the other way stays active", async () => {
+    await page.goto(`${baseUrl}/#cli`)
+    await page.waitForFunction(() => document.querySelector(".pg-main > h2")?.textContent === "CLI")
+    await page.waitForSelector('[data-pg="rail"]')
+    const end = await page.evaluate(() => {
+      const { scrollHeight, clientHeight } = document.documentElement
+      window.scrollTo({ top: scrollHeight, behavior: "instant" })
+      return scrollHeight - clientHeight
+    })
+    // The browser carries the first scroll's speed past the second click, away from its heading.
+    await page.evaluate(async (end) => {
+      const links = [...document.querySelectorAll(".pg-rail-link")]
+      links[0].click()
+      do await new Promise((resolve) => setTimeout(resolve, 60))
+      while (scrollY > end - 20)
+      links.at(-1).click()
+    }, end)
+    await page.waitForFunction((end) => scrollY >= end - 1, end, { timeout: 5000 })
+    await page.waitForTimeout(300)
+    eq((await page.locator('.pg-rail-link[data-active="true"]').allTextContents()).join("|"), "Global flags")
+  })
+
   await test("a clicked rail link's highlight does not carry over to the next page", async () => {
     // Tall enough that nothing scrolls, so only the route change can release the click.
     await page.setViewportSize({ width: 1280, height: 8000 })
