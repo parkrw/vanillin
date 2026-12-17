@@ -175,6 +175,33 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     eq(JSON.stringify(got), JSON.stringify(["Movej", "Movek", "PlaySpace"]))
   })
 
+  await test("shortcuts: defaultOpen opens an uncontrolled list, and a cancel closes it", async () => {
+    const got = await page.evaluate(async (kitUrl) => {
+      const react = await import("/@id/react")
+      const { createElement: h } = react.createElement ? react : react.default
+      const dom = await import("/@id/react-dom/client")
+      const createRoot = dom.createRoot ?? dom.default.createRoot
+      const { ShortcutsDialog } = await import(kitUrl)
+      const host = document.createElement("div")
+      document.body.append(host)
+      const root = createRoot(host)
+      const until = (check) => new Promise((resolve) => {
+        const poll = () => (check() ? resolve() : requestAnimationFrame(poll))
+        poll()
+      })
+      const find = () => document.querySelector('[data-case="loose"]')
+      root.render(h(ShortcutsDialog, { defaultOpen: true, shortcuts: [{ key: "j", description: "Next" }], "data-case": "loose" }))
+      await until(() => find()?.open)
+      const opened = find().matches(":modal")
+      find().dispatchEvent(new Event("cancel", { cancelable: true }))
+      await until(() => !find())
+      root.unmount()
+      host.remove()
+      return { opened }
+    }, kitUrl)
+    eq(got.opened, true)
+  })
+
   await test("shortcuts: Enter and Space stay with the control holding focus, and run a shortcut only from the page", async () => {
     const got = await page.evaluate(async (kitUrl) => {
       const react = await import("/@id/react")

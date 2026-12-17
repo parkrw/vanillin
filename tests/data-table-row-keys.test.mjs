@@ -217,6 +217,36 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     eq(got.focused, "Shown")
   })
 
+  await test("data-table row keys: the listed shortcuts draw in ShortcutsDialog as the four keys the table takes", async () => {
+    const shortcutsUrl = kitUrl.replace("data-table/data-table.jsx", "shortcuts/shortcuts.jsx")
+    const rows = await page.evaluate(async ({ kitUrl, shortcutsUrl }) => {
+      const react = await import("/@id/react")
+      const { createElement: h, useRef } = react.createElement ? react : react.default
+      const dom = await import("/@id/react-dom/client")
+      const createRoot = dom.createRoot ?? dom.default.createRoot
+      const { useDataTableRowKeys } = await import(kitUrl)
+      const { ShortcutsDialog } = await import(shortcutsUrl)
+      function Listed() {
+        const bodyRef = useRef(null)
+        const keys = useDataTableRowKeys(bodyRef)
+        return h("div", null, h("table", null, h("tbody", { ref: bodyRef })), h(ShortcutsDialog, { open: true, onOpenChange: () => {}, shortcuts: keys.shortcuts, "data-case": "row-list" }))
+      }
+      const host = document.createElement("div")
+      document.body.append(host)
+      const root = createRoot(host)
+      root.render(h(Listed))
+      const dialog = await new Promise((resolve) => {
+        const poll = () => (document.querySelector('[data-case="row-list"]')?.open ? resolve(document.querySelector('[data-case="row-list"]')) : requestAnimationFrame(poll))
+        poll()
+      })
+      const out = [...dialog.querySelectorAll(".shortcuts-row")].map((row) => [row.querySelector("dt").textContent, row.querySelector("kbd").textContent])
+      root.unmount()
+      host.remove()
+      return out
+    }, { kitUrl, shortcutsUrl })
+    eq(JSON.stringify(rows), JSON.stringify([["Next row", "j"], ["Previous row", "k"], ["Open row", "o"], ["Select row", "x"]]))
+  })
+
   await test("data-table row keys: o and x leave a table without row keys alone, and a text field, an open menu and slash keep their letters", async () => {
     const plain = pg("dt-row-actions").getByRole("checkbox").nth(1)
     await plain.focus()

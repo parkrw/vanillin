@@ -306,8 +306,8 @@ export function useDataTableHighlight(bodyRef, query) {
 const ROW_OPEN = { "data-row-key": "open", "aria-keyshortcuts": "J K O" }
 const ROW_SELECT = { "data-row-key": "select", "aria-keyshortcuts": "X" }
 const ROW_SHORTCUTS = [
-  { key: "j", description: "Next row" },
-  { key: "k", description: "Previous row" },
+  { key: "j", description: "Next row", repeat: true },
+  { key: "k", description: "Previous row", repeat: true },
   { key: "o", description: "Open row" },
   { key: "x", description: "Select row" },
 ]
@@ -360,12 +360,8 @@ export function useDataTableRowKeys(bodyRef) {
     return true
   }
 
-  useShortcuts([
-    { key: "j", repeat: true, run: walk(1) },
-    { key: "k", repeat: true, run: walk(-1) },
-    { key: "o", run: press("open") },
-    { key: "x", run: press("select") },
-  ])
+  const runs = { j: walk(1), k: walk(-1), o: press("open"), x: press("select") }
+  useShortcuts(ROW_SHORTCUTS.map((shortcut) => ({ ...shortcut, run: runs[shortcut.key] })))
 
   return { open: ROW_OPEN, select: ROW_SELECT, shortcuts: ROW_SHORTCUTS }
 }
