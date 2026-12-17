@@ -1712,6 +1712,15 @@
       ]
     }
   },
+  "truncate": {
+    "classes": [
+      "truncate",
+      "truncate--control",
+      "truncate-text",
+      "truncate-tooltip"
+    ],
+    "data": {}
+  },
   "typography": {
     "classes": [
       "large",

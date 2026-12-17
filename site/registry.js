@@ -133,6 +133,7 @@ export const categories = [
       "live-value": { title: "Live Value", page: lazy(() => import("./pages/live-value.jsx")) },
       sparkline: { title: "Sparkline", page: lazy(() => import("./pages/sparkline.jsx")) },
       "copy-field": { title: "Copy Field", page: lazy(() => import("./pages/copy-field.jsx")) },
+      truncate: { title: "Truncate", page: lazy(() => import("./pages/truncate.jsx")) },
       facts: { title: "Facts", page: lazy(() => import("./pages/facts.jsx")) },
       typography: { title: "Typography", page: lazy(() => import("./pages/typography.jsx")) },
       format: { title: "Format", page: lazy(() => import("./pages/format.jsx")) },
