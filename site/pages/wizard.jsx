@@ -27,6 +27,8 @@ const STEPS = [
   { id: "review", label: "Review" },
 ]
 
+const FOUR = [STEPS[0], STEPS[1], { id: "tags", label: "Tags" }, STEPS[2]]
+
 const TAGS = ["Team", "Owner", "Cost center", "Region", "Backup window", "Maintenance window", "Ticket"]
 
 function ServerWizard({ pg, steps = STEPS, initialName = "", blocked = {}, tags = false, onSubmit, ...props }) {
@@ -70,6 +72,12 @@ function ServerWizard({ pg, steps = STEPS, initialName = "", blocked = {}, tags 
             <Input id={`${pg}-cpus`} type="number" min="1" value={cpus} onChange={(event) => setCpus(event.target.value)} />
           </Field>
         </WizardPanel>
+        <WizardPanel step="tags">
+          <Field>
+            <FieldLabel htmlFor={`${pg}-team`}>Team</FieldLabel>
+            <Input id={`${pg}-team`} />
+          </Field>
+        </WizardPanel>
         <WizardPanel step="review">
           <p className="pg-desc">
             {named ? name.trim() : "An unnamed server"} with {cpus} vCPUs.
@@ -111,6 +119,24 @@ function HeldDemo() {
         <Checkbox id="wz-terms" checked={terms} onCheckedChange={setTerms} />
         <Label htmlFor="wz-terms">Terms accepted</Label>
       </div>
+    </div>
+  )
+}
+
+function RefusingDemo() {
+  const [step, setStep] = useState("name")
+  return (
+    <div data-pg="wz-refuse" style={DEMO}>
+      <Wizard steps={STEPS} step={step} onStepChange={() => {}} submitLabel="Create">
+        {STEPS.map((s) => (
+          <WizardPanel key={s.id} step={s.id}>
+            <p className="pg-desc">The {s.label.toLowerCase()} panel.</p>
+          </WizardPanel>
+        ))}
+      </Wizard>
+      <Button type="button" variant="outline" id="wz-refuse-size" onClick={() => setStep("size")}>
+        Show size
+      </Button>
     </div>
   )
 }
@@ -245,6 +271,20 @@ import "./ui/wizard/wizard.css"
         <ComponentPreview code={`<Wizard busy={sending} error={refusal} submitLabel={sending ? "Creating…" : "Create"} onSubmit={send}>…</Wizard>`}>
           <SendDemo />
         </ComponentPreview>
+        <ComponentPreview code={`<Wizard steps={steps} defaultStep="size" canPass={canPass}>…</Wizard>`}>
+          <div style={DEMO}>
+            <ServerWizard pg="wz-four" steps={FOUR} defaultStep="size" />
+          </div>
+        </ComponentPreview>
+        <p className="pg-desc">
+          Continue past a step behind that cannot be passed lands on that step too.
+        </p>
+        <ComponentPreview code={`<Wizard steps={steps} step={step} onStepChange={() => {}}>…</Wizard>`}>
+          <RefusingDemo />
+        </ComponentPreview>
+        <p className="pg-desc">
+          An owner that ignores <code>onStepChange</code> keeps the step where it is, and a later change of its own takes no focus.
+        </p>
         <p className="pg-desc">
           The last step submits once per press, so a double click sends once. While <code>busy</code>, Back, the submit and the rail hold. An <code>error</code> shows above the footer as an alert.
         </p>

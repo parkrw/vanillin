@@ -241,6 +241,29 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     }
   })
 
+  await test("Continue past a step behind that cannot be passed lands on it and tells the owner", async () => {
+    eq(await rail("wz-four", "Size").getAttribute("aria-current"), "step", "precondition: on Size")
+    eq(await rail("wz-four", "Name").getAttribute("data-state"), "error", "precondition: Name cannot be passed")
+    eq(await rail("wz-four", "Tags").getAttribute("aria-disabled"), "true", "precondition: the rail holds Tags")
+    await button("wz-four", "Continue").click()
+    await page.waitForTimeout(100)
+    eq(await rail("wz-four", "Tags").getAttribute("aria-current"), null, "Continue reached a step the rail holds")
+    eq(await refusals("wz-four"), 1)
+    eq(await readout("wz-four").textContent(), "Held at name, asked for tags.")
+  })
+
+  await test("a step change from outside after a refused move leaves focus where it is", async () => {
+    const pg = page.locator('[data-pg="wz-refuse"]')
+    await pg.locator(".dialog-footer button", { hasText: "Continue" }).click()
+    await page.waitForTimeout(100)
+    eq(await pg.locator(".wizard-panel").getAttribute("aria-label"), "Name", "precondition: the owner refused the move")
+    await page.locator("#wz-refuse-size").focus()
+    await page.keyboard.press("Enter")
+    await page.waitForFunction(() => document.querySelector('[data-pg="wz-refuse"] .wizard-panel')?.getAttribute("aria-label") === "Size")
+    await page.waitForTimeout(100)
+    eq(await page.evaluate(() => document.activeElement?.id), "wz-refuse-size")
+  })
+
   await test("while busy the submit sends once, and Back, the submit and the rail hold", async () => {
     const sent = page.locator('[data-pg="wz-sent"]')
     eq(await sent.textContent(), "Sent 0 times.", "precondition")

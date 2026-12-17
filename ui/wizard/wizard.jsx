@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useId, useRef } from "react"
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef } from "react"
 import { cn } from "../../lib/cn.js"
 import { useControllableState } from "../../lib/use-controllable-state.js"
 import { Button } from "../button/button.jsx"
@@ -49,7 +49,7 @@ export function Wizard({
     if (current !== undefined && current !== value) setValue(current)
   }, [current, value, setValue])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const first = seen.current === undefined
     if (seen.current === current) return
     seen.current = current
@@ -73,6 +73,9 @@ export function Wizard({
     if (busy || id === current) return
     moved.current = id
     setValue(id)
+    setTimeout(() => {
+      if (moved.current === id) moved.current = undefined
+    })
   }
   const go = (asked) => {
     if (busy) return
@@ -84,7 +87,7 @@ export function Wizard({
     event.preventDefault()
     if (busy || sending.current) return
     if (held) return onBlocked?.({ held: current, asked: ids[at + 1] ?? current })
-    if (!last) return move(ids[at + 1])
+    if (!last) return go(ids[at + 1])
     if (blocker(current) !== current) return go(current)
     sending.current = true
     queueMicrotask(() => {
