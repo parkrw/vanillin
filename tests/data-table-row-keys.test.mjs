@@ -130,7 +130,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
       })
       await until(() => show)
       show()
-      await until(() => document.querySelector('[data-case="late"] tbody[data-row-keys]'))
+      await until(() => document.querySelector('[data-case="late"] tbody'))
       document.activeElement?.blur()
       const canceled = !document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "j", bubbles: true, cancelable: true }))
       const focused = document.activeElement.textContent
@@ -162,7 +162,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
       const root = createRoot(host)
       root.render(h(Locked))
       await new Promise((resolve) => {
-        const poll = () => (document.querySelector('[data-case="locked"] tbody[data-row-keys]') ? resolve() : requestAnimationFrame(poll))
+        const poll = () => (document.querySelector('[data-case="locked"] tbody') ? setTimeout(resolve, 50) : requestAnimationFrame(poll))
         poll()
       })
       const actions = document.querySelector('[data-case="actions"]')
@@ -202,10 +202,10 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
       const root = createRoot(host)
       root.render(h(Fragment, null, h(Keyed, { label: "In a hidden tab", hidden: true }), h(Keyed, { label: "Shown" })))
       await new Promise((resolve) => {
-        const poll = () => (document.querySelectorAll('[data-case="shown-first"] tbody[data-row-keys]').length === 2 ? resolve() : requestAnimationFrame(poll))
+        const poll = () => (document.querySelectorAll('[data-case="shown-first"] tbody').length === 2 ? setTimeout(resolve, 50) : requestAnimationFrame(poll))
         poll()
       })
-      const first = document.querySelector("[data-row-keys]").textContent
+      const first = document.querySelector('[data-case="shown-first"] tbody').textContent
       document.activeElement?.blur()
       document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "j", bubbles: true, cancelable: true }))
       const focused = document.activeElement.textContent
@@ -245,6 +245,51 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
       return out
     }, { kitUrl, shortcutsUrl })
     eq(JSON.stringify(rows), JSON.stringify([["Next row", "j"], ["Previous row", "k"], ["Open row", "o"], ["Select row", "x"]]))
+  })
+
+  await test("data-table row keys: a body a child component mounts later takes the keys", async () => {
+    const got = await page.evaluate(async (kitUrl) => {
+      const react = await import("/@id/react")
+      const { createElement: h, useRef, useState, useEffect } = react.createElement ? react : react.default
+      const dom = await import("/@id/react-dom/client")
+      const createRoot = dom.createRoot ?? dom.default.createRoot
+      const { useDataTableRowKeys } = await import(kitUrl)
+      let show
+      function Rows({ bodyRef, open }) {
+        const [ready, setReady] = useState(false)
+        useEffect(() => void (show = () => setReady(true)), [])
+        if (!ready) return h("p", null, "Loading")
+        return h("table", { "data-case": "child-late" }, h("tbody", { ref: bodyRef },
+          h("tr", null, h("td", null, h("button", open, "Row one"))),
+          h("tr", null, h("td", null, h("button", open, "Row two"))),
+        ))
+      }
+      function Host() {
+        const bodyRef = useRef(null)
+        const keys = useDataTableRowKeys(bodyRef)
+        return h(Rows, { bodyRef, open: keys.open })
+      }
+      const host = document.createElement("div")
+      document.body.prepend(host)
+      const root = createRoot(host)
+      root.render(h(Host))
+      const until = (check) => new Promise((resolve) => {
+        const poll = () => (check() ? resolve() : requestAnimationFrame(poll))
+        poll()
+      })
+      await until(() => show)
+      show()
+      await until(() => document.querySelector('[data-case="child-late"] button'))
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      const first = document.querySelector('[data-case="child-late"] button')
+      first.focus()
+      first.dispatchEvent(new KeyboardEvent("keydown", { key: "j", bubbles: true, cancelable: true }))
+      const focused = document.activeElement.textContent
+      root.unmount()
+      host.remove()
+      return focused
+    }, kitUrl)
+    eq(got, "Row two")
   })
 
   await test("data-table row keys: o and x leave a table without row keys alone, and a text field, an open menu and slash keep their letters", async () => {

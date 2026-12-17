@@ -183,7 +183,7 @@ useShortcuts([{ key: "j", description: "Next", run: next }])`}>
         { name: "ShortcutsDialog: shortcuts", type: "{ key, description }[]", description: "One row per entry, its keys drawn with Kbd; the array useShortcuts takes fits as is" },
         { name: "ShortcutsDialog: open", type: "boolean", description: "Controlled open state" },
         { name: "ShortcutsDialog: defaultOpen", type: "boolean", default: "false", description: "Uncontrolled initial open state" },
-        { name: "ShortcutsDialog: onOpenChange", type: "(open: boolean) => void", description: "Called on open and close; Escape closes and hands focus back" },
+        { name: "ShortcutsDialog: onOpenChange", type: "(open: boolean) => void", description: "Called with false when Escape, the close button or a click outside closes it; focus goes back to where it was" },
         { name: "sendKeys", type: "(navigator?) => string", description: "\"Meta+Enter\" on Apple platforms, \"Control+Enter\" elsewhere" },
         { name: "isSendShortcut", type: "(event, navigator?) => boolean", description: "Whether a keydown is the platform's send chord and nothing more" },
       ]} />

@@ -323,20 +323,25 @@ function bodyRow(body, el) {
   return tr
 }
 
+const keyedRefs = new Set()
+
 function keyedBody() {
+  const bodies = [...keyedRefs].map((ref) => ref.current).filter(Boolean)
   const active = document.activeElement
-  const focused = active?.closest("table")?.querySelector(":scope > [data-row-keys]") ?? active?.closest("[data-row-keys]")
-  if (focused) return focused
-  return [...document.querySelectorAll("[data-row-keys]")].find((body) => body.getClientRects().length > 0)
+  const table = active?.closest("table")
+  const holding = bodies.filter((body) => body.parentElement === table || body.contains(active))
+  const innermost = holding.find((body) => !holding.some((other) => other !== body && body.contains(other)))
+  if (innermost) return innermost
+  return bodies
+    .filter((body) => body.getClientRects().length > 0)
+    .sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))[0]
 }
 
 export function useDataTableRowKeys(bodyRef) {
   useEffect(() => {
-    const body = bodyRef.current
-    if (!body) return
-    body.setAttribute("data-row-keys", "")
-    return () => body.removeAttribute("data-row-keys")
-  })
+    keyedRefs.add(bodyRef)
+    return () => keyedRefs.delete(bodyRef)
+  }, [bodyRef])
 
   const walk = (step) => () => {
     const body = bodyRef.current
