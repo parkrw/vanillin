@@ -51,7 +51,7 @@ async function suite({ page, repoRoot, test, eq, near }) {
   })
 
   await test("the panel paints in the destructive color and wraps a long message inside itself", async () => {
-    const colours = await panel("eb-default").evaluate((el) => {
+    const colors = await panel("eb-default").evaluate((el) => {
       const probe = document.createElement("span")
       probe.style.color = "var(--destructive)"
       el.append(probe)
@@ -63,8 +63,8 @@ async function suite({ page, repoRoot, test, eq, near }) {
         chrome: getComputedStyle(document.querySelector('[data-pg="eb-chrome"]')).color,
       }
     })
-    eq(colours.title, colours.destructive)
-    eq(colours.chrome === colours.destructive, false, "the page text is not destructive, so the match means something")
+    eq(colors.title, colors.destructive)
+    eq(colors.chrome === colors.destructive, false, "the page text is not destructive, so the match means something")
     const message = await panel("eb-default").locator(".error-boundary-message").evaluate((el) => ({
       lines: Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)),
       overflow: el.scrollWidth - el.clientWidth,
