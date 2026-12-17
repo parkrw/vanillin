@@ -294,6 +294,20 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     eq(await page.locator('[data-pg="wz-empty"]').evaluate((el) => el.innerHTML), "")
   })
 
+  await test("steps that arrive after mount show the first, steal no focus, and draw nothing once they run out", async () => {
+    const late = wz("wz-late")
+    eq(await late.locator(".wizard").count(), 0, "precondition: no steps, no wizard")
+    await late.locator("button", { hasText: "Load steps" }).focus()
+    await page.keyboard.press("Enter")
+    await late.locator(".wizard").waitFor()
+    eq(await late.locator(".wizard-panel:not([hidden])").getAttribute("aria-label"), "Name", "an id the list lacks shows the first step")
+    eq(await late.locator(".stepper-step", { hasText: "Name" }).getAttribute("aria-current"), "step")
+    await page.waitForTimeout(100)
+    eq(await page.evaluate(() => document.activeElement?.textContent), "Clear steps", "focus stays on the button pressed")
+    await late.locator("button", { hasText: "Clear steps" }).click()
+    await page.waitForFunction(() => !document.querySelector('[data-pg="wz-late"] .wizard'))
+  })
+
   await test("under dir=rtl the rail starts on the right and the footer's buttons sit at the inline end, on the left", async () => {
     const layout = (pg) =>
       wz(pg).evaluate((form) => {

@@ -143,6 +143,24 @@ function SendDemo() {
   )
 }
 
+function LateDemo() {
+  const [loaded, setLoaded] = useState(false)
+  return (
+    <div data-pg="wz-late" style={DEMO}>
+      <Button type="button" variant="outline" onClick={() => setLoaded((was) => !was)}>
+        {loaded ? "Clear steps" : "Load steps"}
+      </Button>
+      <Wizard steps={loaded ? STEPS : []} defaultStep="gone" submitLabel="Create">
+        {STEPS.map((s) => (
+          <WizardPanel key={s.id} step={s.id}>
+            <p className="pg-desc">The {s.label.toLowerCase()} panel.</p>
+          </WizardPanel>
+        ))}
+      </Wizard>
+    </div>
+  )
+}
+
 export default function WizardPage() {
   return (
     <>
@@ -299,6 +317,12 @@ import "./ui/wizard/wizard.css"
         </ComponentPreview>
         <p className="pg-desc">
           One step offers only its submit. An empty list draws nothing.
+        </p>
+        <ComponentPreview code={`<Wizard steps={loaded ? steps : []} defaultStep="gone" submitLabel="Create">…</Wizard>`}>
+          <LateDemo />
+        </ComponentPreview>
+        <p className="pg-desc">
+          Steps that arrive after mount show the first step, whatever <code>defaultStep</code> named, and take no focus from the page.
         </p>
       </section>
 
