@@ -470,6 +470,20 @@
       "data-state": []
     }
   },
+  "checkbox-group": {
+    "classes": [
+      "checkbox-group",
+      "checkbox-group-item",
+      "checkbox-group-label",
+      "checkbox-group-text",
+      "field-set"
+    ],
+    "data": {
+      "data-disabled": [
+        ""
+      ]
+    }
+  },
   "collapsible": {
     "classes": [
       "collapsible",
@@ -546,6 +560,15 @@
       ],
       "data-value": []
     }
+  },
+  "confirm": {
+    "classes": [
+      "confirm",
+      "confirm-error",
+      "confirm-field",
+      "confirm-message"
+    ],
+    "data": {}
   },
   "context-menu": {
     "classes": [
@@ -746,6 +769,18 @@
     ],
     "data": {}
   },
+  "facts": {
+    "classes": [
+      "facts",
+      "facts--unruled",
+      "facts--verbatim",
+      "facts-item",
+      "facts-item--wide",
+      "facts-label",
+      "facts-value"
+    ],
+    "data": {}
+  },
   "field": {
     "classes": [
       "field",
@@ -767,6 +802,23 @@
     ],
     "data": {
       "data-orientation": []
+    }
+  },
+  "field-list": {
+    "classes": [
+      "field-list",
+      "field-list--removable",
+      "field-list-add",
+      "field-list-fields",
+      "field-list-reason",
+      "field-list-remove",
+      "field-list-row",
+      "field-list-rows"
+    ],
+    "data": {
+      "data-disabled": [
+        ""
+      ]
     }
   },
   "form": {
@@ -1068,6 +1120,23 @@
     ],
     "data": {}
   },
+  "password-input": {
+    "classes": [
+      "password-input",
+      "password-input-icon",
+      "password-input-input",
+      "password-input-toggle"
+    ],
+    "data": {
+      "data-disabled": [
+        ""
+      ],
+      "data-state": [
+        "hidden",
+        "visible"
+      ]
+    }
+  },
   "popover": {
     "classes": [
       "popover",
@@ -1334,6 +1403,12 @@
     ],
     "data": {}
   },
+  "skip-link": {
+    "classes": [
+      "skip-link"
+    ],
+    "data": {}
+  },
   "slider": {
     "classes": [
       "slider",
@@ -1380,6 +1455,20 @@
     ],
     "data": {
       "data-status": []
+    }
+  },
+  "step-progress": {
+    "classes": [
+      "progress",
+      "progress-indicator",
+      "spinner",
+      "step-progress"
+    ],
+    "data": {
+      "data-state": [
+        "live",
+        "settled"
+      ]
     }
   },
   "switch": {
@@ -1447,6 +1536,24 @@
         "minute",
         "second"
       ]
+    }
+  },
+  "timeline": {
+    "classes": [
+      "timeline",
+      "timeline-connector",
+      "timeline-content",
+      "timeline-detail",
+      "timeline-head",
+      "timeline-item",
+      "timeline-mark",
+      "timeline-time",
+      "timeline-title",
+      "timeline-track"
+    ],
+    "data": {
+      "data-orientation": [],
+      "data-state": []
     }
   },
   "toast": {
