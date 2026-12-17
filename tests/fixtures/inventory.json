@@ -1171,6 +1171,20 @@
       ]
     }
   },
+  "page-header": {
+    "classes": [
+      "page-header",
+      "page-header-actions",
+      "page-header-end",
+      "page-header-slot",
+      "page-header-subtitle",
+      "page-header-subtitle-row",
+      "page-header-title",
+      "page-header-title-row",
+      "page-header-titles"
+    ],
+    "data": {}
+  },
   "pagination": {
     "classes": [
       "btn",

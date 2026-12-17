@@ -214,6 +214,7 @@ const PROVIDER_COMPONENTS = {
   "hover-card/HoverCard": "context provider; trigger/content are child parts",
   "menubar/MenubarMenu": "per-menu context provider inside Menubar",
   "message-scroller/MessageScrollerProvider": "context provider by name and contract",
+  "page-header/PageHeaderProvider": "context provider; PageHeader and PageHeaderActions render the DOM",
   "popover/Popover": "context provider; trigger/content are child parts",
   "tooltip/Tooltip": "context provider; trigger/content are child parts",
   "tooltip/TooltipProvider": "shared-timer context provider by name and contract",
