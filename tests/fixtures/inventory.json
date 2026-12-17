@@ -1646,6 +1646,33 @@
       ]
     }
   },
+  "tour-callout": {
+    "classes": [
+      "tour-callout",
+      "tour-callout-body",
+      "tour-callout-dot",
+      "tour-callout-dots",
+      "tour-callout-eyebrow",
+      "tour-callout-footer",
+      "tour-callout-image",
+      "tour-callout-link",
+      "tour-callout-links",
+      "tour-callout-missing",
+      "tour-callout-notch",
+      "tour-callout-title"
+    ],
+    "data": {
+      "data-active": [
+        ""
+      ],
+      "data-state": [
+        "open"
+      ],
+      "data-tour-callout-target": [
+        ""
+      ]
+    }
+  },
   "typography": {
     "classes": [
       "large",
