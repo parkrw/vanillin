@@ -322,7 +322,7 @@ import "./ui/wizard/wizard.css"
 
       <section className="pg-section">
         <h3>Rail actions and your own footer</h3>
-        <ComponentPreview code={`<Wizard steps={steps} railActions={<Button variant="outline" size="sm">Save draft</Button>} footer={<Button type="submit">Save now</Button>}>…</Wizard>
+        <ComponentPreview code={`<Wizard steps={steps} railActions={<Button type="button" variant="outline" size="sm">Save draft</Button>} footer={<Button type="submit">Save now</Button>}>…</Wizard>
 <Wizard steps={steps} footer={null}>…</Wizard>`}>
           <div style={DEMO}>
             <ServerWizard
