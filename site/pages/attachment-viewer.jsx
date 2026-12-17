@@ -137,7 +137,7 @@ import "./ui/attachment-viewer/attachment-viewer.css"`}>
       <ApiReference title="AttachmentViewer" props={[
         { name: "attachments", type: "{ id, name, type, size?, note? }[]", description: "The set to step through; files that are not image/* or text/* are skipped" },
         { name: "start", type: "attachment", description: "The file shown first; one missing from attachments opens alone" },
-        { name: "load", type: "(attachment) => Promise<Blob>", description: "Fetches a file's bytes for the preview and for Download" },
+        { name: "load", type: "(attachment) => Promise<Blob>", description: "Fetches a file's bytes for the preview and for Download; a rejection's message is shown in the viewer" },
         { name: "onClose", type: "() => void", description: "Called by Close, Escape and an outside click; unmount the viewer here" },
         { name: "className", type: "string", description: "Additional CSS classes on the dialog" },
       ]} />

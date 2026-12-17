@@ -99,6 +99,25 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     eq(await button("Fit").getAttribute("aria-pressed"), "true")
   })
 
+  await test("the stage is a Tab stop whose arrows pan an image at 100% instead of stepping files", async () => {
+    await button("100%").click()
+    const stage = dialog.locator(".attachment-viewer-stage")
+    eq(await stage.evaluate((el) => el.scrollLeft), 0, "precondition: not panned")
+    await stage.focus()
+    eq(await stage.evaluate(async (el) => {
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+      return el.scrollWidth > el.clientWidth
+    }), true, "precondition: the image overflows the stage")
+    await page.keyboard.press("ArrowRight")
+    await page.keyboard.press("ArrowDown")
+    const at = await stage.evaluate((el) => ({ left: el.scrollLeft, top: el.scrollTop }))
+    eq(at.left > 0, true, `panned across to ${at.left}`)
+    eq(at.top > 0, true, `panned down to ${at.top}`)
+    eq(await shown(), "console.png", "still the same file")
+    eq(await stage.getAttribute("aria-label"), "Preview")
+    await button("Fit").click()
+  })
+
   await test("a step shows the new file's own pixels, never the last one's", async () => {
     const before = await button("Next file").evaluate(async (el) => {
       el.click()
@@ -412,6 +431,50 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     eq(late.made, 2, "a blob that lands after close makes no URL")
     eq(late.live, 0)
     await page.evaluate(() => window.__restore())
+  })
+
+  await test("an image the browser cannot decode says so, and a start with no preview opens alone and says so", async () => {
+    const result = await probe(`
+      const bad = { id: "bad", name: "bad.png", type: "image/png", size: 3 }
+      draw({ attachments: [bad], start: bad, load: async () => new Blob(["not an image"], { type: "image/png" }) })
+      for (let i = 0; i < 20 && !host.querySelector("[role=alert]"); i++) await tick()
+      const broken = host.querySelector("[role=alert]")?.textContent
+      const pdf = { id: "pdf", name: "invoice.pdf", type: "application/pdf", size: 4 }
+      let loads = 0
+      draw({ attachments: [pdf], start: pdf, load: async () => (loads++, new Blob(["%PDF"])) })
+      await tick()
+      return {
+        broken,
+        image: !!host.querySelector("img"),
+        message: host.querySelector(".attachment-viewer-message")?.textContent,
+        nav: host.querySelectorAll(".attachment-viewer-nav").length,
+        loads,
+      }
+    `)
+    eq(result.broken, "This image could not be shown. Download it to open it.")
+    eq(result.image, false, "no broken image drawn")
+    eq(result.message, "No preview for this file. Download it to open it.")
+    eq(result.nav, 0, "alone")
+    eq(result.loads, 0, "nothing loads for a file with no preview")
+  })
+
+  await test("a set that drops the shown file falls back to its first file", async () => {
+    const result = await probe(`
+      const a = { id: "a", name: "a.txt", type: "text/plain", size: 1 }
+      const b = { id: "b", name: "b.txt", type: "text/plain", size: 1 }
+      const load = async (file) => new Blob([file.id])
+      draw({ attachments: [a, b], start: a, load })
+      await tick()
+      ;[...host.querySelectorAll("button")].find((el) => el.getAttribute("aria-label") === "Next file").click()
+      await tick()
+      const before = host.querySelector("h2").textContent
+      draw({ attachments: [a], start: a, load })
+      await tick()
+      return { before, after: host.querySelector("h2").textContent, text: host.querySelector("pre")?.textContent }
+    `)
+    eq(result.before, "b.txt", "precondition: stepped to b")
+    eq(result.after, "a.txt")
+    eq(result.text, "a")
   })
 
   await test("a new load function on a later render does not load again", async () => {

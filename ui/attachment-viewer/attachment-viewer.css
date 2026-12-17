@@ -84,6 +84,11 @@
   container-type: size;
 }
 
+.attachment-viewer-stage:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 var(--ring-width) var(--ring);
+}
+
 .attachment-viewer-stage > * {
   flex-shrink: 0;
   margin: auto;

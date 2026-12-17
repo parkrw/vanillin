@@ -26,6 +26,8 @@ const pressedOpener = () => {
   return lastPress.target.closest?.("button, a[href], [tabindex]") ?? null
 }
 
+const PAN = { ArrowLeft: [-40, 0], ArrowRight: [40, 0], ArrowUp: [0, -40], ArrowDown: [0, 40] }
+
 const reason = (error) => error?.message || "This file could not be loaded."
 
 function useLoaded(attachment, load) {
@@ -74,7 +76,7 @@ function Chevron({ back }) {
   )
 }
 
-function Stage({ attachment, file, scale, onPixels }) {
+function Stage({ attachment, file, scale, broken, onPixels, onBroken }) {
   if (file.status === "loading") return <p className="attachment-viewer-message">Loading…</p>
   if (file.status === "error")
     return (
@@ -83,6 +85,12 @@ function Stage({ attachment, file, scale, onPixels }) {
       </p>
     )
   if (file.status === "none") return <p className="attachment-viewer-message">No preview for this file. Download it to open it.</p>
+  if (file.url && broken === attachment.id)
+    return (
+      <p className="attachment-viewer-message" role="alert">
+        This image could not be shown. Download it to open it.
+      </p>
+    )
   if (file.url)
     return (
       <img
@@ -91,6 +99,7 @@ function Stage({ attachment, file, scale, onPixels }) {
         alt={attachment.name}
         data-scale={scale}
         onLoad={(event) => onPixels({ id: attachment.id, width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight })}
+        onError={() => onBroken(attachment.id)}
       />
     )
   if (file.empty) return <p className="attachment-viewer-message">This file is empty.</p>
@@ -112,6 +121,7 @@ export function AttachmentViewer({ attachments = [], start, load, onClose, class
   const [scale, setScale] = useState("fit")
   const [pixels, setPixels] = useState(null)
   const [failure, setFailure] = useState(null)
+  const [broken, setBroken] = useState(null)
   const [opener] = useState(pressedOpener)
   useLayoutEffect(() => {
     if (opener?.isConnected && opener !== document.activeElement) opener.focus({ preventScroll: true })
@@ -142,7 +152,15 @@ export function AttachmentViewer({ attachments = [], start, load, onClose, class
   }
 
   const onKeyDown = (event) => {
-    if (event.defaultPrevented || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) return
+    if (event.defaultPrevented) return
+    if (event.target.classList.contains("attachment-viewer-stage")) {
+      const pan = PAN[event.key]
+      if (!pan) return
+      event.preventDefault()
+      event.target.scrollBy(pan[0], pan[1])
+      return
+    }
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return
     const rtl = getComputedStyle(event.currentTarget).direction === "rtl"
     event.preventDefault()
     step((event.key === "ArrowRight") !== rtl ? 1 : -1)
@@ -195,8 +213,8 @@ export function AttachmentViewer({ attachments = [], start, load, onClose, class
           </p>
         )}
         <div className="attachment-viewer-body">
-          <div className="attachment-viewer-stage" data-status={file.status}>
-            <Stage attachment={attachment} file={file} scale={scale} onPixels={setPixels} />
+          <div className="attachment-viewer-stage" data-status={file.status} role="region" aria-label="Preview" tabIndex={0}>
+            <Stage attachment={attachment} file={file} scale={scale} broken={broken} onPixels={setPixels} onBroken={setBroken} />
           </div>
           {multiple && (
             <>
