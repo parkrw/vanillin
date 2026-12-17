@@ -134,6 +134,19 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     eq(await shown("wz-default"), "Review")
   })
 
+  await test("each press sends, even from an owner that does not re-render", async () => {
+    await page.evaluate(() => {
+      window.__wzSends = 0
+      document.addEventListener("wz-upload", () => window.__wzSends++)
+    })
+    const send = page.locator('[data-pg="wz-single"] .dialog-footer button', { hasText: "Upload" })
+    await send.click()
+    await page.waitForFunction(() => window.__wzSends === 1)
+    await page.waitForTimeout(50)
+    await send.click()
+    await page.waitForFunction(() => window.__wzSends === 2)
+  })
+
   await test("a step behind that can no longer be passed reads as in error with its reason, and the submit lands on it", async () => {
     const size = rail("wz-held", "Size")
     eq(await rail("wz-held", "Review").getAttribute("aria-current"), "step", "precondition: on Review")

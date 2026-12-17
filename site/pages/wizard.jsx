@@ -166,7 +166,7 @@ export default function WizardPage() {
     <>
       <h2>Wizard</h2>
       <p>
-        A form split into steps over a stepper rail. Continue moves on only while the step can be passed, Back returns, and the last step submits. Steps already done are buttons on the rail, and a panel can stay mounted while hidden so what was typed in it survives a trip to another step.
+        A form split into steps over a stepper rail. Continue moves on only while the step can be passed, Back returns, and the last step submits. Steps on the rail are jumps once every step before them can be passed, and a panel can stay mounted while hidden so what was typed in it survives a trip to another step.
       </p>
 
       <InstallSnippet slug="wizard" />
@@ -305,7 +305,11 @@ import "./ui/wizard/wizard.css"
         <ComponentPreview code={`<Wizard steps={[{ id: "upload", label: "Upload" }]} submitLabel="Upload">…</Wizard>
 <Wizard steps={[]} />`}>
           <div data-pg="wz-single" style={DEMO}>
-            <Wizard steps={[{ id: "upload", label: "Upload" }]} submitLabel="Upload">
+            <Wizard
+              steps={[{ id: "upload", label: "Upload" }]}
+              submitLabel="Upload"
+              onSubmit={() => document.dispatchEvent(new CustomEvent("wz-upload"))}
+            >
               <WizardPanel step="upload">
                 <p className="pg-desc">Nothing to choose.</p>
               </WizardPanel>
@@ -341,10 +345,10 @@ import "./ui/wizard/wizard.css"
       </section>
 
       <ApiReference props={[
-        { name: "steps", type: "{ id, label }[]", description: "The steps in order. No steps draws nothing" },
+        { name: "steps", type: "{ id, label }[]", description: "The steps in order, each id unique. No steps draws nothing" },
         { name: "step", type: "string", description: "The shown step's id, when controlled. An id the list lacks shows the first step and hands it to onStepChange" },
         { name: "defaultStep", type: "string", description: "The first step shown, when uncontrolled" },
-        { name: "onStepChange", type: "(id: string) => void", description: "Called with the step to show" },
+        { name: "onStepChange", type: "(id: string) => void", description: "Called with the step to show, and with the first step when step or defaultStep names none in the list" },
         { name: "canPass", type: "(id: string) => boolean", default: "() => true", description: "Whether a step can be left forward; Continue, Enter, the rail and the submit all ask it" },
         { name: "reasonOf", type: "(id: string) => ReactNode", description: "Why a step cannot be passed; shown beside a held Continue and read on held rail steps" },
         { name: "onBlocked", type: "({ held, asked }) => void", description: "Called when a press asks past a step that cannot be passed; held is that step, asked the step pressed" },

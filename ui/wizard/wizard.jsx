@@ -45,10 +45,6 @@ export function Wizard({
   const sending = useRef(false)
 
   useEffect(() => {
-    sending.current = false
-  })
-
-  useEffect(() => {
     if (current !== undefined && current !== value) setValue(current)
   }, [current, value, setValue])
 
@@ -86,6 +82,9 @@ export function Wizard({
     if (!last) return move(ids[at + 1])
     if (blocker(current) !== current) return go(current)
     sending.current = true
+    queueMicrotask(() => {
+      sending.current = false
+    })
     onSubmit?.()
   }
   const reason = held ? reasonOf(current) : null
