@@ -313,7 +313,7 @@ import "./ui/tour-callout/tour-callout.css"
         <p>
           An image shows under the body at the callout's width; one that fails to load leaves its alt
           text. A same-origin link's plain click goes to <code>onFollow</code> in place of a page load,
-          and a link to another origin opens a new tab with no opener. The body renders as text, so
+          and a web link (http or https) to another origin opens a new tab with no opener. The body renders as text, so
           markup in a string shows as written.
         </p>
         <ComponentPreview code={`<TourCallout
