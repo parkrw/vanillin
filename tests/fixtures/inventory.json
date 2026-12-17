@@ -1113,6 +1113,20 @@
       ]
     }
   },
+  "refresh-picker": {
+    "classes": [
+      "refresh-picker",
+      "refresh-picker-icon",
+      "refresh-picker-status",
+      "refresh-picker-trigger"
+    ],
+    "data": {
+      "data-state": [
+        "failed",
+        "idle"
+      ]
+    }
+  },
   "resizable": {
     "classes": [
       "resizable-group",

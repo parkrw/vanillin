@@ -683,6 +683,21 @@
         "use-roving-focus.js"
       ]
     },
+    "refresh-picker": {
+      "type": "ui",
+      "files": [
+        "refresh-picker.css",
+        "refresh-picker.jsx"
+      ],
+      "requires": [
+        "select"
+      ],
+      "lib": [
+        "cn.js",
+        "direction.jsx",
+        "use-controllable-state.js"
+      ]
+    },
     "resizable": {
       "type": "ui",
       "files": [
