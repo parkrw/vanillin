@@ -115,7 +115,7 @@ function UsageDemo() {
 function WaitingDemo() {
   const syncRef = useRef(null)
   const [synced, setSynced] = useState(false)
-  const { step, start, props } = useTour(2)
+  const { step, start, props } = useTour(1)
   return (
     <div className="pg-row" data-pg="tour-waiting">
       <Button
@@ -131,12 +131,7 @@ function WaitingDemo() {
       </Button>
       {step === 1 && (
         <TourCallout {...props} anchorRef={syncRef} title="Sync your data" waiting>
-          Press Sync now to continue.
-        </TourCallout>
-      )}
-      {step === 2 && (
-        <TourCallout {...props} anchorRef={syncRef} title="All caught up">
-          Sync runs on its own every hour from here on.
+          Press Sync now to finish.
         </TourCallout>
       )}
       <Button onClick={start} disabled={step > 0} data-pg="tour-waiting-start">Start tour</Button>
@@ -296,10 +291,11 @@ import "./ui/tour-callout/tour-callout.css"
         <h3>Waiting for the control</h3>
         <p>
           <code>waiting</code> drops Next, so the step moves on when the caller sees the control used.
-          Skip still ends the tour.
+          Skip still ends the tour, on the last step too. When a step's button takes focus with it,
+          focus returns to the step's control.
         </p>
-        <ComponentPreview code={`<TourCallout anchorRef={syncRef} step={1} of={2} title="Sync your data" waiting onSkip={end}>
-  Press Sync now to continue.
+        <ComponentPreview code={`<TourCallout anchorRef={syncRef} step={1} of={1} title="Sync your data" waiting onSkip={end}>
+  Press Sync now to finish.
 </TourCallout>`}>
           <WaitingDemo />
         </ComponentPreview>
@@ -377,9 +373,10 @@ import "./ui/tour-callout/tour-callout.css"
         { name: "anchorRef", type: "RefObject<Element>", description: "The control the callout points at; it wears a ring while the callout shows" },
         { name: "step", type: "number", default: "1", description: "This step's place in the tour, from 1" },
         { name: "of", type: "number", default: "1", description: "How many steps the tour has" },
+        { name: "children", type: "ReactNode", description: "The step's body, rendered as text and elements, never as HTML" },
         { name: "title", type: "ReactNode", description: "The step's heading; with the step count, it names the dialog" },
         { name: "onNext", type: "() => void", description: "Next, or Done on the last step" },
-        { name: "onSkip", type: "() => void", description: "Skip, shown on every step but the last" },
+        { name: "onSkip", type: "() => void", description: "Skip, shown on every step but the last, and on a waiting step" },
         { name: "waiting", type: "boolean", default: "false", description: "Hide Next while the step waits on the control" },
         { name: "image", type: "{ src: string, alt?: string }", description: "An image under the body; on error the alt text shows instead" },
         { name: "links", type: "{ label: string, href: string }[]", default: "[]", description: "Links under the body" },
@@ -387,6 +384,7 @@ import "./ui/tour-callout/tour-callout.css"
         { name: "side", type: '"bottom" | "top"', default: '"bottom"', description: "Preferred side; flips when there is no room" },
         { name: "sideOffset", type: "number", default: "12", description: "Gap between the control and the callout, in px, with room for the notch" },
         { name: "className", type: "string", description: "Additional CSS classes" },
+        { name: "...props", type: "HTMLAttributes", description: "Spread onto the callout's root element" },
       ]} />
     </>
   )

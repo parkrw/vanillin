@@ -110,26 +110,24 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     eq(await pg("tour-export").evaluate((el) => el.hasAttribute("data-tour-callout-target")), false, "ring gone")
   })
 
-  await test("Skip ends the tour from its first step", async () => {
+  await test("Skip ends the tour from its first step, and a keyboard press returns focus to the step's control", async () => {
     await pg("tour-start").click()
     await waitShown("Create a project")
-    await callout.getByRole("button", { name: "Skip" }).click()
+    await callout.getByRole("button", { name: "Skip" }).focus()
+    await page.keyboard.press("Enter")
     await waitGone()
+    eq(await page.evaluate(() => document.activeElement?.dataset.pg), "tour-new", "focus on the step's control")
   })
 
-  await test("a waiting step draws no Next, and using its control moves the tour on", async () => {
+  await test("a waiting last step draws neither Next nor Done, and using its control ends the tour", async () => {
     await pg("tour-waiting-start").click()
     await waitShown("Sync your data")
-    eq(await callout.getByRole("button", { name: "Next" }).count(), 0, "no Next while waiting")
-    eq(await callout.getByRole("button", { name: "Skip" }).count(), 1, "Skip still there")
+    eq(await callout.getByRole("button", { name: /^(Next|Done)$/ }).count(), 0, "no Next or Done while waiting")
     await pg("tour-sync").click()
-    await waitShown("All caught up")
-    eq(await callout.getByRole("button", { name: "Done" }).count(), 1, "a step that does not wait has Done")
-    await callout.getByRole("button", { name: "Done" }).click()
     await waitGone()
   })
 
-  await test("a waiting step still ends on Skip", async () => {
+  await test("a waiting last step still offers Skip, which ends it", async () => {
     await pg("tour-waiting-start").click()
     await waitShown("Sync your data")
     await callout.getByRole("button", { name: "Skip" }).click()

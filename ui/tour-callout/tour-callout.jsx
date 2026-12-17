@@ -82,15 +82,16 @@ export function TourCallout({
     const el = ref.current
     let live = true
     queueMicrotask(() => {
-      if (!live || el.matches(":popover-open")) return
-      el.showPopover()
       const anchor = anchorRef.current
-      if (!anchor) return
+      if (!live || !anchor || el.matches(":popover-open")) return
+      el.showPopover()
       positionAnchored(anchor, el, placementRef.current)
       placeNotch(el, anchor, notchRef.current)
     })
     return () => {
       live = false
+      const anchor = anchorRef.current
+      if (el.contains(document.activeElement) && anchor?.isConnected) anchor.focus({ preventScroll: true })
       if (el.matches(":popover-open")) el.hidePopover()
     }
   }, [anchorRef])
@@ -150,7 +151,7 @@ export function TourCallout({
         </div>
       )}
       <div className="tour-callout-footer">
-        {!last && (
+        {(!last || waiting) && (
           <Button variant="ghost" size="sm" onClick={onSkip}>
             Skip
           </Button>
