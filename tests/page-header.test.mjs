@@ -274,6 +274,33 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     await box.evaluate((el) => (el.style.inlineSize = "100%"))
   })
 
+  await test("page-header: a long unbroken title beside a title action stays inside the header", async () => {
+    const m = await page.evaluate(async (url) => {
+      const reactModule = await import("/@id/react")
+      const h = reactModule.createElement ?? reactModule.default.createElement
+      const domModule = await import("/@id/react-dom/client")
+      const createRoot = domModule.createRoot ?? domModule.default.createRoot
+      const { PageHeader } = await import(url)
+      const mount = async (withAction) => {
+        const host = document.createElement("div")
+        host.style.inlineSize = "320px"
+        document.body.appendChild(host)
+        const root = createRoot(host)
+        root.render(h(PageHeader, { title: "Productioneastdatacenterprimarydatabasecluster", titleAction: withAction ? h("button", null, "Rename") : undefined }))
+        await new Promise((resolve) => setTimeout(resolve, 60))
+        const header = host.querySelector(".page-header").getBoundingClientRect().right
+        const out = { header, h1: host.querySelector("h1").getBoundingClientRect().right, button: host.querySelector("button")?.getBoundingClientRect().right ?? null }
+        root.unmount()
+        host.remove()
+        return out
+      }
+      return { plain: await mount(false), withAction: await mount(true) }
+    }, `/@fs/${repoRoot.replace(/^\//, "")}ui/page-header/page-header.jsx`)
+    eq(m.plain.h1 <= m.plain.header + 1, true, `counter-precondition: without a title action the title wraps, right ${m.plain.h1}`)
+    eq(m.withAction.h1 <= m.withAction.header + 1, true, `title right ${m.withAction.h1}, header right ${m.withAction.header}`)
+    eq(m.withAction.button <= m.withAction.header + 1, true, `title action right ${m.withAction.button}, header right ${m.withAction.header}`)
+  })
+
   await test("page-header: right to left puts the title at the right and the actions at the left", async () => {
     const r = await rects("ph-rtl")
     near(r.end.left, r.header.left, 1)
