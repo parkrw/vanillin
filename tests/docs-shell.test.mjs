@@ -202,16 +202,16 @@ export default async function run({ page, baseUrl, test, eq }) {
     await page.waitForFunction(() => document.querySelector(".pg-main > h2")?.textContent === "CLI")
     await page.waitForSelector('[data-pg="rail"]')
     await page.locator(".pg-rail-link", { hasText: "diff" }).click()
-    await page.waitForFunction(
-      () => document.querySelector('.pg-rail-link[data-active="true"]')?.textContent === "diff",
-      null,
-      { timeout: 5000 }
-    )
-    const { top, height } = await page.evaluate(() => ({
-      top: document.getElementById("diff").getBoundingClientRect().top,
-      height: innerHeight,
-    }))
-    eq(top >= 0 && top < height, true, `expected diff in view, top=${top}`)
+    const landed = () => {
+      const top = document.getElementById("diff").getBoundingClientRect().top
+      const nav = document.querySelector(".pg-topnav").getBoundingClientRect().bottom
+      const active = document.querySelector('.pg-rail-link[data-active="true"]')?.textContent
+      return top >= nav && top < nav + 40 && active === "diff"
+    }
+    await page.waitForFunction(landed, null, { timeout: 5000 })
+    // A smooth scroll that overshoots passes through the landing spot too.
+    await page.waitForTimeout(300)
+    eq(await page.evaluate(landed), true, "expected diff to rest just below the topnav, its link active")
   })
 
   await test("rail present on component pages with TOC entries", async () => {
