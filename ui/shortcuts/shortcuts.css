@@ -1,0 +1,35 @@
+@import "../dialog/dialog.css";
+@import "../kbd/kbd.css";
+
+.shortcuts .dialog-header {
+  text-align: start;
+}
+
+.shortcuts-list {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+.shortcuts-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding-block: var(--space-1-5);
+  border-block-end: var(--border-width) solid var(--border);
+}
+
+.shortcuts-row:last-child {
+  border-block-end: 0;
+}
+
+.shortcuts-description {
+  font-size: var(--text-sm);
+  color: var(--foreground);
+}
+
+.shortcuts-keys {
+  margin: 0;
+  flex: none;
+}

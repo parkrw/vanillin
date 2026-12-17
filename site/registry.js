@@ -225,6 +225,7 @@ export const categories = [
       direction: { title: "Direction", page: lazy(() => import("./pages/direction.jsx")) },
       density: { title: "Density", page: lazy(() => import("./pages/density.jsx")) },
       "skip-link": { title: "Skip Link", page: lazy(() => import("./pages/skip-link.jsx")) },
+      shortcuts: { title: "Shortcuts", page: lazy(() => import("./pages/shortcuts.jsx")) },
     },
   },
 ]

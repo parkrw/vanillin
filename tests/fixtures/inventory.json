@@ -713,6 +713,13 @@
       "data-resizing": [
         ""
       ],
+      "data-row-key": [
+        "open",
+        "select"
+      ],
+      "data-row-keys": [
+        ""
+      ],
       "data-selected": [
         ""
       ],
@@ -1422,6 +1429,17 @@
       "sheet--left",
       "sheet--right",
       "sheet--top"
+    ],
+    "data": {}
+  },
+  "shortcuts": {
+    "classes": [
+      "dialog-header",
+      "shortcuts",
+      "shortcuts-description",
+      "shortcuts-keys",
+      "shortcuts-list",
+      "shortcuts-row"
     ],
     "data": {}
   },

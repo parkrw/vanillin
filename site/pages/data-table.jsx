@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react"
+import { Fragment, useState, useEffect, useRef } from "react"
 import {
   Table,
   TableHeader,
@@ -29,7 +29,10 @@ import {
   DataTablePagination,
   DataTableRowActions,
   useDataTableHighlight,
+  useDataTableRowKeys,
 } from "../../ui/data-table/data-table.jsx"
+import { Kbd } from "../../ui/kbd/kbd.jsx"
+import "../../ui/kbd/kbd.css"
 import { DirectionProvider } from "../../lib/direction.jsx"
 import { Panel, PanelTools } from "../../ui/panel/panel.jsx"
 import "../../ui/panel/panel.css"
@@ -1144,6 +1147,124 @@ function RowActionsDemo({ pgId }) {
   )
 }
 
+const tickets = [
+  { id: "T-101", subject: "Disk full on web-01", team: "Platform" },
+  { id: "T-102", subject: "VPN drops every hour", team: "Network" },
+  { id: "T-103", subject: "Certificate expires Friday", team: "Platform" },
+  { id: "T-104", subject: "Printer offline", team: "Network" },
+]
+
+function RowKeysDemo({ pgId, grouped = false }) {
+  const bodyRef = useRef(null)
+  const rowKeys = useDataTableRowKeys(bodyRef)
+  const [opened, setOpened] = useState("")
+  const [details, setDetails] = useState({})
+  const table = useDataTable({
+    data: tickets,
+    getRowId: (ticket) => ticket.id,
+    initialGrouping: grouped ? ["team"] : [],
+    columns: [
+      {
+        id: "select",
+        header: ({ table }) => (
+          <Checkbox
+            checked={table.getIsAllPageRowsSelected() || (table.getIsSomePageRowsSelected() && "indeterminate")}
+            onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
+            aria-label="Select all tickets"
+          />
+        ),
+        cell: ({ row }) => (
+          <Checkbox
+            {...rowKeys.select}
+            checked={row.getIsSelected()}
+            onCheckedChange={(value) => row.toggleSelected(!!value)}
+            aria-label={`Select ${row.original.subject}`}
+          />
+        ),
+      },
+      {
+        accessorKey: "subject",
+        header: "Subject",
+        cell: ({ row }) => (
+          <Button variant="link" size="sm" {...rowKeys.open} onClick={() => setOpened(row.original.subject)}>
+            {row.original.subject}
+          </Button>
+        ),
+      },
+      { accessorKey: "team", header: "Team" },
+      ...(grouped
+        ? []
+        : [
+            {
+              id: "details",
+              header: "Details",
+              cell: ({ row }) => (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-expanded={!!details[row.id]}
+                  aria-label={`Details of ${row.original.subject}`}
+                  onClick={() => setDetails((open) => ({ ...open, [row.id]: !open[row.id] }))}
+                >
+                  Details
+                </Button>
+              ),
+            },
+          ]),
+    ],
+  })
+  const colSpan = table.getHeaderGroups()[0].headers.length
+  const selected = table.getFilteredSelectedRowModel().rows.map((row) => row.original.id)
+  return (
+    <div data-pg={pgId}>
+      <Table>
+        <TableHeader>
+          {table.getHeaderGroups().map((hg) => (
+            <TableRow key={hg.id}>
+              {hg.headers.map((header) => (
+                <TableHead key={header.id}>
+                  {flexRender(header.column.columnDef.header, header.getContext())}
+                </TableHead>
+              ))}
+            </TableRow>
+          ))}
+        </TableHeader>
+        <TableBody ref={bodyRef}>
+          {table.getRowModel().rows.map((row) =>
+            row.isGrouped ? (
+              <DataTableGroupRow key={row.id} row={row} colSpan={colSpan} />
+            ) : (
+              <Fragment key={row.id}>
+                <TableRow data-selected={row.getIsSelected() ? "true" : undefined}>
+                  {row.getVisibleCells().map((cell) => (
+                    <TableCell key={cell.id}>
+                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                    </TableCell>
+                  ))}
+                </TableRow>
+                {details[row.id] && (
+                  <TableRow>
+                    <TableCell colSpan={colSpan}>
+                      {row.original.team} owns this ticket.{" "}
+                      <Button variant="outline" size="sm" aria-label={`Reassign ${row.original.subject}`}>
+                        Reassign
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                )}
+              </Fragment>
+            )
+          )}
+        </TableBody>
+      </Table>
+      <p style={{ fontSize: "0.875rem" }}>
+        Opened: <output data-pg={`${pgId}-opened`}>{opened}</output>. Selected:{" "}
+        <output data-pg={`${pgId}-selected`}>{selected.join(" ")}</output>
+      </p>
+    </div>
+  )
+}
+
 function PaginationDemo({ initialPageSize = 3, pageSizeOptions = [3, 5, 8], pagerId = "dt-demo-pager" }) {
   const table = useDataTable({
     data: sampleContacts,
@@ -1568,6 +1689,44 @@ const columns = [
       </section>
 
       <section className="pg-section">
+        <h3>Row keys</h3>
+        <ComponentPreview code={`const bodyRef = useRef(null)
+const rowKeys = useDataTableRowKeys(bodyRef)
+
+// in the columns
+cell: ({ row }) => (
+  <Checkbox {...rowKeys.select} checked={row.getIsSelected()} onCheckedChange={(v) => row.toggleSelected(!!v)} />
+)
+cell: ({ row }) => (
+  <Button variant="link" {...rowKeys.open} onClick={() => open(row.original)}>{row.original.subject}</Button>
+)
+
+<TableBody ref={bodyRef}>…</TableBody>
+<ShortcutsDialog shortcuts={rowKeys.shortcuts} open={listing} onOpenChange={setListing} />`}>
+          <RowKeysDemo pgId="dt-row-keys" />
+        </ComponentPreview>
+        <p>
+          <code>useDataTableRowKeys</code> takes the ref you pass to <code>TableBody</code>. Spread its{" "}
+          <code>open</code> props on the control that opens a row and its <code>select</code> props on the
+          row's checkbox. <Kbd>j</Kbd> and <Kbd>k</Kbd> move focus to the next or previous row's open
+          control, or its checkbox when it has none; <Kbd>o</Kbd> clicks the open control and{" "}
+          <Kbd>x</Kbd> the checkbox of the row holding focus. A row with neither, such as the detail row
+          under an expanded ticket, is passed over by <Kbd>j</Kbd> and <Kbd>k</Kbd>, and <Kbd>o</Kbd> and{" "}
+          <Kbd>x</Kbd> inside it act on the row above. With two such tables, the one holding focus takes the
+          keys, and with focus elsewhere the first one shown does. A table that does not call the hook leaves
+          the four letters to the page, and <Kbd>/</Kbd> stays with the browser. The keys keep{" "}
+          <code>useShortcuts</code>' guards, and <code>shortcuts</code> lists them for{" "}
+          <code>ShortcutsDialog</code>.
+        </p>
+        <ComponentPreview code={`const table = useDataTable({ data: tickets, columns, initialGrouping: ["team"] })`}>
+          <RowKeysDemo pgId="dt-row-keys-grouped" grouped />
+        </ComponentPreview>
+        <p className="pg-desc">
+          A group row has no checkbox, so <Kbd>x</Kbd> on it selects nothing.
+        </p>
+      </section>
+
+      <section className="pg-section">
         <h3>Pagination</h3>
         <ComponentPreview code={`const table = useDataTable({ data, columns, initialPageSize: 3 })
 <DataTablePagination table={table} pageSizeOptions={[3, 5, 8]} showFirstLast />`}>
@@ -1948,6 +2107,8 @@ const columns = [
         { name: "DataTableRowActions: children", type: "ReactNode", description: "The menu's items: DropdownMenuItem, DropdownMenuSeparator, DropdownMenuLabel" },
         { name: "DataTableScroller", type: "component", description: "ScrollArea wrapper that hands horizontal scrolling from ui/table's container to the viewport" },
         { name: "useDataTableHighlight: bodyRef", type: "RefObject", description: "Ref to TableBody; scopes highlights to the body, not headers" },
+        { name: "useDataTableRowKeys: bodyRef", type: "RefObject", description: "Ref to TableBody; the table takes j, k, o and x while focus is in it, or while it is the first opted-in table shown and focus is in none" },
+        { name: "useDataTableRowKeys: returns", type: "{ open, select, shortcuts }", description: "Props for a row's open control and its checkbox (data-row-key and aria-keyshortcuts), and the four keys described for ShortcutsDialog" },
         { name: "useDataTableHighlight: query", type: "string", description: "Search string to paint via CSS Custom Highlight API" },
       ]} />
     </>
