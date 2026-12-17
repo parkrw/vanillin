@@ -242,7 +242,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     eq(await p.locator('[hidden] input[aria-label="Search archived"]').count(), 1)
   })
 
-  await test("panel: titles an h2 by default, keeps a composed subtitle whole, draws no note without a title, and stops at details and popovers", async () => {
+  await test("panel: takes a caller's class, titles an h2 by default, keeps a composed subtitle whole, draws no note without a title, and stops at details and popovers", async () => {
     const got = await page.evaluate(async (kitUrl) => {
       const react = await import("/@id/react")
       const { createElement: h, Fragment } = react.createElement ? react : react.default
@@ -251,11 +251,11 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       const { Panel, PanelTools } = await import(kitUrl)
       const host = document.createElement("div")
       document.body.append(host)
-      const tool = (label) => h(PanelTools, null, h("input", { "aria-label": label }))
+      const tool = (label) => h(PanelTools, { className: "mine-tools" }, h("input", { "aria-label": label }))
       const root = createRoot(host)
       root.render(
         h(Fragment, null,
-          h(Panel, { title: "Spend", subtitle: h(Fragment, null, h("span", null, "$1,200"), h("span", null, "this month")), "data-case": "plain" },
+          h(Panel, { title: "Spend", subtitle: h(Fragment, null, h("span", null, "$1,200"), h("span", null, "this month")), "data-case": "plain", className: "mine" },
             tool("direct"),
             h("details", { open: true }, h("summary", null, "More"), tool("in details")),
             h("div", { popover: "manual" }, tool("in popover")),
@@ -263,10 +263,12 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
           h(Panel, { note: "3 running", "data-case": "noted" }, h("p", null, "body")),
         ),
       )
-      await new Promise((resolve) => setTimeout(resolve, 50))
+      for (let i = 0; i < 120 && !host.querySelector('[data-case="plain"] .panel-head input'); i++) await new Promise(requestAnimationFrame)
       const plain = host.querySelector('[data-case="plain"]')
       const noted = host.querySelector('[data-case="noted"]')
       const out = {
+        classes: [...plain.classList].join(" "),
+        anchors: [...plain.querySelectorAll(".panel-tools-anchor")].map((el) => el.className),
         heading: plain.querySelector(".panel-title").tagName,
         subtitle: plain.querySelector(".panel-subtitle").tagName,
         parts: [...plain.querySelector(".panel-subtitle").children].map((el) => el.textContent),
@@ -281,6 +283,8 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       host.remove()
       return out
     }, kitUrl)
+    eq(got.classes, "card panel mine")
+    eq(JSON.stringify(got.anchors), JSON.stringify(Array(3).fill("panel-tools-anchor mine-tools")))
     eq(got.heading, "H2")
     eq(got.subtitle, "DIV")
     eq(JSON.stringify(got.parts), JSON.stringify(["$1,200", "this month"]))
