@@ -145,7 +145,7 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     await same("cr-fallback", [1200], [["aaaabbcc", ".ddeeff."]])
   })
 
-  await test("one card stands at the widest card width, centered, and no cards draw nothing", async () => {
+  await test("one card stands at the widest card width, centered, --card-row-card-max sets that width, and no cards draw nothing", async () => {
     await layout("cr-one", 1200)
     const [one] = await cells("cr-one")
     near(one.width, 290, 0.5)
@@ -156,6 +156,10 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     near(one.left - box.left, box.right - one.right, 0.5)
     await layout("cr-one", 200)
     near((await cells("cr-one"))[0].width, 200, 0.5)
+    await page.locator('[data-pg="cr-one"]').evaluate((el) => el.style.setProperty("--card-row-card-max", "20rem"))
+    await layout("cr-one", 1200)
+    near((await cells("cr-one"))[0].width, 320, 0.5)
+    await page.locator('[data-pg="cr-one"]').evaluate((el) => el.style.removeProperty("--card-row-card-max"))
     const none = await page.locator('[data-pg="cr-none"]').evaluate((el) => ({
       cells: el.querySelectorAll(".card-row-item").length,
       height: el.getBoundingClientRect().height,

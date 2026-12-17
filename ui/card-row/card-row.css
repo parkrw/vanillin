@@ -1,6 +1,6 @@
 .card-row {
   --card-row-card-max: 18.125rem;
-  container: card-row / inline-size;
+  container: vanillin-card-row / inline-size;
 }
 
 .card-row-grid {
@@ -23,7 +23,7 @@
   min-inline-size: 0;
 }
 
-@container card-row (width >= 29rem) {
+@container vanillin-card-row (width >= 29rem) {
   .card-row-grid {
     --card-row-columns: var(--card-row-columns-2, 1);
   }
@@ -33,7 +33,7 @@
   }
 }
 
-@container card-row (width >= 44.25rem) {
+@container vanillin-card-row (width >= 44.25rem) {
   .card-row-grid {
     --card-row-columns: var(--card-row-columns-3, 1);
   }
@@ -43,7 +43,7 @@
   }
 }
 
-@container card-row (width >= 59.5rem) {
+@container vanillin-card-row (width >= 59.5rem) {
   .card-row-grid {
     --card-row-columns: var(--card-row-columns-4, 1);
   }
@@ -53,7 +53,7 @@
   }
 }
 
-@container card-row (width >= 74.75rem) {
+@container vanillin-card-row (width >= 74.75rem) {
   .card-row-grid {
     --card-row-columns: var(--card-row-columns-5, 1);
   }

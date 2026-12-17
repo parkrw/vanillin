@@ -73,6 +73,11 @@ export default function CardRowPage() {
         A centered row of cards that wraps into balanced rows as it narrows: five across, then three over two, then
         two, two and one. It steps on its own width, so the same row fits a main column and a side panel.
       </p>
+      <p>
+        Cards share the row's width, each at least 13.75rem and at most <code>--card-row-card-max</code> (18.125rem by
+        default); set that property on the row to change the widest card. The row takes its width from its container,
+        never from its cards, so inside a flex or grid parent give it one.
+      </p>
 
       <InstallSnippet slug="card-row" />
 
@@ -102,7 +107,7 @@ export default function CardRowPage() {
 
       <section className="pg-section">
         <h3>Balanced rows</h3>
-        <p>Every row holds the same number of cards or one fewer, and a short row sits in the middle.</p>
+        <p>Rows of single cards hold the same number or one fewer, and a short row sits in the middle.</p>
         <ComponentPreview code={`<CardRow>{threeCards}</CardRow>
 <CardRow>{sixCards}</CardRow>`}>
           <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem", inlineSize: "100%" }}>
@@ -151,8 +156,8 @@ export default function CardRowPage() {
       <section className="pg-section">
         <h3>Max across</h3>
         <p>
-          <code>max</code> caps how many cards stand side by side, from 1 to 5. A fraction rounds down; anything else
-          below 1 leaves the default of 5.
+          <code>max</code> caps how many cards stand side by side, from 1 to 5. A fraction rounds down, a larger number
+          holds at 5, and a value that is not a number of at least 1 leaves the default of 5.
         </p>
         <ComponentPreview code={`<CardRow max={2}>{threeCards}</CardRow>
 <CardRow max={1}>{twoCards}</CardRow>`}>
@@ -230,7 +235,7 @@ import "./ui/card-row/card-row.css"
       </section>
 
       <ApiReference title="CardRow" props={[
-        { name: "max", type: "number", default: "5", description: "Most cards side by side, 1 to 5; a fraction rounds down" },
+        { name: "max", type: "number", default: "5", description: "Most cards side by side, up to 5; a fraction rounds down, a value below 1 or not a number gives 5" },
         { name: "className", type: "string", description: "Additional CSS classes" },
       ]} />
 
