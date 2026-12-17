@@ -194,6 +194,19 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     eq(await shown("wz-held"), "Name")
   })
 
+  await test("a step list that drops the shown step leaves focus on the control that dropped it", async () => {
+    await rail("wz-held", "Size").click()
+    await waitShown("wz-held", "Size")
+    await page.locator("#wz-quick").focus()
+    await page.keyboard.press("Space")
+    await waitShown("wz-held", "Name")
+    await page.waitForTimeout(100)
+    const focused = await page.evaluate(() => document.activeElement?.id || document.activeElement?.getAttribute("aria-label"))
+    await page.locator("#wz-quick").click()
+    await page.waitForFunction(() => document.querySelectorAll('[data-pg="wz-held"] .stepper-step').length === 3)
+    eq(focused, "wz-quick")
+  })
+
   await test("while busy the submit sends once, and Back, the submit and the rail hold", async () => {
     const sent = page.locator('[data-pg="wz-sent"]')
     eq(await sent.textContent(), "Sent 0 times.", "precondition")
@@ -301,6 +314,15 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     eq(await wz("wz-bare").locator("button:not(.stepper-step)").count(), 0)
   })
 
+  await test("an onKeyDown of the owner's still hears every key", async () => {
+    await wz("wz-bare").evaluate((form) => {
+      window.__wzEscapes = 0
+      form.addEventListener("wz-escape", () => window.__wzEscapes++)
+    })
+    await nameField("wz-bare").press("Escape")
+    await page.waitForFunction(() => window.__wzEscapes === 1)
+  })
+
   await test("one step offers only its submit, and no steps draw nothing", async () => {
     eq(JSON.stringify(await page.locator('[data-pg="wz-single"] .dialog-footer button').evaluateAll((els) => els.map((b) => b.textContent))), JSON.stringify(["Upload"]))
     eq(await page.locator('[data-pg="wz-single"] .stepper-rule').count(), 0)
@@ -336,6 +358,7 @@ export default async function run({ page, baseUrl, test, eq, near }) {
           nearEnd: box.right - Math.max(...buttons.map((b) => b.right)),
         }
       })
+    eq(JSON.stringify(await footerNames("wz-rtl")), JSON.stringify(["إلغاء", "Continue"]), "cancelLabel names Cancel")
     const rtl = await layout("wz-rtl")
     const ltr = await layout("wz-default")
     eq(rtl.steps[0] > rtl.steps[1] && rtl.steps[1] > rtl.steps[2], true, `rtl lefts ${rtl.steps}`)

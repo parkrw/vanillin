@@ -292,7 +292,12 @@ import "./ui/wizard/wizard.css"
               }
               footer={<Button type="submit">Save now</Button>}
             />
-            <ServerWizard pg="wz-bare" initialName="web-1" footer={null} />
+            <ServerWizard
+              pg="wz-bare"
+              initialName="web-1"
+              footer={null}
+              onKeyDown={(event) => event.key === "Escape" && event.currentTarget.dispatchEvent(new CustomEvent("wz-escape"))}
+            />
           </div>
         </ComponentPreview>
         <p className="pg-desc">
@@ -326,7 +331,7 @@ import "./ui/wizard/wizard.css"
           <LateDemo />
         </ComponentPreview>
         <p className="pg-desc">
-          Steps that arrive after mount show the first step, whatever <code>defaultStep</code> named, and take no focus from the page.
+          Steps that arrive after mount show <code>defaultStep</code>, or the first step when the list lacks it, and take no focus from the page. A step change made from outside the wizard leaves focus where it is.
         </p>
       </section>
 
@@ -336,7 +341,7 @@ import "./ui/wizard/wizard.css"
   <Wizard steps={steps} submitLabel="إنشاء">…</Wizard>
 </div>`}>
           <div dir="rtl" style={DEMO}>
-            <ServerWizard pg="wz-rtl" initialName="web-1" submitLabel="إنشاء" />
+            <ServerWizard pg="wz-rtl" initialName="web-1" submitLabel="إنشاء" cancelLabel="إلغاء" />
           </div>
         </ComponentPreview>
         <p className="pg-desc">

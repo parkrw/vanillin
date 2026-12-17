@@ -43,6 +43,7 @@ export function Wizard({
   const current = ids.includes(value) ? value : ids[0]
   const seen = useRef(current)
   const sending = useRef(false)
+  const moved = useRef()
 
   useEffect(() => {
     if (current !== undefined && current !== value) setValue(current)
@@ -53,7 +54,9 @@ export function Wizard({
     if (seen.current === current) return
     seen.current = current
     const body = bodyRef.current
-    if (first || !body) return
+    const ours = moved.current === current
+    moved.current = undefined
+    if (first || !ours || !body) return
     body.scrollTop = 0
     const form = body.parentElement
     if (form.getBoundingClientRect().top < 0) form.scrollIntoView({ block: "start" })
@@ -67,7 +70,9 @@ export function Wizard({
   const held = !canPass(current)
   const blocker = (target) => ids.slice(0, ids.indexOf(target)).find((id) => !canPass(id)) ?? target
   const move = (id) => {
-    if (!busy && id !== current) setValue(id)
+    if (busy || id === current) return
+    moved.current = id
+    setValue(id)
   }
   const go = (asked) => {
     if (busy) return
