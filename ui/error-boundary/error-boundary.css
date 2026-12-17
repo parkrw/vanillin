@@ -1,5 +1,6 @@
 .error-boundary[data-state="retrying"] .error-boundary-retry {
   cursor: progress;
+  pointer-events: auto;
 }
 
 .error-boundary-message,

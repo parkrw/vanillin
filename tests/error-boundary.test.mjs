@@ -142,6 +142,29 @@ async function suite({ page, repoRoot, test, eq, near }) {
     eq(await text("eb-retry"), "Billing is up to date.")
   })
 
+  await test("the progress cursor shows over Try again while a retry runs", async () => {
+    await box("eb-corrupt").click()
+    await panel("eb-retry").waitFor()
+    const hit = await retry("eb-retry").evaluate(async (el) => {
+      el.scrollIntoView({ block: "center", behavior: "instant" })
+      el.click()
+      await new Promise((resolve) => setTimeout(resolve))
+      const r = el.getBoundingClientRect()
+      const target = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+      return {
+        state: el.closest(".error-boundary").dataset.state,
+        onButton: el.contains(target),
+        cursor: target && getComputedStyle(target).cursor,
+      }
+    })
+    eq(hit.state, "retrying")
+    eq(hit.onButton, true, "the pointer lands on Try again, so its cursor rule applies")
+    eq(hit.cursor, "progress")
+    await panel("eb-retry").locator(".error-boundary-retry-error").waitFor()
+    await retry("eb-retry").click()
+    await gone("eb-retry")
+  })
+
   await test("a new resetKey clears the error", async () => {
     const nav = (name) => page.locator('[data-pg="eb-reset-nav"] button', { hasText: name })
     await nav("Usage").click()
