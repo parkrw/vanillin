@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "name": "field-list",
+  "kitVersion": "0.1.0",
+  "source": "github:parkrw/vanillin@v0.1.0",
+  "requires": [
+    "button"
+  ],
+  "files": {
+    "field-list.css": "sha256-KU5aCeR2h1IdSM6+ocRHwt/JXMenN1eYO9H7oRT0uVY=",
+    "field-list.jsx": "sha256-0XZX5a+cxC9SAC/ufVm64ZUs1FB0ufNySuzD5f4tiHY="
+  }
+}

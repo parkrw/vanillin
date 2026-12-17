@@ -205,6 +205,22 @@
         "use-controllable-state.js"
       ]
     },
+    "checkbox-group": {
+      "type": "ui",
+      "files": [
+        "checkbox-group.css",
+        "checkbox-group.jsx"
+      ],
+      "requires": [
+        "checkbox",
+        "field",
+        "label"
+      ],
+      "lib": [
+        "cn.js",
+        "use-controllable-state.js"
+      ]
+    },
     "collapsible": {
       "type": "ui",
       "files": [
@@ -248,6 +264,21 @@
         "use-controllable-state.js",
         "use-highlight.js"
       ]
+    },
+    "confirm": {
+      "type": "ui",
+      "files": [
+        "confirm.css",
+        "confirm.jsx"
+      ],
+      "requires": [
+        "alert-dialog",
+        "button",
+        "dialog",
+        "input",
+        "label"
+      ],
+      "lib": []
     },
     "context-menu": {
       "type": "ui",
@@ -387,6 +418,17 @@
         "cn.js"
       ]
     },
+    "facts": {
+      "type": "ui",
+      "files": [
+        "facts.css",
+        "facts.jsx"
+      ],
+      "requires": [],
+      "lib": [
+        "cn.js"
+      ]
+    },
     "field": {
       "type": "ui",
       "files": [
@@ -396,6 +438,20 @@
       "requires": [],
       "lib": [
         "cn.js"
+      ]
+    },
+    "field-list": {
+      "type": "ui",
+      "files": [
+        "field-list.css",
+        "field-list.jsx"
+      ],
+      "requires": [
+        "button"
+      ],
+      "lib": [
+        "cn.js",
+        "compose-refs.js"
       ]
     },
     "form": {
@@ -646,6 +702,20 @@
         "cn.js"
       ]
     },
+    "password-input": {
+      "type": "ui",
+      "files": [
+        "password-input.css",
+        "password-input.jsx"
+      ],
+      "requires": [
+        "input-group"
+      ],
+      "lib": [
+        "cn.js",
+        "use-controllable-state.js"
+      ]
+    },
     "popover": {
       "type": "ui",
       "files": [
@@ -773,6 +843,17 @@
         "cn.js"
       ]
     },
+    "skip-link": {
+      "type": "ui",
+      "files": [
+        "skip-link.css",
+        "skip-link.jsx"
+      ],
+      "requires": [],
+      "lib": [
+        "cn.js"
+      ]
+    },
     "slider": {
       "type": "ui",
       "files": [
@@ -816,6 +897,20 @@
         "status-dot.jsx"
       ],
       "requires": [],
+      "lib": [
+        "cn.js"
+      ]
+    },
+    "step-progress": {
+      "type": "ui",
+      "files": [
+        "step-progress.css",
+        "step-progress.jsx"
+      ],
+      "requires": [
+        "progress",
+        "spinner"
+      ],
       "lib": [
         "cn.js"
       ]
@@ -888,6 +983,21 @@
       "lib": [
         "cn.js",
         "use-controllable-state.js"
+      ]
+    },
+    "timeline": {
+      "type": "ui",
+      "files": [
+        "timeline.css",
+        "timeline.jsx"
+      ],
+      "requires": [
+        "spinner",
+        "status-dot"
+      ],
+      "lib": [
+        "cn.js",
+        "direction.jsx"
       ]
     },
     "toast": {
