@@ -198,7 +198,7 @@ import "./ui/error-boundary/error-boundary.css"
         { name: "name", type: "string", description: 'Names the screen; the heading reads "<name> stopped working" instead of "Something went wrong"' },
         { name: "resetKey", type: "unknown", description: "A new value clears a caught error and renders the children again" },
         { name: "onRetry", type: "() => void | Promise<void>", description: "Runs when Try again is pressed, before the children render again. A rejection keeps the panel up and says the retry failed" },
-        { name: "describe", type: "(error: unknown) => ReactNode", default: '"An unexpected error occurred."', description: "Words what the panel says about a caught error or a failed retry. (error) => error.message shows the thrown text" },
+        { name: "describe", type: "(error: Error) => ReactNode", default: '"An unexpected error occurred."', description: "Words what the panel says about a caught error or a failed retry. A thrown value that is not an Error arrives as one, so (error) => error.message shows the thrown text" },
         { name: "className", type: "string", description: "Additional CSS classes on the panel" },
       ]} />
     </>

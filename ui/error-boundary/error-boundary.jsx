@@ -5,6 +5,14 @@ import { Button } from "../button/button.jsx"
 
 const describeError = () => "An unexpected error occurred."
 
+const toError = (value) => {
+  try {
+    return typeof value?.message === "string" ? value : new Error(String(value))
+  } catch {
+    return new Error(Object.prototype.toString.call(value))
+  }
+}
+
 export class ErrorBoundary extends Component {
   state = { caught: false, error: null, retrying: false, failed: null }
   attempt = 0
@@ -59,8 +67,8 @@ export class ErrorBoundary extends Component {
       >
         <AlertTitle>{name ? `${name} stopped working` : "Something went wrong"}</AlertTitle>
         <AlertDescription>
-          <p className="error-boundary-message">{describe(error)}</p>
-          {failed && <p className="error-boundary-retry-error">Retry failed: {describe(failed.error)}</p>}
+          <p className="error-boundary-message">{describe(toError(error))}</p>
+          {failed && <p className="error-boundary-retry-error">Retry failed: {describe(toError(failed.error))}</p>}
         </AlertDescription>
         <div className="error-boundary-actions" ref={this.actions}>
           <Button

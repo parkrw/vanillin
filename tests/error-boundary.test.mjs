@@ -307,6 +307,45 @@ async function suite({ page, repoRoot, test, eq, near }) {
     eq(result.text.includes(`Retry failed: ${GENERIC}`), true, "the retry ran and failed")
   })
 
+  await test("the documented describe recipe handles a thrown null and a thrown string", async () => {
+    const result = await page.evaluate(async (url) => {
+      const reactMod = await import("/@id/react")
+      const React = reactMod.createElement ? reactMod : reactMod.default
+      const domMod = await import("/@id/react-dom/client")
+      const createRoot = domMod.createRoot ?? domMod.default.createRoot
+      const { ErrorBoundary } = await import(url)
+      const out = {}
+      for (const [label, value] of [["null", null], ["string", "quota exceeded"], ["no-prototype", Object.create(null)]]) {
+        const host = document.createElement("div")
+        document.body.append(host)
+        const uncaught = []
+        const root = createRoot(host, {
+          onCaughtError: () => {},
+          onUncaughtError: (error) => uncaught.push(String(error?.message)),
+        })
+        const Child = () => {
+          throw value
+        }
+        root.render(React.createElement(ErrorBoundary, { describe: (error) => error.message }, React.createElement(Child)))
+        await new Promise((resolve) => setTimeout(resolve, 100))
+        out[label] = {
+          panel: host.querySelectorAll(".error-boundary").length,
+          message: host.querySelector(".error-boundary-message")?.textContent ?? null,
+          uncaught,
+        }
+        root.unmount()
+        host.remove()
+      }
+      return out
+    }, `/@fs/${repoRoot.replace(/^\//, "")}ui/error-boundary/error-boundary.jsx`)
+    eq(JSON.stringify(result.null.uncaught), "[]", "a thrown null escapes the boundary through describe")
+    eq(result.null.panel, 1, "a thrown null shows the panel")
+    eq(result.null.message, "null")
+    eq(result.string.message, "quota exceeded", "the recipe shows a thrown string's text")
+    eq(JSON.stringify(result["no-prototype"].uncaught), "[]", "a value String() cannot read still shows the panel")
+    eq(result["no-prototype"].message, "[object Object]")
+  })
+
   await test("a long message shown through describe wraps inside the panel", async () => {
     const result = await probe("long")
     eq(result.text.includes(LONG_ERROR), true, "describe shows the thrown text")
