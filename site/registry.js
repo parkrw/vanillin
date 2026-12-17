@@ -129,6 +129,7 @@ export const categories = [
       item: { title: "Item", page: lazy(() => import("./pages/item.jsx")) },
       kbd: { title: "Kbd", page: lazy(() => import("./pages/kbd.jsx")) },
       "status-dot": { title: "Status Dot", page: lazy(() => import("./pages/status-dot.jsx")) },
+      "refresh-picker": { title: "Refresh Picker", page: lazy(() => import("./pages/refresh-picker.jsx")) },
       timeline: { title: "Timeline", page: lazy(() => import("./pages/timeline.jsx")) },
       "live-value": { title: "Live Value", page: lazy(() => import("./pages/live-value.jsx")) },
       sparkline: { title: "Sparkline", page: lazy(() => import("./pages/sparkline.jsx")) },
