@@ -1,9 +1,11 @@
-import { useId, useLayoutEffect, useRef, useState } from "react"
+import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
 import { cn } from "../../lib/cn.js"
 import { useDirection } from "../../lib/direction.jsx"
 import { positionAnchored } from "../../lib/anchor-position.js"
 import { useAnchorPosition } from "../../lib/use-anchor-position.js"
 import { Button } from "../button/button.jsx"
+
+const subscribeNever = () => () => {}
 
 function parse(href) {
   try {
@@ -17,8 +19,9 @@ const plainClick = (event) =>
   event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey
 
 function TourCalloutLink({ href, label, onFollow }) {
-  const url = parse(href)
-  const sameOrigin = url !== null && url.origin === location.origin
+  const origin = useSyncExternalStore(subscribeNever, () => location.origin, () => null)
+  const url = origin === null ? null : parse(href)
+  const sameOrigin = url !== null && url.origin === origin
   const offSite = !sameOrigin && (url?.protocol === "https:" || url?.protocol === "http:")
   return (
     <Button

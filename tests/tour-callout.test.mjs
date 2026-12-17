@@ -283,6 +283,45 @@ await test("server rendering a step with links leaves the links in the markup", 
     }
   })
 
+  await test("an off-site link keeps its new tab once a server-rendered step hydrates", async () => {
+    const { createServer } = await import("vite")
+    const { default: react } = await import("@vitejs/plugin-react")
+    const { renderToString } = await import("react-dom/server")
+    const { createElement } = await import("react")
+    const links = [{ label: "Out", href: "https://example.com/out" }]
+    const vite = await createServer({ root: repoRoot, configFile: false, plugins: [react()], appType: "custom", logLevel: "silent", server: { middlewareMode: true, hmr: false } })
+    let html
+    try {
+      const { TourCallout } = await vite.ssrLoadModule("/ui/tour-callout/tour-callout.jsx")
+      html = renderToString(createElement(TourCallout, { anchorRef: { current: null }, title: "Export", links }, "Body"))
+    } finally {
+      await vite.close()
+    }
+    eq(/target=/.test(html), false, "precondition: server markup has no target")
+    const url = `/@fs/${repoRoot.replace(/^\//, "")}ui/tour-callout/tour-callout.jsx`
+    const after = await page.evaluate(async ({ html, links, url }) => {
+      const [domMod, reactMod, { TourCallout }] = await Promise.all([
+        import("/@id/react-dom/client"),
+        import("/@id/react"),
+        import(url),
+      ])
+      const { hydrateRoot } = domMod.default ?? domMod
+      const { createElement } = reactMod.default ?? reactMod
+      const host = document.createElement("div")
+      host.innerHTML = html
+      document.body.append(host)
+      const root = hydrateRoot(host, createElement(TourCallout, { anchorRef: { current: null }, title: "Export", links }, "Body"))
+      await new Promise((r) => setTimeout(r, 100))
+      const a = host.querySelector("a")
+      const out = { target: a.getAttribute("target"), rel: a.getAttribute("rel") }
+      root.unmount()
+      host.remove()
+      return out
+    }, { html, links, url })
+    eq(after.target, "_blank", "new tab after hydration")
+    eq(after.rel, "noopener", "no opener after hydration")
+  })
+
   await test("inside a modal dialog the callout ends flush with its control once the dialog's entry animation ends", async () => {
     await pg("tour-dialog-open").click()
     await waitShown("Name it")
