@@ -58,6 +58,21 @@
       "data-state": []
     }
   },
+  "attachment-input": {
+    "classes": [
+      "attachment-input",
+      "attachment-input-staged",
+      "attachment-input-trigger"
+    ],
+    "data": {
+      "data-disabled": [
+        ""
+      ],
+      "data-dragging": [
+        ""
+      ]
+    }
+  },
   "avatar": {
     "classes": [
       "avatar",
