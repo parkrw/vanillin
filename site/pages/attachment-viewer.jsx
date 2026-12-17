@@ -83,7 +83,11 @@ export default function AttachmentViewerPage() {
   <AttachmentViewer
     attachments={files}
     start={opened}
-    load={(file) => fetch(file.url).then((response) => response.blob())}
+    load={async (file) => {
+      const response = await fetch(file.url)
+      if (!response.ok) throw new Error(\`\${file.name} did not load (\${response.status})\`)
+      return response.blob()
+    }}
     onClose={() => setOpened(null)}
   />
 )}`}>

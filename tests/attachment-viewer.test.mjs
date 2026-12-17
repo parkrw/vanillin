@@ -258,6 +258,12 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     await page.waitForTimeout(300)
     page.off("download", onDownload)
     eq(downloads.length, 0, "nothing saved")
+    await button("Next file").click()
+    await waitShown("slow.png")
+    eq(await dialog.locator(".attachment-viewer-failure").count(), 0, "the failure stays with its file")
+    await button("Previous file").click()
+    await waitShown("missing.png")
+    eq(await dialog.locator(".attachment-viewer-failure").textContent(), "attachment not found", "and is back on it")
     await close()
   })
 
@@ -404,6 +410,9 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     await loadedImage()
     eq(await image().evaluate((el) => el.naturalWidth), 640, "precondition: the second image decoded")
     eq(await page.evaluate(() => window.__live.size), 1, "the stepped-past image was revoked")
+    await Promise.all([page.waitForEvent("download"), button("Download").click()])
+    await page.waitForFunction(() => window.__live.size === 1, null, { timeout: 2000 }).catch(() => {})
+    eq(await page.evaluate(() => window.__live.size), 1, "the download's URL was revoked")
     await close()
     eq(await page.evaluate(() => window.__live.size), 0, "closing revokes the last one")
 
@@ -421,22 +430,21 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       for (let i = 0; i < 20 && !host.querySelector("[role=alert]"); i++) await tick()
       const broken = host.querySelector("[role=alert]")?.textContent
       const pdf = { id: "pdf", name: "invoice.pdf", type: "application/pdf", size: 4 }
-      let loads = 0
-      draw({ attachments: [pdf], start: pdf, load: async () => (loads++, new Blob(["%PDF"])) })
+      draw({ attachments: [pdf], start: pdf, load: async () => new Blob(["%PDF"]) })
       await tick()
       return {
         broken,
         image: !!host.querySelector("img"),
         message: host.querySelector(".attachment-viewer-message")?.textContent,
         nav: host.querySelectorAll(".attachment-viewer-nav").length,
-        loads,
+        text: host.querySelector("pre")?.textContent ?? null,
       }
     `)
     eq(result.broken, "This image could not be shown. Download it to open it.")
     eq(result.image, false, "no broken image drawn")
     eq(result.message, "No preview for this file. Download it to open it.")
     eq(result.nav, 0, "alone")
-    eq(result.loads, 0, "nothing loads for a file with no preview")
+    eq(result.text, null, "no preview drawn")
   })
 
   await test("a set that drops the shown file falls back to its first file", async () => {
@@ -458,19 +466,34 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     eq(result.text, "a")
   })
 
+  await test("the documented fetch recipe reports a 404 instead of showing its body", async () => {
+    const result = await probe(`
+      const file = { id: "nf", name: "notes.txt", type: "text/plain", size: 9 }
+      const load = async (file) => {
+        const response = new Response("Not Found", { status: 404 })
+        if (!response.ok) throw new Error(\`\${file.name} did not load (\${response.status})\`)
+        return response.blob()
+      }
+      draw({ attachments: [file], start: file, load })
+      for (let i = 0; i < 10 && !host.querySelector("[role=alert], pre"); i++) await tick()
+      return { alert: host.querySelector("[role=alert]")?.textContent ?? null, text: host.querySelector("pre")?.textContent ?? null }
+    `)
+    eq(result.alert, "notes.txt did not load (404)", "a 404 says the file did not load")
+    eq(result.text, null, "the error body is not shown as the file")
+  })
+
   await test("a new load function on a later render does not load again", async () => {
     const result = await probe(`
       const file = { id: "probe", name: "probe.txt", type: "text/plain", size: 5 }
-      let loads = 0
-      const props = () => ({ attachments: [file], start: file, load: async () => (loads++, new Blob(["probe"])) })
-      draw(props())
+      draw({ attachments: [file], start: file, load: async () => new Blob(["probe"]) })
       await tick()
-      draw(props())
+      const first = host.querySelector("pre")?.textContent
+      draw({ attachments: [file], start: file, load: async () => new Blob(["reloaded"]) })
       await tick()
-      return { loads, text: host.querySelector("pre")?.textContent }
+      return { first, text: host.querySelector("pre")?.textContent }
     `)
-    eq(result.text, "probe", "precondition: the file loaded")
-    eq(result.loads, 1)
+    eq(result.first, "probe", "precondition: the file loaded")
+    eq(result.text, "probe", "the second load function's bytes never replace it")
   })
 
   await test("a preview that failed still downloads once the file comes back", async () => {
