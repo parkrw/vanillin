@@ -120,7 +120,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
   await test("shortcuts: question mark lists every shortcut with its keys drawn, and Escape hands focus back", async () => {
     eq(await pg("sc-dialog").count(), 0)
     await pg("sc-pick").focus()
-    await page.keyboard.press("?")
+    eq(await send({ key: "?", shiftKey: true }, '[data-pg="sc-pick"]'), false)
     const dialog = pg("sc-dialog")
     await dialog.waitFor()
     eq(await dialog.evaluate((el) => el.matches(":modal")), true)

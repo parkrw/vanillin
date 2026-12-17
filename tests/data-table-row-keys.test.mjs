@@ -292,6 +292,62 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     eq(got, "Row two")
   })
 
+  await test("data-table row keys: a keyed table nested in a row takes its own keys, and the outer row ignores its controls", async () => {
+    const got = await page.evaluate(async (kitUrl) => {
+      const react = await import("/@id/react")
+      const { createElement: h, useRef, useState, useEffect } = react.createElement ? react : react.default
+      const dom = await import("/@id/react-dom/client")
+      const createRoot = dom.createRoot ?? dom.default.createRoot
+      const { useDataTableRowKeys } = await import(kitUrl)
+      const row = (keys, name) => h("tr", { key: name }, h("td", null, h("button", keys.open, name), h("input", { type: "checkbox", ...keys.select, "aria-label": `pick ${name}` })))
+      function Inner() {
+        const bodyRef = useRef(null)
+        const keys = useDataTableRowKeys(bodyRef)
+        return h("table", null, h("tbody", { ref: bodyRef }, row(keys, "a1"), row(keys, "a2")))
+      }
+      function Outer() {
+        const bodyRef = useRef(null)
+        const keys = useDataTableRowKeys(bodyRef)
+        // Inner mounts after Outer registers, so the outer body is listed first and "innermost" must be chosen, not found first.
+        const [nested, setNested] = useState(false)
+        useEffect(() => setNested(true), [])
+        return h("table", { "data-case": "nested" }, h("tbody", { ref: bodyRef },
+          h("tr", null, h("td", null, h("button", keys.open, "A"), h("input", { type: "checkbox", ...keys.select, "aria-label": "pick A" })), h("td", null, nested && h(Inner))),
+          row(keys, "B"),
+          h("tr", null, h("td", null, h("button", keys.open, "C")), h("td", null, h("table", null, h("tbody", null, h("tr", null, h("td", null, h("button", null, "deep"))))))),
+        ))
+      }
+      const host = document.createElement("div")
+      document.body.prepend(host)
+      const root = createRoot(host)
+      root.render(h(Outer))
+      await new Promise((resolve) => {
+        const poll = () => (document.querySelector('[data-case="nested"] table') ? setTimeout(resolve, 50) : requestAnimationFrame(poll))
+        poll()
+      })
+      const scope = document.querySelector('[data-case="nested"]')
+      const button = (name) => [...scope.querySelectorAll("button")].find((el) => el.textContent === name)
+      const box = (name) => scope.querySelector(`[aria-label="pick ${name}"]`)
+      const press = (key) => document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }))
+      const out = {}
+      button("a1").focus()
+      press("j")
+      out.innerWalk = document.activeElement.textContent
+      button("A").focus()
+      press("x")
+      out.outerTick = [box("A").checked, box("a1").checked, box("a2").checked]
+      button("deep").focus()
+      press("k")
+      out.fromDeep = document.activeElement.textContent
+      root.unmount()
+      host.remove()
+      return out
+    }, kitUrl)
+    eq(got.innerWalk, "a2")
+    eq(JSON.stringify(got.outerTick), "[true,false,false]")
+    eq(got.fromDeep, "B")
+  })
+
   await test("data-table row keys: o and x leave a table without row keys alone, and a text field, an open menu and slash keep their letters", async () => {
     const plain = pg("dt-row-actions").getByRole("checkbox").nth(1)
     await plain.focus()
