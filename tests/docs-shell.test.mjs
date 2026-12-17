@@ -187,6 +187,33 @@ export default async function run({ page, baseUrl, test, eq }) {
     eq(await page.locator(".pg-main > h2").count(), 1)
   })
 
+  await test("rail lists a docs page's headings in order", async () => {
+    await page.goto(`${baseUrl}/#installation`)
+    await page.waitForFunction(() => document.querySelector(".pg-main > h2")?.textContent === "Installation")
+    await page.waitForSelector('[data-pg="rail"]')
+    const headings = await page.locator(".pg-main > h3").allTextContents()
+    eq(headings.length > 0, true, "precondition: docs page has top-level h3s")
+    eq(await page.locator(".pg-main .pg-section").count(), 0, "precondition: docs page has no pg-section")
+    eq((await page.locator(".pg-rail-link").allTextContents()).join("|"), headings.join("|"))
+  })
+
+  await test("a docs rail link scrolls to its heading and becomes active", async () => {
+    await page.goto(`${baseUrl}/#cli`)
+    await page.waitForFunction(() => document.querySelector(".pg-main > h2")?.textContent === "CLI")
+    await page.waitForSelector('[data-pg="rail"]')
+    await page.locator(".pg-rail-link", { hasText: "diff" }).click()
+    const landed = () => {
+      const top = document.getElementById("diff").getBoundingClientRect().top
+      const nav = document.querySelector(".pg-topnav").getBoundingClientRect().bottom
+      const active = document.querySelector('.pg-rail-link[data-active="true"]')?.textContent
+      return top >= nav && top < nav + 40 && active === "diff"
+    }
+    await page.waitForFunction(landed, null, { timeout: 5000 })
+    // A smooth scroll that overshoots passes through the landing spot too.
+    await page.waitForTimeout(300)
+    eq(await page.evaluate(landed), true, "expected diff to rest just below the topnav, its link active")
+  })
+
   await test("rail present on component pages with TOC entries", async () => {
     await page.goto(`${baseUrl}/#checkbox`)
     await page.waitForSelector(".pg-section > h3")

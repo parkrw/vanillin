@@ -641,6 +641,10 @@ button.pg-nav-link {
   margin-block-start: var(--pg-flow-tight);
 }
 
+.pg-main > h3 {
+  scroll-margin-top: calc(var(--pg-topnav-h) + 1rem);
+}
+
 .pg-section {
   margin-block: var(--pg-flow);
 }
