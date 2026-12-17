@@ -698,6 +698,7 @@
       "data-table-toolbar-actions",
       "data-table-toolbar-filters",
       "native-select",
+      "panel-tools",
       "scroll-area-viewport",
       "table--stack",
       "table-body",
@@ -1182,6 +1183,24 @@
       "pagination-next",
       "pagination-previous",
       "sr-only"
+    ],
+    "data": {}
+  },
+  "panel": {
+    "classes": [
+      "panel",
+      "panel--flush",
+      "panel-actions",
+      "panel-body",
+      "panel-head",
+      "panel-note",
+      "panel-note-dot",
+      "panel-subtitle",
+      "panel-title",
+      "panel-title-row",
+      "panel-titles",
+      "panel-tools",
+      "panel-tools-anchor"
     ],
     "data": {}
   },

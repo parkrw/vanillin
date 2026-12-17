@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "name": "panel",
+  "kitVersion": "0.1.0",
+  "source": "github:parkrw/vanillin@v0.1.0",
+  "requires": [
+    "card",
+    "truncate"
+  ],
+  "files": {
+    "panel.css": "sha256-rnVyfUaKTSmPHpmvskLXg9aUBfjdB5hJchGJCAgEM8Y=",
+    "panel.jsx": "sha256-GliARDRaRsxsi31Bk21+vu4tH/r//FkEGHWMX2t+Z3g="
+  }
+}

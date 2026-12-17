@@ -759,6 +759,20 @@
         "cn.js"
       ]
     },
+    "panel": {
+      "type": "ui",
+      "files": [
+        "panel.css",
+        "panel.jsx"
+      ],
+      "requires": [
+        "card",
+        "truncate"
+      ],
+      "lib": [
+        "cn.js"
+      ]
+    },
     "password-input": {
       "type": "ui",
       "files": [
