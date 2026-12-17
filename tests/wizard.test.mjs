@@ -452,6 +452,21 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     await page.waitForFunction(() => !document.querySelector('[data-pg="wz-late"] .wizard'))
   })
 
+  await test("steps that arrive a second time show the first step when the list lacks defaultStep", async () => {
+    const late = wz("wz-late")
+    await late.locator("button", { hasText: "Load steps" }).click()
+    await late.locator(".wizard").waitFor()
+    await late.locator(".stepper-step", { hasText: "Review" }).click()
+    await late.locator(".wizard-panel[aria-label='Review']").waitFor()
+    await late.locator("button", { hasText: "Clear steps" }).click()
+    await page.waitForFunction(() => !document.querySelector('[data-pg="wz-late"] .wizard'))
+    await late.locator("button", { hasText: "Load steps" }).click()
+    await late.locator(".wizard").waitFor()
+    eq(await late.locator(".wizard-panel:not([hidden])").getAttribute("aria-label"), "Name")
+    await late.locator("button", { hasText: "Clear steps" }).click()
+    await page.waitForFunction(() => !document.querySelector('[data-pg="wz-late"] .wizard'))
+  })
+
   await test("under dir=rtl the rail starts on the right and the footer's buttons sit at the inline end, on the left", async () => {
     const layout = (pg) =>
       wz(pg).evaluate((form) => {

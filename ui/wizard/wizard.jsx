@@ -40,13 +40,20 @@ export function Wizard({
   const bodyRef = useRef(null)
   const list = (steps ?? []).filter(Boolean)
   const ids = list.map((s) => s.id)
-  const current = ids.includes(value) ? value : ids[0]
+  const emptied = useRef(false)
+  const restart = emptied.current && ids.length > 0
+  const current = restart ? (ids.includes(defaultStep) ? defaultStep : ids[0]) : ids.includes(value) ? value : ids[0]
   const seen = useRef(current)
   const sending = useRef(false)
   const moved = useRef()
 
   useEffect(() => {
-    if (current !== undefined && current !== value) setValue(current)
+    if (current === undefined) {
+      emptied.current = true
+      return
+    }
+    emptied.current = false
+    if (current !== value) setValue(current)
   }, [current, value, setValue])
 
   useLayoutEffect(() => {
