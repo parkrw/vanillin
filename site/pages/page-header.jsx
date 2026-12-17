@@ -26,6 +26,7 @@ function Pencil() {
 
 export default function PageHeaderPage() {
   const [headed, setHeaded] = useState(true)
+  const [canAdd, setCanAdd] = useState(true)
 
   return (
     <>
@@ -62,6 +63,7 @@ export default function PageHeaderPage() {
 import "./ui/page-header/page-header.css"
 import "./ui/truncate/truncate.css"
 import "./ui/tooltip/tooltip.css"
+import { Button } from "./ui/button/button"
 
 <PageHeaderProvider>
   <PageHeader title="Backups" />
@@ -140,20 +142,39 @@ function BackupList() {
 
       <section className="pg-section">
         <h3>Actions written before the header</h3>
-        <p>Order in the tree does not matter: actions that mount first still land in the header.</p>
+        <p>
+          Order in the tree does not matter: actions that mount first still land in the header. When
+          every action is withheld, the header's end takes no room.
+        </p>
         <ComponentPreview code={`<PageHeaderProvider>
   <PageHeaderActions>
-    <Button>New client</Button>
+    {canAdd && <Button>New client</Button>}
   </PageHeaderActions>
   <PageHeader title="Clients" />
 </PageHeaderProvider>`}>
-          <div data-pg="ph-before" style={{ inlineSize: "100%" }}>
+          <div data-pg="ph-before" style={{ display: "grid", gap: "var(--space-4)", inlineSize: "100%" }}>
+            <label style={{ display: "flex", alignItems: "center", gap: "var(--space-2)" }}>
+              <Switch data-pg="ph-before-toggle" checked={canAdd} onCheckedChange={setCanAdd} />
+              Can add clients
+            </label>
             <PageHeaderProvider>
-              <PageHeaderActions>
-                <Button>New client</Button>
-              </PageHeaderActions>
+              <PageHeaderActions>{canAdd && <Button>New client</Button>}</PageHeaderActions>
               <PageHeader title="Clients" />
             </PageHeaderProvider>
+          </div>
+        </ComponentPreview>
+      </section>
+
+      <section className="pg-section">
+        <h3>Without a provider</h3>
+        <p>Outside a <code>PageHeaderProvider</code>, <code>PageHeaderActions</code> renders where it is written.</p>
+        <ComponentPreview code={`<PageHeaderActions>
+  <Button variant="outline">Export</Button>
+</PageHeaderActions>`}>
+          <div data-pg="ph-orphan">
+            <PageHeaderActions>
+              <Button variant="outline">Export</Button>
+            </PageHeaderActions>
           </div>
         </ComponentPreview>
       </section>
@@ -266,7 +287,7 @@ function BackupList() {
       </section>
 
       <ApiReference title="PageHeader" props={[
-        { name: "title", type: "ReactNode", description: "The page's name, rendered as its one h1" },
+        { name: "title", type: "ReactNode", description: "Required. The page's name, rendered as its one h1" },
         { name: "subtitle", type: "ReactNode", description: "A line under the title; a string on the subtitle row clips with an ellipsis" },
         { name: "titleAction", type: "ReactNode", description: "A control drawn on the title's row, such as a rename button" },
         { name: "actions", type: "ReactNode", description: "Controls at the header's inline end, before any from PageHeaderActions" },

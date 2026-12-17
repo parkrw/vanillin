@@ -1,20 +1,26 @@
-import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useState } from "react"
+import { Children, createContext, useCallback, useContext, useLayoutEffect, useMemo, useState } from "react"
 import { createPortal } from "react-dom"
 import { cn } from "../../lib/cn.js"
 import { Truncate } from "../truncate/truncate.jsx"
 
-const PageHeaderContext = createContext({ ready: true, slot: null, setSlot: null })
+const PageHeaderContext = createContext({ ready: true, slot: null, setSlot: null, claimed: false, claim: null })
 
 export function PageHeaderProvider({ children }) {
   const [slot, setSlot] = useState(null)
   const [ready, setReady] = useState(false)
+  const [claims, setClaims] = useState(0)
   useLayoutEffect(() => setReady(true), [])
-  const value = useMemo(() => ({ ready, slot, setSlot }), [ready, slot])
+  const claim = useCallback(() => {
+    setClaims((n) => n + 1)
+    return () => setClaims((n) => n - 1)
+  }, [])
+  const claimed = claims > 0
+  const value = useMemo(() => ({ ready, slot, setSlot, claimed, claim }), [ready, slot, claimed, claim])
   return <PageHeaderContext.Provider value={value}>{children}</PageHeaderContext.Provider>
 }
 
 export function PageHeader({ title, subtitle, titleAction, actions, actionsOn = "header", className, ...props }) {
-  const { setSlot } = useContext(PageHeaderContext)
+  const { setSlot, claimed } = useContext(PageHeaderContext)
   const slotRef = useCallback(
     (el) => {
       setSlot(el)
@@ -25,17 +31,16 @@ export function PageHeader({ title, subtitle, titleAction, actions, actionsOn = 
   const lowered = actionsOn === "subtitle" && Boolean(subtitle)
   const heading = <h1 className="page-header-title">{title}</h1>
   const end = (actions || setSlot) && (
-    <div className="page-header-end">
+    <div className="page-header-end" hidden={!actions && !claimed}>
       {actions}
       {setSlot && <div className="page-header-slot" ref={slotRef} />}
     </div>
   )
-  const sub =
-    lowered && typeof subtitle === "string" ? (
-      <Truncate text={subtitle} className="page-header-subtitle" />
-    ) : (
-      subtitle && <p className="page-header-subtitle">{subtitle}</p>
-    )
+  const sub = !subtitle ? null : lowered && typeof subtitle === "string" ? (
+    <Truncate text={subtitle} className="page-header-subtitle" />
+  ) : (
+    <p className="page-header-subtitle">{subtitle}</p>
+  )
 
   return (
     <header className={cn("page-header", className)} {...props}>
@@ -62,9 +67,15 @@ export function PageHeader({ title, subtitle, titleAction, actions, actionsOn = 
   )
 }
 
-export function PageHeaderActions({ className, ...props }) {
-  const { ready, slot } = useContext(PageHeaderContext)
-  if (!ready) return null
-  const group = <div className={cn("page-header-actions", className)} {...props} />
+export function PageHeaderActions({ className, children, ...props }) {
+  const { ready, slot, claim } = useContext(PageHeaderContext)
+  const filled = Children.toArray(children).length > 0
+  useLayoutEffect(() => (filled && claim ? claim() : undefined), [filled, claim])
+  if (!ready || !filled) return null
+  const group = (
+    <div className={cn("page-header-actions", className)} {...props}>
+      {children}
+    </div>
+  )
   return slot ? createPortal(group, slot) : group
 }

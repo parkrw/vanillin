@@ -98,21 +98,52 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     eq(await h.locator(":scope > .page-header-actions").count(), 0)
   })
 
-  await test("page-header: an empty slot takes no room", async () => {
-    const shown = await header("ph-before").evaluate((el) => getComputedStyle(el.querySelector(".page-header-end")).display)
-    eq(shown, "flex", "precondition: a filled end is shown")
-    const empty = await page.evaluate(() => {
-      const host = document.createElement("div")
-      host.innerHTML = '<header class="page-header"><div class="page-header-titles"><h1 class="page-header-title">x</h1></div><div class="page-header-end"><div class="page-header-slot"></div></div></header>'
-      document.querySelector('[data-pg="ph-before"]').append(host)
-      const display = getComputedStyle(host.querySelector(".page-header-end")).display
-      const titles = host.querySelector(".page-header-titles").getBoundingClientRect().width
-      const width = host.querySelector(".page-header").getBoundingClientRect().width
-      host.remove()
-      return { display, titles, width }
+  await test("page-header: when every action is withheld, the header's end takes no room", async () => {
+    const h = header("ph-before")
+    const end = h.locator(".page-header-end")
+    const titlesWidth = () => h.locator(".page-header-titles").evaluate((el) => el.getBoundingClientRect().width)
+    const headerWidth = await h.locator(".page-header").evaluate((el) => el.getBoundingClientRect().width)
+    eq(await end.evaluate((el) => getComputedStyle(el).display), "flex", "precondition: a filled end is shown")
+    eq((await titlesWidth()) < headerWidth - 20, true, "precondition: the action takes room")
+    await page.locator('[data-pg="ph-before-toggle"]').click()
+    await page.waitForFunction(() => !document.querySelector('[data-pg="ph-before"] .page-header-actions'))
+    eq(await end.evaluate((el) => getComputedStyle(el).display), "none")
+    near(await titlesWidth(), headerWidth, 1)
+    await page.locator('[data-pg="ph-before-toggle"]').click()
+    await page.waitForFunction(() => document.querySelector('[data-pg="ph-before"] .page-header-end .page-header-actions'))
+    eq(await end.evaluate((el) => getComputedStyle(el).display), "flex")
+  })
+
+  await test("page-header: without a provider, actions render where they are written", async () => {
+    const m = await header("ph-orphan").evaluate((el) => {
+      const button = el.querySelector("button")
+      return { group: button.parentElement.className, host: button.parentElement.parentElement === el, inHeader: !!button.closest(".page-header") }
     })
-    eq(empty.display, "none")
-    near(empty.titles, empty.width, 1)
+    eq(JSON.stringify(m), JSON.stringify({ group: "page-header-actions", host: true, inHeader: false }))
+  })
+
+  await test("page-header: the subtitle reads the muted token in the dark scheme too", async () => {
+    const read = () =>
+      header("ph-default").locator(".page-header-subtitle").evaluate((el) => {
+        const probe = document.createElement("span")
+        probe.style.color = "var(--muted-foreground)"
+        el.append(probe)
+        const want = getComputedStyle(probe).color
+        probe.remove()
+        return { got: getComputedStyle(el).color, want }
+      })
+    const settled = () => page.waitForFunction(() => !document.getAnimations().some((a) => a instanceof CSSTransition))
+    const light = await read()
+    await page.evaluate(() => document.documentElement.classList.add("dark"))
+    try {
+      await settled()
+      const dark = await read()
+      eq(dark.got, dark.want)
+      eq(dark.got === light.got, false, "counter-precondition: the scheme flip changed the color")
+    } finally {
+      await page.evaluate(() => document.documentElement.classList.remove("dark"))
+      await settled()
+    }
   })
 
   await test("page-header: actionsOn subtitle draws the actions after the subtitle, under the title", async () => {
