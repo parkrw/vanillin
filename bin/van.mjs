@@ -331,15 +331,15 @@ export function detectFramework(root) {
   return { framework: "unknown", rsc: false, styles: "styles" }
 }
 
-/** Hooks and context make a module client-only under React Server Components. */
-const CLIENT_ONLY = /\buse[A-Z]\w*\s*\(|\bcreateContext\s*\(/
+/** Hooks, context and class components make a module client-only under React Server Components. */
+const CLIENT_ONLY = /\buse[A-Z]\w*\s*\(|\bcreateContext\s*\(|\bextends\s+(?:React\.)?(?:Pure)?Component\b/
 
 /**
  * Bytes to write for one kit file in this project.
  *
- * Under RSC, a component that calls hooks needs a "use client" directive, and
- * the kit's own files carry none — shipping them unconditionally would make
- * every non-Next bundler warn about module-level directives. Injecting here
+ * Under RSC, a component that calls hooks or is a class needs a "use client"
+ * directive, and the kit's own files carry none — shipping them unconditionally
+ * would make every non-Next bundler warn about module-level directives. Injecting here
  * keeps that cost on the projects that need it.
  *
  * The transform is deterministic, and the sidecar records the hash of what was

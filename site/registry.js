@@ -196,6 +196,7 @@ export const categories = [
       toggle: { title: "Toggle", page: lazy(() => import("./pages/toggle.jsx")) },
       "toggle-group": { title: "Toggle Group", page: lazy(() => import("./pages/toggle-group.jsx")) },
       alert: { title: "Alert", page: lazy(() => import("./pages/alert.jsx")) },
+      "error-boundary": { title: "Error Boundary", page: lazy(() => import("./pages/error-boundary.jsx")) },
     },
   },
   {

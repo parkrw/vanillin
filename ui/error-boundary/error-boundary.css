@@ -1,0 +1,23 @@
+.error-boundary[data-state="retrying"] .error-boundary-retry {
+  cursor: progress;
+  pointer-events: auto;
+}
+
+.error-boundary-message,
+.error-boundary-retry-error {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.error-boundary-retry-error {
+  margin-block-start: var(--space-1);
+  font-weight: var(--weight-medium);
+}
+
+.error-boundary-actions {
+  grid-column-start: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-block-start: var(--space-2);
+}

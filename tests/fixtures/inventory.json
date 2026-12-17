@@ -819,6 +819,21 @@
     ],
     "data": {}
   },
+  "error-boundary": {
+    "classes": [
+      "error-boundary",
+      "error-boundary-actions",
+      "error-boundary-message",
+      "error-boundary-retry",
+      "error-boundary-retry-error"
+    ],
+    "data": {
+      "data-state": [
+        "error",
+        "retrying"
+      ]
+    }
+  },
   "facts": {
     "classes": [
       "facts",

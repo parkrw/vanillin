@@ -45,7 +45,7 @@ export default function CliPage() {
 
       <p>
         Under React Server Components (Next App Router), components
-        that call hooks get a <code>"use client"</code> directive
+        that call hooks or are classes get a <code>"use client"</code> directive
         injected automatically. The kit's own files carry none, so
         bundlers that don't need the directive never see it.
       </p>

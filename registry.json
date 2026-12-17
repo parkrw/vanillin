@@ -461,6 +461,20 @@
         "cn.js"
       ]
     },
+    "error-boundary": {
+      "type": "ui",
+      "files": [
+        "error-boundary.css",
+        "error-boundary.jsx"
+      ],
+      "requires": [
+        "alert",
+        "button"
+      ],
+      "lib": [
+        "cn.js"
+      ]
+    },
     "facts": {
       "type": "ui",
       "files": [

@@ -855,6 +855,19 @@ test("diff reports lib drift instead of calling the component a match", (dir) =>
   assert.doesNotMatch(r.out, /components match/)
 })
 
+test("a class component gets the use client directive under rsc", (dir) => {
+  writeFileSync(join(dir, "package.json"), '{"dependencies":{"next":"15.0.0"}}\n')
+  mkdirSync(join(dir, "app"), { recursive: true })
+  assert.equal(van(dir, "init").code, 0)
+  assert.equal(van(dir, "add", "error-boundary").code, 0)
+  assert.match(
+    readFileSync(join(dir, "components/ui/error-boundary/error-boundary.jsx"), "utf8"),
+    /^"use client"\n\n/,
+    "a class component shipped without its directive",
+  )
+  assert.equal(van(dir, "diff").code, 0, van(dir, "diff").all)
+})
+
 test("lib files that need use client get it under rsc", (dir) => {
   writeFileSync(join(dir, "package.json"), '{"dependencies":{"next":"15.0.0"}}\n')
   mkdirSync(join(dir, "app"), { recursive: true })
