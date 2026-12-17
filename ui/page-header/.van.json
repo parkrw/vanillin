@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "name": "page-header",
+  "kitVersion": "0.1.0",
+  "source": "github:parkrw/vanillin@v0.1.0",
+  "requires": [
+    "truncate"
+  ],
+  "files": {
+    "page-header.css": "sha256-7qsiVlK5hO4Gy7t66ltasMkg0oWfvAlor3iA+PakY04=",
+    "page-header.jsx": "sha256-LjtZkqvnYcjl1T56C5KaOqDyjXCea4yGsBSL/B7z8ys="
+  }
+}

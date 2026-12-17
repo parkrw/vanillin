@@ -748,6 +748,19 @@
         "use-controllable-state.js"
       ]
     },
+    "page-header": {
+      "type": "ui",
+      "files": [
+        "page-header.css",
+        "page-header.jsx"
+      ],
+      "requires": [
+        "truncate"
+      ],
+      "lib": [
+        "cn.js"
+      ]
+    },
     "pagination": {
       "type": "ui",
       "files": [
