@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { cn } from "../../lib/cn.js"
 import { useLocale } from "../../lib/direction.jsx"
 import { useControllableState } from "../../lib/use-controllable-state.js"
@@ -10,6 +10,8 @@ const REFRESH_INTERVALS = [
   { value: "30", label: "30 seconds" },
   { value: "60", label: "1 minute" },
 ]
+
+const subscribeNever = () => () => {}
 
 const SLOWEST_READ_MS = 30_000
 const BEFORE_TICK_MS = 1_000
@@ -35,7 +37,8 @@ function useHeldInterval(key) {
     },
     [key],
   )
-  return [held.value, pick]
+  const hydrated = useSyncExternalStore(subscribeNever, () => true, () => false)
+  return [hydrated ? held.value : "manual", pick]
 }
 
 export function useRefreshInterval(key, reload, reading = false) {

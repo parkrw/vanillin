@@ -11,14 +11,14 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
   await page.goto(`${baseUrl}/#refresh-picker`)
   await clearKeys(page)
   try {
-    await onPage({ page, baseUrl, test, eq, near })
+    await onPage({ page, baseUrl, repoRoot, test, eq, near })
     await onClock({ page, baseUrl, repoRoot, test, eq })
   } finally {
     await clearKeys(page)
   }
 }
 
-async function onPage({ page, baseUrl, test, eq, near }) {
+async function onPage({ page, baseUrl, repoRoot, test, eq, near }) {
   await page.reload()
   await openRoute(page, baseUrl, "refresh-picker")
 
@@ -136,6 +136,67 @@ async function onPage({ page, baseUrl, test, eq, near }) {
       return [at(0, 2), at(3, 10)]
     })
     if (!(digits < word)) throw new Error(`"30" paints at ${digits}, "seconds" at ${word}: the label reordered`)
+  })
+
+  await test("the failure line names the time in the DirectionProvider's locale", async () => {
+    const at = new Date(2026, 11, 12, 14, 5).getTime()
+    const [arabic, runtime] = await page.evaluate(
+      (at) => ["ar-EG", undefined].map((locale) => new Date(at).toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" })),
+      at,
+    )
+    if (arabic === runtime) throw new Error(`precondition: ar-EG and the runtime both format ${arabic}`)
+    eq(await status("rp-rtl").textContent(), `Last read failed at ${arabic}; retrying`)
+  })
+
+  await test("a server-rendered held pick hydrates without a mismatch", async () => {
+    const { createServer } = await import("vite")
+    const { default: react } = await import("@vitejs/plugin-react")
+    const { renderToString } = await import("react-dom/server")
+    const { createElement } = await import("react")
+    const vite = await createServer({ root: repoRoot, configFile: false, plugins: [react()], appType: "custom", logLevel: "silent", server: { middlewareMode: true, hmr: false } })
+    let html
+    try {
+      const { useRefreshInterval } = await vite.ssrLoadModule("/ui/refresh-picker/refresh-picker.jsx")
+      function Held() {
+        const [every] = useRefreshInterval(KEY, () => {}, false)
+        return createElement("output", null, every)
+      }
+      html = renderToString(createElement(Held))
+    } finally {
+      await vite.close()
+    }
+    eq(html, "<output>manual</output>", "precondition: the server has no storage")
+    const url = `/@fs/${repoRoot.replace(/^\//, "")}ui/refresh-picker/refresh-picker.jsx`
+    const out = await page.evaluate(
+      async ({ html, url, key }) => {
+        const [domMod, reactMod, { useRefreshInterval }] = await Promise.all([
+          import("/@id/react-dom/client"),
+          import("/@id/react"),
+          import(url),
+        ])
+        const { hydrateRoot } = domMod.default ?? domMod
+        const { createElement } = reactMod.default ?? reactMod
+        localStorage.setItem(key, "15")
+        function Held() {
+          const [every] = useRefreshInterval(key, () => {}, false)
+          return createElement("output", null, every)
+        }
+        const host = document.createElement("div")
+        host.innerHTML = html
+        document.body.append(host)
+        const errors = []
+        const root = hydrateRoot(host, createElement(Held), { onRecoverableError: (e) => errors.push(e.message) })
+        await new Promise((r) => setTimeout(r, 100))
+        const text = host.textContent
+        root.unmount()
+        host.remove()
+        localStorage.removeItem(key)
+        return { errors, text }
+      },
+      { html, url, key: KEY },
+    )
+    eq(JSON.stringify(out.errors), "[]")
+    eq(out.text, "15", "the held pick shows once hydrated")
   })
 }
 
@@ -327,6 +388,19 @@ async function onClock({ page, baseUrl, repoRoot, test, eq }) {
       eq(await reads(), 1, "25s into the read, short of 29s")
       await wait(15)
       eq(await reads(), 2, "40s into the read: past 15s's deadline, short of 1 minute's")
+      await setReading(false)
+      await pick("manual")
+    })
+
+    await test("a read the consumer starts between ticks is dated from its start", async () => {
+      await fresh()
+      await pick("15")
+      await wait(10)
+      await setReading(true)
+      await wait(5)
+      eq(await reads(), 0, "5s into the read, short of 29s")
+      await wait(30)
+      eq(await reads(), 1, "35s into the read: past 29s")
       await setReading(false)
       await pick("manual")
     })

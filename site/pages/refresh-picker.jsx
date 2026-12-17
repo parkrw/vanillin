@@ -122,10 +122,10 @@ export default function RefreshPickerPage() {
 
       <section className="pg-section">
         <h3>Right to left</h3>
-        <ComponentPreview code={`<DirectionProvider dir="rtl">
+        <ComponentPreview code={`<DirectionProvider dir="rtl" locale="ar-EG">
   <RefreshPicker defaultValue="30" failedAt={failedAt} />
 </DirectionProvider>`}>
-          <DirectionProvider dir="rtl">
+          <DirectionProvider dir="rtl" locale="ar-EG">
             <div className="pg-row" data-pg="rp-rtl">
               <RefreshPicker defaultValue="30" failedAt={FAILED_AT} />
             </div>
