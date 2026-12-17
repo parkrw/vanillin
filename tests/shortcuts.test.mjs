@@ -61,24 +61,39 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     eq((await pressed()).slice(before).join(" "), "j j j j x")
   })
 
-  await test("shortcuts: a menu or list box holding focus keeps the letter", async () => {
-    const before = (await pressed()).join(" ")
-    const kept = await page.evaluate(() => {
-      const out = []
-      for (const role of ["menu", "listbox"]) {
-        const host = document.createElement("div")
-        host.setAttribute("role", role)
-        const item = document.createElement("button")
-        host.append(item)
-        document.querySelector('[data-pg="sc-default"]').append(host)
-        item.focus()
-        out.push(item.dispatchEvent(new KeyboardEvent("keydown", { key: "j", bubbles: true, cancelable: true })))
-        host.remove()
+  await test("shortcuts: every field and letter-reading widget keeps the letter, and a non-text control lets it through", async () => {
+    const before = (await pressed()).length
+    const got = await page.evaluate(() => {
+      const cases = [
+        ["contenteditable", () => Object.assign(document.createElement("div"), { contentEditable: "true", tabIndex: 0 })],
+        ["select", () => document.createElement("select")],
+        ...["text", "search", "number", "email"].map((type) => [`input ${type}`, () => Object.assign(document.createElement("input"), { type })]),
+        ...["checkbox", "radio", "range", "button"].map((type) => [`input ${type}`, () => Object.assign(document.createElement("input"), { type })]),
+        ...["menu", "menubar", "listbox", "tree", "grid", "textbox", "combobox", "searchbox"].map((role) => [
+          `role ${role}`,
+          () => {
+            const host = document.createElement("div")
+            host.setAttribute("role", role)
+            host.append(document.createElement("button"))
+            return host
+          },
+        ]),
+      ]
+      const out = {}
+      for (const [name, make] of cases) {
+        const node = make()
+        document.querySelector('[data-pg="sc-default"]').append(node)
+        const target = node.querySelector("button") ?? node
+        target.focus()
+        const focused = document.activeElement === target
+        out[name] = focused && target.dispatchEvent(new KeyboardEvent("keydown", { key: "j", bubbles: true, cancelable: true }))
+        node.remove()
       }
       return out
     })
-    eq(JSON.stringify(kept), "[true,true]")
-    eq((await pressed()).join(" "), before)
+    const passed = ["input checkbox", "input radio", "input range", "input button"]
+    for (const [name, kept] of Object.entries(got)) eq(kept, !passed.includes(name), name)
+    eq((await pressed()).length - before, passed.length)
   })
 
   await test("shortcuts: an open modal dialog holds every shortcut", async () => {
