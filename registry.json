@@ -65,6 +65,23 @@
         "cn.js"
       ]
     },
+    "attachment-viewer": {
+      "type": "ui",
+      "files": [
+        "attachment-viewer.css",
+        "attachment-viewer.jsx"
+      ],
+      "requires": [
+        "button",
+        "dialog",
+        "toggle",
+        "toggle-group"
+      ],
+      "lib": [
+        "cn.js",
+        "format.js"
+      ]
+    },
     "avatar": {
       "type": "ui",
       "files": [

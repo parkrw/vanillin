@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "name": "attachment-viewer",
+  "kitVersion": "0.1.0",
+  "source": "github:parkrw/vanillin@v0.1.0",
+  "requires": [
+    "button",
+    "dialog",
+    "toggle",
+    "toggle-group"
+  ],
+  "files": {
+    "attachment-viewer.css": "sha256-VNTVUo5lh669EByyDi933of8szIMn3wAukg/7H2WsSU=",
+    "attachment-viewer.jsx": "sha256-UsGjoM8Iy1vg5r4GqrgS+JK0EsHoyo44Z7ANWbsWX8c="
+  }
+}
