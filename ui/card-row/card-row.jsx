@@ -29,13 +29,32 @@ function wrap(spans, columns) {
   return rows
 }
 
+function balance(spans, columns, count) {
+  const rows = []
+  let next = 0
+  let left = spans.reduce((sum, span) => sum + span, 0)
+  for (let remaining = count; remaining > 0 && next < spans.length; remaining -= 1) {
+    const target = Math.ceil(left / remaining)
+    const row = []
+    let width = 0
+    while (next < spans.length && width < target && width + spans[next] <= columns) {
+      row.push(spans[next])
+      width += spans[next]
+      next += 1
+    }
+    rows.push(row)
+    left -= width
+  }
+  return next === spans.length ? rows : wrap(spans, columns)
+}
+
 function place(spans, across) {
   const fitted = spans.map((span) => Math.min(span, across))
   const fewest = wrap(fitted, across).length
   let columns = Math.max(1, ...fitted)
   while (wrap(fitted, columns).length > fewest) columns += 1
   const lines = []
-  for (const row of wrap(fitted, columns)) {
+  for (const row of balance(fitted, columns, fewest)) {
     let line = columns - row.reduce((sum, span) => sum + span, 0) + 1
     for (const span of row) {
       lines.push(`${line} / span ${span * 2}`)

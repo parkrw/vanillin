@@ -23,7 +23,7 @@
   min-inline-size: 0;
 }
 
-@container vanillin-card-row (width >= 29rem) {
+@container vanillin-card-row (width >= 29.75rem) {
   .card-row-grid {
     --card-row-columns: var(--card-row-columns-2, 1);
   }
@@ -33,7 +33,7 @@
   }
 }
 
-@container vanillin-card-row (width >= 44.25rem) {
+@container vanillin-card-row (width >= 45.75rem) {
   .card-row-grid {
     --card-row-columns: var(--card-row-columns-3, 1);
   }
@@ -43,7 +43,7 @@
   }
 }
 
-@container vanillin-card-row (width >= 59.5rem) {
+@container vanillin-card-row (width >= 61.75rem) {
   .card-row-grid {
     --card-row-columns: var(--card-row-columns-4, 1);
   }
@@ -53,7 +53,7 @@
   }
 }
 
-@container vanillin-card-row (width >= 74.75rem) {
+@container vanillin-card-row (width >= 77.75rem) {
   .card-row-grid {
     --card-row-columns: var(--card-row-columns-5, 1);
   }

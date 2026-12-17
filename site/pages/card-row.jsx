@@ -74,7 +74,7 @@ export default function CardRowPage() {
         two, two and one. It steps on its own width, so the same row fits a main column and a side panel.
       </p>
       <p>
-        Cards share the row's width, each at least 13.75rem and at most <code>--card-row-card-max</code> (18.125rem by
+        Cards share the row's width, each at least 13.75rem at any density the theme allows and at most <code>--card-row-card-max</code> (18.125rem by
         default); set that property on the row to change the widest card. The row takes its width from its container,
         never from its cards, so inside a flex or grid parent give it one.
       </p>
@@ -109,10 +109,12 @@ export default function CardRowPage() {
         <h3>Balanced rows</h3>
         <p>Rows of single cards hold the same number or one fewer, and a short row sits in the middle.</p>
         <ComponentPreview code={`<CardRow>{threeCards}</CardRow>
-<CardRow>{sixCards}</CardRow>`}>
+<CardRow>{sixCards}</CardRow>
+<CardRow>{sevenCards}</CardRow>`}>
           <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem", inlineSize: "100%" }}>
             <CardRow data-pg="cr-three">{stats(3)}</CardRow>
             <CardRow data-pg="cr-six">{stats(6)}</CardRow>
+            <CardRow data-pg="cr-seven">{stats(7)}</CardRow>
           </div>
         </ComponentPreview>
       </section>

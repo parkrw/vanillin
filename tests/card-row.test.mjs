@@ -64,7 +64,7 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     )
 
   await test("five cards stand 5 across, then 3 over 2 where 4 or 3 fit, then 2, 2 and 1, then stack", async () => {
-    await same("cr-five", [1200, 1000, 800, 600, 400], [
+    await same("cr-five", [1300, 1000, 800, 600, 400], [
       ["aabbccddee"],
       ["aabbcc", ".ddee."],
       ["aabbcc", ".ddee."],
@@ -73,8 +73,8 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     ])
   })
 
-  await test("the row steps up at the width where one more card fits at the narrowest card width", async () => {
-    await same("cr-five", [1196, 1195, 464, 463], [
+  await test("the row steps up where one more card fits at the narrowest card width with the widest density's gaps", async () => {
+    await same("cr-five", [1244, 1243, 476, 475], [
       ["aabbccddee"],
       ["aabbcc", ".ddee."],
       ["aabb", "ccdd", ".ee."],
@@ -83,8 +83,8 @@ export default async function run({ page, baseUrl, test, eq, near }) {
   })
 
   await test("cards share the row's width up to the widest card width, and the row sits centered", async () => {
-    await layout("cr-five", 1200)
-    for (const cell of await cells("cr-five")) near(cell.width, (1200 - 4 * 24) / 5, 0.5)
+    await layout("cr-five", 1300)
+    for (const cell of await cells("cr-five")) near(cell.width, (1300 - 4 * 24) / 5, 0.5)
     await layout("cr-five", 2000)
     const wide = await cells("cr-five")
     for (const cell of wide) near(cell.width, 290, 0.5)
@@ -97,7 +97,7 @@ export default async function run({ page, baseUrl, test, eq, near }) {
   })
 
   await test("every cell stretches its card to the row's height", async () => {
-    await layout("cr-five", 1200)
+    await layout("cr-five", 1300)
     const headers = await page.locator('[data-pg="cr-five"] .card-header').evaluateAll((els) =>
       els.map((el) => el.getBoundingClientRect().height),
     )
@@ -110,43 +110,66 @@ export default async function run({ page, baseUrl, test, eq, near }) {
   })
 
   await test("three cards stand in one row wherever 3 fit, then 2 over 1; six stand 3 over 3", async () => {
-    await same("cr-three", [1200, 1000, 800, 600], [["aabbcc"], ["aabbcc"], ["aabbcc"], ["aabb", ".cc."]])
-    await same("cr-six", [1200], [["aabbcc", "ddeeff"]])
+    await same("cr-three", [1300, 1000, 800, 600], [["aabbcc"], ["aabbcc"], ["aabbcc"], ["aabb", ".cc."]])
+    await same("cr-six", [1300], [["aabbcc", "ddeeff"]])
+  })
+
+  await test("seven single cards at three across stand 3, 2 and 2", async () => {
+    const rows = await layout("cr-seven", 800)
+    eq(JSON.stringify(rows.map((row) => row.replace(/\./g, "").length / 2)), JSON.stringify([3, 2, 2]))
+    await same("cr-seven", [1300, 1000, 800], [
+      ["aabbccdd", ".eeffgg."],
+      ["aabbccdd", ".eeffgg."],
+      ["aabbcc", ".ddee.", ".ffgg."],
+    ])
+  })
+
+  await test("under spacious density every card is still at least 13.75rem wide", async () => {
+    const row = page.locator('[data-pg="cr-five"]')
+    await row.evaluate((el) => el.setAttribute("data-density", "spacious"))
+    try {
+      for (const width of [1244, 1196, 476, 464]) {
+        await layout("cr-five", width)
+        for (const cell of await cells("cr-five")) eq(cell.width > 219.5, true, `a ${cell.width}px card at ${width}px`)
+      }
+    } finally {
+      await row.evaluate((el) => el.removeAttribute("data-density"))
+    }
   })
 
   await test("a max above 5 still holds the row to 5 across", async () => {
-    await same("cr-max-8", [1200, 800], [
+    await same("cr-max-8", [1300, 800], [
       ["aabbccdd", "eeffgghh"],
       ["aabbcc", "ddeeff", ".gghh."],
     ])
   })
 
   await test("a max of 2 holds every width to 2 across, and a max of 1 stacks", async () => {
-    await same("cr-max-2", [1200, 1000, 800, 600], Array(4).fill(["aabb", ".cc."]))
-    await same("cr-max-1", [1200, 1000, 800, 600], Array(4).fill(["aa", "bb"]))
+    await same("cr-max-2", [1300, 1000, 800, 600], Array(4).fill(["aabb", ".cc."]))
+    await same("cr-max-1", [1300, 1000, 800, 600], Array(4).fill(["aa", "bb"]))
   })
 
   await test("a spanning card takes its columns and the gaps between them, and counts as that many cards", async () => {
-    await same("cr-span", [1200, 800, 600], [["aaaabb"], ["aaaabb"], ["aaaa", ".bb."]])
+    await same("cr-span", [1300, 800, 600], [["aaaabb"], ["aaaabb"], ["aaaa", ".bb."]])
     const [wide, narrow] = await cells("cr-span")
     near(wide.width, narrow.width * 2 + 24, 0.5)
   })
 
   await test("a span wider than the cards that fit narrows to their columns", async () => {
-    await same("cr-span-wide", [1200, 800, 600], [["aaaaaaaabb"], ["aaaaaa", "..bb.."], ["aaaa", ".bb."]])
+    await same("cr-span-wide", [1300, 800, 600], [["aaaaaaaabb"], ["aaaaaa", "..bb.."], ["aaaa", ".bb."]])
   })
 
   await test("spans that cannot pair keep the fewest rows at the narrowest width that holds them", async () => {
-    await same("cr-span-pairs", [1200], [["aaaabbbb", "..cccc.."]])
-    await same("cr-span-full", [1200], [["aaaaaaaaaa", "....bb...."]])
+    await same("cr-span-pairs", [1300], [["aaaabbbb", "..cccc.."]])
+    await same("cr-span-full", [1300], [["aaaaaaaaaa", "....bb...."]])
   })
 
   await test("a max or span that is not a whole number of at least 1 falls back, a fraction rounding down", async () => {
-    await same("cr-fallback", [1200], [["aaaabbcc", ".ddeeff."]])
+    await same("cr-fallback", [1300], [["aaaabbcc", ".ddeeff."]])
   })
 
   await test("one card stands at the widest card width, centered, --card-row-card-max sets that width, and no cards draw nothing", async () => {
-    await layout("cr-one", 1200)
+    await layout("cr-one", 1300)
     const [one] = await cells("cr-one")
     near(one.width, 290, 0.5)
     const box = await page.locator('[data-pg="cr-one"]').evaluate((el) => {
@@ -157,7 +180,7 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     await layout("cr-one", 200)
     near((await cells("cr-one"))[0].width, 200, 0.5)
     await page.locator('[data-pg="cr-one"]').evaluate((el) => el.style.setProperty("--card-row-card-max", "20rem"))
-    await layout("cr-one", 1200)
+    await layout("cr-one", 1300)
     near((await cells("cr-one"))[0].width, 320, 0.5)
     await page.locator('[data-pg="cr-one"]').evaluate((el) => el.style.removeProperty("--card-row-card-max"))
     const none = await page.locator('[data-pg="cr-none"]').evaluate((el) => ({
@@ -182,7 +205,7 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     eq(JSON.stringify(await page.locator('[data-pg="cr-fragments"] .card-row-item').allTextContents()), JSON.stringify([
       "Instances42", "vCPUs168", "Storage18 TB", "Volumes57", "Updated hourly",
     ]))
-    await same("cr-fragments", [1200], [["aabbccddee"]])
+    await same("cr-fragments", [1300], [["aabbccddee"]])
   })
 
   await test("cells keep their DOM node across a reorder of keyed fragments, React warning of nothing", async () => {
@@ -201,10 +224,10 @@ export default async function run({ page, baseUrl, test, eq, near }) {
   })
 
   await test("right to left, the first card stands at the inline start on the right and short rows stay centered", async () => {
-    await same("cr-rtl", [1200, 1000, 600], [["aabbccddee"], ["aabbcc", ".ddee."], ["aabb", "ccdd", ".ee."]])
+    await same("cr-rtl", [1300, 1000, 600], [["aabbccddee"], ["aabbcc", ".ddee."], ["aabb", "ccdd", ".ee."]])
     const rtl = await cells("cr-rtl")
     eq(rtl[0].left > rtl[1].left, true, "the first card is right of the second")
-    await layout("cr-five", 1200)
+    await layout("cr-five", 1300)
     const ltr = await cells("cr-five")
     eq(ltr[0].left < ltr[1].left, true, "left to right, the first card is left of the second")
   })

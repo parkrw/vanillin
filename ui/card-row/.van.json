@@ -5,7 +5,7 @@
   "source": "github:parkrw/vanillin@v0.1.0",
   "requires": [],
   "files": {
-    "card-row.css": "sha256-SqV19RC2Jfpf5anEe6P/CSRNHuHvlw9yK/2WqI7wGic=",
-    "card-row.jsx": "sha256-joLgHtN21rHY0bTKHAwTZA2x23UqjzBptAz96SW/2Pw="
+    "card-row.css": "sha256-zUxLBdXPru4BthUa0Q4DBBVwMId5eA4Fyru9bhTgBLo=",
+    "card-row.jsx": "sha256-L+nZNrUxQv9b2PqN/jTc7vPYHf2rQcSOxDcvXqFTQE8="
   }
 }
