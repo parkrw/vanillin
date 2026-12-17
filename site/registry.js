@@ -169,6 +169,7 @@ export const categories = [
       popover: { title: "Popover", page: lazy(() => import("./pages/popover.jsx")) },
       tooltip: { title: "Tooltip", page: lazy(() => import("./pages/tooltip.jsx")) },
       "hover-card": { title: "Hover Card", page: lazy(() => import("./pages/hover-card.jsx")) },
+      "tour-callout": { title: "Tour Callout", page: lazy(() => import("./pages/tour-callout.jsx")) },
       "dropdown-menu": { title: "Dropdown Menu", page: lazy(() => import("./pages/dropdown-menu.jsx")) },
       "context-menu": { title: "Context Menu", page: lazy(() => import("./pages/context-menu.jsx")) },
       command: { title: "Command", page: lazy(() => import("./pages/command.jsx")) },

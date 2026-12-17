@@ -929,6 +929,22 @@
         "use-controllable-state.js"
       ]
     },
+    "tour-callout": {
+      "type": "ui",
+      "files": [
+        "tour-callout.css",
+        "tour-callout.jsx"
+      ],
+      "requires": [
+        "button"
+      ],
+      "lib": [
+        "anchor-position.js",
+        "cn.js",
+        "direction.jsx",
+        "use-anchor-position.js"
+      ]
+    },
     "typography": {
       "type": "ui",
       "files": [
