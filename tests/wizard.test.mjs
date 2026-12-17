@@ -101,6 +101,17 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     eq(await wz("wz-default").locator(".wizard-panel:not([hidden])").evaluate((el) => getComputedStyle(el).display), "grid", "counter-precondition: the shown panel is a grid")
   })
 
+  await test("native constraint validation never holds a step", async () => {
+    const cpus = page.locator("#wz-default-cpus")
+    await cpus.fill("0")
+    eq(await cpus.evaluate((el) => el.validity.valid), false, "precondition: the field fails its min")
+    await button("wz-default", "Continue").click()
+    await waitShown("wz-default", "Review")
+    await button("wz-default", "Back").click()
+    await waitShown("wz-default", "Size")
+    await cpus.fill("2")
+  })
+
   await test("Back steps back, and the first step offers Cancel in its place", async () => {
     eq(JSON.stringify(await footerNames("wz-default")), JSON.stringify(["Back", "Continue"]))
     await button("wz-default", "Back").click()
@@ -434,6 +445,9 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     eq(await late.locator(".stepper-step", { hasText: "Name" }).getAttribute("aria-current"), "step")
     await page.waitForTimeout(100)
     eq(await page.evaluate(() => document.activeElement?.textContent), "Clear steps", "focus stays on the button pressed")
+    await late.locator(".stepper-step", { hasText: "Review" }).click()
+    await late.locator(".wizard-panel[aria-label='Review']").waitFor()
+    eq(JSON.stringify(await late.locator(".dialog-footer button").evaluateAll((els) => els.map((b) => b.textContent))), JSON.stringify(["Back", "Submit"]), "the default submitLabel")
     await late.locator("button", { hasText: "Clear steps" }).click()
     await page.waitForFunction(() => !document.querySelector('[data-pg="wz-late"] .wizard'))
   })

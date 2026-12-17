@@ -184,7 +184,7 @@ function LateDemo() {
       <Button type="button" variant="outline" onClick={() => setLoaded((was) => !was)}>
         {loaded ? "Clear steps" : "Load steps"}
       </Button>
-      <Wizard steps={loaded ? STEPS : []} defaultStep="gone" submitLabel="Create">
+      <Wizard steps={loaded ? STEPS : []} defaultStep="gone">
         {STEPS.map((s) => (
           <WizardPanel key={s.id} step={s.id}>
             <p className="pg-desc">The {s.label.toLowerCase()} panel.</p>
@@ -375,9 +375,9 @@ import "./ui/wizard/wizard.css"
           </div>
         </ComponentPreview>
         <p className="pg-desc">
-          One step offers only its submit, and a falsy entry in the list is skipped, so a step can be conditional. An empty or missing list draws nothing.
+          One step offers only its submit, with Cancel beside it when <code>onCancel</code> is set, and a falsy entry in the list is skipped, so a step can be conditional. An empty or missing list draws nothing.
         </p>
-        <ComponentPreview code={`<Wizard steps={loaded ? steps : []} defaultStep="gone" submitLabel="Create">…</Wizard>`}>
+        <ComponentPreview code={`<Wizard steps={loaded ? steps : []} defaultStep="gone">…</Wizard>`}>
           <LateDemo />
         </ComponentPreview>
         <p className="pg-desc">
