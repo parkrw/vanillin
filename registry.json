@@ -831,6 +831,20 @@
         "cn.js"
       ]
     },
+    "step-progress": {
+      "type": "ui",
+      "files": [
+        "step-progress.css",
+        "step-progress.jsx"
+      ],
+      "requires": [
+        "progress",
+        "spinner"
+      ],
+      "lib": [
+        "cn.js"
+      ]
+    },
     "switch": {
       "type": "ui",
       "files": [
