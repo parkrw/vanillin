@@ -67,7 +67,7 @@ export default function ConfigurationPage() {
         </li>
         <li>
           <code>rsc</code>: boolean; when true, copied components that
-          call hooks get a <code>"use client"</code> directive
+          call hooks or are classes get a <code>"use client"</code> directive
         </li>
         <li>
           <code>schemaVersion</code>: the version of this file's format.
