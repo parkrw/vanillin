@@ -73,6 +73,33 @@
       ]
     }
   },
+  "attachment-viewer": {
+    "classes": [
+      "attachment-viewer",
+      "attachment-viewer-bar",
+      "attachment-viewer-body",
+      "attachment-viewer-doc",
+      "attachment-viewer-failure",
+      "attachment-viewer-heading",
+      "attachment-viewer-image",
+      "attachment-viewer-message",
+      "attachment-viewer-meta",
+      "attachment-viewer-name",
+      "attachment-viewer-nav",
+      "attachment-viewer-nav--next",
+      "attachment-viewer-nav--prev",
+      "attachment-viewer-note",
+      "attachment-viewer-square",
+      "attachment-viewer-stage",
+      "attachment-viewer-text",
+      "attachment-viewer-tools",
+      "btn",
+      "dialog"
+    ],
+    "data": {
+      "data-scale": []
+    }
+  },
   "avatar": {
     "classes": [
       "avatar",

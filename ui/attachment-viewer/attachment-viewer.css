@@ -1,0 +1,155 @@
+@import "../dialog/dialog.css";
+@import "../button/button.css";
+@import "../toggle/toggle.css";
+@import "../toggle-group/toggle-group.css";
+
+.dialog.attachment-viewer {
+  width: 80vw;
+  max-width: none;
+  height: 86vh;
+  max-height: none;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.attachment-viewer-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding-block: var(--space-3);
+  padding-inline: var(--space-4) var(--space-3);
+  border-block-end: var(--border-width) solid var(--border);
+}
+
+.attachment-viewer-heading {
+  display: flex;
+  flex: 1 1 12rem;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.attachment-viewer-name,
+.attachment-viewer-meta {
+  min-inline-size: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.attachment-viewer-name {
+  font-size: var(--text-md);
+  line-height: 1.25;
+}
+
+.attachment-viewer-meta {
+  font-size: var(--text-sm);
+}
+
+.attachment-viewer-tools {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+}
+
+.btn.attachment-viewer-square {
+  width: var(--control-height-sm);
+  padding: 0;
+}
+
+.attachment-viewer-failure {
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--destructive);
+  border-block-end: var(--border-width) solid var(--border);
+}
+
+.attachment-viewer-body {
+  position: relative;
+  flex: 1;
+  min-block-size: 0;
+  background-color: var(--muted);
+}
+
+.attachment-viewer-stage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  overflow: auto;
+  container-type: size;
+}
+
+.attachment-viewer-stage:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 var(--ring-width) var(--ring);
+}
+
+.attachment-viewer-stage > * {
+  flex-shrink: 0;
+  margin: auto;
+}
+
+.attachment-viewer-image[data-scale="fit"] {
+  max-inline-size: 100cqi;
+  max-block-size: 100cqb;
+}
+
+.attachment-viewer-image {
+  display: block;
+  max-inline-size: none;
+  max-block-size: none;
+}
+
+.attachment-viewer-stage > .attachment-viewer-doc {
+  flex: 1;
+  align-self: flex-start;
+  margin: 0;
+  min-inline-size: 0;
+  background-color: var(--background);
+  min-block-size: 100%;
+}
+
+.attachment-viewer-text {
+  margin: 0;
+  padding: var(--space-4);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.attachment-viewer-note,
+.attachment-viewer-message {
+  margin: 0;
+  padding: var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--muted-foreground);
+}
+
+.attachment-viewer-message[role="alert"] {
+  color: var(--destructive);
+}
+
+.btn.attachment-viewer-nav {
+  position: absolute;
+  inset-block-start: 50%;
+  translate: 0 -50%;
+  background-color: var(--background);
+}
+
+.attachment-viewer-nav--prev {
+  inset-inline-start: var(--space-3);
+}
+
+.attachment-viewer-nav--next {
+  inset-inline-end: var(--space-3);
+}
+
+.attachment-viewer-nav svg:dir(rtl) {
+  transform: scaleX(-1);
+}
