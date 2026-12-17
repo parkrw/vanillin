@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "name": "wizard",
+  "kitVersion": "0.1.0",
+  "source": "github:parkrw/vanillin@v0.1.0",
+  "requires": [
+    "button",
+    "dialog",
+    "stepper"
+  ],
+  "files": {
+    "wizard.css": "sha256-BXcVOO+qS3+jnowo9GemToYxRCxygnuv1VtilIFrjms=",
+    "wizard.jsx": "sha256-OPOjtTZBLruGzPpw6xVO4dVuaDViOkboOfjFDQNZeWM="
+  }
+}

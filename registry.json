@@ -1159,6 +1159,22 @@
       ],
       "requires": [],
       "lib": []
+    },
+    "wizard": {
+      "type": "ui",
+      "files": [
+        "wizard.css",
+        "wizard.jsx"
+      ],
+      "requires": [
+        "button",
+        "dialog",
+        "stepper"
+      ],
+      "lib": [
+        "cn.js",
+        "use-controllable-state.js"
+      ]
     }
   },
   "lib": {

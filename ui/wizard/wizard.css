@@ -1,0 +1,63 @@
+.wizard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-block-size: 0;
+}
+
+.wizard-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.wizard-rail {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+.wizard-panel {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.wizard-panel[hidden] {
+  display: none;
+}
+
+.wizard-panel:focus {
+  outline: none;
+}
+
+.wizard > .wizard-footer {
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.wizard-reason,
+.wizard-error {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.wizard-reason {
+  color: var(--muted-foreground);
+  text-align: end;
+}
+
+.wizard-error {
+  color: var(--destructive);
+}
+
+.dialog > .wizard {
+  flex: 1 1 auto;
+}
+
+.dialog > .wizard > .wizard-body {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  margin: calc(-1 * (var(--ring-offset) + var(--ring-width)));
+  padding: calc(var(--ring-offset) + var(--ring-width));
+  overflow-y: auto;
+}

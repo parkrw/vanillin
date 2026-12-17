@@ -98,6 +98,7 @@ export const categories = [
       "field-list": { title: "Field List", page: lazy(() => import("./pages/field-list.jsx")) },
       form: { title: "Form", page: lazy(() => import("./pages/form.jsx")) },
       "form-fields": { title: "Form Fields", page: lazy(() => import("./pages/form-fields.jsx")) },
+      wizard: { title: "Wizard", page: lazy(() => import("./pages/wizard.jsx")) },
       "use-form": { title: "useForm", page: lazy(() => import("./pages/use-form.jsx")) },
       calendar: { title: "Calendar", page: lazy(() => import("./pages/calendar.jsx")) },
       "date-input": { title: "Date Input", page: lazy(() => import("./pages/date-input.jsx")) },
