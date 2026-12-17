@@ -95,9 +95,9 @@ export default async function run({ page, baseUrl, test, eq, near }) {
   await test("a kept panel stays mounted and hidden, holding what was typed, and paints nothing", async () => {
     const name = await nameField("wz-default").evaluate((el) => {
       const section = el.closest("section")
-      return { hidden: section.hidden, display: getComputedStyle(section).display, value: el.value }
+      return { hidden: section.hidden, state: section.dataset.state, display: getComputedStyle(section).display, value: el.value }
     })
-    eq(JSON.stringify(name), JSON.stringify({ hidden: true, display: "none", value: "web-1" }))
+    eq(JSON.stringify(name), JSON.stringify({ hidden: true, state: "inactive", display: "none", value: "web-1" }))
     eq(await wz("wz-default").locator(".wizard-panel:not([hidden])").evaluate((el) => getComputedStyle(el).display), "grid", "counter-precondition: the shown panel is a grid")
   })
 
@@ -308,6 +308,25 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     const gap = await alert.evaluate((el) => el.closest(".wizard").querySelector(".dialog-footer").getBoundingClientRect().top - el.getBoundingClientRect().bottom)
     eq(gap >= 0, true, `alert ends ${gap}px above the footer`)
     eq(await button("wz-send", "Create").isDisabled(), false)
+  })
+
+  await test("while busy, Cancel on the first step holds too", async () => {
+    await rail("wz-send", "Name").click()
+    await waitShown("wz-send", "Name")
+    eq(await button("wz-send", "Cancel").isDisabled(), false, "precondition: Cancel is free")
+    await page.locator("#wz-busy").click()
+    try {
+      await page.waitForFunction(() => document.querySelector('[data-pg="wz-send"]').dataset.state === "busy")
+      eq(await button("wz-send", "Cancel").isDisabled(), true)
+      eq(await button("wz-send", "Continue").isDisabled(), true)
+    } finally {
+      await page.locator("#wz-busy").click()
+    }
+  })
+
+  await test("a className joins the wizard's and the panel's own class", async () => {
+    eq(await wz("wz-actions").getAttribute("class"), "wizard pg-wizard-demo")
+    eq(await nameField("wz-actions").evaluate((el) => el.closest("section").className), "wizard-panel pg-wizard-panel")
   })
 
   await test("a step change scrolls the wizard into view only when its top is off-screen", async () => {

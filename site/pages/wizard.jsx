@@ -53,7 +53,7 @@ function ServerWizard({ pg, steps = STEPS, initialName = "", blocked = {}, tags 
         submitLabel="Create"
         {...props}
       >
-        <WizardPanel step="name" keepMounted>
+        <WizardPanel step="name" keepMounted className="pg-wizard-panel">
           <Field>
             <FieldLabel htmlFor={`${pg}-name`}>Name</FieldLabel>
             <Input id={`${pg}-name`} value={name} onChange={(event) => setName(event.target.value)} placeholder="web-1" />
@@ -143,6 +143,7 @@ function RefusingDemo() {
 
 function SendDemo() {
   const [busy, setBusy] = useState(false)
+  const [hold, setHold] = useState(false)
   const [sent, setSent] = useState(0)
   const [error, setError] = useState(null)
   const send = () => {
@@ -160,7 +161,7 @@ function SendDemo() {
         pg="wz-send"
         initialName="web-1"
         defaultStep="review"
-        busy={busy}
+        busy={busy || hold}
         error={error}
         submitLabel={busy ? "Creating…" : "Create"}
         onSubmit={send}
@@ -168,6 +169,10 @@ function SendDemo() {
       <p className="pg-desc" data-pg="wz-sent">
         Sent {sent} {sent === 1 ? "time" : "times"}.
       </p>
+      <div className="pg-row">
+        <Checkbox id="wz-busy" checked={hold} onCheckedChange={setHold} />
+        <Label htmlFor="wz-busy">Busy</Label>
+      </div>
     </div>
   )
 }
@@ -327,6 +332,7 @@ import "./ui/wizard/wizard.css"
           <div style={DEMO}>
             <ServerWizard
               pg="wz-actions"
+              className="pg-wizard-demo"
               initialName="web-1"
               railActions={
                 <Button type="button" variant="outline" size="sm">
