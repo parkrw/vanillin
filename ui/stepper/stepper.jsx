@@ -16,6 +16,7 @@ export function Stepper({ steps, onStep, className, ...props }) {
         const status = statuses[index]
         const note = step.reason || (status === "error" ? "Needs attention" : null)
         const noteId = `${id}-${index}`
+        const doneId = `${noteId}-done`
         return (
           <li key={index} className="stepper-item">
             {index > 0 && (
@@ -27,12 +28,13 @@ export function Stepper({ steps, onStep, className, ...props }) {
               data-state={status}
               aria-current={status === "current" ? "step" : undefined}
               aria-disabled={step.held ? "true" : undefined}
-              aria-describedby={note ? noteId : undefined}
+              aria-describedby={[status === "done" && doneId, note && noteId].filter(Boolean).join(" ") || undefined}
               onClick={() => onStep?.(index)}
             >
               <span aria-hidden="true" className="stepper-index">{index + 1}</span>
               <span className="stepper-label">{step.label}</span>
             </button>
+            {status === "done" && <span id={doneId} hidden>Done</span>}
             {note && <span id={noteId} hidden>{note}</span>}
           </li>
         )

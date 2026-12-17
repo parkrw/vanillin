@@ -98,7 +98,7 @@ import "./ui/stepper/stepper.css"
           />
         </ComponentPreview>
         <p className="pg-desc">
-          A held step stays focusable and pressable with <code>aria-disabled</code>, and its <code>reason</code> becomes its description. A step in error describes itself with its reason, or with "Needs attention" when it has none. A status the stepper does not know reads as upcoming.
+          A held step stays focusable and pressable with <code>aria-disabled</code>, and its <code>reason</code> becomes its description. A done step describes itself as done, ahead of any reason. A step in error describes itself with its reason, or with "Needs attention" when it has none. A status the stepper does not know reads as upcoming.
         </p>
       </section>
 

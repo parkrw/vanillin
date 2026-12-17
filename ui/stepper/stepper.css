@@ -119,6 +119,13 @@
     color: HighlightText;
   }
 
+  .stepper-step[data-state="done"] .stepper-index {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background-color: Canvas;
+    color: Highlight;
+  }
+
   .stepper-step[data-state="error"] .stepper-index {
     border-style: dashed;
   }

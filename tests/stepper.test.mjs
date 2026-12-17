@@ -9,8 +9,8 @@ export default async function run({ page, baseUrl, test, eq, near }) {
   const step = (pg, label) => rail(pg).locator(".stepper-step", { hasText: label })
   const description = (locator) =>
     locator.evaluate((el) => {
-      const id = el.getAttribute("aria-describedby")
-      return id ? document.getElementById(id)?.textContent ?? "(missing)" : null
+      const ids = el.getAttribute("aria-describedby")
+      return ids ? ids.split(" ").map((id) => document.getElementById(id)?.textContent ?? "(missing)").join(" ") : null
     })
 
   await test("the steps read in order as a list, each a button naming its step", async () => {
@@ -92,9 +92,24 @@ export default async function run({ page, baseUrl, test, eq, near }) {
   await test("a step in error says so, by its reason or else plainly, an empty reason included", async () => {
     eq(await step("stepper-states", "Source").getAttribute("data-state"), "error")
     eq(await description(step("stepper-states", "Source")), "Needs attention")
-    eq(await description(step("stepper-states", "Build")), "Built 2 minutes ago.")
+    eq(await description(step("stepper-states", "Build")), "Done Built 2 minutes ago.")
     eq(await step("stepper-states", "Notify").getAttribute("data-state"), "error")
     eq(await description(step("stepper-states", "Notify")), "No webhook is set.")
+  })
+
+  await test("a done step tells assistive technology it is done", async () => {
+    const compute = step("stepper-finished", "Compute")
+    eq(await compute.getAttribute("data-state"), "done", "precondition: Compute is done")
+    eq(await compute.getAttribute("aria-current"), null, "precondition: no current step")
+    const exposed = await compute.evaluate((el) => {
+      const named = [...el.childNodes]
+        .filter((n) => !(n.nodeType === 1 && n.getAttribute("aria-hidden") === "true"))
+        .map((n) => n.textContent)
+        .join(" ")
+      const ids = (el.getAttribute("aria-describedby") ?? "").split(/\s+/).filter(Boolean)
+      return [named, el.getAttribute("aria-label") ?? "", ...ids.map((id) => document.getElementById(id)?.textContent ?? "")].join(" ")
+    })
+    eq(/done|complete/i.test(exposed), true, `name and description: "${exposed}"`)
   })
 
   await test("a status the stepper does not know reads as upcoming", async () => {
@@ -141,7 +156,7 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     eq(JSON.stringify(await ruleStates("stepper-finished")), JSON.stringify(["complete", "complete"]))
   })
 
-  await test("forced colors: the current tile takes Highlight and the error tile a dashed edge", async () => {
+  await test("forced colors: the current tile takes Highlight, a done tile a Highlight edge and the error tile a dashed edge", async () => {
     await page.emulateMedia({ forcedColors: "active" })
     try {
       await settle()
@@ -153,9 +168,9 @@ export default async function run({ page, baseUrl, test, eq, near }) {
           b.appendChild(probe)
           const highlight = getComputedStyle(probe).color
           probe.remove()
-          return { bg: s.backgroundColor, edge: s.borderTopStyle, highlight }
+          return { bg: s.backgroundColor, edge: s.borderTopStyle, edgeColor: s.borderTopColor, highlight }
         })
-      const [current, error, done] = [await read("Configure"), await read("Source"), await read("Build")]
+      const [current, error, done, upcoming] = [await read("Configure"), await read("Source"), await read("Build"), await read("Verify")]
       eq(current.bg, current.highlight, "current fill")
       const rails = await rail("stepper-states").evaluate((ol) => {
         const probe = document.createElement("span")
@@ -172,6 +187,8 @@ export default async function run({ page, baseUrl, test, eq, near }) {
       for (const [state, bg] of rails.rules) eq(bg, state === "complete" ? rails.highlight : rails.gray, `${state} rule`)
       eq(error.edge, "dashed", "error edge")
       eq(done.edge, "solid", "counter-precondition: a done tile keeps a solid edge")
+      eq(done.edgeColor, done.highlight, "done edge")
+      eq(upcoming.edgeColor !== upcoming.highlight, true, "counter-precondition: an upcoming tile's edge is not Highlight")
     } finally {
       await page.emulateMedia({ forcedColors: "none" })
       await settle()
