@@ -208,6 +208,14 @@
     ],
     "data": {}
   },
+  "card-row": {
+    "classes": [
+      "card-row",
+      "card-row-grid",
+      "card-row-item"
+    ],
+    "data": {}
+  },
   "carousel": {
     "classes": [
       "btn",
@@ -1658,6 +1666,33 @@
       "data-state": [
         "closed",
         "open"
+      ]
+    }
+  },
+  "tour-callout": {
+    "classes": [
+      "tour-callout",
+      "tour-callout-body",
+      "tour-callout-dot",
+      "tour-callout-dots",
+      "tour-callout-eyebrow",
+      "tour-callout-footer",
+      "tour-callout-image",
+      "tour-callout-link",
+      "tour-callout-links",
+      "tour-callout-missing",
+      "tour-callout-notch",
+      "tour-callout-title"
+    ],
+    "data": {
+      "data-active": [
+        ""
+      ],
+      "data-state": [
+        "open"
+      ],
+      "data-tour-callout-target": [
+        ""
       ]
     }
   },
