@@ -168,10 +168,29 @@ export function useStagedAttachments(upload, { max = Infinity, initial } = {}) {
     setStaged(next)
   }, [])
 
-  const settle = useCallback((key, change) => {
-    if (!live.current.delete(key)) return
+  const settle = useCallback((key, controller, change) => {
+    if (live.current.get(key) !== controller) return
+    live.current.delete(key)
     commit(list.current.map((item) => (item.key === key ? { ...item, ...change } : item)))
   }, [commit])
+
+  const start = useCallback((item) => {
+    const controller = new AbortController()
+    live.current.set(item.key, controller)
+    let answer
+    try {
+      answer = uploadRef.current(item.file, { signal: controller.signal })
+    } catch (error) {
+      answer = Promise.reject(error)
+    }
+    Promise.resolve(answer).then(
+      (result) =>
+        result?.id == null
+          ? settle(item.key, controller, { state: "error", error: "The upload answered no id" })
+          : settle(item.key, controller, { state: "done", id: result.id }),
+      (error) => settle(item.key, controller, { state: "error", error: error?.message ?? String(error) })
+    )
+  }, [settle])
 
   const add = useCallback((files) => {
     const room = Math.max(0, maxRef.current - list.current.length)
@@ -182,24 +201,8 @@ export function useStagedAttachments(upload, { max = Infinity, initial } = {}) {
     }))
     if (!items.length) return
     commit([...list.current, ...items])
-    for (const item of items) {
-      const controller = new AbortController()
-      live.current.set(item.key, controller)
-      let answer
-      try {
-        answer = uploadRef.current(item.file, { signal: controller.signal })
-      } catch (error) {
-        answer = Promise.reject(error)
-      }
-      Promise.resolve(answer).then(
-        (result) =>
-          result?.id == null
-            ? settle(item.key, { state: "error", error: "The upload answered no id" })
-            : settle(item.key, { state: "done", id: result.id }),
-        (error) => settle(item.key, { state: "error", error: error?.message ?? String(error) })
-      )
-    }
-  }, [commit, settle])
+    items.forEach(start)
+  }, [commit, start])
 
   const remove = useCallback((key) => {
     live.current.get(key)?.abort()
@@ -213,13 +216,19 @@ export function useStagedAttachments(upload, { max = Infinity, initial } = {}) {
     commit([])
   }, [commit])
 
+  const seeded = useRef(false)
   useEffect(() => {
-    if (initial?.length) add(initial)
+    for (const item of list.current) {
+      if (item.state === "uploading" && !live.current.has(item.key)) start(item)
+    }
+    if (!seeded.current) {
+      seeded.current = true
+      if (initial?.length) add(initial)
+    }
     const flights = live.current
     return () => {
       for (const controller of flights.values()) controller.abort()
       flights.clear()
-      list.current = []
     }
   }, [])
 

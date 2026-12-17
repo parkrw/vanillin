@@ -71,30 +71,43 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     eq(await marked("attachment-input-accept"), false)
   })
 
-  await test("accept of */* takes any dropped file", async () => {
+  await test("accept matches extensions case-blind, MIME types exactly, a type/* family, and */* as anything", async () => {
     const taken = await page.evaluate(async (kitUrl) => {
       const react = await import("/@id/react")
-      const { createElement: h } = react.createElement ? react : react.default
+      const { createElement: h, Fragment } = react.createElement ? react : react.default
       const dom = await import("/@id/react-dom/client")
       const createRoot = dom.createRoot ?? dom.default.createRoot
       const { AttachmentInput } = await import(kitUrl)
       const host = document.createElement("div")
       document.body.append(host)
-      const names = []
+      const accepts = ["*/*", "image/*", "image/png", ".PNG, .log", ""]
+      const names = Object.fromEntries(accepts.map((accept) => [accept, []]))
       const root = createRoot(host)
-      root.render(h(AttachmentInput, { accept: "*/*", onFiles: (files) => names.push(...files.map((file) => file.name)) }, h("textarea")))
+      root.render(h(Fragment, null, accepts.map((accept) =>
+        h(AttachmentInput, { key: accept, accept: accept || undefined, onFiles: (files) => names[accept].push(...files.map((file) => file.name)) }, h("textarea", { "data-accept": accept })))))
       await new Promise((resolve) => setTimeout(resolve, 50))
-      const data = new DataTransfer()
-      data.items.add(new File(["mz"], "setup.exe", { type: "application/octet-stream" }))
-      host.querySelector("textarea").dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: data }))
+      for (const accept of accepts) {
+        const data = new DataTransfer()
+        data.items.add(new File(["mz"], "setup.exe", { type: "application/octet-stream" }))
+        data.items.add(new File(["x"], "shot.png", { type: "image/png" }))
+        data.items.add(new File(["x"], "photo.jpg", { type: "image/jpeg" }))
+        data.items.add(new File(["x"], "app.log", { type: "" }))
+        host.querySelector(`textarea[data-accept="${accept}"]`).dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: data }))
+      }
       root.unmount()
       host.remove()
-      return names.join(",")
+      return Object.fromEntries(Object.entries(names).map(([accept, list]) => [accept, list.join(",")]))
     }, kitUrl)
-    eq(taken, "setup.exe")
+    eq(JSON.stringify(taken), JSON.stringify({
+      "*/*": "setup.exe,shot.png,photo.jpg,app.log",
+      "image/*": "shot.png,photo.jpg",
+      "image/png": "shot.png",
+      ".PNG, .log": "shot.png,app.log",
+      "": "setup.exe,shot.png,photo.jpg,app.log",
+    }))
   })
 
-  await test("a caller's onPaste and onDrop on AttachmentInput still run", async () => {
+  await test("a caller's paste and drag handlers on AttachmentInput still run", async () => {
     const seen = await page.evaluate(async (kitUrl) => {
       const react = await import("/@id/react")
       const { createElement: h } = react.createElement ? react : react.default
@@ -105,18 +118,19 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
       document.body.append(host)
       const seen = []
       const root = createRoot(host)
-      root.render(h(AttachmentInput, { onFiles: () => {}, onPaste: () => seen.push("paste"), onDrop: () => seen.push("drop") }, h("textarea")))
+      const log = (name) => () => seen.push(name)
+      root.render(h(AttachmentInput, { onFiles: () => {}, onPaste: log("paste"), onDrop: log("drop"), onDragEnter: log("dragenter"), onDragOver: log("dragover"), onDragLeave: log("dragleave") }, h("textarea")))
       await new Promise((resolve) => setTimeout(resolve, 50))
       const field = host.querySelector("textarea")
       const data = new DataTransfer()
       data.setData("text/plain", "hi")
       field.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: data }))
-      field.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: data }))
+      for (const type of ["dragenter", "dragover", "dragleave", "drop"]) field.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: data }))
       root.unmount()
       host.remove()
       return seen.join(",")
     }, kitUrl)
-    eq(seen, "paste,drop")
+    eq(seen, "paste,dragenter,dragover,dragleave,drop")
   })
 
   await test("a drop or paste a child or the caller has already handled is left alone", async () => {
@@ -203,6 +217,81 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
       descriptions: ["Envoi", "4 octets"],
       removes: ["Retirer a.txt", "Retirer b.txt"],
     }))
+  })
+
+  await test("files staged before an Activity hide and show stay listed after the next pick", async () => {
+    const names = await page.evaluate(async (kitUrl) => {
+      const react = await import("/@id/react")
+      const { createElement: h, Activity } = react.createElement ? react : react.default
+      const dom = await import("/@id/react-dom/client")
+      const createRoot = dom.createRoot ?? dom.default.createRoot
+      const kit = await import(kitUrl)
+      const upload = (_file, { signal }) => new Promise((_resolve, reject) => signal.addEventListener("abort", () => reject(new Error("aborted"))))
+      function Composer() {
+        const staged = kit.useStagedAttachments(upload, { max: 10 })
+        return h(kit.AttachmentInput, { max: staged.room, onFiles: staged.add },
+          h("textarea"),
+          h("ul", null, staged.staged.map((item) => h("li", { key: item.key }, item.file.name))))
+      }
+      const host = document.createElement("div")
+      document.body.append(host)
+      const root = createRoot(host)
+      const wait = () => new Promise((resolve) => setTimeout(resolve, 50))
+      const show = (mode) => root.render(h(Activity, { mode }, h(Composer)))
+      const drop = (name) => {
+        const data = new DataTransfer()
+        data.items.add(new File(["x"], name, { type: "text/plain" }))
+        host.querySelector("textarea").dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: data }))
+      }
+      show("visible"); await wait()
+      drop("one.txt"); await wait()
+      show("hidden"); await wait()
+      show("visible"); await wait()
+      drop("two.txt"); await wait()
+      const out = [...host.querySelectorAll("li")].map((li) => li.textContent).join(",")
+      root.unmount()
+      host.remove()
+      return out
+    }, kitUrl)
+    eq(names, "one.txt,two.txt")
+  })
+
+  await test("an upload a hide aborted starts again on show, and its answer lands", async () => {
+    const read = await page.evaluate(async (kitUrl) => {
+      const react = await import("/@id/react")
+      const { createElement: h, Activity } = react.createElement ? react : react.default
+      const dom = await import("/@id/react-dom/client")
+      const createRoot = dom.createRoot ?? dom.default.createRoot
+      const kit = await import(kitUrl)
+      const sent = []
+      const upload = (_file, { signal }) =>
+        new Promise((resolve, reject) => {
+          sent.push({ resolve, signal })
+          signal.addEventListener("abort", () => reject(new Error("aborted")))
+        })
+      function Composer() {
+        const staged = kit.useStagedAttachments(upload, { initial: [new File(["x"], "one.txt")] })
+        return h("output", null, staged.staged.map((item) => `${item.file.name} ${item.state}`).join(","))
+      }
+      const host = document.createElement("div")
+      document.body.append(host)
+      const root = createRoot(host)
+      const wait = () => new Promise((resolve) => setTimeout(resolve, 50))
+      const show = (mode) => root.render(h(Activity, { mode }, h(Composer)))
+      show("visible"); await wait()
+      show("hidden"); await wait()
+      const hiddenAborted = sent[0].signal.aborted
+      show("visible"); await wait()
+      const live = sent.filter((one) => !one.signal.aborted)
+      live[0]?.resolve({ id: "a1" })
+      sent[0].resolve({ id: "stale" })
+      await wait()
+      const out = { hiddenAborted, sent: sent.length, live: live.length, text: host.querySelector("output").textContent }
+      root.unmount()
+      host.remove()
+      return out
+    }, kitUrl)
+    eq(JSON.stringify(read), JSON.stringify({ hiddenAborted: true, sent: 2, live: 1, text: "one.txt done" }))
   })
 
   await test("a dropped or pasted file outside accept is not taken", async () => {
