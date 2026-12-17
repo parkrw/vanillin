@@ -62,6 +62,11 @@ export function AttachmentInput({
   label = "Attach files",
   className,
   children,
+  onDragEnter,
+  onDragOver,
+  onDragLeave,
+  onDrop,
+  onPaste,
   ...props
 }) {
   const inputRef = useRef(null)
@@ -83,21 +88,25 @@ export function AttachmentInput({
       data-dragging={dragging && !off ? "" : undefined}
       data-disabled={off ? "" : undefined}
       onDragEnter={(event) => {
+        onDragEnter?.(event)
         if (off || !carriesFiles(event)) return
         event.preventDefault()
         depth.current += 1
         setDragging(true)
       }}
       onDragOver={(event) => {
+        onDragOver?.(event)
         if (off || !carriesFiles(event)) return
         event.preventDefault()
       }}
       onDragLeave={(event) => {
+        onDragLeave?.(event)
         if (!carriesFiles(event) || depth.current === 0) return
         depth.current -= 1
         if (depth.current === 0) setDragging(false)
       }}
       onDrop={(event) => {
+        onDrop?.(event)
         depth.current = 0
         setDragging(false)
         if (off || event.defaultPrevented || !carriesFiles(event)) return
@@ -105,6 +114,7 @@ export function AttachmentInput({
         take(event.dataTransfer.files)
       }}
       onPaste={(event) => {
+        onPaste?.(event)
         const data = event.clipboardData
         if (off || event.defaultPrevented || !data?.files?.length) return
         if (Array.from(data.types ?? []).includes("text/plain")) return

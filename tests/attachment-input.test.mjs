@@ -94,6 +94,117 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     eq(taken, "setup.exe")
   })
 
+  await test("a caller's onPaste and onDrop on AttachmentInput still run", async () => {
+    const seen = await page.evaluate(async (kitUrl) => {
+      const react = await import("/@id/react")
+      const { createElement: h } = react.createElement ? react : react.default
+      const dom = await import("/@id/react-dom/client")
+      const createRoot = dom.createRoot ?? dom.default.createRoot
+      const { AttachmentInput } = await import(kitUrl)
+      const host = document.createElement("div")
+      document.body.append(host)
+      const seen = []
+      const root = createRoot(host)
+      root.render(h(AttachmentInput, { onFiles: () => {}, onPaste: () => seen.push("paste"), onDrop: () => seen.push("drop") }, h("textarea")))
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      const field = host.querySelector("textarea")
+      const data = new DataTransfer()
+      data.setData("text/plain", "hi")
+      field.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: data }))
+      field.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: data }))
+      root.unmount()
+      host.remove()
+      return seen.join(",")
+    }, kitUrl)
+    eq(seen, "paste,drop")
+  })
+
+  await test("a drop or paste a child or the caller has already handled is left alone", async () => {
+    const taken = await page.evaluate(async (kitUrl) => {
+      const react = await import("/@id/react")
+      const { createElement: h, Fragment } = react.createElement ? react : react.default
+      const dom = await import("/@id/react-dom/client")
+      const createRoot = dom.createRoot ?? dom.default.createRoot
+      const { AttachmentInput } = await import(kitUrl)
+      const host = document.createElement("div")
+      document.body.append(host)
+      const names = []
+      const onFiles = (files) => names.push(...files.map((file) => file.name))
+      const handled = (event) => event.preventDefault()
+      const root = createRoot(host)
+      root.render(
+        h(
+          Fragment,
+          null,
+          h(AttachmentInput, { onFiles }, h("textarea", { id: "child-handles", onDrop: handled, onPaste: handled })),
+          h(AttachmentInput, { onFiles, onDrop: handled, onPaste: handled }, h("textarea", { id: "caller-handles" })),
+          h(AttachmentInput, { onFiles }, h("textarea", { id: "nobody-handles" })),
+        ),
+      )
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      for (const id of ["child-handles", "caller-handles", "nobody-handles"]) {
+        const field = host.querySelector(`#${id}`)
+        for (const type of ["drop", "paste"]) {
+          const data = new DataTransfer()
+          data.items.add(new File(["x"], `${id}-${type}.png`, { type: "image/png" }))
+          const init = { bubbles: true, cancelable: true }
+          field.dispatchEvent(type === "drop" ? new DragEvent(type, { ...init, dataTransfer: data }) : new ClipboardEvent(type, { ...init, clipboardData: data }))
+        }
+      }
+      root.unmount()
+      host.remove()
+      return names.join(",")
+    }, kitUrl)
+    eq(taken, "nobody-handles-drop.png,nobody-handles-paste.png")
+  })
+
+  await test("the button's name, the group's name, the uploading text, each remove name and the size format are the caller's to set", async () => {
+    const read = await page.evaluate(async (kitUrl) => {
+      const react = await import("/@id/react")
+      const { createElement: h, Fragment } = react.createElement ? react : react.default
+      const dom = await import("/@id/react-dom/client")
+      const createRoot = dom.createRoot ?? dom.default.createRoot
+      const { AttachmentInput, StagedAttachments } = await import(kitUrl)
+      const host = document.createElement("div")
+      document.body.append(host)
+      const file = (name, size) => new File(["x".repeat(size)], name)
+      const root = createRoot(host)
+      root.render(
+        h(
+          Fragment,
+          null,
+          h(AttachmentInput, { label: "Joindre des fichiers" }, h("textarea")),
+          h(StagedAttachments, {
+            label: "Fichiers à envoyer",
+            uploadingLabel: "Envoi",
+            removeLabel: (name) => `Retirer ${name}`,
+            formatSize: (bytes) => `${bytes} octets`,
+            staged: [
+              { key: "a", file: file("a.txt", 3), state: "uploading" },
+              { key: "b", file: file("b.txt", 4), state: "done", id: "b" },
+            ],
+          }),
+        ),
+      )
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      const out = {
+        button: host.querySelector(".attachment-input-trigger").getAttribute("aria-label"),
+        group: host.querySelector('[role="group"]').getAttribute("aria-label"),
+        descriptions: [...host.querySelectorAll(".attachment-description")].map((el) => el.textContent),
+        removes: [...host.querySelectorAll(".attachment-action")].map((el) => el.getAttribute("aria-label")),
+      }
+      root.unmount()
+      host.remove()
+      return out
+    }, kitUrl)
+    eq(JSON.stringify(read), JSON.stringify({
+      button: "Joindre des fichiers",
+      group: "Fichiers à envoyer",
+      descriptions: ["Envoi", "4 octets"],
+      removes: ["Retirer a.txt", "Retirer b.txt"],
+    }))
+  })
+
   await test("a dropped or pasted file outside accept is not taken", async () => {
     const before = await taken("attachment-input-accept")
     eq(await fire(field("attachment-input-accept"), "drop", { files: [exe, log] }), false)
