@@ -126,8 +126,12 @@ export default async function run({ page, baseUrl, test, eq, near }) {
 
   await test("under spacious density every card is still at least 13.75rem wide", async () => {
     const row = page.locator('[data-pg="cr-five"]')
+    const gap = () => row.evaluate((el) => getComputedStyle(el.querySelector(".card-row-grid")).columnGap)
+    eq(await gap(), "24px")
     await row.evaluate((el) => el.setAttribute("data-density", "spacious"))
     try {
+      eq(await gap(), "30px")
+      await same("cr-five", [1244, 1243], [["aabbccddee"], ["aabbcc", ".ddee."]])
       for (const width of [1244, 1196, 476, 464]) {
         await layout("cr-five", width)
         for (const cell of await cells("cr-five")) eq(cell.width > 219.5, true, `a ${cell.width}px card at ${width}px`)

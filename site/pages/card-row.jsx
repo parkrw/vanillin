@@ -74,8 +74,9 @@ export default function CardRowPage() {
         two, two and one. It steps on its own width, so the same row fits a main column and a side panel.
       </p>
       <p>
-        Cards share the row's width, each at least 13.75rem at any density the theme allows and at most <code>--card-row-card-max</code> (18.125rem by
-        default); set that property on the row to change the widest card. The row takes its width from its container,
+        Cards share the row's width up to <code>--card-row-card-max</code> (18.125rem by default); set that property
+        on the row to change the widest card. A second card steps up beside the first only where both fit at 13.75rem
+        or wider, at any density the theme allows, and so on up to five. The row takes its width from its container,
         never from its cards, so inside a flex or grid parent give it one.
       </p>
 
