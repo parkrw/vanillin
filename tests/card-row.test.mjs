@@ -198,7 +198,12 @@ export default async function run({ page, baseUrl, test, eq, near }) {
       parent: el.parentElement.className,
     }))
     eq(JSON.stringify(item), JSON.stringify({ className: "card-row-item cr-wide", span: false, minBlockSize: "96px", parent: "card-row-grid" }))
-    eq(await page.locator('[data-pg="cr-five"]').getAttribute("class"), "card-row")
+    const row = await page.locator('[data-pg="cr-three"]').evaluate((el) => ({
+      className: el.className,
+      marginBlockEnd: getComputedStyle(el).marginBlockEnd,
+    }))
+    eq(JSON.stringify(row), JSON.stringify({ className: "card-row cr-own", marginBlockEnd: "8px" }))
+    eq(await page.locator('[data-pg="cr-five"]').evaluate((el) => getComputedStyle(el).marginBlockEnd), "0px")
   })
 
   await test("a fragment's cards and a bare string are each a cell, a false or null child leaves no gap", async () => {

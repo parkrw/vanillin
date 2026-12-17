@@ -112,7 +112,7 @@ export default function CardRowPage() {
 <CardRow>{sixCards}</CardRow>
 <CardRow>{sevenCards}</CardRow>`}>
           <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem", inlineSize: "100%" }}>
-            <CardRow data-pg="cr-three">{stats(3)}</CardRow>
+            <CardRow data-pg="cr-three" className="cr-own" style={{ marginBlockEnd: "0.5rem" }}>{stats(3)}</CardRow>
             <CardRow data-pg="cr-six">{stats(6)}</CardRow>
             <CardRow data-pg="cr-seven">{stats(7)}</CardRow>
           </div>
