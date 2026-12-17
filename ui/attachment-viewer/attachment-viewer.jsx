@@ -113,8 +113,8 @@ function Stage({ attachment, file, scale, broken, onPixels, onBroken }) {
 
 export function AttachmentViewer({ attachments = [], start, load, onClose, className, ...props }) {
   const shown = attachments.filter(previewable)
-  const files = shown.some((attachment) => attachment.id === start.id) ? shown : [start]
   const [id, setId] = useState(start.id)
+  const files = shown.some((attachment) => attachment.id === id || attachment.id === start.id) ? shown : [start]
   const index = Math.max(0, files.findIndex((attachment) => attachment.id === id))
   const attachment = files[index]
   const file = useLoaded(attachment, load)

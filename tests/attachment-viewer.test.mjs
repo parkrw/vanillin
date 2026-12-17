@@ -482,6 +482,27 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     eq(result.text, null, "the error body is not shown as the file")
   })
 
+  await test("a set that drops the start file keeps the file shown", async () => {
+    const result = await probe(`
+      const a = { id: "a", name: "a.txt", type: "text/plain", size: 1 }
+      const b = { id: "b", name: "b.txt", type: "text/plain", size: 1 }
+      const c = { id: "c", name: "c.txt", type: "text/plain", size: 1 }
+      const load = async (file) => new Blob([file.id])
+      draw({ attachments: [a, b, c], start: a, load })
+      await tick()
+      ;[...host.querySelectorAll("button")].find((el) => el.getAttribute("aria-label") === "Next file").click()
+      await tick()
+      const before = host.querySelector("h2").textContent
+      draw({ attachments: [b, c], start: a, load })
+      await tick()
+      return { before, after: host.querySelector("h2").textContent, nav: host.querySelectorAll(".attachment-viewer-nav").length, text: host.querySelector("pre")?.textContent }
+    `)
+    eq(result.before, "b.txt", "precondition: stepped to b")
+    eq(result.after, "b.txt", "the shown file is still in the set")
+    eq(result.nav, 2, "previous and next across b and c")
+    eq(result.text, "b")
+  })
+
   await test("a new load function on a later render does not load again", async () => {
     const result = await probe(`
       const file = { id: "probe", name: "probe.txt", type: "text/plain", size: 5 }
