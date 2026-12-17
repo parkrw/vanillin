@@ -65,6 +65,21 @@
         "cn.js"
       ]
     },
+    "attachment-input": {
+      "type": "ui",
+      "files": [
+        "attachment-input.css",
+        "attachment-input.jsx"
+      ],
+      "requires": [
+        "attachment",
+        "button"
+      ],
+      "lib": [
+        "cn.js",
+        "format.js"
+      ]
+    },
     "attachment-viewer": {
       "type": "ui",
       "files": [
@@ -169,6 +184,17 @@
       "files": [
         "card.css",
         "card.jsx"
+      ],
+      "requires": [],
+      "lib": [
+        "cn.js"
+      ]
+    },
+    "card-row": {
+      "type": "ui",
+      "files": [
+        "card-row.css",
+        "card-row.jsx"
       ],
       "requires": [],
       "lib": [

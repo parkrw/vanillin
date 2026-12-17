@@ -58,6 +58,21 @@
       "data-state": []
     }
   },
+  "attachment-input": {
+    "classes": [
+      "attachment-input",
+      "attachment-input-staged",
+      "attachment-input-trigger"
+    ],
+    "data": {
+      "data-disabled": [
+        ""
+      ],
+      "data-dragging": [
+        ""
+      ]
+    }
+  },
   "attachment-viewer": {
     "classes": [
       "attachment-viewer",
@@ -233,6 +248,14 @@
       "card-footer",
       "card-header",
       "card-title"
+    ],
+    "data": {}
+  },
+  "card-row": {
+    "classes": [
+      "card-row",
+      "card-row-grid",
+      "card-row-item"
     ],
     "data": {}
   },

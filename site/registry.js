@@ -150,6 +150,7 @@ export const categories = [
       "scroll-area": { title: "Scroll Area", page: lazy(() => import("./pages/scroll-area.jsx")) },
       skeleton: { title: "Skeleton", page: lazy(() => import("./pages/skeleton.jsx")) },
       carousel: { title: "Carousel", page: lazy(() => import("./pages/carousel.jsx")) },
+      "card-row": { title: "Card Row", page: lazy(() => import("./pages/card-row.jsx")) },
     },
   },
   {
@@ -200,6 +201,7 @@ export const categories = [
     entries: {
       bubble: { title: "Bubble", page: lazy(() => import("./pages/bubble.jsx")) },
       attachment: { title: "Attachment", page: lazy(() => import("./pages/attachment.jsx")) },
+      "attachment-input": { title: "Attachment Input", page: lazy(() => import("./pages/attachment-input.jsx")) },
       "attachment-viewer": { title: "Attachment Viewer", page: lazy(() => import("./pages/attachment-viewer.jsx")) },
       message: { title: "Message", page: lazy(() => import("./pages/message.jsx")) },
       "message-scroller": { title: "Message Scroller", page: lazy(() => import("./pages/message-scroller.jsx")) },
