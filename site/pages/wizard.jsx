@@ -88,6 +88,7 @@ const DEMO = { inlineSize: "100%", maxInlineSize: "32rem" }
 function HeldDemo() {
   const [quota, setQuota] = useState(true)
   const [quick, setQuick] = useState(false)
+  const [terms, setTerms] = useState(true)
   const [step, setStep] = useState("review")
   return (
     <div style={DEMO}>
@@ -97,7 +98,7 @@ function HeldDemo() {
         steps={quick ? STEPS.filter((s) => s.id !== "size") : STEPS}
         step={step}
         onStepChange={setStep}
-        blocked={quota ? { size: "Over the vCPU quota." } : {}}
+        blocked={{ ...(quota && { size: "Over the vCPU quota." }), ...(!terms && { review: "Accept the terms first." }) }}
       />
       <p className="pg-desc" data-pg="wz-held-step">
         The page holds step {step}.
@@ -107,6 +108,8 @@ function HeldDemo() {
         <Label htmlFor="wz-quota">Over quota</Label>
         <Checkbox id="wz-quick" checked={quick} onCheckedChange={setQuick} />
         <Label htmlFor="wz-quick">Skip sizing</Label>
+        <Checkbox id="wz-terms" checked={terms} onCheckedChange={setTerms} />
+        <Label htmlFor="wz-terms">Terms accepted</Label>
       </div>
     </div>
   )

@@ -221,6 +221,26 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     eq(focused, "wz-quick")
   })
 
+  await test("a held last step tells the owner and sends nothing", async () => {
+    await page.locator("#wz-quota").click()
+    await page.locator("#wz-terms").click()
+    try {
+      await rail("wz-held", "Review").click()
+      await waitShown("wz-held", "Review")
+      const create = button("wz-held", "Create")
+      eq(await create.getAttribute("aria-disabled"), "true")
+      eq(await description(create), "Accept the terms first.")
+      const before = await refusals("wz-held")
+      await pressHeld(create)
+      await page.waitForFunction((n) => document.querySelector('[data-pg="wz-held-readout"]').dataset.refusals === String(n), before + 1)
+      eq(await readout("wz-held").textContent(), "Held at review, asked for review.")
+      eq(await shown("wz-held"), "Review")
+    } finally {
+      await page.locator("#wz-terms").click()
+      await page.locator("#wz-quota").click()
+    }
+  })
+
   await test("while busy the submit sends once, and Back, the submit and the rail hold", async () => {
     const sent = page.locator('[data-pg="wz-sent"]')
     eq(await sent.textContent(), "Sent 0 times.", "precondition")
