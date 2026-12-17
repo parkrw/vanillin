@@ -205,6 +205,22 @@
         "use-controllable-state.js"
       ]
     },
+    "checkbox-group": {
+      "type": "ui",
+      "files": [
+        "checkbox-group.css",
+        "checkbox-group.jsx"
+      ],
+      "requires": [
+        "checkbox",
+        "field",
+        "label"
+      ],
+      "lib": [
+        "cn.js",
+        "use-controllable-state.js"
+      ]
+    },
     "collapsible": {
       "type": "ui",
       "files": [

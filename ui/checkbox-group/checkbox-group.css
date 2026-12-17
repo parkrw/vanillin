@@ -1,0 +1,28 @@
+.field-set.checkbox-group {
+  gap: var(--space-3);
+}
+
+.checkbox-group-item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.checkbox-group-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.checkbox-group-label {
+  display: flex;
+  align-items: center;
+  min-block-size: 1rem;
+}
+
+.checkbox-group-item[data-disabled] .checkbox-group-label,
+.checkbox-group:disabled .checkbox-group-label {
+  cursor: not-allowed;
+  opacity: var(--disabled-opacity);
+}
