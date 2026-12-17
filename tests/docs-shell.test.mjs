@@ -187,6 +187,33 @@ export default async function run({ page, baseUrl, test, eq }) {
     eq(await page.locator(".pg-main > h2").count(), 1)
   })
 
+  await test("rail lists a docs page's headings in order", async () => {
+    await page.goto(`${baseUrl}/#installation`)
+    await page.waitForFunction(() => document.querySelector(".pg-main > h2")?.textContent === "Installation")
+    await page.waitForSelector('[data-pg="rail"]')
+    const headings = await page.locator(".pg-main > h3").allTextContents()
+    eq(headings.length > 0, true, "precondition: docs page has top-level h3s")
+    eq(await page.locator(".pg-main .pg-section").count(), 0, "precondition: docs page has no pg-section")
+    eq((await page.locator(".pg-rail-link").allTextContents()).join("|"), headings.join("|"))
+  })
+
+  await test("a docs rail link scrolls to its heading and becomes active", async () => {
+    await page.goto(`${baseUrl}/#cli`)
+    await page.waitForFunction(() => document.querySelector(".pg-main > h2")?.textContent === "CLI")
+    await page.waitForSelector('[data-pg="rail"]')
+    await page.locator(".pg-rail-link", { hasText: "diff" }).click()
+    await page.waitForFunction(
+      () => document.querySelector('.pg-rail-link[data-active="true"]')?.textContent === "diff",
+      null,
+      { timeout: 5000 }
+    )
+    const { top, height } = await page.evaluate(() => ({
+      top: document.getElementById("diff").getBoundingClientRect().top,
+      height: innerHeight,
+    }))
+    eq(top >= 0 && top < height, true, `expected diff in view, top=${top}`)
+  })
+
   await test("rail present on component pages with TOC entries", async () => {
     await page.goto(`${baseUrl}/#checkbox`)
     await page.waitForSelector(".pg-section > h3")

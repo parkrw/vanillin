@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react"
+import { docs } from "./registry.js"
 
 const RAIL_MIN = 160
 const RAIL_MAX = 360
@@ -17,7 +18,7 @@ function useHeadings(route) {
 
   useEffect(() => {
     const derive = () => {
-      const nodes = document.querySelectorAll(".pg-section > h3")
+      const nodes = document.querySelectorAll(route in docs ? ".pg-main > h3" : ".pg-section > h3")
       const list = []
       // The id is the anchor, the observer target and the React key, so a
       // repeated heading text takes -2, -3… in document order.
