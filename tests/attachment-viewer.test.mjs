@@ -75,6 +75,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     await open("av-default", "console.png")
     eq(await dialog.evaluate((el) => el.matches(":modal")), true, "modal")
     eq(await shown(), "console.png", "the title names the file")
+    eq(await dialog.getByRole("group", { name: "Scale" }).count(), 1, "precondition: an image offers the scale picker")
     await loadedImage()
     await waitDescribed(`412${nb}KiB · 1920 × 1080 · you`)
     eq(await described(), `412${nb}KiB · 1920 × 1080 · you`)
