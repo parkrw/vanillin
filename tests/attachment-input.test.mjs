@@ -318,6 +318,8 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
 
   for (const name of ["attachment-input-max-zero", "attachment-input-disabled"]) {
     await test(`${name.replace("attachment-input-", "")}: the button is off, and a drag, drop or paste of files is ignored`, async () => {
+      eq(await page.locator(root("attachment-input-accept")).getAttribute("data-disabled"), null, "counter-precondition: an open input carries no data-disabled")
+      eq(await page.locator(root(name)).getAttribute("data-disabled"), "")
       eq(await page.locator(pg(name)).getByRole("button", { name: "Attach files" }).isDisabled(), true)
       eq(await fire(field(name), "dragenter", { files: [log] }), true)
       eq(await marked(name), false)
@@ -394,7 +396,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     } finally {
       await page.emulateMedia({ forcedColors: null })
     }
-  }, { unsupported: { webkit: "no forced-colors emulation" } })
+  })
 
   await test("rtl: the button sits at the inline start, on the right", async () => {
     const sides = (name) =>
@@ -492,6 +494,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     await withProbe({}, async () => {
       await pick(["trace.log", "disk full"])
       eq(JSON.stringify(await cards()), JSON.stringify(["trace.log uploading Uploading"]))
+      eq(await probe.locator(".attachment-description").getAttribute("aria-live"), "polite", "status changes are announced")
       eq(await ready(), "waiting")
       await answer("trace.log", "resolve", { id: "a1" })
       await settled("a1")
