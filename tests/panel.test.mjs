@@ -213,12 +213,29 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     eq(await p.locator(".panel-head").getByRole("searchbox", { name: "Search untitled" }).count(), 1)
   })
 
-  await test("panel: tools in a disclosure, a table cell or a hidden container stay with their table", async () => {
+  await test("panel: an untitled panel drops its head when its tools unmount, and draws it again when they return", async () => {
+    const p = pg("pn-untitled")
+    await pg("pn-untitled-toggle").click()
+    await page.waitForFunction(() => !document.querySelector('[data-pg="pn-untitled"] .panel-head'))
+    eq(await p.locator(".panel-body tbody tr").count(), 3)
+    await pg("pn-untitled-toggle").click()
+    await page.waitForFunction(() => !!document.querySelector('[data-pg="pn-untitled"] .panel-head input'))
+    eq(await p.locator(".panel-body .data-table-toolbar").count(), 0)
+  })
+
+  await test("panel: outside a panel, PanelTools renders its toolbar where it stands", async () => {
+    const search = page.getByRole("searchbox", { name: "Search loose" })
+    eq(await search.evaluate((el) => el.closest(".panel-tools-anchor")?.parentElement.dataset.pg), "pn-loose")
+    eq(await search.evaluate((el) => el.closest(".panel") === null), true)
+  })
+
+  await test("panel: tools in a disclosure, a table or header cell or a hidden container stay with their table", async () => {
     const p = pg("pn-nested")
     eq(await p.locator(".panel-head").count(), 1)
     eq(await p.locator(".panel-actions").count(), 0)
     eq(await page.getByRole("searchbox", { name: "Search replicas" }).evaluate((el) => !!el.closest(".collapsible-content")), true)
     eq(await page.getByRole("searchbox", { name: "Search parts" }).evaluate((el) => !!el.closest("td")), true)
+    eq(await page.getByRole("searchbox", { name: "Search headers" }).evaluate((el) => !!el.closest("th")), true)
     eq(await p.locator('[hidden] input[aria-label="Search archived"]').count(), 1)
   })
 

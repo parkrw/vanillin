@@ -101,11 +101,27 @@ function ToolsDemo() {
 
 function UntitledDemo() {
   const [query, setQuery] = useState("")
+  const [shown, setShown] = useState(true)
   return (
-    <Panel data-pg="pn-untitled">
-      <Toolbar label="Search untitled" query={query} onQuery={setQuery} />
+    <div style={{ display: "grid", gap: "0.5rem", justifyItems: "start" }}>
+      <Button variant="outline" size="sm" onClick={() => setShown(!shown)} data-pg="pn-untitled-toggle">
+        {shown ? "Remove search" : "Add search"}
+      </Button>
+      <Panel style={WIDE} data-pg="pn-untitled">
+        {shown && <Toolbar label="Search untitled" query={query} onQuery={setQuery} />}
+        <Servers query={query} />
+      </Panel>
+    </div>
+  )
+}
+
+function LooseDemo() {
+  const [query, setQuery] = useState("")
+  return (
+    <div data-pg="pn-loose">
+      <Toolbar label="Search loose" query={query} onQuery={setQuery} />
       <Servers query={query} />
-    </Panel>
+    </div>
   )
 }
 
@@ -134,6 +150,15 @@ function NestedDemo() {
             </TableCell>
           </TableRow>
         </TableBody>
+      </Table>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>
+              <Toolbar label="Search headers" query={cell} onQuery={setCell} />
+            </TableHead>
+          </TableRow>
+        </TableHeader>
       </Table>
       <div hidden>
         <Toolbar label="Search archived" query={hidden} onQuery={setHidden} />
@@ -208,7 +233,7 @@ import "./ui/tooltip/tooltip.css"
 
       <section className="pg-section">
         <h3>No head</h3>
-        <p>A panel with no title, subtitle or action draws its body alone. One whose children render nothing draws its head alone.</p>
+        <p>A panel with no title, subtitle or action draws its body alone. One with no children, or only <code>false</code> and <code>null</code>, draws its head alone.</p>
         <ComponentPreview code={`<Panel>{children}</Panel>
 <Panel title="Archive">{false}</Panel>`}>
           <div style={{ ...WIDE, display: "grid", gap: "1rem" }}>
@@ -277,7 +302,7 @@ import "./ui/tooltip/tooltip.css"
         <h3>Table tools</h3>
         <p>
           <code>PanelTools</code> moves its children into the nearest panel's head, after the action. Wrap a data
-          table's toolbar in it. An untitled panel draws a head for the tools alone.
+          table's toolbar in it. An untitled panel draws a head for the tools alone, and drops it when they unmount. Outside a panel, PanelTools renders its children where it stands.
         </p>
         <ComponentPreview code={`<Panel title="Servers" action={<Button size="sm">New server</Button>}>
   <PanelTools>
@@ -290,6 +315,7 @@ import "./ui/tooltip/tooltip.css"
           <div style={{ ...WIDE, display: "grid", gap: "1rem" }}>
             <ToolsDemo />
             <UntitledDemo />
+            <LooseDemo />
           </div>
         </ComponentPreview>
       </section>
@@ -327,7 +353,7 @@ import "./ui/tooltip/tooltip.css"
 
       <ApiReference title="Panel" props={[
         { name: "title", type: "ReactNode", description: "The heading; with no title, subtitle, action or hoisted tools the panel draws no head" },
-        { name: "note", type: "ReactNode", description: "Muted text after the title, behind a dot screen readers skip" },
+        { name: "note", type: "ReactNode", description: "Muted text after the title, behind a dot screen readers skip; not drawn without a title" },
         { name: "subtitle", type: "ReactNode", description: "Muted line under the title; a string is clipped to one line with ui/truncate" },
         { name: "action", type: "ReactNode", description: "Controls at the head's end; they wrap when the head is too narrow" },
         { name: "level", type: "number", default: "2", description: "The heading level of the title" },
@@ -335,7 +361,7 @@ import "./ui/tooltip/tooltip.css"
         { name: "className", type: "string", description: "Additional CSS classes on the card" },
       ]} />
       <ApiReference title="PanelTools" props={[
-        { name: "children", type: "ReactNode", description: "Moved into the nearest panel's head, unless a dialog, popover, details, table cell, hidden or stateful container (data-state) stands between them and the panel's body; mounted once, where it ends up" },
+        { name: "children", type: "ReactNode", description: "Moved into the nearest panel's head, unless a dialog, popover, details, table cell or header cell, hidden or stateful container (data-state) stands between them and the panel's body; mounted once, where it ends up" },
       ]} />
     </>
   )

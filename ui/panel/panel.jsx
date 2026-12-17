@@ -5,7 +5,7 @@ import { Card } from "../card/card.jsx"
 import { Truncate } from "../truncate/truncate.jsx"
 
 const PanelSlot = createContext(null)
-const NESTED = "dialog, details, td, [popover], [hidden], [data-state]"
+const NESTED = "dialog, details, td, th, [popover], [hidden], [data-state]"
 
 function hoists(anchor, body) {
   for (let el = anchor.parentElement; el !== body; el = el.parentElement) {
