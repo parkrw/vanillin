@@ -417,6 +417,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     eq(await page.evaluate(() => window.__live.size), 0, "closing revokes the last one")
 
     await open("av-edges", "slow.png")
+    eq(await dialog.locator(".attachment-viewer-message").textContent(), "Loading…", "precondition: still loading")
     await close()
     await page.waitForTimeout(600)
     eq(await page.evaluate(() => window.__live.size), 0, "a blob that lands after close leaves no live URL")
@@ -501,6 +502,18 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     eq(result.after, "b.txt", "the shown file is still in the set")
     eq(result.nav, 2, "previous and next across b and c")
     eq(result.text, "b")
+  })
+
+  await test("className and other props reach the dialog", async () => {
+    const result = await probe(`
+      const file = { id: "p", name: "p.txt", type: "text/plain", size: 1 }
+      draw({ attachments: [file], start: file, load: async () => new Blob(["p"]), className: "mine", "data-owner": "thread" })
+      await tick()
+      const dialog = host.querySelector("dialog")
+      return { classes: dialog.className, owner: dialog.dataset.owner }
+    `)
+    eq(result.classes, "dialog attachment-viewer mine")
+    eq(result.owner, "thread")
   })
 
   await test("a new load function on a later render does not load again", async () => {

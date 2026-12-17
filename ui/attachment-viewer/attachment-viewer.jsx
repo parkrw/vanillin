@@ -213,7 +213,7 @@ export function AttachmentViewer({ attachments = [], start, load, onClose, class
           </p>
         )}
         <div className="attachment-viewer-body">
-          <div className="attachment-viewer-stage" data-status={file.status} role="region" aria-label="Preview" tabIndex={0}>
+          <div className="attachment-viewer-stage" role="region" aria-label="Preview" tabIndex={0}>
             <Stage attachment={attachment} file={file} scale={scale} broken={broken} onPixels={setPixels} onBroken={setBroken} />
           </div>
           {multiple && (
