@@ -54,10 +54,11 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     eq(await send({ key: "о", code: "KeyJ" }), false)
     eq(await send({ key: "j", code: "KeyC" }), false)
     eq(await send({ key: "c", code: "KeyJ" }), true)
+    eq(await send({ key: "J" }), false)
     eq(await send({ key: "j", repeat: true }), false)
     eq(await send({ key: "x" }), false)
     eq(await send({ key: "x", repeat: true }), true)
-    eq((await pressed()).slice(before).join(" "), "j j j x")
+    eq((await pressed()).slice(before).join(" "), "j j j j x")
   })
 
   await test("shortcuts: a menu or list box holding focus keeps the letter", async () => {
@@ -104,7 +105,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     eq(await dialog.locator(".dialog-title").textContent(), "Keyboard shortcuts")
     eq(
       JSON.stringify(await dialog.locator(".shortcuts-row").evaluateAll((rows) => rows.map((row) => [row.querySelector("dt").textContent, [...row.querySelectorAll("kbd")].map((kbd) => kbd.textContent)]))),
-      JSON.stringify([["Next message", ["j"]], ["Previous message", ["k"]], ["Open message", ["Enter", "o"]], ["Pick message", ["x"]], ["Show shortcuts", ["?"]]]),
+      JSON.stringify([["Next message", ["j"]], ["Previous message", ["k"]], ["Open message", ["o"]], ["Pick message", ["x"]], ["Show shortcuts", ["?", "h"]]]),
     )
     const [dt, dd] = await dialog.locator(".shortcuts-row").first().evaluate((row) =>
       [...row.children].map((el) => {
@@ -146,7 +147,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
       const host = document.createElement("div")
       document.body.append(host)
       const root = createRoot(host)
-      root.render(h(ShortcutsDialog, { open: true, onOpenChange: () => {}, shortcuts: [{ key: "j", description: "Move" }, { key: "k", description: "Move" }], "data-case": "twin" }))
+      root.render(h(ShortcutsDialog, { open: true, onOpenChange: () => {}, shortcuts: [{ key: "j", description: "Move" }, { key: "k", description: "Move" }, { key: " ", description: "Play" }], "data-case": "twin" }))
       const dialog = await new Promise((resolve) => {
         const poll = () => document.querySelector('[data-case="twin"]')?.open ? resolve(document.querySelector('[data-case="twin"]')) : requestAnimationFrame(poll)
         poll()
@@ -156,7 +157,42 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
       host.remove()
       return rows
     }, kitUrl)
-    eq(JSON.stringify(got), JSON.stringify(["Movej", "Movek"]))
+    eq(JSON.stringify(got), JSON.stringify(["Movej", "Movek", "PlaySpace"]))
+  })
+
+  await test("shortcuts: Enter and Space stay with the control holding focus, and run a shortcut only from the page", async () => {
+    const got = await page.evaluate(async (kitUrl) => {
+      const react = await import("/@id/react")
+      const { createElement: h } = react.createElement ? react : react.default
+      const dom = await import("/@id/react-dom/client")
+      const createRoot = dom.createRoot ?? dom.default.createRoot
+      const { useShortcuts } = await import(kitUrl)
+      const ran = []
+      function Keys() {
+        useShortcuts([{ key: ["Enter", " "], run: (event) => void ran.push(event.key) }])
+        return h("button", { "data-case": "enter" }, "Act")
+      }
+      const host = document.createElement("div")
+      document.body.append(host)
+      const root = createRoot(host)
+      root.render(h(Keys))
+      await new Promise((resolve) => {
+        const poll = () => (document.querySelector('[data-case="enter"]') ? setTimeout(resolve, 50) : requestAnimationFrame(poll))
+        poll()
+      })
+      const press = (target, key) => target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }))
+      const button = document.querySelector('[data-case="enter"]')
+      button.focus()
+      const fromButton = [press(button, "Enter"), press(button, " ")]
+      button.blur()
+      const fromPage = [press(document.body, "Enter"), press(document.body, " ")]
+      root.unmount()
+      host.remove()
+      return { fromButton, fromPage, ran }
+    }, kitUrl)
+    eq(JSON.stringify(got.fromButton), "[true,true]")
+    eq(JSON.stringify(got.fromPage), "[false,false]")
+    eq(JSON.stringify(got.ran), JSON.stringify(["Enter", " "]))
   })
 
   await test("shortcuts: send is Meta Enter on Apple platforms and Control Enter elsewhere, and nothing more", async () => {

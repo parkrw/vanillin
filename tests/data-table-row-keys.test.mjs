@@ -1,6 +1,7 @@
 import { openRoute } from "./route.mjs"
 
-export default async function run({ page, baseUrl, test, eq }) {
+export default async function run({ page, baseUrl, repoRoot, test, eq }) {
+  const kitUrl = `/@fs/${repoRoot.replace(/^\//, "")}ui/data-table/data-table.jsx`
   await openRoute(page, baseUrl, "data-table")
   await page.mouse.move(1, 1)
 
@@ -36,6 +37,10 @@ export default async function run({ page, baseUrl, test, eq }) {
     eq(await focusedText(), "Printer offline")
     await page.keyboard.press("k")
     eq(await focusedText(), "Certificate expires Friday")
+    await open("dt-row-keys", "Disk full on web-01").focus()
+    await page.keyboard.press("k")
+    eq(await focusedText(), "Disk full on web-01")
+    await open("dt-row-keys", "Certificate expires Friday").focus()
     eq(await pg("dt-row-keys-opened").textContent(), "")
     await page.keyboard.press("o")
     eq(await pg("dt-row-keys-opened").textContent(), "Certificate expires Friday")
@@ -94,6 +99,47 @@ export default async function run({ page, baseUrl, test, eq }) {
     eq(await send("x"), false)
     eq(await pg("dt-row-keys-grouped-selected").textContent(), "T-102")
     await send("x")
+  })
+
+  await test("data-table row keys: a body that mounts after the hook takes the keys, and j passes over a disabled control", async () => {
+    const got = await page.evaluate(async (kitUrl) => {
+      const react = await import("/@id/react")
+      const { createElement: h, useRef, useState, useEffect } = react.createElement ? react : react.default
+      const dom = await import("/@id/react-dom/client")
+      const createRoot = dom.createRoot ?? dom.default.createRoot
+      const { useDataTableRowKeys } = await import(kitUrl)
+      let show
+      function Late() {
+        const bodyRef = useRef(null)
+        const keys = useDataTableRowKeys(bodyRef)
+        const [ready, setReady] = useState(false)
+        useEffect(() => void (show = () => setReady(true)), [])
+        if (!ready) return h("p", null, "Loading")
+        return h("table", { "data-case": "late" }, h("tbody", { ref: bodyRef },
+          h("tr", null, h("td", null, h("button", { ...keys.open, disabled: true }, "Held"))),
+          h("tr", null, h("td", null, h("button", keys.open, "Free"))),
+        ))
+      }
+      const host = document.createElement("div")
+      document.body.prepend(host)
+      const root = createRoot(host)
+      root.render(h(Late))
+      const until = (check) => new Promise((resolve) => {
+        const poll = () => (check() ? resolve() : requestAnimationFrame(poll))
+        poll()
+      })
+      await until(() => show)
+      show()
+      await until(() => document.querySelector('[data-case="late"] tbody[data-row-keys]'))
+      document.activeElement?.blur()
+      const canceled = !document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "j", bubbles: true, cancelable: true }))
+      const focused = document.activeElement.textContent
+      root.unmount()
+      host.remove()
+      return { canceled, focused }
+    }, kitUrl)
+    eq(got.canceled, true)
+    eq(got.focused, "Free")
   })
 
   await test("data-table row keys: o and x leave a table without row keys alone, and a text field, an open menu and slash keep their letters", async () => {

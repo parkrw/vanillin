@@ -313,7 +313,7 @@ const ROW_SHORTCUTS = [
 ]
 
 const rowControl = (tr, kind) =>
-  [...tr.querySelectorAll(`[data-row-key="${kind}"]`)].find((el) => el.closest("tr") === tr)
+  [...tr.querySelectorAll(`[data-row-key="${kind}"]`)].find((el) => el.closest("tr") === tr && !el.matches(":disabled"))
 const rowTarget = (tr) => rowControl(tr, "open") ?? rowControl(tr, "select")
 
 function bodyRow(body, el) {
@@ -331,13 +331,14 @@ function keyedBody() {
 export function useDataTableRowKeys(bodyRef) {
   useEffect(() => {
     const body = bodyRef.current
+    if (!body) return
     body.setAttribute("data-row-keys", "")
     return () => body.removeAttribute("data-row-keys")
-  }, [bodyRef])
+  })
 
   const walk = (step) => () => {
     const body = bodyRef.current
-    if (keyedBody() !== body) return false
+    if (!body || keyedBody() !== body) return false
     const rows = [...body.rows]
     if (!rows.some(rowTarget)) return false
     const at = rows.indexOf(bodyRow(body, document.activeElement))
@@ -348,7 +349,7 @@ export function useDataTableRowKeys(bodyRef) {
 
   const press = (kind) => () => {
     const body = bodyRef.current
-    if (keyedBody() !== body) return false
+    if (!body || keyedBody() !== body) return false
     let tr = bodyRow(body, document.activeElement)
     while (tr && !rowTarget(tr) && !tr.classList.contains("data-table-group-row")) tr = tr.previousElementSibling
     const control = tr && rowControl(tr, kind)

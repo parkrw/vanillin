@@ -36,6 +36,7 @@ export function useShortcuts(shortcuts) {
       if (readsLetters(event.target) || document.querySelector(":modal")) return
       const key = keyOf(event)
       if (isLetter(key) && event.shiftKey) return
+      if ((key === "Enter" || key === " ") && event.target !== document.body) return
       for (const shortcut of latest.current) {
         if (!keysOf(shortcut).includes(key)) continue
         if (event.repeat && !shortcut.repeat) continue
@@ -74,7 +75,7 @@ export function ShortcutsDialog({ shortcuts, open, defaultOpen, onOpenChange, cl
               <dd className="shortcuts-keys">
                 <KbdGroup>
                   {keysOf(shortcut).map((key) => (
-                    <Kbd key={key}>{key}</Kbd>
+                    <Kbd key={key}>{key === " " ? "Space" : key}</Kbd>
                   ))}
                 </KbdGroup>
               </dd>

@@ -17,24 +17,18 @@ import "../code-example.css"
 import "../install-snippet.css"
 import "../api-reference.css"
 
-const LISTED = [
-  { key: "j", description: "Next message" },
-  { key: "k", description: "Previous message" },
-  { key: ["Enter", "o"], description: "Open message" },
-  { key: "x", description: "Pick message" },
-  { key: "?", description: "Show shortcuts" },
-]
-
 function Inbox() {
   const [pressed, setPressed] = useState([])
   const [listing, setListing] = useState(false)
   const record = (key) => () => setPressed((keys) => [...keys, key])
-  useShortcuts([
+  const shortcuts = [
     { key: "j", description: "Next message", repeat: true, run: record("j") },
     { key: "k", description: "Previous message", repeat: true, run: record("k") },
+    { key: "o", description: "Open message", run: record("o") },
     { key: "x", description: "Pick message", run: record("x") },
-    { key: "?", description: "Show shortcuts", run: () => setListing(true) },
-  ])
+    { key: ["?", "h"], description: "Show shortcuts", run: () => setListing(true) },
+  ]
+  useShortcuts(shortcuts)
   return (
     <div style={{ display: "grid", gap: "0.75rem" }} data-pg="sc-default">
       <div className="pg-row">
@@ -61,7 +55,7 @@ function Inbox() {
       <p>
         Pressed: <output aria-label="Pressed" data-pg="sc-pressed">{pressed.join(" ")}</output>
       </p>
-      <ShortcutsDialog open={listing} onOpenChange={setListing} shortcuts={LISTED} data-pg="sc-dialog" />
+      <ShortcutsDialog open={listing} onOpenChange={setListing} shortcuts={shortcuts} data-pg="sc-dialog" />
     </div>
   )
 }
@@ -130,8 +124,9 @@ export default function ShortcutsPage() {
         <ComponentPreview code={`const shortcuts = [
   { key: "j", description: "Next message", repeat: true, run: next },
   { key: "k", description: "Previous message", repeat: true, run: previous },
+  { key: "o", description: "Open message", run: open },
   { key: "x", description: "Pick message", run: pick },
-  { key: "?", description: "Show shortcuts", run: () => setListing(true) },
+  { key: ["?", "h"], description: "Show shortcuts", run: () => setListing(true) },
 ]
 useShortcuts(shortcuts)
 
@@ -139,7 +134,7 @@ useShortcuts(shortcuts)
           <Inbox />
         </ComponentPreview>
         <p>
-          Press <Kbd>j</Kbd>, <Kbd>k</Kbd> or <Kbd>x</Kbd> anywhere on this page, then <Kbd>?</Kbd> for the list.
+          Press <Kbd>j</Kbd>, <Kbd>k</Kbd>, <Kbd>o</Kbd> or <Kbd>x</Kbd> anywhere on this page, then <Kbd>?</Kbd> for the list.
           A letter waits while a text field, a menu or a list box holds focus, while a modifier other than
           Shift is held, during an IME composition, and while a modal dialog is open; a checkbox or a button
           holding focus lets it through. On a layout without Latin letters the physical key runs the
@@ -184,7 +179,7 @@ useShortcuts([{ key: "j", description: "Next", run: next }])`}>
       </section>
 
       <ApiReference props={[
-        { name: "useShortcuts: shortcuts", type: "{ key, description, run, repeat }[]", description: "key is a key name or an array of them; a letter is lowercase. run(event) returning false passes the key on. repeat lets a held key run it again" },
+        { name: "useShortcuts: shortcuts", type: "{ key, description, run, repeat }[]", description: "key is a key name or an array of them; a letter is lowercase, and Enter or Space runs only while no control holds focus. run(event) returning false passes the key on. repeat lets a held key run it again" },
         { name: "ShortcutsDialog: shortcuts", type: "{ key, description }[]", description: "One row per entry, its keys drawn with Kbd; the array useShortcuts takes fits as is" },
         { name: "ShortcutsDialog: open", type: "boolean", description: "Controlled open state" },
         { name: "ShortcutsDialog: defaultOpen", type: "boolean", default: "false", description: "Uncontrolled initial open state" },

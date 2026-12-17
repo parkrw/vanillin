@@ -1698,11 +1698,10 @@ cell: ({ row }) => (
   <Checkbox {...rowKeys.select} checked={row.getIsSelected()} onCheckedChange={(v) => row.toggleSelected(!!v)} />
 )
 cell: ({ row }) => (
-  <Button variant="link" {...rowKeys.open} onClick={() => open(row.original)}>{row.original.subject}</Button>
+  <Button variant="link" {...rowKeys.open} onClick={() => setOpened(row.original.subject)}>{row.original.subject}</Button>
 )
 
-<TableBody ref={bodyRef}>…</TableBody>
-<ShortcutsDialog shortcuts={rowKeys.shortcuts} open={listing} onOpenChange={setListing} />`}>
+<TableBody ref={bodyRef}>…</TableBody>`}>
           <RowKeysDemo pgId="dt-row-keys" />
         </ComponentPreview>
         <p>
@@ -1714,7 +1713,7 @@ cell: ({ row }) => (
           under an expanded ticket, is passed over by <Kbd>j</Kbd> and <Kbd>k</Kbd>, and <Kbd>o</Kbd> and{" "}
           <Kbd>x</Kbd> inside it act on the row above. With two such tables, the one holding focus takes the
           keys, and with focus elsewhere the first one shown does. A table that does not call the hook leaves
-          the four letters to the page, and <Kbd>/</Kbd> stays with the browser. The keys keep{" "}
+          the four letters to the page, and <Kbd>/</Kbd> stays with the browser. <Kbd>j</Kbd> and <Kbd>k</Kbd> stop at the page's first and last rows and pass over a disabled control; inside a modal dialog they wait, as every shortcut does. The keys keep{" "}
           <code>useShortcuts</code>' guards, and <code>shortcuts</code> lists them for{" "}
           <code>ShortcutsDialog</code>.
         </p>
@@ -2107,7 +2106,7 @@ cell: ({ row }) => (
         { name: "DataTableRowActions: children", type: "ReactNode", description: "The menu's items: DropdownMenuItem, DropdownMenuSeparator, DropdownMenuLabel" },
         { name: "DataTableScroller", type: "component", description: "ScrollArea wrapper that hands horizontal scrolling from ui/table's container to the viewport" },
         { name: "useDataTableHighlight: bodyRef", type: "RefObject", description: "Ref to TableBody; scopes highlights to the body, not headers" },
-        { name: "useDataTableRowKeys: bodyRef", type: "RefObject", description: "Ref to TableBody; the table takes j, k, o and x while focus is in it, or while it is the first opted-in table shown and focus is in none" },
+        { name: "useDataTableRowKeys: bodyRef", type: "RefObject", description: "Ref to TableBody; the table takes j, k, o and x while focus is in it, or, while focus is in no opted-in table, when it is the first one shown" },
         { name: "useDataTableRowKeys: returns", type: "{ open, select, shortcuts }", description: "Props for a row's open control and its checkbox (data-row-key and aria-keyshortcuts), and the four keys described for ShortcutsDialog" },
         { name: "useDataTableHighlight: query", type: "string", description: "Search string to paint via CSS Custom Highlight API" },
       ]} />
