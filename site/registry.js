@@ -163,6 +163,7 @@ export const categories = [
       "navigation-menu": { title: "Navigation Menu", page: lazy(() => import("./pages/navigation-menu.jsx")) },
       sidebar: { title: "Sidebar", page: lazy(() => import("./pages/sidebar.jsx")) },
       menubar: { title: "Menubar", page: lazy(() => import("./pages/menubar.jsx")) },
+      stepper: { title: "Stepper", page: lazy(() => import("./pages/stepper.jsx")) },
     },
   },
   {

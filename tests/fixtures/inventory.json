@@ -1494,6 +1494,22 @@
       ]
     }
   },
+  "stepper": {
+    "classes": [
+      "stepper",
+      "stepper-index",
+      "stepper-item",
+      "stepper-label",
+      "stepper-rule",
+      "stepper-step"
+    ],
+    "data": {
+      "data-state": [
+        "complete",
+        "incomplete"
+      ]
+    }
+  },
   "switch": {
     "classes": [
       "switch",
