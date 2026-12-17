@@ -346,6 +346,35 @@ async function suite({ page, repoRoot, test, eq, near }) {
     eq(result["no-prototype"].message, "[object Object]")
   })
 
+  await test("a thrown object with a string message reaches describe as an Error", async () => {
+    const result = await page.evaluate(async (url) => {
+      const reactMod = await import("/@id/react")
+      const React = reactMod.createElement ? reactMod : reactMod.default
+      const domMod = await import("/@id/react-dom/client")
+      const createRoot = domMod.createRoot ?? domMod.default.createRoot
+      const { ErrorBoundary } = await import(url)
+      const host = document.createElement("div")
+      document.body.append(host)
+      const root = createRoot(host, { onCaughtError: () => {} })
+      const Child = () => {
+        throw { message: "quota exceeded", code: 429 }
+      }
+      root.render(
+        React.createElement(
+          ErrorBoundary,
+          { describe: (error) => `${error instanceof Error}:${error.name}:${error.message}:${error.cause?.code}` },
+          React.createElement(Child),
+        ),
+      )
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      const message = host.querySelector(".error-boundary-message")?.textContent ?? null
+      root.unmount()
+      host.remove()
+      return message
+    }, `/@fs/${repoRoot.replace(/^\//, "")}ui/error-boundary/error-boundary.jsx`)
+    eq(result, "true:Error:quota exceeded:429")
+  })
+
   await test("a long message shown through describe wraps inside the panel", async () => {
     const result = await probe("long")
     eq(result.text.includes(LONG_ERROR), true, "describe shows the thrown text")

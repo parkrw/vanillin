@@ -6,10 +6,11 @@ import { Button } from "../button/button.jsx"
 const describeError = () => "An unexpected error occurred."
 
 const toError = (value) => {
+  if (value instanceof Error) return value
   try {
-    return typeof value?.message === "string" ? value : new Error(String(value))
+    return new Error(typeof value?.message === "string" ? value.message : String(value), { cause: value })
   } catch {
-    return new Error(Object.prototype.toString.call(value))
+    return new Error(Object.prototype.toString.call(value), { cause: value })
   }
 }
 
