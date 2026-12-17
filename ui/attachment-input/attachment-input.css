@@ -1,0 +1,26 @@
+.attachment-input {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+  border-radius: var(--radius-control);
+}
+
+.attachment-input > :not(.attachment-input-trigger) {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+.attachment-input-trigger {
+  flex-shrink: 0;
+}
+
+.attachment-input[data-dragging] {
+  outline: calc(var(--border-width) * 2) dashed var(--ring);
+  outline-offset: var(--space-1);
+}
+
+@media (forced-colors: active) {
+  .attachment-input[data-dragging] {
+    outline-color: Highlight;
+  }
+}

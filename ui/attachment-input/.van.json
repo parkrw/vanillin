@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "name": "attachment-input",
+  "kitVersion": "0.1.0",
+  "source": "github:parkrw/vanillin@v0.1.0",
+  "requires": [
+    "attachment",
+    "button"
+  ],
+  "files": {
+    "attachment-input.css": "sha256-NOnS0o5TS7OHH55869AE+MGzLTyLMmvWuXyzM9aEN5k=",
+    "attachment-input.jsx": "sha256-Rw8GLspCpoOmiHzQF5gZrPh8AZ4HPpDYTkAHYsHIOPE="
+  }
+}
