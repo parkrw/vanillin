@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "name": "confirm",
+  "kitVersion": "0.1.0",
+  "source": "github:parkrw/vanillin@v0.1.0",
+  "requires": [
+    "alert-dialog",
+    "button",
+    "dialog",
+    "input",
+    "label"
+  ],
+  "files": {
+    "confirm.css": "sha256-UHix9upjkjGJ4hf3AGaQVfX8Th5iVwa/FjUjv+wZMxw=",
+    "confirm.jsx": "sha256-U69Zjzb965iGhARrMLAtRXfCk20K+l244lJiD5aLggU="
+  }
+}

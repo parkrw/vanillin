@@ -570,8 +570,8 @@ export default function ThemingPage() {
         <code>--layer-toast</code> (9999) and{" "}
         <code>--layer-navigation</code> (50), which{" "}
         <code>theme.layers</code> sets. The sidebar&apos;s rail sits 10 above
-        the sidebar and the navigation menu&apos;s arrow 1 above its panel,
-        so both follow. Everything else that opens over the page is in the
+        the sidebar, the navigation menu&apos;s arrow 1 above its panel and
+        the skip link 1 above the toaster, so all three follow. Everything else that opens over the page is in the
         browser&apos;s top layer and needs no z-index.
       </p>
 
