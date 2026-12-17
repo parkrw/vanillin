@@ -17,7 +17,7 @@ export class ErrorBoundary extends Component {
   attempt = 0
   busy = false
   refocus = false
-  button = createRef()
+  actions = createRef()
 
   static getDerivedStateFromError(error) {
     return { caught: true, error }
@@ -27,13 +27,13 @@ export class ErrorBoundary extends Component {
     if (this.state.caught && prevState.caught && !Object.is(prevProps.resetKey, this.props.resetKey)) return this.reset()
     if (!this.refocus) return
     this.refocus = false
-    if (this.state.caught) this.button.current?.focus()
+    if (this.state.caught) this.actions.current?.querySelector(".error-boundary-retry")?.focus()
   }
 
   reset = () => {
     this.attempt++
     this.busy = false
-    this.refocus = !!this.button.current?.contains(document.activeElement)
+    this.refocus = !!this.actions.current?.contains(document.activeElement)
     this.setState({ caught: false, error: null, retrying: false, failed: null })
   }
 
@@ -69,12 +69,11 @@ export class ErrorBoundary extends Component {
           <p className="error-boundary-message">{describe(error)}</p>
           {failed && <p className="error-boundary-retry-error">Retry failed: {describe(failed.error)}</p>}
         </AlertDescription>
-        <div className="error-boundary-actions">
+        <div className="error-boundary-actions" ref={this.actions}>
           <Button
             type="button"
             variant="outline"
             size="sm"
-            ref={this.button}
             className="error-boundary-retry"
             aria-disabled={retrying || undefined}
             onClick={this.retry}

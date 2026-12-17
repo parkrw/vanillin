@@ -188,7 +188,7 @@ import "./ui/error-boundary/error-boundary.css"
 <ErrorBoundary name="Billing" resetKey={route} onRetry={refetch}>
   <Billing />
 </ErrorBoundary>`}>
-          <p className="pg-prose">Errors thrown in event handlers and async code never reach a boundary; only errors thrown while rendering or in effects do. The panel shows the error's own message, so a support ticket carries it; pass <code>describe</code> to word it yourself when that text should not reach a customer.</p>
+          <p className="pg-prose">The panel shows the error's own message, so a support ticket carries it; pass <code>describe</code> to word it yourself when that text should not reach a customer.</p>
         </ComponentPreview>
       </section>
 
