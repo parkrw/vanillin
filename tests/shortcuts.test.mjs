@@ -61,6 +61,13 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     eq((await pressed()).slice(before).join(" "), "j j j j x")
   })
 
+  await test("shortcuts: a Latin letter outside ASCII runs no shortcut, as on Turkish F where ö sits on KeyX", async () => {
+    await blur()
+    const before = (await pressed()).length
+    eq(await send({ key: "ö", code: "KeyX" }), true)
+    eq((await pressed()).length, before)
+  })
+
   await test("shortcuts: every field and letter-reading widget keeps the letter, and a non-text control lets it through", async () => {
     const before = (await pressed()).length
     const got = await page.evaluate(() => {
@@ -200,6 +207,32 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
       return { opened }
     }, kitUrl)
     eq(got.opened, true)
+  })
+
+  await test("shortcuts: a key one useShortcuts call handled runs in no other call binding it", async () => {
+    const ran = await page.evaluate(async (kitUrl) => {
+      const react = await import("/@id/react")
+      const { createElement: h, Fragment } = react.createElement ? react : react.default
+      const dom = await import("/@id/react-dom/client")
+      const createRoot = dom.createRoot ?? dom.default.createRoot
+      const { useShortcuts } = await import(kitUrl)
+      const ran = []
+      function Keys({ name }) {
+        useShortcuts([{ key: "q", run: () => void ran.push(name) }])
+        return null
+      }
+      const host = document.createElement("div")
+      document.body.append(host)
+      const root = createRoot(host)
+      root.render(h(Fragment, null, h(Keys, { name: "first" }), h(Keys, { name: "second" })))
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      document.activeElement?.blur()
+      document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "q", bubbles: true, cancelable: true }))
+      root.unmount()
+      host.remove()
+      return ran
+    }, kitUrl)
+    eq(ran.length, 1)
   })
 
   await test("shortcuts: Enter and Space stay with the control holding focus, and run a shortcut only from the page", async () => {

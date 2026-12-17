@@ -17,7 +17,7 @@ function readsLetters(target) {
 function keyOf(event) {
   const { key, code } = event
   if (/^[a-z]$/i.test(key)) return key.toLowerCase()
-  if (key.length === 1 && key.charCodeAt(0) > 127 && /^Key[A-Z]$/.test(code)) return code.slice(3).toLowerCase()
+  if (/^\p{L}$/u.test(key) && !/\p{Script=Latin}/u.test(key) && /^Key[A-Z]$/.test(code)) return code.slice(3).toLowerCase()
   return key
 }
 
