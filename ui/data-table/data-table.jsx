@@ -312,8 +312,9 @@ const ROW_SHORTCUTS = [
   { key: "x", description: "Select row" },
 ]
 
-const rowControl = (tr, kind) =>
-  [...tr.querySelectorAll(`[data-row-key="${kind}"]`)].find((el) => el.closest("tr") === tr && !el.matches(":disabled"))
+const ownControls = (tr, selector) => [...tr.querySelectorAll(selector)].filter((el) => el.closest("tr") === tr)
+const isDataRow = (tr) => ownControls(tr, "[data-row-key]").length > 0
+const rowControl = (tr, kind) => ownControls(tr, `[data-row-key="${kind}"]`).find((el) => !el.matches(":disabled"))
 const rowTarget = (tr) => rowControl(tr, "open") ?? rowControl(tr, "select")
 
 function bodyRow(body, el) {
@@ -323,7 +324,8 @@ function bodyRow(body, el) {
 }
 
 function keyedBody() {
-  const focused = document.activeElement?.closest("[data-row-keys]")
+  const active = document.activeElement
+  const focused = active?.closest("table")?.querySelector(":scope > [data-row-keys]") ?? active?.closest("[data-row-keys]")
   if (focused) return focused
   return [...document.querySelectorAll("[data-row-keys]")].find((body) => body.getClientRects().length > 0)
 }
@@ -351,7 +353,7 @@ export function useDataTableRowKeys(bodyRef) {
     const body = bodyRef.current
     if (!body || keyedBody() !== body) return false
     let tr = bodyRow(body, document.activeElement)
-    while (tr && !rowTarget(tr) && !tr.classList.contains("data-table-group-row")) tr = tr.previousElementSibling
+    while (tr && !isDataRow(tr) && !tr.classList.contains("data-table-group-row")) tr = tr.previousElementSibling
     const control = tr && rowControl(tr, kind)
     if (!control) return false
     control.click()

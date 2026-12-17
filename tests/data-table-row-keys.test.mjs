@@ -142,6 +142,81 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     eq(got.focused, "Free")
   })
 
+  await test("data-table row keys: x in a row whose checkbox is disabled leaves the row above unselected", async () => {
+    const got = await page.evaluate(async (kitUrl) => {
+      const react = await import("/@id/react")
+      const { createElement: h, useRef } = react.createElement ? react : react.default
+      const dom = await import("/@id/react-dom/client")
+      const createRoot = dom.createRoot ?? dom.default.createRoot
+      const { useDataTableRowKeys } = await import(kitUrl)
+      function Locked() {
+        const bodyRef = useRef(null)
+        const keys = useDataTableRowKeys(bodyRef)
+        return h("table", { "data-case": "locked" }, h("tbody", { ref: bodyRef },
+          h("tr", null, h("td", null, h("input", { type: "checkbox", ...keys.select, "data-case": "free" }))),
+          h("tr", null, h("td", null, h("input", { type: "checkbox", ...keys.select, disabled: true }), h("button", { "data-case": "actions" }, "Actions"))),
+        ))
+      }
+      const host = document.createElement("div")
+      document.body.prepend(host)
+      const root = createRoot(host)
+      root.render(h(Locked))
+      await new Promise((resolve) => {
+        const poll = () => (document.querySelector('[data-case="locked"] tbody[data-row-keys]') ? resolve() : requestAnimationFrame(poll))
+        poll()
+      })
+      const actions = document.querySelector('[data-case="actions"]')
+      actions.focus()
+      const passed = actions.dispatchEvent(new KeyboardEvent("keydown", { key: "x", bubbles: true, cancelable: true }))
+      const aboveChecked = document.querySelector('[data-case="free"]').checked
+      root.unmount()
+      host.remove()
+      return { passed, aboveChecked }
+    }, kitUrl)
+    eq(got.aboveChecked, false)
+    eq(got.passed, true)
+  })
+
+  await test("data-table row keys: focus in an opted-in table's header keeps j in that table", async () => {
+    const network = pg("dt-row-keys-grouped").getByRole("button", { name: /^Network/ })
+    if ((await network.getAttribute("aria-expanded")) !== "true") await network.click()
+    await pg("dt-row-keys-grouped").getByRole("checkbox", { name: "Select all tickets" }).focus()
+    await page.keyboard.press("j")
+    eq(await page.evaluate(() => document.activeElement.closest("[data-pg]").dataset.pg), "dt-row-keys-grouped")
+  })
+
+  await test("data-table row keys: from outside every table, a hidden opted-in table is passed over for the first one shown", async () => {
+    const got = await page.evaluate(async (kitUrl) => {
+      const react = await import("/@id/react")
+      const { createElement: h, useRef, Fragment } = react.createElement ? react : react.default
+      const dom = await import("/@id/react-dom/client")
+      const createRoot = dom.createRoot ?? dom.default.createRoot
+      const { useDataTableRowKeys } = await import(kitUrl)
+      function Keyed({ label, hidden }) {
+        const bodyRef = useRef(null)
+        const keys = useDataTableRowKeys(bodyRef)
+        return h("table", { hidden, "data-case": "shown-first" }, h("tbody", { ref: bodyRef }, h("tr", null, h("td", null, h("button", keys.open, label)))))
+      }
+      const host = document.createElement("div")
+      document.body.prepend(host)
+      const root = createRoot(host)
+      root.render(h(Fragment, null, h(Keyed, { label: "In a hidden tab", hidden: true }), h(Keyed, { label: "Shown" })))
+      await new Promise((resolve) => {
+        const poll = () => (document.querySelectorAll('[data-case="shown-first"] tbody[data-row-keys]').length === 2 ? resolve() : requestAnimationFrame(poll))
+        poll()
+      })
+      const first = document.querySelector("[data-row-keys]").textContent
+      document.activeElement?.blur()
+      document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "j", bubbles: true, cancelable: true }))
+      const focused = document.activeElement.textContent
+      root.unmount()
+      host.remove()
+      return { first, focused }
+    }, kitUrl)
+    eq(got.first, "In a hidden tab")
+    eq(got.focused, "Shown")
+  })
+
   await test("data-table row keys: o and x leave a table without row keys alone, and a text field, an open menu and slash keep their letters", async () => {
     const plain = pg("dt-row-actions").getByRole("checkbox").nth(1)
     await plain.focus()

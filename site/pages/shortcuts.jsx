@@ -135,8 +135,8 @@ useShortcuts(shortcuts)
         </ComponentPreview>
         <p>
           Press <Kbd>j</Kbd>, <Kbd>k</Kbd>, <Kbd>o</Kbd> or <Kbd>x</Kbd> anywhere on this page, then <Kbd>?</Kbd> for the list.
-          A letter waits while a text field, a menu or a list box holds focus, while a modifier other than
-          Shift is held, during an IME composition, and while a modal dialog is open; a checkbox or a button
+          A letter waits while a text field, a menu or a list box holds focus, while Ctrl, Alt, ⌘ or
+          Shift is held (Shift still reaches <Kbd>?</Kbd> and other keys that are not letters), during an IME composition, and while a modal dialog is open; a checkbox or a button
           holding focus lets it through. On a layout without Latin letters the physical key runs the
           shortcut, so <Kbd>j</Kbd> works on a Russian keyboard. A held key repeats only a shortcut
           with <code>repeat</code>.
