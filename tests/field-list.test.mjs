@@ -383,6 +383,8 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
   await test("Add reads Add and the label unless addLabel names it, and is an outline button unless addVariant names another", async () => {
     await mount("fl-named", { props: { addLabel: "Add a resolver", addVariant: "secondary" } })
     eq(await add("fl-named").textContent(), "Add a resolver")
+    await page.mouse.move(0, 0)
+    await page.waitForFunction(() => !document.getAnimations().some((animation) => animation instanceof CSSTransition))
     const paint = (locator) => locator.evaluate((el) => getComputedStyle(el).backgroundColor)
     const outline = await token(list("fl-default"), "background-color", "var(--background)")
     const secondary = await token(list("fl-default"), "background-color", "var(--secondary)")
