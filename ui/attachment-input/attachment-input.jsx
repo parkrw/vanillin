@@ -20,6 +20,7 @@ function accepts(accept, file) {
   return accept.split(",").some((entry) => {
     const rule = entry.trim().toLowerCase()
     if (!rule) return false
+    if (rule === "*/*") return true
     if (rule.startsWith(".")) return name.endsWith(rule)
     if (rule.endsWith("/*")) return type.startsWith(rule.slice(0, -1))
     return type === rule
@@ -67,7 +68,8 @@ export function AttachmentInput({
   const depth = useRef(0)
   const [dragging, setDragging] = useState(false)
   const cap = max ?? Infinity
-  const off = disabled || cap <= 0
+  const full = cap <= 0
+  const off = disabled || full
 
   const take = (list) => {
     const files = Array.from(list).filter((file) => accepts(accept, file)).slice(0, cap)
@@ -116,8 +118,11 @@ export function AttachmentInput({
         size="icon"
         className="attachment-input-trigger"
         aria-label={label}
-        disabled={off}
-        onClick={() => inputRef.current?.click()}
+        disabled={disabled}
+        aria-disabled={full || undefined}
+        onClick={() => {
+          if (!off) inputRef.current?.click()
+        }}
       >
         <PaperclipIcon />
       </Button>

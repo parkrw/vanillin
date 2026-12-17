@@ -71,6 +71,29 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     eq(await marked("attachment-input-accept"), false)
   })
 
+  await test("accept of */* takes any dropped file", async () => {
+    const taken = await page.evaluate(async (kitUrl) => {
+      const react = await import("/@id/react")
+      const { createElement: h } = react.createElement ? react : react.default
+      const dom = await import("/@id/react-dom/client")
+      const createRoot = dom.createRoot ?? dom.default.createRoot
+      const { AttachmentInput } = await import(kitUrl)
+      const host = document.createElement("div")
+      document.body.append(host)
+      const names = []
+      const root = createRoot(host)
+      root.render(h(AttachmentInput, { accept: "*/*", onFiles: (files) => names.push(...files.map((file) => file.name)) }, h("textarea")))
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      const data = new DataTransfer()
+      data.items.add(new File(["mz"], "setup.exe", { type: "application/octet-stream" }))
+      host.querySelector("textarea").dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: data }))
+      root.unmount()
+      host.remove()
+      return names.join(",")
+    }, kitUrl)
+    eq(taken, "setup.exe")
+  })
+
   await test("a dropped or pasted file outside accept is not taken", async () => {
     const before = await taken("attachment-input-accept")
     eq(await fire(field("attachment-input-accept"), "drop", { files: [exe, log] }), false)
@@ -216,6 +239,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
         window.__uploads = { pending: new Map(), sent: [] }
         const upload = (file, { signal }) =>
           new Promise((resolve, reject) => {
+            if (file.name.startsWith("throw")) throw new Error("upload threw")
             const entry = { resolve, reject, signal }
             window.__uploads.pending.set(file.name, entry)
             window.__uploads.sent.push(entry)
@@ -310,6 +334,44 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     })
   })
 
+  await test("an upload that throws at once shows its reason", async () => {
+    await withProbe({}, async () => {
+      await pick(["throw.txt"])
+      await probe.getByText("upload threw").waitFor()
+      eq(JSON.stringify(await cards()), JSON.stringify(["throw.txt error upload threw"]))
+      eq(await ready(), "waiting")
+    })
+  })
+
+  await test("an answer that lands after clear adds nothing back", async () => {
+    await withProbe({}, async () => {
+      await pick(["sent.txt"])
+      await probe.getByRole("button", { name: "Sent", exact: true }).click()
+      eq(await aborted("sent.txt"), true)
+      await answer("sent.txt", "resolve", { id: "late" })
+      await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 50)))
+      eq((await cards()).length, 0)
+      eq(await ready(), "")
+    })
+  })
+
+  await test("the button keeps focus when the pick that fills the message turns it off, and then opens nothing", async () => {
+    await withProbe({ max: 1 }, async () => {
+      const button = probe.getByRole("button", { name: "Attach files" })
+      await button.focus()
+      await pick(["only.txt"])
+      eq(await button.getAttribute("aria-disabled"), "true")
+      eq(await button.evaluate((el) => document.activeElement === el), true)
+      const opened = await probe.locator('input[type="file"]').evaluate((input) => {
+        let count = 0
+        input.addEventListener("click", () => count++)
+        input.closest(".attachment-input").querySelector(".attachment-input-trigger").click()
+        return count
+      })
+      eq(opened, 0)
+    })
+  })
+
   await test("a zero-byte file uploads and reads 0 B", async () => {
     await withProbe({}, async () => {
       await pick(["empty.txt", ""])
@@ -329,7 +391,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
       await answer("a.txt", "resolve", { id: "a1" })
       await answer("b.txt", "resolve", { id: "b1" })
       await settled("a1,b1")
-      await probe.getByRole("button", { name: "Sent" }).click()
+      await probe.getByRole("button", { name: "Sent", exact: true }).click()
       eq(await probe.getByRole("group", { name: "Files to send" }).count(), 0)
       eq(await ready(), "")
       eq(await button.isDisabled(), false)

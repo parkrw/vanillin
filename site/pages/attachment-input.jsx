@@ -93,7 +93,7 @@ export default function AttachmentInputPage() {
           <Composer pg="attachment-input-composer" />
         </ComponentPreview>
         <p>
-          Each file uploads as soon as it is taken. <code>settled</code> is true once every upload has answered an id, so the send waits for them, and a refused upload holds it until the file is removed. Removing a file still uploading aborts its upload.
+          Each file uploads as soon as it is taken. <code>settled</code> is true once every upload has answered an id, so the send waits for them, and a refused upload holds it, and keeps its slot, until the file is removed. With nothing staged, <code>settled</code> is true and <code>ids</code> is empty. Removing a file still uploading aborts its upload.
         </p>
       </section>
 
@@ -105,7 +105,7 @@ import "./ui/attachment-input/attachment-input.css"
 
 async function upload(file, { signal }) {
   const response = await fetch("/uploads", { method: "POST", body: file, signal })
-  if (!response.ok) throw new Error(await response.text())
+  if (!response.ok) throw new Error(response.status === 413 ? "File too large" : "Upload failed")
   return response.json() // { id }
 }
 
@@ -141,7 +141,7 @@ const files = useStagedAttachments(upload, { max: 4 })
           </div>
         </ComponentPreview>
         <p>
-          <code>max</code> caps how many files one pick, drop or paste hands over; at <code>0</code> the button turns off and drops and pastes are ignored. Pass <code>room</code> from <code>useStagedAttachments</code> to cap the whole message.
+          <code>max</code> caps how many files one pick, drop or paste hands over; at <code>0</code> the button turns off, keeping its focus, and drops and pastes are ignored. Pass <code>room</code> from <code>useStagedAttachments</code> to cap the whole message.
         </p>
       </section>
 
@@ -168,7 +168,7 @@ const files = useStagedAttachments(upload, { max: 4 })
         { name: "AttachmentInput: max", type: "number", description: "Most files one pick, drop or paste hands over; 0 turns the input off" },
         { name: "AttachmentInput: disabled", type: "boolean", default: "false", description: "Turns the button off and ignores drops and pastes" },
         { name: "AttachmentInput: label", type: "string", default: '"Attach files"', description: "Accessible name of the button" },
-        { name: "useStagedAttachments(upload, { max, initial })", type: "hook", description: "upload(file, { signal }) resolves { id } or rejects with the reason; returns staged, add, remove, clear, ids, settled and room" },
+        { name: "useStagedAttachments(upload, { max, initial })", type: "hook", description: "upload(file, { signal }) resolves { id } or rejects with the reason the card shows; initial is read once, at mount; returns staged, add, remove, clear, ids, settled and room" },
         { name: "StagedAttachments: staged", type: "Staged[]", description: "The hook's staged list; renders nothing when empty" },
         { name: "StagedAttachments: onRemove", type: "(key: string) => void", description: "Called with a file's key when its remove button is pressed" },
         { name: "StagedAttachments: formatSize", type: "(bytes: number) => string", default: "formatBytes", description: "Formats an uploaded file's size" },
