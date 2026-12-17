@@ -355,7 +355,7 @@ import "./ui/wizard/wizard.css"
         { name: "defaultStep", type: "string", description: "The first step shown, when uncontrolled" },
         { name: "onStepChange", type: "(id: string) => void", description: "Called with the step to show, and with the first step when step or defaultStep names none in the list" },
         { name: "canPass", type: "(id: string) => boolean", default: "() => true", description: "Whether a step can be left forward; Continue, Enter, the rail and the submit all ask it" },
-        { name: "reasonOf", type: "(id: string) => ReactNode", description: "Why a step cannot be passed; shown beside a held Continue and read on held rail steps" },
+        { name: "reasonOf", type: "(id: string) => ReactNode", description: "Why a step cannot be passed; shown above the footer as a held Continue's description, and read on held rail steps" },
         { name: "onBlocked", type: "({ held, asked }) => void", description: "Called when a press asks past a step that cannot be passed; held is that step, asked the step pressed" },
         { name: "onSubmit", type: "() => void", description: "Called once per press on the last step, when every step can be passed" },
         { name: "submitLabel", type: "ReactNode", default: '"Submit"', description: "The last step's button" },

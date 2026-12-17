@@ -147,6 +147,20 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     await page.waitForFunction(() => window.__wzSends === 2)
   })
 
+  await test("a double click on Back steps back once and never reaches Cancel in its slot", async () => {
+    eq(await shown("wz-default"), "Review", "precondition: on the last step")
+    await button("wz-default", "Back").dblclick()
+    await waitShown("wz-default", "Size")
+    await page.waitForTimeout(100)
+    eq(await shown("wz-default"), "Size", "one step back, not two")
+    eq(await readout("wz-default").textContent(), "Created web-1.", "precondition")
+    await button("wz-default", "Back").dblclick()
+    await waitShown("wz-default", "Name")
+    await page.waitForTimeout(100)
+    eq(await readout("wz-default").textContent(), "Created web-1.", "Cancel did not fire")
+    eq(await shown("wz-default"), "Name")
+  })
+
   await test("a step behind that can no longer be passed reads as in error with its reason, and the submit lands on it", async () => {
     const size = rail("wz-held", "Size")
     eq(await rail("wz-held", "Review").getAttribute("aria-current"), "step", "precondition: on Review")
