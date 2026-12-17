@@ -206,6 +206,7 @@ export const categories = [
       "container-queries": { title: "Container Queries", page: lazy(() => import("./pages/container-queries.jsx")) },
       direction: { title: "Direction", page: lazy(() => import("./pages/direction.jsx")) },
       density: { title: "Density", page: lazy(() => import("./pages/density.jsx")) },
+      "skip-link": { title: "Skip Link", page: lazy(() => import("./pages/skip-link.jsx")) },
     },
   },
 ]
