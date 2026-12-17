@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useState } from "react"
 import { createPortal } from "react-dom"
 import { cn } from "../../lib/cn.js"
+import { composeRefs } from "../../lib/compose-refs.js"
 import { Truncate } from "../truncate/truncate.jsx"
 
 const PageHeaderContext = createContext({ ready: true, slot: null, setSlot: null, claimed: false, claim: null })
@@ -67,10 +68,11 @@ export function PageHeader({ title, subtitle, titleAction, actions, actionsOn = 
   )
 }
 
-export function PageHeaderActions({ className, ...props }) {
+export function PageHeaderActions({ className, ref, ...props }) {
   const { ready, slot, claim } = useContext(PageHeaderContext)
   const [group, setGroup] = useState(null)
   const [filled, setFilled] = useState(false)
+  const refs = useMemo(() => composeRefs(setGroup, ref), [ref])
   useLayoutEffect(() => {
     if (!group) return setFilled(false)
     const check = () => setFilled(group.hasChildNodes())
@@ -81,6 +83,6 @@ export function PageHeaderActions({ className, ...props }) {
   }, [group])
   useLayoutEffect(() => (filled && claim ? claim() : undefined), [filled, claim])
   if (!ready) return null
-  const actions = <div ref={setGroup} className={cn("page-header-actions", className)} {...props} />
+  const actions = <div ref={refs} className={cn("page-header-actions", className)} {...props} />
   return slot ? createPortal(actions, slot) : actions
 }

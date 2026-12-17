@@ -2,7 +2,7 @@ import { openRoute } from "./route.mjs"
 
 const PLACE = "Dallas, second hall, row three — racks 14 to 22 and the overflow cage"
 
-export default async function run({ page, baseUrl, test, eq, near }) {
+export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
   await openRoute(page, baseUrl, "page-header")
 
   const header = (pg) => page.locator(`[data-pg="${pg}"]`)
@@ -130,6 +130,45 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     const group = h.locator(".page-header-end .page-header-actions")
     eq(await group.evaluate((el) => el.className), "page-header-actions pg-ph-backup-actions")
     eq(await group.getAttribute("data-pg"), "ph-portal-actions")
+  })
+
+  await test("page-header: a caller's ref on PageHeaderActions keeps its actions visible in the header", async () => {
+    const m = await page.evaluate(async (url) => {
+      const reactModule = await import("/@id/react")
+      const h = reactModule.createElement ?? reactModule.default.createElement
+      const domModule = await import("/@id/react-dom/client")
+      const createRoot = domModule.createRoot ?? domModule.default.createRoot
+      const { PageHeader, PageHeaderActions, PageHeaderProvider } = await import(url)
+      const mount = async (extra) => {
+        const host = document.createElement("div")
+        document.body.appendChild(host)
+        const root = createRoot(host)
+        let caller = null
+        const props = extra ? { ref: (el) => { caller = el } } : {}
+        root.render(
+          h(PageHeaderProvider, null,
+            h(PageHeader, { title: "Ref" }),
+            h(PageHeaderActions, props, h("button", null, "Go"))))
+        await new Promise((resolve) => setTimeout(resolve, 60))
+        const button = host.querySelector("button")
+        const out = {
+          refSet: caller !== null,
+          inHeader: !!button?.closest(".page-header-end"),
+          endHidden: host.querySelector(".page-header-end").hidden,
+          width: button.getBoundingClientRect().width,
+        }
+        root.unmount()
+        host.remove()
+        return out
+      }
+      return { plain: await mount(false), withRef: await mount(true) }
+    }, `/@fs/${repoRoot.replace(/^\//, "")}ui/page-header/page-header.jsx`)
+    eq(m.plain.endHidden, false, "counter-precondition: without a ref the action shows")
+    eq(m.plain.width > 0, true, "counter-precondition: without a ref the action takes room")
+    eq(m.withRef.refSet, true, "precondition: the caller's ref attached")
+    eq(m.withRef.inHeader, true, "precondition: the action moved into the header")
+    eq(m.withRef.endHidden, false)
+    eq(m.withRef.width > 0, true)
   })
 
   await test("page-header: without a provider, actions render where they are written", async () => {

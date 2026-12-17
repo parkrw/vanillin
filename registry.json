@@ -758,7 +758,8 @@
         "truncate"
       ],
       "lib": [
-        "cn.js"
+        "cn.js",
+        "compose-refs.js"
       ]
     },
     "pagination": {
