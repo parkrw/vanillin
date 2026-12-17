@@ -157,6 +157,18 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     await settle()
   })
 
+  await test("panel: reduced motion drops the stripe's transition", async () => {
+    const duration = () => pg("pn-default").evaluate((el) => getComputedStyle(el, "::before").transitionDuration)
+    eq(await duration() !== "0s", true, "the stripe transitions by default")
+    await page.emulateMedia({ reducedMotion: "reduce" })
+    try {
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+      eq(await duration(), "0s")
+    } finally {
+      await page.emulateMedia({ reducedMotion: "no-preference" })
+    }
+  })
+
   await test("panel: right to left, the stripe grows down the right edge", async () => {
     await pg("pn-rtl").hover()
     await settle()
@@ -242,7 +254,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     eq(await p.locator('[hidden] input[aria-label="Search archived"]').count(), 1)
   })
 
-  await test("panel: takes a caller's class, titles an h2 by default, keeps a composed subtitle whole, draws no note without a title, and stops at details and popovers", async () => {
+  await test("panel: takes a caller's class, titles an h2 by default, keeps a composed subtitle whole, draws no note without a title, stops at details and popovers, and keeps one of two tools when the other unmounts", async () => {
     const got = await page.evaluate(async (kitUrl) => {
       const react = await import("/@id/react")
       const { createElement: h, Fragment } = react.createElement ? react : react.default
@@ -251,9 +263,9 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       const { Panel, PanelTools } = await import(kitUrl)
       const host = document.createElement("div")
       document.body.append(host)
-      const tool = (label) => h(PanelTools, { className: "mine-tools" }, h("input", { "aria-label": label }))
+      const tool = (label) => h(PanelTools, { key: label, className: "mine-tools" }, h("input", { "aria-label": label }))
       const root = createRoot(host)
-      root.render(
+      const draw = (pair) =>
         h(Fragment, null,
           h(Panel, { title: "Spend", subtitle: h(Fragment, null, h("span", null, "$1,200"), h("span", null, "this month")), "data-case": "plain", className: "mine" },
             tool("direct"),
@@ -261,12 +273,19 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
             h("div", { popover: "manual" }, tool("in popover")),
           ),
           h(Panel, { note: "3 running", "data-case": "noted" }, h("p", null, "body")),
-        ),
-      )
+          h(Panel, { "data-case": "pair" }, pair.map(tool)),
+        )
+      root.render(draw(["first", "second"]))
       for (let i = 0; i < 120 && !host.querySelector('[data-case="plain"] .panel-head input'); i++) await new Promise(requestAnimationFrame)
       const plain = host.querySelector('[data-case="plain"]')
       const noted = host.querySelector('[data-case="noted"]')
+      const pairBefore = [...host.querySelectorAll('[data-case="pair"] .panel-head input')].map((el) => el.getAttribute("aria-label"))
+      root.render(draw(["second"]))
+      for (let i = 0; i < 120 && host.querySelector('[data-case="pair"] input[aria-label="first"]'); i++) await new Promise(requestAnimationFrame)
+      const pairAfter = [...host.querySelectorAll('[data-case="pair"] .panel-head input')].map((el) => el.getAttribute("aria-label"))
       const out = {
+        pairBefore,
+        pairAfter,
         classes: [...plain.classList].join(" "),
         anchors: [...plain.querySelectorAll(".panel-tools-anchor")].map((el) => el.className),
         heading: plain.querySelector(".panel-title").tagName,
@@ -292,6 +311,8 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     eq(JSON.stringify(got.head), JSON.stringify(["direct"]))
     eq(got.details, true)
     eq(got.popover, true)
+    eq(JSON.stringify(got.pairBefore), JSON.stringify(["first", "second"]))
+    eq(JSON.stringify(got.pairAfter), JSON.stringify(["second"]))
     eq(got.notedHead, 0)
     eq(got.notedNote, 0)
   })
