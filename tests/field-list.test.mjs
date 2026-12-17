@@ -108,6 +108,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       { base, pg, opts },
     )
     await page.locator(`[data-fl-host="${pg}"]`).waitFor({ state: "attached" })
+    if (!opts.noAdd || (opts.start ?? ["a"]).length) await list(pg).waitFor({ state: "attached" })
   }
 
   await test("Add appends an empty row and moves focus to its first control", async () => {
