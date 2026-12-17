@@ -4,7 +4,7 @@ import { useLocale } from "../../lib/direction.jsx"
 import { useControllableState } from "../../lib/use-controllable-state.js"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../select/select.jsx"
 
-export const REFRESH_INTERVALS = [
+const REFRESH_INTERVALS = [
   { value: "manual", label: "Manual" },
   { value: "15", label: "15 seconds" },
   { value: "30", label: "30 seconds" },
