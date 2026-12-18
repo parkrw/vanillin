@@ -74,6 +74,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       return {
         label: text(el, "label"),
         rows: [...el.querySelectorAll(".chart-tooltip-item")].map((item) => [text(item, "name"), text(item, "value")]),
+        swatches: [...el.querySelectorAll(".chart-tooltip-indicator")].map((swatch) => swatch.style.getPropertyValue("--chart-indicator")),
         marked: [...el.querySelectorAll("[data-active-series]")].map((item) => text(item, "name")),
         open: el.matches(":popover-open"),
         hidden: el.getAttribute("aria-hidden"),
@@ -395,16 +396,35 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
   })
 
   await test("a level line on a threshold is painted whole in the worse band", async () => {
-    const painted = (points, thresholds) =>
-      mount("TileChartTrend", { points, thresholds }, (el) => {
-        el.scrollIntoView({ block: "center", behavior: "instant" })
-        const box = el.querySelector("svg").getBoundingClientRect()
-        return [-0.5, 0.5].map((dy) => document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2 + dy)?.closest("[data-key]")?.dataset.key)
+    const painted = (points, thresholds, max) =>
+      mount("TileChartTrend", { points, thresholds, max }, (el) => {
+        const cy = Number(el.querySelector(".chart-reference-dot").getAttribute("cy"))
+        const half = Number(el.querySelector(".chart-line").getAttribute("stroke-width")) / 2
+        return [...el.querySelectorAll("clipPath")]
+          .filter((clip) => {
+            const [y, height] = ["y", "height"].map((name) => Number(clip.firstChild.getAttribute(name)))
+            return Math.min(y + height, cy + half) - Math.max(y, cy - half) > 0.01
+          })
+          .map((clip) => clip.id.split("-").at(-1))
       })
-    json(await painted([60, 60], [60, 80]), ["s0-warning", "s0-warning"])
-    json(await painted([80, 80], [60, 80]), ["s0-destructive", "s0-destructive"])
-    json(await painted([40, 40], [40, 20]), ["s0-warning", "s0-warning"], "descending")
-    json(await painted([59, 59], [80, 90]), ["s0-success", "s0-success"], "clear of any threshold")
+    json(await painted([60, 60], [60, 80]), ["warning"])
+    json(await painted([80, 80], [60, 80]), ["destructive"])
+    json(await painted([40, 40], [40, 20]), ["warning"], "descending")
+    json(await painted([59, 59], [80, 90]), ["success"], "clear of any threshold")
+    json(await painted([59.8, 59.8], [60, 80], 100), ["success"], "just short of one")
+    json(await painted([60.2, 60.2], [60, 80], 100), ["warning"], "just past one")
+    json((await painted([60, 60], [60, 60])), ["destructive"], "an equal pair")
+  })
+
+  await test("a level line just under a threshold is painted in its own band", async () => {
+    const out = await mount("TileChartTrend", { points: [59, 59], max: 100, thresholds: [60, 80] }, (el) => {
+      el.scrollIntoView({ block: "center", behavior: "instant" })
+      const box = el.querySelector("svg").getBoundingClientRect()
+      const dot = el.querySelector(".chart-reference-dot")
+      const hit = document.elementFromPoint(box.x + box.width / 2, box.y + Number(dot.getAttribute("cy")))
+      return [hit?.closest("[data-key]")?.dataset.key, dot.getAttribute("fill")]
+    })
+    json(out, ["s0-success", "var(--success)"])
   })
 
   await test("banded trends on one page clip by their own ids, finite even with nothing to draw", async () => {
@@ -550,7 +570,8 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     json([right.label, right.rows, right.marked], ["Servers", [["running", "7"], ["stopped", "2"]], ["running"]])
     eq(right.open, true, "in the top layer")
     eq(right.hidden, "true", "it repeats the image's name")
-    eq(right.box.bottom <= box.y || right.box.top >= box.y + box.height, true, "clear of the chart")
+    eq(right.box.bottom <= box.y, true, "above the chart")
+    json(right.swatches, ["var(--success)", "var(--muted-foreground)"])
     await hover("tile-default", 0, 0.16, 0.2)
     json((await tip()).marked, ["stopped"])
     await leave()
@@ -590,6 +611,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     await hover("tile-gauge", 0, 0.1, 0.6)
     const under = await tip()
     json([under.label, under.rows, under.marked], ["Networks", [["Used", "64"], ["Free", "36"]], ["Used"]])
+    json(under.swatches, ["var(--success)", "var(--tile-chart-track)"])
     await hover("tile-gauge", 0, 0.94, 0.8)
     json((await tip()).marked, ["Free"])
     await hover("tile-gauge", 3, 0.1, 0.6)
@@ -609,6 +631,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     await hover("tile-gauges", 0, 0.5, above((radii.outer + radii.outerEdge) / 2))
     const outer = await tip()
     json([outer.label, outer.rows, outer.marked], ["Compute", [["vCPU", "28 of 48"], ["Memory", "150 of 192 GB"]], ["vCPU"]])
+    json(outer.swatches, ["var(--success)", "var(--tile-chart-warning)"])
     await hover("tile-gauges", 0, 0.5, above(radii.outer + 0.6))
     json((await tip()).marked, ["vCPU"], "just inside the outer arc")
     await hover("tile-gauges", 0, 0.5, above(radii.inner))
@@ -622,12 +645,12 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     await hover("tile-bars", 0, 2.5 / 6, 0.5)
     json((await bars("tile-bars", 0)).map((bar) => bar.opacity), [0.45, 0.45, 1, 0.45, 0.45, 1])
     const aug = await tip()
-    json([aug.label, aug.rows], ["Aug", [["Spend", "$1,120"]]])
+    json([aug.label, aug.rows, aug.swatches], ["Aug", [["Spend", "$1,120"]], ["var(--chart-1)"]])
     await hover("tile-bars", 1, 2.5 / 4, 0.5)
     eq(await tip(), null, "a missing reading has no tooltip")
     await hover("tile-bars", 1, 0.5 / 4, 0.5)
     const plain = await tip()
-    json([plain.label, plain.rows], [null, [["Alerts", "100"]]], "no label, no heading")
+    json([plain.label, plain.rows, plain.swatches], [null, [["Alerts", "100"]], ["var(--destructive)"]], "no label, no heading")
     await hover("tile-odd", 0, 0.5 / 4, 0.9)
     json((await tip()).rows, [["Balance", "-$40"]], "the true figure, though the bar stands at the minimum")
     await leave()
@@ -636,7 +659,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
   await test("a trend's tooltip reads each series at the nearest point, leaving out a missing reading", async () => {
     await hover("tile-trend", 0, 0.5, 0.5)
     const thu = await tip()
-    json([thu.label, thu.rows], ["Thu", [["Out", "16 GB"], ["In", "7 GB"]]])
+    json([thu.label, thu.rows, thu.swatches], ["Thu", [["Out", "16 GB"], ["In", "7 GB"]], ["var(--chart-1)", "var(--chart-2)"]])
     eq(await image("tile-trend", 0).locator(".chart-dot--active").count(), 2, "a marker on each line")
     await hover("tile-trend", 2, 0.05, 0.5)
     json((await tip()).rows, [["web", "1"]], "before the shorter series starts")
@@ -647,11 +670,22 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     await leave()
   })
 
+  await test("a banded trend's tooltip swatch takes the band of the reading under the pointer", async () => {
+    const at = async (j) => {
+      await hover("tile-thresholds", 0, (6 + (j * 148) / 7) / 160, 0.5)
+      const { rows, swatches } = await tip()
+      return [rows[0][1], swatches[0]]
+    }
+    json([await at(1), await at(5), await at(6)], [["32%", "var(--success)"], ["68%", "var(--tile-chart-warning)"], ["94%", "var(--destructive)"]])
+    await leave()
+  })
+
   await test("TileChartTooltip lists every slice of a chart of your own, by config label and unit", async () => {
     const box = await hover("tile-own", 0, 0.5, 0.95)
     const own = await tip()
     json([own.label, own.rows, own.marked], ["Storage", [["SSD", "300 GB"], ["HDD", "600 GB"], ["Archive", "100 GB"]], ["HDD"]])
-    eq(own.box.bottom <= box.y || own.box.top >= box.y + box.height, true, "clear of the chart")
+    eq(own.box.bottom <= box.y, true, "above the chart")
+    json(own.swatches, ["var(--color-ssd)", "var(--color-hdd)", "var(--color-archive)"])
     await leave()
   })
 

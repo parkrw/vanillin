@@ -273,15 +273,24 @@ function bandOf(v, [warn, critical]) {
   return past(critical) ? "destructive" : past(warn) ? "warning" : "success"
 }
 
-function BandClips({ id, thresholds: [warn, critical] }) {
+function BandClips({ id, thresholds: [warn, critical], readings }) {
   const { width, height, value } = useContext(LayoutContext)
   const rising = warn <= critical
-  const at = (t) => Math.min(2 * height, Math.max(-height, value.scale(t) + (rising ? HALF_LINE : -HALF_LINE)))
+  const toBetter = rising ? 1 : -1
+  const at = (t) => {
+    const y = value.scale(t)
+    const past = (v) => (rising ? v >= t : v <= t)
+    const offsets = (list) => list.map((v) => (value.scale(v) - y) * toBetter)
+    const least = Math.max(...offsets(readings.filter(past))) + HALF_LINE
+    const most = Math.min(...offsets(readings.filter((v) => !past(v)))) - HALF_LINE
+    const shift = least > most ? (least + most) / 2 : Math.min(most, Math.max(least, 0))
+    return Math.min(2 * height, Math.max(-height, y + shift * toBetter))
+  }
   const edges = [-height, at(Math.max(warn, critical)), at(Math.min(warn, critical)), 2 * height]
   const topDown = rising ? BANDS.toReversed() : BANDS
   return topDown.map((band, i) => (
     <clipPath key={band} id={`${id}-${band}`}>
-      <rect x={-width} y={edges[i]} width={3 * width} height={edges[i + 1] - edges[i]} />
+      <rect x={-width} y={edges[i]} width={3 * width} height={Math.max(0, edges[i + 1] - edges[i])} />
     </clipPath>
   ))
 }
@@ -321,7 +330,7 @@ export function TileChartTrend({ points, series, labels, title, unit = "", max, 
       <AreaChart data={data} margin={TREND_MARGIN} aria-label={ariaLabel ?? nameOf(title, figures && `latest ${figures}`)}>
         {banded && (
           <defs>
-            <BandClips id={id} thresholds={thresholds} />
+            <BandClips id={id} thresholds={thresholds} readings={lines.flatMap((line) => line.readings.filter(isNum))} />
           </defs>
         )}
         <YAxis hide domain={trendDomain(lines.map((line) => line.readings), max)} allowDataOverflow />
