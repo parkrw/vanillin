@@ -98,8 +98,9 @@ const RING_LEAST = 1.5
 const CENTER_LARGE = 5
 const CENTER_FITS = 7
 const WIDE_FROM = 0x2e80
+const WIDE = /[^\p{ASCII}\p{N}\p{Z}\p{P}]/u
 const widthOf = (text) =>
-  Array.from(text).reduce((sum, c) => sum + (c.codePointAt(0) >= WIDE_FROM ? 2 : /[MWmw%@]/.test(c) ? 1.8 : /[A-Z]/.test(c) ? 1.2 : 1), 0)
+  Array.from(text).reduce((sum, c) => sum + (c.codePointAt(0) >= WIDE_FROM || WIDE.test(c) ? 2 : /[MWmw%@]/.test(c) ? 1.8 : /[A-Z]/.test(c) ? 1.2 : 1), 0)
 
 function ringArcs(counts) {
   const drawn = counts.filter((n) => n > 0).length

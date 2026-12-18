@@ -183,13 +183,22 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
   await test("a center in wide letters fits the hole too", async () => {
     // Verdana is as wide as the bold face Linux falls back to; macOS's own is narrower and hides an overflow.
     const style = { fontFamily: "Verdana, 'DejaVu Sans', sans-serif" }
-    for (const text of ["120時間", "時間時間時間", "WWW", "WWWWW", "MMMMMM", "mmmmm", "wwwwww", "%%%%%", "@@@@@@", "ABCDE", "OFFLINE!", "100,000", "8888888", "88888888", "999K/999K"]) {
+    for (const text of ["120時間", "時間時間時間", "WWW", "WWWWW", "MMMMMM", "mmmmm", "wwwwww", "%%%%%", "@@@@@@", "ABCDE", "OFFLINE!", "100,000", "8888888", "88888888", "999K/999K", "МИНУТ", "ЧАСОВ", "АВСЕО", "ΩΡΕΣΝ", "ШЩЖЮЫ", "шщжюы", "ÉÈÊÀÙ"]) {
       const m = await mount("TileChartRing", { lead: true, style, parts: [[120, "info", "used", text], [48, "muted", "free"]] }, (el) => ({
         width: el.querySelector(".tile-chart-center").getBoundingClientRect().width,
         hole: el.querySelector("svg").getBoundingClientRect().width * 0.75,
       }))
       eq(m.width < m.hole, true, text + " at " + m.width + " inside " + m.hole)
     }
+  })
+
+  await test("a number grouped with a narrow space reads as large as one grouped with a comma", async () => {
+    const [comma, space] = await Promise.all(
+      [",", String.fromCharCode(0x202f)].map((mark) =>
+        mount("TileChartRing", { lead: true, parts: [[1234, "info", "used", "1" + mark + "234"]] }, (el) => getComputedStyle(el.querySelector(".tile-chart-center")).fontSize),
+      ),
+    )
+    eq(space, comma)
   })
 
   await test("center text shrinks with its chart and never grows past its step", async () => {
