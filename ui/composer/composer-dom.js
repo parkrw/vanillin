@@ -405,8 +405,15 @@ export function leaveEmptyQuote(root) {
   return true
 }
 
-export function insertText(text) {
-  if (text) exec("insertText", text)
+export function insertText(root, text) {
+  if (!text) return
+  const before = new Set(root.querySelectorAll("li"))
+  exec("insertText", text)
+  for (const item of root.querySelectorAll("li")) {
+    if (before.has(item)) continue
+    item.removeAttribute("value")
+    if (item.hasAttribute("data-checked")) item.setAttribute("data-checked", "false")
+  }
 }
 
 export function insertLines(lines) {
@@ -451,16 +458,16 @@ export const toggleItem = (item) => {
 export function tidy(root, inputType) {
   const range = rangeIn(root)
   for (const item of root.querySelectorAll("ol > li[data-checked]")) item.removeAttribute("data-checked")
-  for (const item of root.querySelectorAll("li[value] + li[value]"))
-    if (item.value === item.previousElementSibling.value) item.removeAttribute("value")
   for (const code of root.querySelectorAll("code"))
     if (!code.textContent.replace(HOLDS, "") && !(range && code.contains(range.startContainer))) code.remove()
   if (inputType !== "insertParagraph" || !range) return
   const code = closestIn(root, range.startContainer, "code")
   if (code && !code.textContent.replace(HOLDS, "")) unwrapCode([code])
-  const item = closestIn(root, range.startContainer, "li[data-checked]")
-  const fresh = [item, item?.previousElementSibling].find((entry) => entry && !entry.textContent)
-  fresh?.setAttribute("data-checked", "false")
+  const item = closestIn(root, range.startContainer, "li")
+  const previous = item?.previousElementSibling
+  if (item?.hasAttribute("value") && item.value === previous?.value) item.removeAttribute("value")
+  const fresh = [item, previous].find((entry) => entry && !entry.textContent)
+  if (fresh?.hasAttribute("data-checked")) fresh.setAttribute("data-checked", "false")
 }
 
 export function dropTrailingGaps(root) {

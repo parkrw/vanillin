@@ -15,8 +15,8 @@
     "toggle-group"
   ],
   "files": {
-    "composer-dom.js": "sha256-+bPRzf/1CJ25kpE5zitYU9rDiYfNbxI0I9KB2Ox3i3U=",
+    "composer-dom.js": "sha256-kIUNcZHNWIAlT54bEgMSIh9p23g/bUu7nygveCNGBhA=",
     "composer.css": "sha256-RUo8kfADePZ2pDBzmQArMdacTc51HX3/+4lRSDje7WE=",
-    "composer.jsx": "sha256-XT4yWJygRFbnFaOKUoVxc7Xwx0iGL1r0uYBaueyIO6A="
+    "composer.jsx": "sha256-TIjlafd45damzg8os83owCQTRo7JZJrqliMiweCax6A="
   }
 }

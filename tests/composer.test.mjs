@@ -1399,6 +1399,67 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     })
   })
 
+  await test("a link is applied while another modal is open underneath", async () => {
+    await withComposer({ answer: "refuse" }, async () => {
+      await page.evaluate(() => {
+        const open = (child) => {
+          const dialog = document.createElement("dialog")
+          dialog.className = "cp-stack"
+          if (child) dialog.append(child)
+          document.body.append(dialog)
+          dialog.showModal()
+        }
+        open()
+        open(window.__cp.host)
+      })
+      try {
+        await box.click()
+        await type("docs")
+        await select("div", 0, 4)
+        await openLink()
+        await address.fill("https://example.com/docs")
+        await press("Enter")
+        await dialogGone()
+        eq(await body(), "[docs](https://example.com/docs)")
+      } finally {
+        await page.evaluate(() => document.querySelectorAll(".cp-stack").forEach((el) => el.remove()))
+      }
+    })
+  })
+
+  await test("an ordered list pasted three levels deep keeps each level's number", async () => {
+    await withComposer({ answer: "refuse" }, async () => {
+      await box.click()
+      await transfer("paste", { html: "<ol><li>a<ol><li>b<ol><li>c</li></ol></li></ol></li></ol>" })
+      eq(await body(), "1. a\n1. b\n1. c")
+    })
+  })
+
+  await test("another draft does not keep the last one's pressed tools", async () => {
+    await withComposer({ draftKey: "k", draft: { key: "k", value: { owner: null, text: "- a", format: "md" } } }, async () => {
+      await select("ul li", 1)
+      await shows(["Bulleted list"], "precondition")
+      await box.evaluate((el) => {
+        el.blur()
+        getSelection().removeAllRanges()
+      })
+      await settle()
+      await rerender({ draftKey: "k2" })
+      eq(await box.textContent(), "", "precondition: the other draft is empty")
+      same(await pressed(), [])
+    })
+  })
+
+  await test("lines pasted into an item make items of their own: unchecked, and numbered on", async () => {
+    for (const [text, expected] of [["- [x] a", "- [x] ab\n- [ ] c\n- [ ] d"], ["1. x\n7. a", "1. x\n7. ab\n8. c\n9. d"]]) {
+      await withComposer({ answer: "refuse", draftKey: "k", draft: { key: "k", value: { owner: null, text, format: "md" } } }, async () => {
+        await select("li:last-child", 1)
+        await transfer("paste", { text: "b\nc\nd" })
+        eq(await body(), expected)
+      })
+    }
+  })
+
   await test("the page's refused reply stays until it is accepted", async () => {
     const demo = page.locator('[data-pg="cp-refused"]')
     const field = demo.locator(".composer-box")

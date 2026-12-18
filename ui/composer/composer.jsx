@@ -227,6 +227,7 @@ export function Composer({
     const box = boxRef.current
     loads.current += 1
     savedRange.current = null
+    setFormats([])
     unvisited.current = document.activeElement !== box
     if (!formatting) return show(plainMessage(plainText(text, format)))
     box.replaceChildren(buildLines(format === RICH_TEXT_FORMAT ? text : literalText(text)))
@@ -306,6 +307,7 @@ export function Composer({
     const range = rangeIn(box)?.cloneRange()
     if (!range) return
     const link = linkAt(box, range)
+    const beneath = new Set(document.querySelectorAll(":modal"))
     const answer = await prompt({
       title: labels.link,
       label: labels.linkAddress,
@@ -315,7 +317,7 @@ export function Composer({
       required: !link,
       validate: (address) => (address === "" || richTextHref(address) ? null : labels.linkRefused(address)),
     })
-    const covered = () => [...document.querySelectorAll(":modal")].some((dialog) => !dialog.contains(box))
+    const covered = () => [...document.querySelectorAll(":modal")].some((dialog) => !beneath.has(dialog))
     while (box.isConnected && covered()) await new Promise(requestAnimationFrame)
     if (boxRef.current !== box || loads.current !== at || !box.contains(range.commonAncestorContainer)) return
     box.focus()
@@ -385,7 +387,7 @@ export function Composer({
   const place = (transfer) => {
     const html = transfer.getData("text/html")
     const text = transfer.getData("text/plain")
-    if (!(html && insertLines(readHtml(html)))) insertText(text)
+    if (!(html && insertLines(readHtml(html)))) insertText(boxRef.current, text)
     changed()
   }
 
