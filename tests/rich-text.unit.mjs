@@ -124,6 +124,20 @@ test("only http, https and mailto addresses pass, in any letter case", () => {
     assert.equal(richTextHref(href), null, JSON.stringify(href))
 })
 
+test("a scheme spelled with a letter that folds to s is refused", () => {
+  for (const href of ["http\u{17f}://x.example", "HTTP\u{17f}://x.example/a", "http\u{17f}://../../logout"])
+    assert.equal(richTextHref(href), null, JSON.stringify(href))
+  const typed = "[report](http\u{17f}://../../logout)"
+  assert.deepEqual(inline(typed), [text(typed)])
+})
+
+test("an address no browser can parse is refused", () => {
+  for (const href of ["https://x.example:port/a", "https://x.example:99999/a", "http://["]) {
+    assert.throws(() => new URL(href), undefined, `precondition: ${href} does not parse`)
+    assert.equal(richTextHref(href), null, href)
+  }
+})
+
 test("a hidden or direction-flipping character is refused in a host and encoded after it", () => {
   for (const code of [0x200b, 0x202e, 0xfeff, 0xad]) {
     const hidden = String.fromCodePoint(code)
@@ -198,6 +212,14 @@ test("every block writes its prefix, empty ones too", () => {
   assert.equal(writeRichText(lines), written)
   assert.deepEqual(parseRichText(written).map(({ block }) => block), lines.map(({ block }) => block))
   assert.equal(writeRichText(null), "")
+})
+
+test("a list number the reader would not read back is written as 1", () => {
+  for (const number of [-1, 1.5, 1e9, "7", NaN, null]) assert.equal(writeRichText([line([{ text: "a" }], "numbered", { number })]), "1. a", String(number))
+  for (const number of [0, 999999999]) {
+    const [back] = parseRichText(writeRichText([line([{ text: "a" }], "numbered", { number })]))
+    assert.deepEqual([back.block, back.number], ["numbered", number])
+  }
 })
 
 test("typed text that looks like a block or a mark is written so it stays text", () => {
