@@ -1460,6 +1460,45 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     }
   })
 
+
+
+  for (const [text, name, typed, expected] of [
+    ["hello", "Code", "ls", "hello`ls`"],
+    ["- a", "Checklist", "", "- [ ] a"],
+  ]) {
+    await test(`${name} pressed before the box is visited acts on the draft's last line`, async () => {
+      await withComposer({ answer: "refuse", draftKey: "k", draft: { key: "k", value: { owner: null, text, format: "md" } } }, async () => {
+        eq(await box.evaluate((el) => document.activeElement === el), false, "precondition: never focused")
+        await tool(name).click()
+        if (typed) await type(typed)
+        eq(await body(), expected)
+      })
+    })
+  }
+
+  await test("a tool pressed after a send, or with everything selected, acts inside the lines", async () => {
+    await withComposer({}, async () => {
+      await box.click()
+      await type("one")
+      await press(`${chord}+Enter`)
+      await settle()
+      await tool("Code").click()
+      await type("ls")
+      await press(`${chord}+Enter`)
+      await settle()
+      same((await sent()).map((message) => message.body), ["one", "`ls`"])
+    })
+    await withComposer({ answer: "refuse", draftKey: "k", draft: { key: "k", value: { owner: null, text: "- a\n- b", format: "md" } } }, async () => {
+      await box.evaluate((el) => {
+        el.focus()
+        getSelection().selectAllChildren(el)
+      })
+      await shows(["Bulleted list"])
+      await tool("Checklist").click()
+      eq(await body(), "- [ ] a\n- [ ] b")
+    })
+  })
+
   await test("the page's refused reply stays until it is accepted", async () => {
     const demo = page.locator('[data-pg="cp-refused"]')
     const field = demo.locator(".composer-box")

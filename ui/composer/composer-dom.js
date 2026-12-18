@@ -246,9 +246,16 @@ export function selectRange(range) {
 }
 
 export function caretToEnd(root) {
-  const selection = document.getSelection()
-  selection.selectAllChildren(root)
-  selection.collapseToEnd()
+  let node = root
+  while (node.lastChild && node.lastChild.nodeName !== "BR") node = node.lastChild
+  document.getSelection().collapse(node, node.length ?? 0)
+}
+
+function startNode({ startContainer, startOffset }) {
+  const child = startContainer.childNodes[startOffset]
+  let node = child ?? startContainer
+  while (child ? node.firstChild : node.lastChild) node = child ? node.firstChild : node.lastChild
+  return node
 }
 
 function closestIn(root, node, selector) {
@@ -256,12 +263,12 @@ function closestIn(root, node, selector) {
   return found && found !== root && root.contains(found) ? found : null
 }
 
-export const linkAt = (root, range) => closestIn(root, range.startContainer, "a")
+export const linkAt = (root, range) => closestIn(root, startNode(range), "a")
 
 export function blockAt(root, range) {
-  const item = closestIn(root, range.startContainer, "li")
+  const item = closestIn(root, startNode(range), "li")
   if (item) return item.closest("ul, ol").localName === "ol" ? "numbered" : item.hasAttribute("data-checked") ? "check" : "bullet"
-  return closestIn(root, range.startContainer, "blockquote") ? "quote" : "text"
+  return closestIn(root, startNode(range), "blockquote") ? "quote" : "text"
 }
 
 export function formatsAt(root, range) {
@@ -269,7 +276,7 @@ export function formatsAt(root, range) {
   const block = blockAt(root, range)
   if (block !== "text") formats.push(block)
   if (linkAt(root, range)) formats.push("link")
-  if (closestIn(root, range.startContainer, "code")) formats.push("code")
+  if (closestIn(root, startNode(range), "code")) formats.push("code")
   return formats
 }
 
@@ -325,7 +332,7 @@ function unwrapCode(codes) {
 
 function toggleCodeAtCaret(root, range) {
   const selection = document.getSelection()
-  const code = closestIn(root, range.startContainer, "code")
+  const code = closestIn(root, startNode(range), "code")
   if (!code) {
     const started = element("code", [CODE_HOLD])
     range.insertNode(started)
@@ -344,7 +351,7 @@ function toggleCode(root, range) {
   if (range.collapsed) return toggleCodeAtCaret(root, range)
   const lines = lineRanges(root, range).filter((line) => line.toString().replace(HOLDS, "").trim())
   const codes = lines.map((line) => {
-    const code = closestIn(root, line.startContainer, "code")
+    const code = closestIn(root, startNode(line), "code")
     return code?.contains(line.endContainer) ? code : null
   })
   if (codes.every(Boolean)) return unwrapCode(new Set(codes))
@@ -399,7 +406,7 @@ export function applyLink(root, link, href) {
 
 export function leaveEmptyQuote(root) {
   const range = rangeIn(root)
-  const quote = range?.collapsed ? closestIn(root, range.startContainer, "blockquote") : null
+  const quote = range?.collapsed ? closestIn(root, startNode(range), "blockquote") : null
   if (!quote || quote.textContent || blockAt(root, range) !== "quote") return false
   exec("formatBlock", "div")
   return true
@@ -446,7 +453,7 @@ export function checkItemAt(root, event) {
 
 export function checkItemAtCaret(root) {
   const range = rangeIn(root)
-  return range && closestIn(root, range.startContainer, "li[data-checked]")
+  return range && closestIn(root, startNode(range), "li[data-checked]")
 }
 
 export const toggleItem = (item) => {
@@ -461,9 +468,9 @@ export function tidy(root, inputType) {
   for (const code of root.querySelectorAll("code"))
     if (!code.textContent.replace(HOLDS, "") && !(range && code.contains(range.startContainer))) code.remove()
   if (inputType !== "insertParagraph" || !range) return
-  const code = closestIn(root, range.startContainer, "code")
+  const code = closestIn(root, startNode(range), "code")
   if (code && !code.textContent.replace(HOLDS, "")) unwrapCode([code])
-  const item = closestIn(root, range.startContainer, "li")
+  const item = closestIn(root, startNode(range), "li")
   const previous = item?.previousElementSibling
   if (item?.hasAttribute("value") && item.value === previous?.value) item.removeAttribute("value")
   const fresh = [item, previous].find((entry) => entry && !entry.textContent)
