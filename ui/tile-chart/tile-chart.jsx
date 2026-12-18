@@ -265,6 +265,8 @@ export function TileChartBars({ values, labels, title, format = read, tone, clas
 }
 
 const BANDS = ["success", "warning", "destructive"]
+const LINE_WIDTH = 2
+const HALF_LINE = LINE_WIDTH / 2
 
 function bandOf(v, [warn, critical]) {
   const past = warn <= critical ? (t) => v >= t : (t) => v <= t
@@ -273,9 +275,10 @@ function bandOf(v, [warn, critical]) {
 
 function BandClips({ id, thresholds: [warn, critical] }) {
   const { width, height, value } = useContext(LayoutContext)
-  const at = (t) => Math.min(2 * height, Math.max(-height, value.scale(t)))
+  const rising = warn <= critical
+  const at = (t) => Math.min(2 * height, Math.max(-height, value.scale(t) + (rising ? HALF_LINE : -HALF_LINE)))
   const edges = [-height, at(Math.max(warn, critical)), at(Math.min(warn, critical)), 2 * height]
-  const topDown = warn <= critical ? BANDS.toReversed() : BANDS
+  const topDown = rising ? BANDS.toReversed() : BANDS
   return topDown.map((band, i) => (
     <clipPath key={band} id={`${id}-${band}`}>
       <rect x={-width} y={edges[i]} width={3 * width} height={edges[i + 1] - edges[i]} />
@@ -325,9 +328,9 @@ export function TileChartTrend({ points, series, labels, title, unit = "", max, 
         {lines.flatMap(({ passes }, i) =>
           passes.map(({ key, color, clipPath }) =>
             i === 0 ? (
-              <Area key={key} dataKey={key} type={type} stroke={color} fill={color} fillOpacity={0.12} strokeWidth={2} clipPath={clipPath} />
+              <Area key={key} dataKey={key} type={type} stroke={color} fill={color} fillOpacity={0.12} strokeWidth={LINE_WIDTH} clipPath={clipPath} />
             ) : (
-              <Line key={key} dataKey={key} type={type} stroke={color} dot={false} clipPath={clipPath} />
+              <Line key={key} dataKey={key} type={type} stroke={color} strokeWidth={LINE_WIDTH} dot={false} clipPath={clipPath} />
             ),
           ),
         )}

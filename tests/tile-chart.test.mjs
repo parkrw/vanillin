@@ -394,6 +394,19 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     for (const thresholds of [[60], [60, Number.NaN], undefined]) eq(await dot({ points: [10, 90], thresholds }), "var(--chart-1)")
   })
 
+  await test("a level line on a threshold is painted whole in the worse band", async () => {
+    const painted = (points, thresholds) =>
+      mount("TileChartTrend", { points, thresholds }, (el) => {
+        el.scrollIntoView({ block: "center", behavior: "instant" })
+        const box = el.querySelector("svg").getBoundingClientRect()
+        return [-0.5, 0.5].map((dy) => document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2 + dy)?.closest("[data-key]")?.dataset.key)
+      })
+    json(await painted([60, 60], [60, 80]), ["s0-warning", "s0-warning"])
+    json(await painted([80, 80], [60, 80]), ["s0-destructive", "s0-destructive"])
+    json(await painted([40, 40], [40, 20]), ["s0-warning", "s0-warning"], "descending")
+    json(await painted([59, 59], [80, 90]), ["s0-success", "s0-success"], "clear of any threshold")
+  })
+
   await test("banded trends on one page clip by their own ids, finite even with nothing to draw", async () => {
     const ids = await host("tile-thresholds").locator("clipPath").evaluateAll((els) => els.map((el) => el.id))
     eq(ids.length, 6)
