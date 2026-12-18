@@ -120,8 +120,8 @@ import "./ui/tile-chart/tile-chart.css"
       <section className="pg-section">
         <h3>Gauge</h3>
         <p>
-          <code>used</code> of <code>of</code> on a half circle: the success tone below 65%, warning from 65%, destructive from 85%. A gauge
-          past its total fills the arc and reads its true share.
+          <code>used</code> of <code>of</code> on a half circle: the success tone below 65%, warning from 65%, destructive from 85%, judged on the whole percent it shows. A
+          gauge past its total fills the arc and reads its true share.
         </p>
         <ComponentPreview code={`<TileChartGauge title="Networks" used={64} of={100} />
 <TileChartGauge title="Networks" used={65} of={100} />
@@ -365,7 +365,7 @@ const diskConfig = {
         { name: "runs", type: 'string | string[]', description: '"o" for a success and "x" for a failure, oldest first' },
       ]} />
       <ApiReference title="TileChartTooltip" props={[
-        { name: "title", type: "string", description: "Heading; a cartesian chart falls back to the hidden XAxis's label for the point" },
+        { name: "title", type: "string", description: "Heading; without one, a cartesian chart is headed by its XAxis dataKey value and a pie by nothing" },
         { name: "unit", type: "string", default: '""', description: "Follows each figure" },
       ]} />
     </>

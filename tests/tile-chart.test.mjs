@@ -91,18 +91,23 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
         const h = react.createElement ?? react.default.createElement
         const createRoot = dom.createRoot ?? dom.default.createRoot
         const kit = await import(url)
+        const chart = await import(url.replace("ui/tile-chart/tile-chart.jsx", "ui/chart/chart.jsx"))
         const el = document.createElement("div")
         document.querySelector("main").append(el)
         const root = createRoot(el)
-        root.render(h(kit[name], props))
+        root.render(kit[name] ? h(kit[name], props) : new Function("h", "kit", "chart", "return (" + name + ")(h, kit, chart)")(h, kit, chart))
         await new Promise((done) => setTimeout(done, 60))
         const out = new Function("el", "return (" + reader + ")(el)")(el)
         root.unmount()
         el.remove()
         return out
       },
-      { url, name, props, reader: String(reader) },
+      { url, name: String(name), props, reader: String(reader) },
     )
+  const readTip = (el) => [
+    el.querySelector(".chart-tooltip-label")?.textContent ?? null,
+    [...el.querySelectorAll(".chart-tooltip-item")].map((item) => [item.querySelector(".chart-tooltip-name").textContent, item.querySelector(".chart-tooltip-value").textContent, item.dataset.activeSeries ?? null]),
+  ]
   const nameOf = (name, props) => mount(name, props, (el) => el.querySelector("[role=img]").getAttribute("aria-label"))
 
   await test("ring parts run clockwise from 12 o'clock for their share, a gap after each", async () => {
@@ -149,6 +154,8 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
         const text = el.querySelector(".tile-chart-center")
         return { font: parseFloat(getComputedStyle(text).fontSize), width: text.getBoundingClientRect().width, hole: el.querySelector("svg").getBoundingClientRect().width * 0.75 }
       })
+    const zero = await mount("TileChartRing", { lead: true, of: true, parts: [[0, "info", "a"], [3, "muted", "b"]] }, (el) => el.querySelector(".tile-chart-center").textContent)
+    eq(zero, "0/3", "a lead of nothing still reads")
     const short = await size({ lead: true, of: true, parts: [[2, "info", "a"], [2, "muted", "b"]] })
     const long = await size({ lead: true, of: true, parts: [[412, "info", "a"], [500, "muted", "b"]] })
     eq(long.font < short.font, true, long.font + " under " + short.font)
@@ -249,6 +256,10 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     near(drawn[2].x - drawn[1].x, 2 * pitch, 0.1, "the gap keeps its width")
     const trailing = await mount("TileChartBars", { values: [1, 2, null] }, (el) => [...el.querySelectorAll(".chart-bar")].map((b) => b.getAttribute("fill-opacity")))
     json(trailing, ["0.45", "1"], "the latest reading is solid, not the last slot")
+  })
+
+  await test("bars with no reading draw none", async () => {
+    json(await mount("TileChartBars", { values: [null, null] }, (el) => [el.querySelectorAll(".chart-bar").length, /NaN|Infinity/.test(el.innerHTML)]), [0, false])
   })
 
   await test("negative bars and all zeros stand at the minimum height", async () => {
@@ -379,7 +390,17 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     eq(await dot({ points: [10, 60], thresholds: [60, 80] }), "var(--tile-chart-warning)")
     eq(await dot({ points: [10, 80], thresholds: [60, 80] }), "var(--destructive)")
     eq(await dot({ points: [90, 40], thresholds: [40, 20] }), "var(--tile-chart-warning)")
+    eq(await dot({ points: [10, 60], thresholds: [60, 60] }), "var(--destructive)", "an equal pair has no warning band")
     for (const thresholds of [[60], [60, Number.NaN], undefined]) eq(await dot({ points: [10, 90], thresholds }), "var(--chart-1)")
+  })
+
+  await test("banded trends on one page clip by their own ids, finite even with nothing to draw", async () => {
+    const ids = await host("tile-thresholds").locator("clipPath").evaluateAll((els) => els.map((el) => el.id))
+    eq(ids.length, 6)
+    eq(new Set(ids).size, 6)
+    const empty = await mount("TileChartTrend", { points: [null], thresholds: [60, 80] }, (el) => [...el.querySelectorAll("clipPath rect")].map((r) => [r.getAttribute("y"), r.getAttribute("height")]).flat().map(Number))
+    eq(empty.length, 6)
+    for (const v of empty) eq(Number.isFinite(v), true)
   })
 
   await test("max holds the scale from zero, and gives way to a reading past it", async () => {
@@ -619,6 +640,30 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     json([own.label, own.rows, own.marked], ["Storage", [["SSD", "300 GB"], ["HDD", "600 GB"], ["Archive", "100 GB"]], ["HDD"]])
     eq(own.box.bottom <= box.y || own.box.top >= box.y + box.height, true, "clear of the chart")
     await leave()
+  })
+
+  await test("in a cartesian chart of your own the tooltip is headed by the category, else by nothing", async () => {
+    const read = (tree) => mount(tree, null, readTip)
+    json(
+      await read((h, kit, chart) =>
+        h(chart.ChartContainer, { config: {} }, h(chart.BarChart, { data: [{ day: "Mon", gb: 4 }, { day: "Tue", gb: 9 }] }, h(chart.XAxis, { dataKey: "day", hide: true }), h(chart.Bar, { dataKey: "gb" }), h(kit.TileChartTooltip, { unit: " GB", defaultIndex: 1 }))),
+      ),
+      ["Tue", [["gb", "9 GB", null]]],
+    )
+    json(
+      await read((h, kit, chart) =>
+        h(chart.ChartContainer, { config: {} }, h(chart.BarChart, { data: [{ gb: 4 }, { gb: 9 }] }, h(chart.Bar, { dataKey: "gb" }), h(kit.TileChartTooltip, { defaultIndex: 1 }))),
+      ),
+      [null, [["gb", "9", null]]],
+    )
+  })
+
+  await test("a slice with no value is left out of the tooltip and the mark stays on its own row", async () => {
+    json(
+      await mount((h, kit, chart) =>
+        h(chart.ChartContainer, { config: {} }, h(chart.PieChart, {}, h(chart.Pie, { data: [{ n: "a", v: null }, { n: "b", v: 2 }, { n: "c", v: 3 }], dataKey: "v", nameKey: "n" }), h(kit.TileChartTooltip, { title: "Parts", defaultIndex: 1 }))), null, readTip),
+      ["Parts", [["b", "2", "true"], ["c", "3", null]]],
+    )
   })
 
   await test("runs show their name on hover and take no description from it", async () => {
