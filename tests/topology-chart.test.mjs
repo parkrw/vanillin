@@ -25,6 +25,29 @@ export default async function run({ page, baseUrl, repoRoot, engine, test, eq, n
     })
   const kitUrl = `/@fs${join(repoRoot, "ui/topology-chart/topology-chart.jsx")}`
 
+  const mount = (row, props) =>
+    page.evaluate(
+      async ([kitUrl, row, props]) => {
+        const react = await import("/@id/react")
+        const dom = await import("/@id/react-dom/client")
+        const { createElement } = react.createElement ? react : react.default
+        const createRoot = dom.createRoot ?? dom.default.createRoot
+        const { TopologyChart } = await import(kitUrl)
+        const host = document.createElement("div")
+        document.body.append(host)
+        const root = createRoot(host)
+        root.render(createElement(TopologyChart, { "data-pg": row, label: row, ...props }))
+        window.__unmount = () => {
+          root.unmount()
+          host.remove()
+        }
+        await new Promise((done) => setTimeout(done, 50))
+        host.scrollIntoView({ block: "center" })
+      },
+      [kitUrl, row, props],
+    )
+  const unmount = () => page.evaluate(() => window.__unmount())
+
   const paint = (row, selector, prop) =>
     chart(row).locator(selector).first().evaluate((el, prop) => getComputedStyle(el).getPropertyValue(prop), prop)
   const token = (value) =>
@@ -224,6 +247,67 @@ export default async function run({ page, baseUrl, repoRoot, engine, test, eq, n
     eq(await paint("tc-default", ".topology-chart-edge:not([data-dashed]) .topology-chart-wire", "stroke-dasharray"), "none")
     eq(await paint("tc-default", '.topology-chart-node[data-tone="muted"] .topology-chart-box', "stroke-dasharray") !== "none", true)
     eq(await paint("tc-default", '.topology-chart-node[data-tone="primary"] .topology-chart-box', "stroke-dasharray"), "none")
+  })
+
+  await test("ports and chips take every tone, and a muted one is dashed with muted text", async () => {
+    const tones = ["primary", "info", "success", "destructive", "muted", undefined]
+    const parts = (kind) => tones.map((tone, i) => ({ id: `${kind}${i}`, label: `${kind}${i}`, tone }))
+    await mount("tc-tones", { graph: { lanes: [{ nodes: [{ title: "ports", ports: parts("p") }, { title: "chips", chips: parts("c") }] }] }, style: { inlineSize: "40rem" } })
+    try {
+      const color = { primary: "--primary", info: "--info", success: "--success", destructive: "--destructive", muted: "--muted-foreground" }
+      for (const kind of ["port", "chip"]) {
+        const seen = await chart("tc-tones").locator(`.topology-chart-${kind}`).evaluateAll((els) =>
+          els.map((el) => {
+            const box = getComputedStyle(el.querySelector("rect"))
+            return { stroke: box.stroke, dashed: box.strokeDasharray !== "none", text: getComputedStyle(el.querySelector("text")).fill }
+          }),
+        )
+        eq(seen.length, tones.length, `precondition: every ${kind} is drawn`)
+        for (const [i, tone] of tones.entries()) {
+          eq(seen[i].stroke, await token(`var(${color[tone] ?? "--border"})`), `${kind} ${tone}`)
+          eq(seen[i].dashed, tone === "muted", `${kind} ${tone} dash`)
+          eq(seen[i].text, await token(`var(${tone === "muted" ? "--muted-foreground" : "--card-foreground"})`), `${kind} ${tone} text`)
+        }
+      }
+    } finally {
+      await unmount()
+    }
+  })
+
+  await test("an edge that skips a lane paints behind that lane's box", async () => {
+    const lanes = ["a", "b", "c"].map((id) => ({ title: id, nodes: [{ id, title: id }] }))
+    await mount("tc-skip", { graph: { lanes, edges: [{ from: "a", to: "c" }] }, style: { inlineSize: "50rem" } })
+    try {
+      const hits = await chart("tc-skip").evaluate((root) => {
+        const wire = root.querySelector(".topology-chart-wire").getBoundingClientRect()
+        const box = root.querySelectorAll(".topology-chart-box")[1].getBoundingClientRect()
+        const at = (x) => document.elementFromPoint(x, wire.top + wire.height / 2).getAttribute("class")
+        return { runsUnder: wire.left < box.left && wire.right > box.right, before: at(box.left - 20), inside: at(box.right - 20), after: at(box.right + 20) }
+      })
+      eq(JSON.stringify(hits), JSON.stringify({ runsUnder: true, before: "topology-chart-wire", inside: "topology-chart-box", after: "topology-chart-wire" }))
+    } finally {
+      await unmount()
+    }
+  })
+
+  await test("hovering a link fills its box with the accent, at once under reduced motion", async () => {
+    const box = chart("tc-default").locator(".topology-chart-link .topology-chart-box").first()
+    const read = () => box.evaluate((el) => ({ fill: getComputedStyle(el).fill, time: getComputedStyle(el).transitionDuration }))
+    const before = await read()
+    await page.emulateMedia({ reducedMotion: "reduce" })
+    try {
+      await settle()
+      await page.mouse.move(...(await centerOf(box)))
+      await settle()
+      const after = await read()
+      eq(before.fill, await token("var(--card)"), "counter-precondition: a card at rest")
+      eq(after.fill, await token("var(--accent)"))
+      eq(after.time, "0s")
+    } finally {
+      await page.mouse.move(1, 1)
+      await page.emulateMedia({ reducedMotion: "no-preference" })
+    }
+    eq((await read()).time !== "0s", true, "counter-precondition: it eases otherwise")
   })
 
   await test("an edge paints between its boxes, and its arrowhead meets the target", async () => {
@@ -443,8 +527,15 @@ export default async function run({ page, baseUrl, repoRoot, engine, test, eq, n
       await gateway.focus()
       await page.keyboard.press("Shift")
       eq(await gateway.evaluate((el) => getComputedStyle(el.querySelector("rect")).stroke), highlight)
+      await setWidth("tc-default", "24rem")
+      await chart("tc-default").focus()
+      await page.keyboard.press("Shift+Tab")
+      await page.keyboard.press("Tab")
+      const scroller = await chart("tc-default").evaluate((el) => ({ focused: el === document.activeElement, outline: getComputedStyle(el).outlineStyle }))
+      eq(JSON.stringify(scroller), JSON.stringify({ focused: true, outline: "solid" }), "the scroller's ring is an outline here")
     } finally {
       await page.evaluate(() => document.activeElement.blur())
+      await setWidth("tc-default", "")
       await page.emulateMedia({ forcedColors: "none" })
     }
   })

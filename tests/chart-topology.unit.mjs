@@ -254,6 +254,16 @@ test("edges: one that runs back leaves the start side and points back", () => {
   assert.ok(edge.head[1][0] > edge.head[0][0])
 })
 
+test("edges: one that skips a lane turns in the gap beside its target, with its label there", () => {
+  const chart = route({ from: "internet", to: "data", label: "over" }, { from: "data", to: "far", label: "back" })
+  const [out, edge, inside] = chart.lanes
+  const [over, back] = chart.edges
+  within(over.path[1][0], right(edge) + 1, inside.x - 1)
+  within(over.labelBox.x, right(edge), inside.x - over.labelBox.w)
+  within(back.path[1][0], right(out) + 1, edge.x - 1)
+  within(back.labelBox.x, right(out), edge.x - back.labelBox.w)
+})
+
 test("edges: two nodes of one lane join beside it, in the first lane, the last, and a lane alone", () => {
   const chart = route({ from: "internet", to: "far", label: "x" }, { from: "default", to: "data" })
   const [first, last] = chart.edges
