@@ -260,7 +260,7 @@ import "./ui/tooltip/tooltip.css"
         <p>
           <code>loading</code> keeps the icon and label and draws bars for the value, the hint and the side.
         </p>
-        <ComponentPreview code={`<StatTile loading icon={<ServerIcon />} label="CPU" href="/cpu" side={sparkline} copy />`}>
+        <ComponentPreview code={`<StatTile loading icon={<ServerIcon />} label="CPU" href="/cpu" side={<Button type="button" size="sm">Resize</Button>} copy="cpu" />`}>
           <div style={ONE}>
             <StatTile
               loading
@@ -278,7 +278,16 @@ import "./ui/tooltip/tooltip.css"
       <section className="pg-section">
         <h3>Right to left</h3>
         <ComponentPreview code={`<div dir="rtl">
-  <StatTile icon={<ServerIcon />} label="عنوان البوابة" value="10.0.0.0/16" mono copy hint="شبكة خاصة" side={<Switch aria-label="الشبكة" />} />
+  <StatTile
+    icon={<ServerIcon />}
+    label="عنوان البوابة"
+    value="10.0.0.0/16"
+    mono
+    copy
+    hint="شبكة خاصة"
+    tone="success"
+    side={<Switch aria-label="الشبكة" defaultChecked />}
+  />
 </div>`}>
           <div dir="rtl" style={ONE}>
             <StatTile

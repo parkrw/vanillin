@@ -247,6 +247,19 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       eq(await pg("st-default").locator(".status-dot").count(), 0)
     })
 
+    await test("stat-tile: a tone with no hint draws no dot, and children that render nothing draw no body", async () => {
+      const got = await page.evaluate(async () => {
+        const { draw, h } = window.__stat
+        const read = (el) => [el.querySelectorAll(".status-dot").length, el.querySelector(".stat-tile-body")?.getBoundingClientRect().height ?? "none"].join()
+        return [
+          read(await draw({ label: "Open", value: 4, tone: "warning" }, null, false)),
+          read(await draw({ label: "Open", value: 4, tone: "warning" }, h(() => null))),
+          read(await draw({ label: "Open", value: 4, tone: "warning", hint: "on 2 machines" }, h("p", null, "more"))).replace(/\d+(\.\d+)?$/, (n) => n > 0),
+        ].join(" ")
+      })
+      eq(got, "0,none 0,0 1,true")
+    })
+
     await test("stat-tile: aside follows the icon on its row, the legend ends the value's row, and children follow the hint", async () => {
       const m = await pg("st-parts").evaluate((el) => {
         const r = (s) => el.querySelector(s).getBoundingClientRect()
@@ -306,8 +319,16 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       const button = tile.getByRole("button", { name: "Copy 203.0.113.10" })
       const glyph = () => button.locator("svg").innerHTML()
       const idle = await glyph()
-      const color = () => button.evaluate((el) => getComputedStyle(el).color)
-      const rest = await color()
+      const success = () =>
+        button.evaluate((el) => {
+          const probe = document.createElement("span")
+          probe.style.color = "var(--success)"
+          el.after(probe)
+          const same = getComputedStyle(el).color === getComputedStyle(probe).color
+          probe.remove()
+          return same
+        })
+      eq(await success(), false)
       eq(await tile.locator("[role=status]").textContent(), "")
       const shown = button.evaluate(
         (el) =>
@@ -327,7 +348,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       eq(await page.evaluate(() => window.__stat.written.join()), "203.0.113.10")
       eq((await glyph()) !== idle, true)
       await page.waitForFunction(() => !document.getAnimations().some((a) => a instanceof CSSTransition))
-      eq((await color()) !== rest, true)
+      eq(await success(), true)
       const ms = await shown
       eq(ms > 1900 && ms < 4000, true, `check stood ${ms}ms`)
       eq(await glyph(), idle)
