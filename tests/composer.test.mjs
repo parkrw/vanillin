@@ -1330,6 +1330,46 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     })
   })
 
+  await test("an accepted send lets go of a plain draft that ended in a blank line", async () => {
+    await withComposer({ formatting: false, draftKey: "k" }, async () => {
+      await box.click()
+      await type("hello")
+      await press("Enter")
+      eq((await held()).text, "hello\n", "precondition: held with its blank line")
+      await rerender({ formatting: true })
+      await box.press(`${chord}+Enter`)
+      await settle()
+      eq((await sent())[0]?.body, "hello", "precondition: it was sent")
+      eq(await box.textContent(), "", "precondition: the box was emptied")
+      same(await held(), null)
+    })
+  })
+
+  await test("an address cleared after the send was accepted leaves the box empty", async () => {
+    await withComposer({ answer: "wait", draftKey: "k", draft: { key: "k", value: { owner: null, text: "[here](https://a.example/)", format: "md" } } }, async () => {
+      await select("a", 2)
+      await press(`${chord}+Enter`)
+      eq((await sent()).length, 1, "precondition: the send is on its way")
+      await openLink()
+      await answer("resolve", true)
+      eq(await box.textContent(), "", "precondition: the box was emptied")
+      await address.fill("")
+      await press("Enter")
+      await dialogGone()
+      eq(await box.textContent(), "")
+      same(await held(), null)
+    })
+  })
+
+  await test("an image pasted beside empty text is attached", async () => {
+    await withComposer({ upload: true }, async () => {
+      await box.click()
+      eq(await transfer("paste", { text: "", files: ["shot.png"] }), false, "the browser does not insert the image")
+      await settle()
+      same(await probe.locator(".attachment-title").allTextContents(), ["shot.png"])
+    })
+  })
+
   await test("the page's refused reply stays until it is accepted", async () => {
     const demo = page.locator('[data-pg="cp-refused"]')
     const field = demo.locator(".composer-box")

@@ -308,6 +308,8 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     eq(await taken("attachment-input-accept"), before, "neither took a file")
     eq(await fire(field("attachment-input-accept"), "paste", { files: [png] }), false)
     eq(await taken("attachment-input-accept"), `${before},shot.png`)
+    eq(await fire(field("attachment-input-accept"), "paste", { text: "", files: [png] }), false, "an empty text entry is no text")
+    eq(await taken("attachment-input-accept"), `${before},shot.png,shot.png`)
   })
 
   await test("max caps the files one drop takes, and max 1 picks a single file", async () => {

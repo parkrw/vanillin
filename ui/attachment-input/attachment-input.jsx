@@ -104,7 +104,7 @@ export function useAttachmentTarget(
         onPaste?.(event)
         const data = event.clipboardData
         if (off || event.defaultPrevented || !data?.files?.length) return
-        if (Array.from(data.types ?? []).includes("text/plain")) return
+        if (data.getData("text/plain")) return
         event.preventDefault()
         take(data.files)
       },

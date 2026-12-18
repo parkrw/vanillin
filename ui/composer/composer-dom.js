@@ -389,7 +389,8 @@ export function applyLink(root, link, href) {
   else if (link) {
     document.getSelection().selectAllChildren(link)
     exec("unlink")
-  } else if (range?.collapsed) exec("insertHTML", dressLink(element("a", [href]), href).outerHTML)
+  } else if (!href) return
+  else if (range?.collapsed) exec("insertHTML", dressLink(element("a", [href]), href).outerHTML)
   else if (range) {
     exec("createLink", href)
     for (const made of root.querySelectorAll("a")) if (made.getAttribute("href") === href) dressLink(made, href)

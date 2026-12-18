@@ -101,7 +101,7 @@ function holdDraft(key, owner, { text, format, words }) {
   }
 }
 
-const wordsOf = ({ text, format }) => plainText(text, format)
+const wordsOf = ({ text, format }) => plainText(text, format).replace(/\s+/g, " ").trim()
 
 function plainMessage(text) {
   const words = text.trim() !== ""
@@ -172,6 +172,7 @@ export function Composer({
   const latest = useRef(message)
   const opened = useRef(null)
   const loadLatest = useRef(null)
+  const loads = useRef(0)
   const savedRange = useRef(null)
   const unvisited = useRef(true)
   const dragged = useRef(false)
@@ -223,6 +224,7 @@ export function Composer({
 
   const load = ({ text, format }) => {
     const box = boxRef.current
+    loads.current += 1
     savedRange.current = null
     unvisited.current = document.activeElement !== box
     if (!formatting) return show(plainMessage(plainText(text, format)))
@@ -287,7 +289,7 @@ export function Composer({
 
   const askLink = async () => {
     const box = boxRef.current
-    const at = opened.current
+    const at = loads.current
     const range = rangeIn(box)?.cloneRange()
     if (!range) return
     const link = linkAt(box, range)
@@ -302,7 +304,7 @@ export function Composer({
     })
     const covered = () => [...document.querySelectorAll(":modal")].some((dialog) => !dialog.contains(box))
     while (box.isConnected && covered()) await new Promise(requestAnimationFrame)
-    if (boxRef.current !== box || opened.current !== at || !box.contains(range.commonAncestorContainer)) return
+    if (boxRef.current !== box || loads.current !== at || !box.contains(range.commonAncestorContainer)) return
     box.focus()
     selectRange(range)
     if (answer === null) return
