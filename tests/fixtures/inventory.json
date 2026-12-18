@@ -1572,6 +1572,37 @@
     ],
     "data": {}
   },
+  "stat-tile": {
+    "classes": [
+      "card",
+      "stat-tile",
+      "stat-tile--mono",
+      "stat-tile-aside",
+      "stat-tile-bar",
+      "stat-tile-body",
+      "stat-tile-copy",
+      "stat-tile-figure",
+      "stat-tile-hint",
+      "stat-tile-icon",
+      "stat-tile-label",
+      "stat-tile-legend",
+      "stat-tile-lines",
+      "stat-tile-live",
+      "stat-tile-name",
+      "stat-tile-node",
+      "stat-tile-side",
+      "stat-tile-side-content",
+      "stat-tile-top",
+      "stat-tile-value",
+      "truncate-text"
+    ],
+    "data": {
+      "data-state": [
+        "copied",
+        "idle"
+      ]
+    }
+  },
   "status-dot": {
     "classes": [
       "dark",

@@ -1005,6 +1005,24 @@
         "cn.js"
       ]
     },
+    "stat-tile": {
+      "type": "ui",
+      "files": [
+        "stat-tile.css",
+        "stat-tile.jsx"
+      ],
+      "requires": [
+        "button",
+        "card",
+        "copy-field",
+        "skeleton",
+        "status-dot",
+        "truncate"
+      ],
+      "lib": [
+        "cn.js"
+      ]
+    },
     "status-dot": {
       "type": "ui",
       "files": [

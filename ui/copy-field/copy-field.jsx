@@ -133,7 +133,7 @@ export function CopyField({
  * a LAN console, an IP address — `navigator.clipboard` is undefined, so fall
  * back to selecting a throwaway textarea and letting execCommand copy it.
  */
-async function writeClipboard(text) {
+export async function writeClipboard(text) {
   if (navigator.clipboard?.writeText) return navigator.clipboard.writeText(text)
 
   const area = document.createElement("textarea")
