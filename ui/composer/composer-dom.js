@@ -182,9 +182,11 @@ function element(tag, children = [], attributes = {}) {
 
 function dressLink(link, href) {
   link.setAttribute("href", href)
-  if (!/^http/i.test(href)) return link
-  link.setAttribute("target", "_blank")
-  link.setAttribute("rel", "noopener noreferrer")
+  const web = /^http/i.test(href) ? { target: "_blank", rel: "noopener noreferrer" } : { target: null, rel: null }
+  for (const [name, value] of Object.entries(web)) {
+    if (value) link.setAttribute(name, value)
+    else link.removeAttribute(name)
+  }
   return link
 }
 
@@ -232,6 +234,13 @@ export function rangeIn(root) {
 
 export function selectRange(range) {
   const selection = document.getSelection()
+  const held = selection.rangeCount ? selection.getRangeAt(0) : null
+  const isSame =
+    held?.startContainer === range.startContainer &&
+    held.startOffset === range.startOffset &&
+    held.endContainer === range.endContainer &&
+    held.endOffset === range.endOffset
+  if (isSame) return
   selection.removeAllRanges()
   selection.addRange(range)
 }
@@ -383,7 +392,7 @@ export function applyLink(root, link, href) {
   } else if (range?.collapsed) exec("insertHTML", dressLink(element("a", [href]), href).outerHTML)
   else if (range) {
     exec("createLink", href)
-    for (const made of root.querySelectorAll("a:not([rel])")) dressLink(made, href)
+    for (const made of root.querySelectorAll("a")) if (made.getAttribute("href") === href) dressLink(made, href)
   }
 }
 

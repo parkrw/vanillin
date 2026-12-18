@@ -854,6 +854,32 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       })
     })
 
+    await test(`${kind}: an answer that lands after a switch away and back empties the sent box`, async () => {
+      await withComposer({ formatting, answer: "wait", draftKey: "k" }, async () => {
+        await box.click()
+        await type("same")
+        await press(`${chord}+Enter`)
+        await rerender({ draftKey: "k2" })
+        await rerender({ draftKey: "k" })
+        eq(await box.evaluate((el) => el.value ?? el.textContent), "same", "precondition: the held draft came back")
+        await answer("resolve", true)
+        eq(await held("k"), null, "precondition: the send was accepted")
+        eq(await box.evaluate((el) => el.value ?? el.textContent), "")
+      })
+    })
+
+    await test(`${kind}: focus() after a switch lands at the end of the other draft`, async () => {
+      await withComposer({ formatting, draftKey: "k", draft: { key: "k2", value: { owner: null, text: "second", format: "md" } } }, async () => {
+        await box.click()
+        await type("first")
+        await box.evaluate((el) => el.blur())
+        await rerender({ draftKey: "k2" })
+        await page.evaluate(() => window.__cp.ref.current.focus())
+        await type("!")
+        eq(await box.evaluate((el) => el.value ?? el.textContent), "second!")
+      })
+    })
+
     await test(`${kind}: a draft comes back for its owner alone`, async () => {
       const value = { owner: "u2", text: "theirs" }
       await withComposer({ formatting, draftKey: "k", draftOwner: "u1", draft: { key: "k", value } }, async () => {
@@ -1171,6 +1197,71 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       }
     })
   }
+
+  await test("a link made beside a mailto link leaves its address alone", async () => {
+    await withComposer({ answer: "refuse", draftKey: "k", draft: { key: "k", value: { owner: null, text: "[mail](mailto:a@b.example) docs", format: "md" } } }, async () => {
+      await page.evaluate(() => {
+        const el = document.querySelector("#cp-probe .composer-box")
+        const text = el.querySelector("div").lastChild
+        el.focus()
+        getSelection().setBaseAndExtent(text, 1, text, 5)
+      })
+      await openLink()
+      await address.fill("https://x.example/docs")
+      await press("Enter")
+      await dialogGone()
+      eq(await body(), "[mail](mailto:a@b.example) [docs](https://x.example/docs)")
+    })
+  })
+
+  await test("an image pasted into a full formatted box is stopped", async () => {
+    await withComposer({ upload: true, max: 0 }, async () => {
+      await box.click()
+      eq(await transfer("paste", { files: ["shot.png"] }), false, "the browser does not insert the image")
+    })
+  })
+
+  await test("marks pressed at a caret add up, and a second press lets one go", async () => {
+    await withComposer({ answer: "refuse" }, async () => {
+      await box.click()
+      await press(`${chord}+b`, `${chord}+u`)
+      await type("x")
+      eq(await body(), "**++x++**")
+    })
+    await withComposer({ answer: "refuse" }, async () => {
+      await box.click()
+      await press(`${chord}+b`, `${chord}+b`)
+      await type("x")
+      eq(await body(), "x")
+    })
+  })
+
+  await test("an answer that lands after a switch between formatted and plain empties the box", async () => {
+    for (const formatting of [true, false]) {
+      await withComposer({ answer: "wait", formatting, draftKey: "k" }, async () => {
+        await box.click()
+        await type("2 * 3")
+        await press(`${chord}+Enter`)
+        await rerender({ formatting: !formatting })
+        eq(await box.evaluate((el) => el.value ?? el.textContent), "2 * 3", "precondition: the text came along")
+        await answer("resolve", true)
+        eq(await box.evaluate((el) => el.value ?? el.textContent), "")
+        eq(await held(), null)
+      })
+    }
+  })
+
+  await test("a web link changed to an email address no longer opens a tab", async () => {
+    await withComposer({ answer: "refuse", draftKey: "k", draft: { key: "k", value: { owner: null, text: "[ops](https://a.example/)", format: "md" } } }, async () => {
+      await select("a", 1)
+      eq(await box.locator("a").getAttribute("target"), "_blank", "precondition")
+      await openLink()
+      await address.fill("mailto:ops@a.example")
+      await press("Enter")
+      await dialogGone()
+      same(await box.locator("a").evaluate((a) => [a.getAttribute("href"), a.getAttribute("target"), a.getAttribute("rel")]), ["mailto:ops@a.example", null, null])
+    })
+  })
 
   await test("the page's refused reply stays until it is accepted", async () => {
     const demo = page.locator('[data-pg="cp-refused"]')

@@ -169,6 +169,7 @@ export function Composer({
   const [message, setMessage] = useState(EMPTY)
   const latest = useRef(message)
   const opened = useRef(null)
+  const loadLatest = useRef(null)
   const savedRange = useRef(null)
   const unvisited = useRef(true)
   const dragged = useRef(false)
@@ -221,13 +222,15 @@ export function Composer({
   const load = ({ text, format }) => {
     const box = boxRef.current
     savedRange.current = null
-    unvisited.current = true
+    unvisited.current = document.activeElement !== box
     if (!formatting) return show(plainMessage(plainText(text, format)))
     box.replaceChildren(buildLines(format === RICH_TEXT_FORMAT ? text : literalText(text)))
     describeItems()
     show(readBox())
     if (document.activeElement === box) caretToEnd(box)
   }
+
+  loadLatest.current = load
 
   useLayoutEffect(() => {
     const was = opened.current
@@ -254,13 +257,13 @@ export function Composer({
 
   const focusBox = () => {
     const box = boxRef.current
-    const range = rangeIn(box)?.cloneRange() ?? savedRange.current
+    const toEnd = unvisited.current
+    const range = toEnd ? null : (rangeIn(box)?.cloneRange() ?? savedRange.current)
     box.focus()
     if (!formatting) {
-      if (unvisited.current) box.setSelectionRange(box.value.length, box.value.length)
+      if (toEnd) box.setSelectionRange(box.value.length, box.value.length)
     } else if (range && box.contains(range.commonAncestorContainer)) selectRange(range)
     else caretToEnd(box)
-    unvisited.current = false
   }
 
   useImperativeHandle(ref, () => ({
@@ -320,8 +323,8 @@ export function Composer({
 
   const send = async () => {
     if (!ready || inFlight.current) return
-    const at = opened.current
     const { text } = message
+    const words = plainText(text, message.format)
     const attachmentIds = [...(files?.ids ?? [])]
     inFlight.current = true
     setSending(true)
@@ -336,7 +339,9 @@ export function Composer({
     if (!accepted) return
     for (const item of filesRef.current?.staged ?? []) if (attachmentIds.includes(item.id)) filesRef.current.remove(item.key)
     if (readDraft(draftKey, draftOwner)?.text === text) holdDraft(draftKey, draftOwner, EMPTY)
-    if (boxRef.current && opened.current === at && latest.current.text === text) load(EMPTY)
+    const { key, owner } = opened.current
+    if (!boxRef.current || key !== draftKey || owner !== draftOwner) return
+    if (plainText(latest.current.text, latest.current.format) === words) loadLatest.current(EMPTY)
   }
 
   const checkItem = (item) => {
@@ -371,7 +376,7 @@ export function Composer({
   const onBoxPaste = (event) => {
     const { clipboardData } = event
     const hasText = clipboardData.getData("text/plain") !== ""
-    if (!hasText && clipboardData.files.length && files) return
+    if (!hasText && clipboardData.files.length && files?.room) return
     event.preventDefault()
     place(clipboardData)
   }
