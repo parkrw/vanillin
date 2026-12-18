@@ -169,6 +169,7 @@ const files = useStagedAttachments(upload, { max: 4 })
         { name: "AttachmentInput: disabled", type: "boolean", default: "false", description: "Turns the button off and ignores drops and pastes" },
         { name: "AttachmentInput: label", type: "string", default: '"Attach files"', description: "Accessible name of the button" },
         { name: "useStagedAttachments(upload, { max, initial })", type: "hook", description: "upload(file, { signal }) resolves { id } or rejects with the reason the card shows; initial is read once, at mount; returns staged, add, remove, clear, ids, settled and room" },
+        { name: "useAttachmentTarget(onFiles, options)", type: "hook", description: "AttachmentInput's pick, drop and paste for a layout of your own. options are accept, max, disabled and the element's own drag, drop and paste handlers; returns targetProps for the element that takes files, triggerProps for a button and inputProps for the hidden file input" },
         { name: "StagedAttachments: staged", type: "Staged[]", description: "The hook's staged list; renders nothing when empty" },
         { name: "StagedAttachments: onRemove", type: "(key: string) => void", description: "Called with a file's key when its remove button is pressed" },
         { name: "StagedAttachments: formatSize", type: "(bytes: number) => string", default: "formatBytes", description: "Formats an uploaded file's size" },

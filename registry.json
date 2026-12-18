@@ -308,6 +308,30 @@
         "use-highlight.js"
       ]
     },
+    "composer": {
+      "type": "ui",
+      "files": [
+        "composer-dom.js",
+        "composer.css",
+        "composer.jsx"
+      ],
+      "requires": [
+        "attachment",
+        "attachment-input",
+        "button",
+        "confirm",
+        "input-group",
+        "kbd",
+        "shortcuts",
+        "toggle",
+        "toggle-group"
+      ],
+      "lib": [
+        "cn.js",
+        "rich-text.js",
+        "use-drag-resize.js"
+      ]
+    },
     "confirm": {
       "type": "ui",
       "files": [

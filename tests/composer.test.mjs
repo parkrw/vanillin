@@ -1,0 +1,1137 @@
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
+import { openRoute } from "./route.mjs"
+
+export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
+  await page.evaluate(() => sessionStorage.clear()).catch(() => {})
+  await openRoute(page, baseUrl, "composer")
+  const at = (path) => `/@fs/${repoRoot.replace(/^\//, "")}${path}`
+  const keys = page.keyboard
+  const chord = (await page.evaluate(async (url) => (await import(url)).sendKeys(), at("ui/shortcuts/shortcuts.jsx"))).split("+")[0]
+  const same = (actual, expected, label) => eq(JSON.stringify(actual), JSON.stringify(expected), label)
+
+  // Mounts <Composer> in its own root. window.__cp records every send and holds each answer until the test gives it.
+  const mount = (options = {}) =>
+    page.evaluate(
+      async ([url, filesUrl, options]) => {
+        const react = await import("/@id/react")
+        const { createElement: h, StrictMode, useRef } = react.createElement ? react : react.default
+        const dom = await import("/@id/react-dom/client")
+        const createRoot = dom.createRoot ?? dom.default.createRoot
+        const { Composer } = await import(url)
+        const { useStagedAttachments } = await import(filesUrl)
+        const { answer = "accept", upload, max, strict, dir, width = 560, draft, ...props } = options
+        if (draft) sessionStorage.setItem(draft.key, typeof draft.value === "string" ? draft.value : JSON.stringify(draft.value))
+        const host = document.createElement("div")
+        host.id = "cp-probe"
+        host.style.cssText = `position: fixed; z-index: 99; inset-block-start: 80px; left: 20px; inline-size: ${width}px; background: var(--background)`
+        if (dir) host.dir = dir
+        document.body.append(host)
+        const state = { sent: [], answers: [], uploads: {}, escaped: [], host, root: createRoot(host), props }
+        state.onEscape = (event) => state.escaped.push(String(event.reason))
+        addEventListener("unhandledrejection", state.onEscape)
+        const onSend = (message) => {
+          state.sent.push(message)
+          if (answer === "accept") return true
+          if (answer === "refuse") return false
+          if (answer === "reject") return Promise.reject(new Error("offline"))
+          if (answer === "throw") throw new Error("offline")
+          return new Promise((resolve, reject) => state.answers.push({ resolve, reject }))
+        }
+        const send = (file) => new Promise((resolve, reject) => (state.uploads[file.name] = { resolve, reject }))
+        function App({ extra }) {
+          const files = useStagedAttachments(send, { max })
+          state.ref = useRef(null)
+          return h(Composer, { label: "Reply", placeholder: "Write here", ref: state.ref, onSend, files: upload ? files : undefined, ...state.props, ...extra })
+        }
+        state.render = (extra) => state.root.render(strict ? h(StrictMode, null, h(App, { extra })) : h(App, { extra }))
+        window.__cp = state
+        state.render()
+        while (!host.querySelector(".composer-box")) await new Promise(requestAnimationFrame)
+      },
+      [at("ui/composer/composer.jsx"), at("ui/attachment-input/attachment-input.jsx"), options],
+    )
+  const unmount = () =>
+    page.evaluate(() => {
+      window.__cp?.root.unmount()
+      window.__cp?.host.remove()
+      if (window.__cp) removeEventListener("unhandledrejection", window.__cp.onEscape)
+      delete window.__cp
+      sessionStorage.clear()
+    })
+  const withComposer = async (options, fn) => {
+    await mount(options)
+    try {
+      await fn()
+    } finally {
+      await page.evaluate(() => document.querySelector("dialog.confirm[open]")?.close())
+      await unmount()
+    }
+  }
+  const probe = page.locator("#cp-probe")
+  const box = probe.locator(".composer-box")
+  const tool = (name) => probe.getByRole("toolbar").getByRole("button", { name, exact: true })
+  const sendButton = probe.locator(".composer-send")
+  const type = (text) => keys.type(text)
+  const press = async (...names) => {
+    for (const name of names) await keys.press(name)
+  }
+  const sent = () => page.evaluate(() => window.__cp.sent)
+  const settle = () => page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 60)))
+  const rerender = async (extra) => {
+    await page.evaluate((extra) => window.__cp.render(extra), extra)
+    await settle()
+  }
+  const answer = async (how, value) => {
+    await page.evaluate(([how, value]) => window.__cp.answers.shift()[how](how === "reject" ? new Error(value) : value), [how, value])
+    await settle()
+  }
+  const held = (key = "k") => page.evaluate((key) => JSON.parse(sessionStorage.getItem(key)), key)
+  const isHeld = async () => (await sendButton.getAttribute("aria-disabled")) === "true"
+  const pressed = () => probe.locator('.composer-tool[aria-pressed="true"]').evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")))
+  const shows = async (names, label) => {
+    await page
+      .waitForFunction((names) => JSON.stringify([...document.querySelectorAll('#cp-probe .composer-tool[aria-pressed="true"]')].map((el) => el.getAttribute("aria-label"))) === JSON.stringify(names), names, { timeout: 2000 })
+      .catch(() => {})
+    same(await pressed(), names, label)
+  }
+  // What the box would send now, read through a real send the caller refuses.
+  const body = async () => {
+    await page.evaluate(() => (window.__cp.sent.length = 0))
+    await box.press(`${chord}+Enter`)
+    await settle()
+    return (await sent())[0]?.body
+  }
+  const select = (selector, from, to, end = selector) =>
+    page.evaluate(
+      ([selector, from, end, to]) => {
+        const textOf = (selector) => document.createTreeWalker(document.querySelector(`#cp-probe .composer-box ${selector}`), NodeFilter.SHOW_TEXT).nextNode()
+        document.querySelector("#cp-probe .composer-box").focus()
+        getSelection().setBaseAndExtent(textOf(selector), from, textOf(end), to)
+      },
+      [selector, from, end, to ?? from],
+    )
+  // A DataTransfer built in the page, since Playwright cannot hand a File across.
+  const transfer = (type, { html, text, files = [] } = {}, selector = ".composer-box") =>
+    page.evaluate(
+      ([type, html, text, files, selector]) => {
+        const data = new DataTransfer()
+        if (html !== undefined) data.setData("text/html", html)
+        if (text !== undefined) data.setData("text/plain", text)
+        for (const name of files) data.items.add(new File(["x"], name, { type: "image/png" }))
+        const target = document.querySelector(`#cp-probe ${selector}`)
+        const rect = target.getBoundingClientRect()
+        const init = { bubbles: true, cancelable: true }
+        const event =
+          type === "paste"
+            ? new ClipboardEvent(type, { ...init, clipboardData: data })
+            : new DragEvent(type, { ...init, dataTransfer: data, clientX: rect.left + 20, clientY: rect.top + 18 })
+        return target.dispatchEvent(event)
+      },
+      [type, html, text, files, selector],
+    )
+  const styles = (locator, props, pseudo) =>
+    locator.evaluate((el, [props, pseudo]) => props.map((prop) => getComputedStyle(el, pseudo).getPropertyValue(prop)), [props, pseudo])
+
+  await test("an empty box names itself, shows what to write, and holds Send", async () => {
+    await withComposer({}, async () => {
+      same(await probe.getByRole("toolbar", { name: "Formatting" }).getByRole("button").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label"))),
+        ["Bold", "Italic", "Underline", "Strikethrough", "Bulleted list", "Numbered list", "Checklist", "Link", "Code", "Quote"])
+      const field = probe.getByRole("textbox", { name: "Reply" })
+      eq(await field.getAttribute("aria-multiline"), "true")
+      eq((await styles(field, ["content"], "::before"))[0].includes("Write here"), true, "the placeholder paints")
+      eq(await isHeld(), true)
+      await sendButton.click({ force: true })
+      await box.press(`${chord}+Enter`)
+      eq((await sent()).length, 0, "an empty box sends nothing")
+      await box.click()
+      await type("hi")
+      eq((await styles(field, ["content"], "::before"))[0].includes("Write here"), false, "typing clears the placeholder")
+      eq(await isHeld(), false)
+      await press("Backspace", "Backspace")
+      eq((await styles(field, ["content"], "::before"))[0].includes("Write here"), true, "and emptying the box brings it back")
+      eq(await isHeld(), true)
+      await type("   ")
+      eq(await isHeld(), true, "spaces alone are nothing to send")
+    })
+  })
+
+  await test("each mark from its key or its button paints and is written", async () => {
+    await withComposer({ answer: "refuse" }, async () => {
+      await box.click()
+      await type("plain ")
+      await press(`${chord}+b`)
+      await type("bold")
+      await press(`${chord}+b`)
+      await type(" ")
+      await press(`${chord}+i`)
+      await type("it")
+      await press(`${chord}+i`)
+      await type(" ")
+      await press(`${chord}+u`)
+      await type("under")
+      await press(`${chord}+u`)
+      await type(" ")
+      await tool("Strikethrough").click()
+      await type("gone")
+      await tool("Strikethrough").click()
+      await type(" end")
+      eq(await body(), "plain **bold** *it* ++under++ ~~gone~~ end")
+      const paint = (selector) => styles(box.locator(selector).first(), ["font-weight", "font-style", "text-decoration-line"])
+      same(await paint("div"), ["400", "normal", "none"], "precondition: the line is plain")
+      eq(Number((await paint("b, strong"))[0]) > 400, true)
+      eq((await paint("i, em"))[1], "italic")
+      eq((await paint("u"))[2], "underline")
+      eq((await paint("s, strike"))[2], "line-through")
+    })
+  })
+
+  await test("the toolbar shows the marks at the caret, and a mark pressed there until the caret moves", async () => {
+    await withComposer({ draftKey: "k", draft: { key: "k", value: { owner: null, text: "**bo** *it*\n1. num\n- dot\n- [ ] task\n> said [a](https://a.example) `cd`", format: "md" } } }, async () => {
+      await select("strong", 1)
+      await shows(["Bold"])
+      await select("em", 1)
+      await shows(["Italic"])
+      await select("ol li", 1)
+      await shows(["Numbered list"])
+      await select("ul li", 1)
+      await shows(["Bulleted list"])
+      await select("li[data-checked]", 1)
+      await shows(["Checklist"])
+      await select("blockquote a", 0, 1)
+      await shows(["Link", "Quote"])
+      await select("blockquote code", 1)
+      await shows(["Code", "Quote"])
+      await select("ol li", 1)
+      await tool("Bold").click()
+      await shows(["Bold", "Numbered list"], "pressed at a caret")
+      await press("ArrowRight")
+      await shows(["Numbered list"], "and let go once the caret moves")
+    })
+  })
+
+  await test("a tool pressed by mouse or from the keyboard acts on the selection and hands focus back", async () => {
+    await withComposer({ answer: "refuse" }, async () => {
+      await box.click()
+      await type("one two")
+      await select("div", 0, 3)
+      await tool("Bold").click()
+      eq(await box.evaluate((el) => document.activeElement === el && getSelection().toString()), "one")
+      await page.evaluate(() => getSelection().setBaseAndExtent(document.querySelector("#cp-probe .composer-box div").lastChild, 1, document.querySelector("#cp-probe .composer-box div").lastChild, 4))
+      await settle()
+      eq(await probe.locator('.composer-tool[tabindex="0"]').count(), 1, "the toolbar is one Tab stop")
+      await probe.locator('.composer-tool[tabindex="0"]').focus()
+      await press("Home", "ArrowRight", "Enter")
+      eq(await box.evaluate((el) => document.activeElement === el), true)
+      eq(await body(), "**one** *two*")
+    })
+  })
+
+  await test("each list is typed item by item, and Enter on an empty item leaves it", async () => {
+    await withComposer({ answer: "refuse" }, async () => {
+      await box.click()
+      for (const name of ["Bulleted list", "Numbered list", "Checklist"]) {
+        await tool(name).click()
+        await type("a")
+        await press("Enter")
+        await type("b")
+        await press("Enter", "Enter")
+        await shows([], `${name} is left`)
+      }
+      await type("out")
+      eq(await body(), "- a\n- b\n1. a\n2. b\n- [ ] a\n- [ ] b\nout")
+      same(await box.locator("ul, ol").evaluateAll((lists) => lists.map((list) => getComputedStyle(list.querySelector("li")).listStyleType)), ["disc", "decimal", "none"])
+    })
+  })
+
+  await test("Checklist turns a bulleted list into one and back, and each list button takes its list off", async () => {
+    await withComposer({ answer: "refuse" }, async () => {
+      await box.click()
+      await tool("Bulleted list").click()
+      await type("a")
+      await press("Enter")
+      await type("b")
+      await tool("Checklist").click()
+      eq(await body(), "- [ ] a\n- [ ] b")
+      await tool("Bulleted list").click()
+      eq(await body(), "- a\n- b")
+      await press("ControlOrMeta+a")
+      await tool("Numbered list").click()
+      eq(await body(), "1. a\n2. b")
+      await press("ControlOrMeta+a")
+      await tool("Checklist").click()
+      eq(await body(), "- [ ] a\n- [ ] b")
+      await press("ControlOrMeta+a")
+      await tool("Checklist").click()
+      eq(await body(), "a\nb")
+    })
+  })
+
+  await test("a bullet made beside a checklist leaves the checklist's marks alone", async () => {
+    await withComposer({ answer: "refuse", draftKey: "k", draft: { key: "k", value: { owner: null, text: "- [x] done\nnext", format: "md" } } }, async () => {
+      await select("div", 1)
+      await tool("Bulleted list").click()
+      eq(await body(), "- [x] done\n- next")
+      await tool("Checklist").click()
+      eq(await body(), "- [x] done\n- [ ] next")
+    })
+  })
+
+  for (const dir of ["ltr", "rtl"]) {
+    await test(`${dir}: a press on an item's box checks it, a press on its words does not, and neither moves focus in`, async () => {
+      const words = dir === "rtl" ? "مهمة" : "task"
+      await withComposer({ dir, answer: "refuse", draftKey: "k", draft: { key: "k", value: { owner: null, text: `- [ ] ${words}`, format: "md" } } }, async () => {
+        const item = box.locator("li")
+        const spot = await item.evaluate((li) => {
+          const rect = li.getBoundingClientRect()
+          const rtl = getComputedStyle(li).direction === "rtl"
+          return { rtl, y: rect.top + 10, gutter: rtl ? rect.right + 14 : rect.left - 14, words: rtl ? rect.right - 8 : rect.left + 8 }
+        })
+        eq(spot.rtl, dir === "rtl", "precondition: the item reads in this direction")
+        const before = await styles(item, ["background-color"], "::before")
+        await page.mouse.click(spot.gutter, spot.y)
+        eq((await held()).text, `- [x] ${words}`)
+        eq(await item.getAttribute("aria-description"), "Checked")
+        eq((await styles(item, ["background-color"], "::before"))[0] !== before[0], true, "the box fills")
+        eq(await box.evaluate((el) => document.activeElement === el), false)
+        await page.mouse.click(spot.words, spot.y)
+        eq((await held()).text, `- [x] ${words}`, "the words only take the caret")
+        await press(`${chord}+Shift+Enter`)
+        eq((await held()).text, `- [ ] ${words}`, "the chord unchecks the item at the caret")
+        eq(await probe.locator(".composer-notice").textContent(), "Not checked")
+        eq((await sent()).length, 0, "and sends nothing")
+      })
+    })
+  }
+
+  await test("an item added after a checked one starts unchecked, and Enter before its words keeps it checked", async () => {
+    await withComposer({ answer: "refuse", draftKey: "k", draft: { key: "k", value: { owner: null, text: "- [x] done", format: "md" } } }, async () => {
+      await select("li", 4)
+      await press("Enter")
+      await type("new")
+      eq(await body(), "- [x] done\n- [ ] new")
+      await select("li", 0)
+      await press("Enter")
+      eq(await body(), "- [ ] \n- [x] done\n- [ ] new")
+    })
+  })
+
+  await test("Quote goes on and off, replaces a list, and Enter on an empty quote line leaves it", async () => {
+    await withComposer({ answer: "refuse" }, async () => {
+      await box.click()
+      await type("said")
+      await tool("Quote").click()
+      eq(await body(), "> said")
+      eq(parseFloat((await styles(box.locator("blockquote"), ["border-inline-start-width"]))[0]) > 0, true, "the bar paints")
+      await press("Enter")
+      await type("twice")
+      await press("Enter", "Enter")
+      await type("reply")
+      eq(await body(), "> said\n> twice\nreply")
+      await tool("Bulleted list").click()
+      await tool("Quote").click()
+      eq(await body(), "> said\n> twice\n> reply")
+      await tool("Numbered list").click()
+      eq(await body(), "> said\n> twice\n1. reply")
+      await select("blockquote", 1)
+      await tool("Quote").click()
+      eq(await body(), "said\n> twice\n1. reply")
+    })
+  })
+
+  await test("Code starts at a caret and is stepped out of, wraps a selection, and comes off again", async () => {
+    await withComposer({ answer: "refuse" }, async () => {
+      await box.click()
+      await type("run ")
+      await tool("Code").click()
+      await shows(["Code"])
+      await type("ls -l")
+      await tool("Code").click()
+      await type(" now")
+      eq(await body(), "run `ls -l` now")
+      await press("ControlOrMeta+a", "Backspace")
+      await type("run ")
+      await tool("Code").click()
+      await type("ls -l")
+      await press("Enter")
+      await shows([], "a new line starts as words")
+      await type("then")
+      eq(await body(), "run `ls -l`\nthen")
+      eq((await styles(box.locator("code"), ["font-family"]))[0] !== (await styles(box, ["font-family"]))[0], true)
+      await select("code", 2)
+      await tool("Code").click()
+      eq(await body(), "run ls -l\nthen")
+      eq(await box.locator("code").count(), 0)
+      await press("ControlOrMeta+a", "Backspace")
+      await type("say hello *there*")
+      await select("", 4, 9)
+      await tool("Code").click()
+      eq(await body(), "say `hello` \\*there\\*")
+      await tool("Code").click()
+      eq(await body(), "say hello \\*there\\*")
+    })
+  })
+
+  await test("Code over two lines wraps each, and a selection of spaces stays as it was", async () => {
+    await withComposer({ answer: "refuse" }, async () => {
+      await box.click()
+      await type("cd tmp")
+      await press("Enter")
+      await type("ls now")
+      await select("div:first-child", 0, 2, "div:last-child")
+      await tool("Code").click()
+      eq(await body(), "`cd tmp`\n`ls` now")
+      await tool("Code").click()
+      eq(await body(), "cd tmp\nls now", "and comes off both")
+      await press("ControlOrMeta+a", "Backspace")
+      await type("a  b")
+      await page.evaluate(() => {
+        const text = document.createTreeWalker(document.querySelector("#cp-probe .composer-box"), NodeFilter.SHOW_TEXT).nextNode()
+        getSelection().setBaseAndExtent(text, 1, text, 3)
+      })
+      await tool("Code").click()
+      eq((await body()).replaceAll("`", ""), "a  b")
+    })
+  })
+
+  const linkDialog = page.locator("dialog.confirm[open]")
+  const address = page.getByRole("textbox", { name: "Address" })
+  const openLink = async () => {
+    await tool("Link").click()
+    await linkDialog.waitFor()
+  }
+  const dialogGone = () => page.waitForFunction(() => !document.querySelector("dialog.confirm")).then(settle)
+
+  await test("Link wraps the selection once its address is given, and typing carries on in the box", async () => {
+    await withComposer({ answer: "refuse" }, async () => {
+      await box.click()
+      await type("see docs")
+      await select("div", 4, 8)
+      await openLink()
+      await address.fill("https://example.com/docs")
+      await press("Enter")
+      await dialogGone()
+      eq(await box.evaluate((el) => document.activeElement === el && getSelection().toString()), "docs", "the selection is back")
+      await press("ArrowRight")
+      await type(" ok")
+      eq(await body(), "see [docs](https://example.com/docs) ok")
+      same(await box.locator("a").evaluate((a) => [a.target, a.rel]), ["_blank", "noopener noreferrer"])
+      eq(parseFloat((await styles(box.locator("a"), ["border-block-end-width"]))[0]) > 0, true, "the link is underlined")
+    })
+  })
+
+  await test("the link dialog names an address it refuses and holds Save", async () => {
+    await withComposer({ answer: "refuse" }, async () => {
+      await box.click()
+      await openLink()
+      eq(await linkDialog.getByRole("button", { name: "Save" }).isDisabled(), true, "nothing to save yet")
+      for (const bad of ["javascript:alert(1)", "data:text/html,x", "/settings"]) {
+        await address.fill(bad)
+        eq((await linkDialog.locator(".confirm-error").textContent()).startsWith(`${bad} cannot be linked`), true)
+        eq(await linkDialog.getByRole("button", { name: "Save" }).isDisabled(), true, bad)
+      }
+      await address.fill("mailto:ops@example.com")
+      eq(await linkDialog.locator(".confirm-error").count(), 0)
+      await linkDialog.getByRole("button", { name: "Save" }).click()
+      await dialogGone()
+      eq(await body(), "[mailto:ops@example.com](mailto:ops@example.com)", "with nothing selected the address is the text")
+      eq(await box.locator("a").getAttribute("target"), null)
+    })
+  })
+
+  await test("Link on a link edits its address, an emptied address takes it off, and Cancel puts the caret back", async () => {
+    await withComposer({ answer: "refuse", draftKey: "k", draft: { key: "k", value: { owner: null, text: "go [here](https://a.example/) now", format: "md" } } }, async () => {
+      await select("a", 2)
+      await openLink()
+      eq(await address.inputValue(), "https://a.example/")
+      await address.fill("https://b.example/")
+      await press("Enter")
+      await dialogGone()
+      eq(await body(), "go [here](https://b.example/) now")
+      await openLink()
+      await press("Escape")
+      await dialogGone()
+      await type("X")
+      eq(await body(), "go [heXre](https://b.example/) now")
+      await openLink()
+      await address.fill("")
+      await press("Enter")
+      await dialogGone()
+      eq(await body(), "go heXre now")
+    })
+  })
+
+  await test("a link answered after the box moved to another draft changes nothing there", async () => {
+    await withComposer({ draftKey: "k", draft: { key: "k2", value: { owner: null, text: "second", format: "md" } } }, async () => {
+      await box.click()
+      await type("first")
+      await openLink()
+      await address.fill("https://example.com")
+      await rerender({ draftKey: "k2" })
+      await press("Enter")
+      await dialogGone()
+      eq(await box.textContent(), "second")
+      eq((await held("k2")).text, "second")
+    })
+  })
+
+  const HOSTILE = `<meta charset="utf-8"><style>p{color:red}</style><script>window.__pwned = "script"</script>
+    <p onclick="window.__pwned = 'click'" class="evil" id="evil" style="position:fixed">Hi <b onmouseover="window.__pwned = 'over'">there</b><img src="/nope.png" onerror="window.__pwned = 'img'"></p>
+    <svg onload="window.__pwned = 'svg'"><text>vector</text></svg><iframe srcdoc="<script>parent.__pwned = 'frame'</script>"></iframe>
+    <p><a href="javascript:window.__pwned='link'">run</a> <a href="JaVa&#10;ScRiPt:window.__pwned='link'">mixed</a> <a href="data:text/html,x">data</a> <a href="https://ok.example/a" onclick="window.__pwned='a'" ping="https://spy.example">fine</a></p>
+    <form action="https://spy.example"><input value="field"><button>Press</button></form><span style="display:none">hidden</span>`
+
+  for (const way of ["paste", "drop"]) {
+    await test(`hostile markup by ${way} arrives rebuilt: no script runs and nothing of the original is in the box`, async () => {
+      await withComposer({ answer: "refuse" }, async () => {
+        await box.click()
+        // Every node the box ever receives, so markup put in and taken out again is seen too.
+        await page.evaluate(() => {
+          delete window.__pwned
+          window.__seen = []
+          const note = (node) => node.nodeType === 1 && window.__seen.push(node, ...node.querySelectorAll("*"))
+          window.__watch = new MutationObserver((records) => records.forEach((record) => record.addedNodes.forEach(note)))
+          window.__watch.observe(document.querySelector("#cp-probe .composer-box"), { childList: true, subtree: true })
+        })
+        eq(await transfer(way, { html: HOSTILE, text: "fallback" }), false, "the browser's own insert is stopped")
+        await settle()
+        const seen = await page.evaluate(() => {
+          window.__watch.disconnect()
+          return {
+            pwned: window.__pwned ?? null,
+            tags: [...new Set(window.__seen.map((el) => el.localName))].sort(),
+            attributes: [...new Set(window.__seen.flatMap((el) => el.getAttributeNames()))].filter((name) => name !== "style").sort(),
+            links: [...document.querySelectorAll("#cp-probe .composer-box a")].map((a) => a.getAttribute("href")),
+          }
+        })
+        eq(seen.tags.length > 0, true, "precondition: something was inserted")
+        eq(seen.pwned, null)
+        same(seen.tags.filter((tag) => !["a", "b", "br", "div", "span", "strong"].includes(tag)), [])
+        same(seen.attributes, ["href", "rel", "target"])
+        same(seen.links, ["https://ok.example/a"])
+        eq(await body(), "Hi **there**\nrun mixed data [fine](https://ok.example/a)")
+      })
+    })
+  }
+
+  await test("markup copied and pasted with the keys keeps its formatting, at the caret", async () => {
+    await withComposer({ answer: "refuse" }, async () => {
+      await box.click()
+      await type("ab")
+      await press("ArrowLeft")
+      await page.evaluate(() => {
+        const source = document.createElement("textarea")
+        source.id = "cp-source"
+        source.value = "x"
+        source.style.cssText = "position: fixed; z-index: 100; top: 0; left: 0"
+        source.addEventListener("copy", (event) => {
+          event.clipboardData.setData("text/html", '<p>one <b>two</b> <img src="x" onerror="window.__pwned = 1"></p>')
+          event.clipboardData.setData("text/plain", "one two")
+          event.preventDefault()
+        })
+        document.body.append(source)
+      })
+      try {
+        await page.locator("#cp-source").focus()
+        await press("ControlOrMeta+a", "ControlOrMeta+c")
+        await page.evaluate(() => window.__cp.ref.current.focus())
+        await press("ControlOrMeta+v")
+        await settle()
+        eq(await body(), "aone **two**b")
+        eq(await page.evaluate(() => window.__pwned ?? null), null)
+      } finally {
+        await page.evaluate(() => document.querySelector("#cp-source").remove())
+      }
+    })
+  })
+
+  await test("undo takes a paste back out", async () => {
+    await withComposer({ answer: "refuse" }, async () => {
+      await box.click()
+      await transfer("paste", { html: "<ul><li>pasted</li></ul>" })
+      await settle()
+      eq(await box.locator("li").count(), 1, "precondition: it went in")
+      await press("ControlOrMeta+z")
+      eq(await box.locator("li").count(), 0)
+      eq(await isHeld(), true, "and the box knows it is empty")
+    })
+  })
+
+  await test("code pasted at either end of a line stays code", async () => {
+    await withComposer({ answer: "refuse" }, async () => {
+      await box.click()
+      await type("then")
+      await select("", 0)
+      await transfer("paste", { html: "<code>cd</code>" })
+      await box.evaluate((el) => {
+        getSelection().selectAllChildren(el)
+        getSelection().collapseToEnd()
+      })
+      await transfer("paste", { html: "<p>a <code>ls</code></p><p><code>pwd</code></p>" })
+      eq(await body(), "`cd`thena `ls`\n`pwd`")
+    })
+  })
+
+  await test("plain text is pasted as typed, line by line, and its markers stay text", async () => {
+    await withComposer({ answer: "refuse" }, async () => {
+      await box.click()
+      await transfer("paste", { text: "2 * 3 * 4\n- not a list\n<b>raw</b>" })
+      eq(await body(), "2 \\* 3 \\* 4\n\\- not a list\n<b>raw</b>")
+      eq(await box.locator("b, li").count(), 0)
+    })
+  })
+
+  await test("text dragged inside the box moves, and with Ctrl it is copied", async () => {
+    await withComposer({ answer: "refuse" }, async () => {
+      const drag = (ctrlKey) =>
+        page.evaluate((ctrlKey) => {
+          const el = document.querySelector("#cp-probe .composer-box")
+          const text = document.createTreeWalker(el, NodeFilter.SHOW_TEXT).nextNode()
+          const range = document.createRange()
+          range.setStart(text, 0)
+          const left = range.getBoundingClientRect()
+          const at = text.data.indexOf("MOVE")
+          el.focus()
+          getSelection().setBaseAndExtent(text, at, text, at + 4)
+          const data = new DataTransfer()
+          data.setData("text/plain", "MOVE")
+          const init = { bubbles: true, cancelable: true, dataTransfer: data, ctrlKey, clientX: left.left + 1, clientY: left.top + 8 }
+          text.parentElement.dispatchEvent(new DragEvent("dragstart", init))
+          text.parentElement.dispatchEvent(new DragEvent("drop", init))
+        }, ctrlKey)
+      await box.click()
+      await type("start MOVE end")
+      await drag(false)
+      eq(await body(), "MOVEstart  end")
+      await press("ControlOrMeta+a", "Backspace")
+      await type("start MOVE end")
+      await drag(true)
+      eq(await body(), "MOVEstart MOVE end")
+    })
+  })
+
+  await test("pasted documents keep the marks, lists, tables and code the dialect has", async () => {
+    const cases = [
+      ['<b style="font-weight:normal" id="docs-internal-guid-1"><p dir="ltr"><span style="font-weight:700">Bold</span><span> and </span><span style="font-style:italic">slanted</span><span style="text-decoration:underline"> under</span><span style="text-decoration:line-through">gone</span></p></b>', "**Bold** and *slanted* ++under++~~gone~~"],
+      ["<h2>Title</h2><p>an <img src=x> image</p>", "**Title**\nan image"],
+      ["<p>\n  one\n   two  </p>\n<p>  three <b> four </b> five</p>", "one two\nthree **four** five"],
+      ["<pre>ls  -l\ncd /tmp</pre>", "`ls  -l`\n`cd /tmp`"],
+      ["a <br><br> b", "a\n\nb"],
+      ['<ul><li><input type="checkbox" checked disabled> shipped</li><li><input type="checkbox" disabled> next</li></ul>', "- [x] shipped\n- [ ] next"],
+      ['<ul><li><button role="checkbox" aria-checked="true"></button><span>read</span></li></ul>', "- [x] read"],
+      ["<ul><li>outer<ul><li>inner</li></ul></li><li>next</li></ul>", "- outer\n- inner\n- next"],
+      ['<ol start="4"><li>four</li><li value="9">nine</li><li>ten</li></ol>', "4. four\n9. nine\n10. ten"],
+      ["<table><tr><td><p>name</p></td><td>size</td></tr><tr><td>web</td><td>8</td></tr></table>", "name\tsize\nweb\t8"],
+      ["<blockquote><p>said</p><p>twice</p></blockquote>", "> said\n> twice"],
+      ['<p>a<span hidden>b</span><span style="visibility:hidden">c</span></p>', "a"],
+      ['<a href="/settings">path</a> <a href="mailto:a@b.example">mail</a>', "path [mail](mailto:a@b.example)"],
+      ["<p></p><script>x</script>", ""],
+    ]
+    const read = await page.evaluate(
+      async ([url, cases]) => {
+        const { readHtml, writeLines } = await import(url)
+        return cases.map(([html]) => writeLines(readHtml(html)))
+      },
+      [at("ui/composer/composer-dom.js"), cases],
+    )
+    cases.forEach(([html, expected], index) => eq(read[index], expected, html))
+  })
+
+  await test("a stored message loads and reads back unchanged, and a numbered list renumbers when an item goes", async () => {
+    const stored = [
+      "That fixed it, **thank you**. `dracut -f`",
+      "- [x] web-02 on *8 vCPU*",
+      "- [ ] web-03",
+      "",
+      "3. reboot",
+      "4. check",
+      "> quoted [link](https://x.example/a%20b)",
+      "- ++under++ and ~~strike~~",
+    ].join("\n")
+    const read = await page.evaluate(
+      async ([url, stored]) => {
+        const { buildLines, readLines, writeLines } = await import(url)
+        const into = (text) => {
+          const root = document.createElement("div")
+          root.append(buildLines(text))
+          return root
+        }
+        const list = into("1. a\n2. b\n3. c\n7. g")
+        list.querySelectorAll("li")[1].remove()
+        return [writeLines(readLines(into(stored))), writeLines(readLines(list))]
+      },
+      [at("ui/composer/composer-dom.js"), stored],
+    )
+    same(read, [stored, "1. a\n2. c\n7. g"])
+  })
+
+  await test("a numbered item split from one with its own number takes the next", async () => {
+    await withComposer({ answer: "refuse", draftKey: "k", draft: { key: "k", value: { owner: null, text: "1. a\n7. g", format: "md" } } }, async () => {
+      await select("li:last-child", 1)
+      await press("Enter")
+      await type("h")
+      eq(await body(), "1. a\n7. g\n8. h")
+    })
+  })
+
+  await test("a paste of text and an image keeps the text, and an image alone is attached", async () => {
+    await withComposer({ upload: true }, async () => {
+      await box.click()
+      await transfer("paste", { text: "A1", files: ["cell.png"] })
+      eq(await box.textContent(), "A1")
+      eq(await probe.locator(".attachment").count(), 0)
+      eq(await transfer("paste", { files: ["shot.png"] }), false)
+      eq(await transfer("paste", { html: '<img src="x">', files: ["web.png"] }), false)
+      await settle()
+      same(await probe.locator(".attachment-title").allTextContents(), ["shot.png", "web.png"])
+      eq(await box.textContent(), "A1")
+    })
+  })
+
+  for (const [name, options] of [["takes none", {}], ["is full", { upload: true, max: 0 }]]) {
+    for (const formatting of [true, false]) {
+      await test(`a file dropped on a ${formatting ? "formatted" : "plain"} box that ${name} goes nowhere, and the page stays`, async () => {
+        await withComposer({ ...options, formatting }, async () => {
+          eq(await transfer("dragover", { files: ["shot.png"] }), false)
+          eq(await transfer("drop", { files: ["shot.png"] }), false, "the browser does not open the file")
+          eq(await probe.locator(".attachment").count(), 0)
+          eq(await isHeld(), true)
+          eq(await probe.locator(".composer").getAttribute("data-dragging"), null)
+        })
+      })
+    }
+  }
+
+  await test("a file dragged over a box that takes files marks it, and a drop attaches it", async () => {
+    await withComposer({ upload: true, accept: ".png" }, async () => {
+      const composer = probe.locator(".composer")
+      eq((await styles(composer, ["outline-style"]))[0], "none", "precondition: unmarked")
+      await transfer("dragenter", { files: ["shot.png"] })
+      eq((await styles(composer, ["outline-style"]))[0], "dashed")
+      await transfer("drop", { files: ["shot.png", "run.exe"] })
+      eq((await styles(composer, ["outline-style"]))[0], "none")
+      same(await probe.locator(".attachment-title").allTextContents(), ["shot.png"])
+    })
+  })
+
+  await test("Send waits for every upload, then carries the ids and clears the files", async () => {
+    await withComposer({ upload: true }, async () => {
+      const chooser = page.waitForEvent("filechooser")
+      await probe.getByRole("button", { name: "Attach files" }).click()
+      await (await chooser).setFiles([{ name: "a.png", mimeType: "image/png", buffer: Buffer.from("x") }])
+      await box.click()
+      await type("log")
+      eq(await isHeld(), true, "held while it uploads")
+      await box.press(`${chord}+Enter`)
+      eq((await sent()).length, 0)
+      await page.evaluate(() => window.__cp.uploads["a.png"].resolve({ id: "f1" }))
+      await settle()
+      eq(await isHeld(), false)
+      await sendButton.click()
+      await settle()
+      same(await sent(), [{ body: "log", format: "md", attachmentIds: ["f1"] }])
+      eq(await probe.locator(".attachment").count(), 0)
+      eq(await box.textContent(), "")
+    })
+  })
+
+  await test("a file added while a send is on its way stays for the next one", async () => {
+    await withComposer({ upload: true, answer: "wait" }, async () => {
+      await transfer("drop", { files: ["one.png"] })
+      await page.evaluate(() => window.__cp.uploads["one.png"].resolve({ id: "f1" }))
+      await box.click()
+      await type("first")
+      await press(`${chord}+Enter`)
+      await transfer("drop", { files: ["two.png"] })
+      await answer("resolve", true)
+      same(await probe.locator(".attachment-title").allTextContents(), ["two.png"])
+    })
+  })
+
+  for (const formatting of [true, false]) {
+    const kind = formatting ? "formatted" : "plain"
+    const format = formatting ? { format: "md" } : {}
+
+    await test(`${kind}: an accepted send empties the box and its draft, and typing carries on`, async () => {
+      await withComposer({ formatting, draftKey: "k", draftOwner: "u1" }, async () => {
+        await box.click()
+        await type("go *now*")
+        eq((await held()).text, formatting ? "go \\*now\\*" : "go *now*", "held as it is typed")
+        await press("Enter")
+        eq((await sent()).length, 0, "Enter alone writes a line")
+        await press(`${chord}+Enter`)
+        await settle()
+        same(await sent(), [{ body: formatting ? "go \\*now\\*" : "go *now*", ...format, attachmentIds: [] }])
+        eq(await held(), null)
+        await type("next")
+        eq((await held()).text, "next")
+      })
+    })
+
+    for (const how of ["refuse", "reject", "throw"]) {
+      await test(`${kind}: a send the caller ${how}s keeps the text, the files and the draft, and nothing escapes`, async () => {
+        await withComposer({ formatting, upload: true, answer: how, draftKey: "k" }, async () => {
+          await transfer("drop", { files: ["one.png"] })
+          await page.evaluate(() => window.__cp.uploads["one.png"].resolve({ id: "f1" }))
+          await box.click()
+          await type("kept")
+          await press(`${chord}+Enter`)
+          await settle()
+          eq((await sent()).length, 1, "precondition: it was sent")
+          eq(await box.evaluate((el) => el.value ?? el.textContent), "kept")
+          eq((await held()).text, "kept")
+          eq(await probe.locator(".attachment").count(), 1)
+          same(await page.evaluate(() => window.__cp.escaped), [])
+          eq(await isHeld(), false, "and it can be sent again")
+        })
+      })
+    }
+
+    await test(`${kind}: a second send on the way does nothing, and text typed meanwhile stays`, async () => {
+      await withComposer({ formatting, answer: "wait", draftKey: "k" }, async () => {
+        await box.click()
+        await type("first")
+        await press(`${chord}+Enter`, `${chord}+Enter`)
+        await sendButton.click({ force: true })
+        eq((await sent()).length, 1)
+        eq(await sendButton.textContent(), "Sending")
+        await page.evaluate(() => window.__cp.ref.current.focus())
+        await type(" more")
+        await answer("resolve", true)
+        eq(await sendButton.textContent(), "Send")
+        eq(await box.evaluate((el) => el.value ?? el.textContent), "first more")
+        eq((await held()).text, "first more")
+      })
+    })
+
+    await test(`${kind}: a box gone before its answer lets the draft go, unless more was typed`, async () => {
+      for (const [more, left] of [["", null], [" more", "sent more"]]) {
+        await withComposer({ formatting, answer: "wait", draftKey: "k" }, async () => {
+          await box.click()
+          await type("sent")
+          await press(`${chord}+Enter`)
+          await type(more)
+          await page.evaluate(() => window.__cp.root.render(null))
+          await settle()
+          eq(await box.count(), 0, "precondition: gone")
+          await answer("resolve", true)
+          eq((await held())?.text ?? null, left)
+          same(await page.evaluate(() => window.__cp.escaped), [])
+        })
+      }
+    })
+
+    await test(`${kind}: an answer that lands after a switch to another draft leaves that draft alone`, async () => {
+      await withComposer({ formatting, answer: "wait", draftKey: "k", draft: { key: "k2", value: { owner: null, text: "same" } } }, async () => {
+        await box.click()
+        await type("same")
+        await press(`${chord}+Enter`)
+        await rerender({ draftKey: "k2" })
+        await answer("resolve", true)
+        eq(await box.evaluate((el) => el.value ?? el.textContent), "same")
+        eq((await held("k2")).text, "same")
+        eq(await held("k"), null, "the sent draft is let go")
+      })
+    })
+
+    await test(`${kind}: a draft comes back for its owner alone`, async () => {
+      const value = { owner: "u2", text: "theirs" }
+      await withComposer({ formatting, draftKey: "k", draftOwner: "u1", draft: { key: "k", value } }, async () => {
+        eq(await box.evaluate((el) => el.value ?? el.textContent), "")
+        same(await held(), value, "and stays held")
+        await rerender({ draftOwner: "u2" })
+        eq(await box.evaluate((el) => el.value ?? el.textContent), "theirs")
+      })
+    })
+
+    await test(`${kind}: storage that throws, or holds something else, leaves the editor working`, async () => {
+      await withComposer({ formatting, draftKey: "k", draft: { key: "k", value: "{not json" } }, async () => {
+        await page.evaluate(() => {
+          window.__storage = [Storage.prototype.getItem, Storage.prototype.setItem, Storage.prototype.removeItem]
+          for (const name of ["getItem", "setItem", "removeItem"])
+            Storage.prototype[name] = () => {
+              throw new DOMException("full", "QuotaExceededError")
+            }
+        })
+        try {
+          await box.click()
+          await type("works")
+          await press(`${chord}+Enter`)
+          await settle()
+          eq((await sent())[0]?.body, "works")
+          eq(await box.evaluate((el) => el.value ?? el.textContent), "")
+        } finally {
+          await page.evaluate(() => ([Storage.prototype.getItem, Storage.prototype.setItem, Storage.prototype.removeItem] = window.__storage))
+        }
+      })
+    })
+
+    await test(`${kind}: past the limit the box is invalid, says by how much and holds Send`, async () => {
+      await withComposer({ formatting, maxLength: 5 }, async () => {
+        const border = () => styles(probe.locator(".composer"), ["border-top-color"])
+        await box.click()
+        await type("abcde")
+        eq(await box.getAttribute("aria-invalid"), null)
+        eq(await isHeld(), false, "the limit itself is fine")
+        await settle()
+        const calm = await border()
+        await type("f")
+        const status = probe.locator(".composer-status")
+        eq(await status.textContent(), "1 character over the limit")
+        await type("gh")
+        eq(await status.textContent(), "3 characters over the limit")
+        eq(await box.getAttribute("aria-invalid"), "true")
+        eq(await box.getAttribute("aria-describedby"), await status.getAttribute("id"))
+        await page.waitForFunction(() => !document.getAnimations().some((a) => a instanceof CSSTransition))
+        eq((await border())[0] !== calm[0], true, "the border changes")
+        await press(`${chord}+Enter`)
+        eq((await sent()).length, 0)
+        await press("Backspace", "Backspace", "Backspace")
+        eq(await status.textContent(), "")
+        eq(await isHeld(), false)
+      })
+    })
+
+    await test(`${kind}: focus() lands after the draft, then returns to the caret, and append() adds below`, async () => {
+      await withComposer({ formatting, draftKey: "k", draft: { key: "k", value: { owner: null, text: "one\ntwo" } } }, async () => {
+        const focus = () => page.evaluate(() => window.__cp.ref.current.focus())
+        await focus()
+        await type("!")
+        eq((await held()).text, "one\ntwo!")
+        await press("ArrowLeft")
+        await box.evaluate((el) => el.blur())
+        await focus()
+        await type("?")
+        eq((await held()).text, "one\ntwo?!")
+        await page.evaluate(() => window.__cp.ref.current.append("*a*\nb"))
+        eq((await held()).text, formatting ? "one\ntwo?!\n\n\\*a\\*\nb" : "one\ntwo?!\n\n*a*\nb")
+        await press("ControlOrMeta+a", "Backspace")
+        await page.evaluate(() => window.__cp.ref.current.append("alone"))
+        eq((await held()).text, "alone")
+      })
+    })
+
+    await test(`${kind}: keys pressed while an IME is composing are its own`, async () => {
+      await withComposer({ formatting }, async () => {
+        await box.click()
+        await type("go")
+        const fire = (init) =>
+          box.evaluate((el, [init, mod]) => el.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, [mod]: true, ...init })), [init, chord === "Meta" ? "metaKey" : "ctrlKey"])
+        eq(await fire({ key: "Enter", isComposing: true }), true)
+        eq(await fire({ key: "Enter", keyCode: 229 }), true)
+        eq(await fire({ key: "b", isComposing: true }), true)
+        eq((await sent()).length, 0)
+        eq(await fire({ key: "Enter" }), false, "counter-precondition: the same chord sends otherwise")
+        eq((await sent()).length, 1)
+      })
+    })
+  }
+
+  await test("a box with no draft key holds nothing, and an emptied one lets its draft go", async () => {
+    await withComposer({}, async () => {
+      await box.click()
+      await type("passing")
+      eq(await page.evaluate(() => sessionStorage.length), 0)
+      await rerender({ draftKey: "k" })
+      await box.click()
+      await type("a")
+      eq((await held()).text, "a")
+      await press("Backspace")
+      eq(await held(), null)
+    })
+  })
+
+  await test("a draft survives a switch between formatted and plain, rewritten only once typed in", async () => {
+    await withComposer({ formatting: false, draftKey: "k", draft: { key: "k", value: { owner: null, text: "**hi** [a](https://a.example)", format: "md" } } }, async () => {
+      eq(await box.inputValue(), "hi a (https://a.example)")
+      eq((await held()).format, "md", "still as it was held")
+      await box.click()
+      await type("!")
+      eq((await held()).format, undefined)
+      await rerender({ formatting: true })
+      eq(await box.textContent(), (await held()).text)
+      eq(await box.locator("a, strong").count(), 0, "plain text is taken as typed")
+    })
+  })
+
+  await test("a draft restores once under StrictMode", async () => {
+    await withComposer({ strict: true, draftKey: "k", draft: { key: "k", value: { owner: null, text: "**hi**", format: "md" } } }, async () => {
+      eq(await box.locator("strong").count(), 1)
+      eq(await box.textContent(), "hi")
+    })
+  })
+
+  await test("the markers count toward the limit", async () => {
+    await withComposer({ maxLength: 5 }, async () => {
+      await box.click()
+      await press(`${chord}+b`)
+      await type("abc")
+      eq(await probe.locator(".composer-status").textContent(), "2 characters over the limit")
+    })
+  })
+
+  await test("the grip resizes a line at a time from the keys and by drag, never under minLines", async () => {
+    await withComposer({ minLines: 3 }, async () => {
+      const grip = probe.getByRole("separator", { name: "Message box height" })
+      const height = () => box.evaluate((el) => el.getBoundingClientRect().height)
+      const line = await box.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight))
+      const opened = await height()
+      near(opened, line * 3 + 16, 1)
+      eq(await grip.getAttribute("aria-valuetext"), "3 lines")
+      await grip.focus()
+      await press("ArrowDown")
+      near(await height(), opened, 0.5, "already at its least")
+      await press("ArrowUp", "ArrowUp")
+      near(await height(), opened + line * 2, 1)
+      eq(await grip.getAttribute("aria-valuetext"), "5 lines")
+      const spot = await grip.evaluate((el) => {
+        const rect = el.getBoundingClientRect()
+        return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+      })
+      await page.mouse.move(spot.x, spot.y)
+      await page.mouse.down()
+      await page.mouse.move(spot.x, spot.y - 30, { steps: 3 })
+      await page.mouse.up()
+      near(await height(), opened + line * 2 + 30, 1.5)
+      await grip.focus()
+      await press("Home")
+      near(await height(), opened, 1)
+      eq((await styles(grip, ["touch-action"]))[0], "none")
+    })
+  })
+
+  await test("minLines sets the opening height in a plain box too, and a raised one lifts the box", async () => {
+    await withComposer({ formatting: false, minLines: 4 }, async () => {
+      const read = () => box.evaluate((el) => [el.getBoundingClientRect().height, parseFloat(getComputedStyle(el).lineHeight)])
+      const [height, line] = await read()
+      near(height, line * 4 + 16, 1)
+      await rerender({ minLines: 8 })
+      near((await read())[0], line * 8 + 16, 1)
+    })
+  })
+
+  await test("rtl: an empty box reads from the page, and typed text from its own first letter", async () => {
+    const direction = () => box.evaluate((el) => getComputedStyle(el).direction)
+    for (const formatting of [true, false]) {
+      await withComposer({ formatting, dir: "rtl" }, async () => {
+        eq(await direction(), "rtl")
+        await box.click()
+        await type("abc")
+        eq(await direction(), "ltr")
+      })
+      await withComposer({ formatting }, async () => {
+        eq(await direction(), "ltr")
+        await box.click()
+        await type("مرحبا")
+        eq(await direction(), "rtl")
+      })
+    }
+  })
+
+  await test("rtl: the toolbar and footer mirror", async () => {
+    const order = () =>
+      probe.evaluate((el) => {
+        const left = (selector) => el.querySelector(selector).getBoundingClientRect().left
+        return [left(".composer-tool:first-child") < left(".composer-tool:last-child"), left(".composer-attach") < left(".composer-send")]
+      })
+    await withComposer({ upload: true }, async () => same(await order(), [true, true], "counter-precondition: ltr"))
+    await withComposer({ upload: true, dir: "rtl" }, async () => same(await order(), [false, false]))
+  })
+
+  await test("at a phone's width nothing spills, and every tool is at least 24px", async () => {
+    await withComposer({ upload: true, width: 280, maxLength: 3 }, async () => {
+      await box.click()
+      await type("a-long-unbroken-word-that-has-to-wrap-inside-the-box")
+      const read = await probe.evaluate((el) => {
+        const edge = el.getBoundingClientRect()
+        const parts = [...el.querySelectorAll(".composer, .composer-tool, .composer-footer > :not([hidden]), .composer-box")]
+        return {
+          spills: parts.filter((part) => part.getBoundingClientRect().right > edge.right + 0.5 || part.getBoundingClientRect().left < edge.left - 0.5).map((part) => part.className),
+          scrolls: el.querySelector(".composer-box").scrollWidth - el.querySelector(".composer-box").clientWidth,
+          small: [...el.querySelectorAll("button")].filter((button) => button.getBoundingClientRect().width < 24 || button.getBoundingClientRect().height < 24).length,
+        }
+      })
+      same(read, { spills: [], scrolls: 0, small: 0 })
+    })
+  })
+
+  await test("code that does not fit moves down whole, leaving no empty chip behind", async () => {
+    await withComposer({ width: 240 }, async () => {
+      await box.click()
+      await type("Two things before the window: ")
+      await tool("Code").click()
+      await type("dracut")
+      const read = await box.locator("code").evaluate((code) => [code.getClientRects().length, code.getBoundingClientRect().top > code.parentElement.getBoundingClientRect().top + 10])
+      same(read, [1, true])
+    })
+  })
+
+  await test("the composer's own words are the caller's to set", async () => {
+    await withComposer({ upload: true, labels: { send: "Envoyer", attach: "Joindre", bold: "Gras", toolbar: "Mise en forme", linkAddress: "Adresse" } }, async () => {
+      eq(await sendButton.textContent(), "Envoyer")
+      eq(await probe.getByRole("button", { name: "Joindre" }).count(), 1)
+      eq(await probe.getByRole("toolbar", { name: "Mise en forme" }).getByRole("button", { name: "Gras" }).count(), 1)
+      eq(await probe.getByRole("button", { name: "Italic" }).count(), 1, "the rest keep their default")
+      await box.click()
+      await openLink()
+      eq(await page.getByRole("textbox", { name: "Adresse" }).count(), 1)
+      await press("Escape")
+      await dialogGone()
+    })
+  })
+
+  for (const scheme of ["light", "dark"]) {
+    await test(`${scheme}: an unchecked box and the grip clear 3:1, and axe finds nothing`, async () => {
+      await page.evaluate(readFileSync(join(repoRoot, "node_modules/axe-core/axe.min.js"), "utf-8"))
+      await page.evaluate((dark) => document.documentElement.classList.toggle("dark", dark), scheme === "dark")
+      try {
+        await withComposer({ upload: true, maxLength: 4, draftKey: "k", draft: { key: "k", value: { owner: null, text: "- [ ] a\n- [x] b [c](https://c.example) `d`\n> e", format: "md" } } }, async () => {
+          await page.waitForFunction(() => !document.getAnimations().some((a) => a instanceof CSSTransition))
+          const read = await probe.evaluate(async (el) => {
+            const canvas = document.createElement("canvas")
+            canvas.width = canvas.height = 1
+            const ctx = canvas.getContext("2d", { willReadFrequently: true })
+            const ground = getComputedStyle(document.body).backgroundColor
+            const luminance = (...colors) => {
+              ctx.clearRect(0, 0, 1, 1)
+              for (const color of colors) {
+                ctx.fillStyle = color
+                ctx.fillRect(0, 0, 1, 1)
+              }
+              const [r, g, b] = [...ctx.getImageData(0, 0, 1, 1).data].map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4))
+              return 0.2126 * r + 0.7152 * g + 0.0722 * b
+            }
+            const ratio = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+            const surface = getComputedStyle(el.querySelector(".composer")).backgroundColor
+            const against = (color) => ratio(luminance(ground, surface, color), luminance(ground, surface))
+            const result = await window.axe.run(el)
+            return {
+              check: against(getComputedStyle(el.querySelector("li"), "::before").borderTopColor),
+              grip: against(getComputedStyle(el.querySelector(".composer-grip"), "::before").borderTopColor),
+              violations: result.violations.filter((v) => v.id !== "region").map((v) => `${v.id}: ${v.nodes[0].html.slice(0, 80)}`),
+            }
+          })
+          same(read.violations, [])
+          eq(read.check >= 3, true, `checkbox edge ${read.check.toFixed(2)}:1`)
+          eq(read.grip >= 3, true, `grip ${read.grip.toFixed(2)}:1`)
+        })
+      } finally {
+        await page.evaluate(() => document.documentElement.classList.remove("dark"))
+      }
+    })
+  }
+
+  await test("the page's refused reply stays until it is accepted", async () => {
+    const demo = page.locator('[data-pg="cp-refused"]')
+    const field = demo.locator(".composer-box")
+    await field.click()
+    await type("please reopen")
+    await demo.locator(".composer-send").click()
+    await page.waitForFunction(() => document.querySelector('[data-pg="cp-refused"] .composer-send').textContent === "Send")
+    eq(await field.textContent(), "please reopen")
+    await demo.getByRole("checkbox").click()
+    await demo.locator(".composer-send").click()
+    await demo.getByLabel("Sent").getByText("please reopen").waitFor()
+    eq(await field.textContent(), "")
+  })
+}

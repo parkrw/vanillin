@@ -1,0 +1,3 @@
+feat(composer): message editor with drafts
+
+`Composer` writes the `ui/rich-text` dialect from a toolbar, keys, or pasted and dropped markup, which is rebuilt and never inserted as it came. `formatting={false}` makes it a plain textarea. It stages files through `useStagedAttachments`, holds Send past `maxLength` or while a file uploads, resizes by a grip, and with `draftKey` holds its text in `sessionStorage` for one `draftOwner`. A refused or failed send keeps everything. `useAttachmentTarget` in `ui/attachment-input` is the pick, drop and paste logic of `AttachmentInput` for a layout of your own.

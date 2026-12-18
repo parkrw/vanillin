@@ -1,0 +1,458 @@
+import { parseRichText, richTextHref, writeRichText } from "../../lib/rich-text.js"
+
+const MARK_TAGS = { bold: "strong", italic: "em", underline: "u", strike: "s" }
+const MARK_COMMANDS = { bold: "bold", italic: "italic", underline: "underline", strike: "strikeThrough" }
+const MARKS_OF_TAG = {
+  B: "bold",
+  STRONG: "bold",
+  H1: "bold",
+  H2: "bold",
+  H3: "bold",
+  H4: "bold",
+  H5: "bold",
+  H6: "bold",
+  I: "italic",
+  EM: "italic",
+  U: "underline",
+  INS: "underline",
+  S: "strike",
+  STRIKE: "strike",
+  DEL: "strike",
+  CODE: "code",
+  KBD: "code",
+  SAMP: "code",
+  TT: "code",
+  PRE: "code",
+}
+const tags = (names) => new Set(names.split(" "))
+const BLOCKS = tags(
+  "ADDRESS ARTICLE ASIDE CAPTION CENTER DD DETAILS DIV DL DT FIELDSET FIGCAPTION FIGURE FOOTER FORM H1 H2 H3 H4 H5 H6 HEADER HR MAIN NAV P PRE SECTION SUMMARY TABLE TBODY TFOOT THEAD TR",
+)
+const SKIPPED = tags(
+  "AUDIO BUTTON CANVAS EMBED HEAD IFRAME INPUT LINK MATH META NOSCRIPT OBJECT SCRIPT SELECT STYLE SVG TEMPLATE TEXTAREA TITLE VIDEO",
+)
+const TEXT = { block: "text" }
+const QUOTE = { block: "quote" }
+const CARET_HOLD = "\u{200b}"
+const CODE_HOLD = "\u{2060}"
+const HOLDS = /[\u{200b}\u{2060}]/gu
+const NEWLINE = /\r\n?|\n/
+
+const isBlank = (line) => line.runs.every((run) => !run.text.trim())
+export const hasWords = (lines) => !lines.every(isBlank)
+export const isBare = (lines) => lines.length < 2 && lines.every((line) => line.block === "text" && isBlank(line))
+
+function marksOf(element, marks) {
+  const next = { ...marks }
+  const mark = MARKS_OF_TAG[element.tagName]
+  if (mark) next[mark] = true
+  if (element.tagName === "A") next.href = richTextHref(element.getAttribute("href"))
+  const { fontWeight, fontStyle, textDecorationLine } = element.style
+  if (fontWeight) next.bold = /^bold/.test(fontWeight) || Number(fontWeight) >= 600
+  if (fontStyle) next.italic = /^(italic|oblique)/.test(fontStyle)
+  if (textDecorationLine.includes("underline") && !next.href) next.underline = true
+  if (textDecorationLine.includes("line-through")) next.strike = true
+  return next
+}
+
+function checkedState(item) {
+  if (item.hasAttribute("data-checked")) return item.getAttribute("data-checked") === "true"
+  const box = item.querySelector('input[type="checkbox"], [role="checkbox"]')
+  if (box?.closest("li") !== item) return null
+  return box.hasAttribute("checked") || box.getAttribute("aria-checked") === "true"
+}
+
+function itemBlock(item, number) {
+  if (number !== null) return { block: "numbered", number }
+  const checked = checkedState(item)
+  return checked === null ? { block: "bullet" } : { block: "check", checked }
+}
+
+export function readLines(root, pasted = false) {
+  const lines = []
+  let line = null
+  let item = null
+
+  const start = (context) => {
+    if (!line) {
+      line = { ...(item ?? context.block), runs: [] }
+      item = null
+      lines.push(line)
+    }
+    return line
+  }
+  const trimEnd = () => {
+    const last = pasted && line?.runs.at(-1)
+    if (last) last.text = last.text.replace(/ +$/, "")
+  }
+  const end = () => {
+    trimEnd()
+    line = null
+  }
+  const breakLine = (context) => {
+    if (!line) start(context)
+    end()
+  }
+  const addText = (raw, context) => {
+    const text = raw.replace(HOLDS, "")
+    if (pasted && !context.pre) {
+      const ended = !line || /(^|[ \t])$/.test(line.runs.at(-1)?.text ?? "")
+      const shown = text.replace(/[ \t\r\n\f]+/g, " ").replace(ended ? /^ / : /(?!)/, "")
+      if (shown) start(context).runs.push({ ...context.marks, text: shown.replaceAll("\u{a0}", " ") })
+      return
+    }
+    text.split(NEWLINE).forEach((part, index) => {
+      if (index) breakLine(context)
+      if (part) start(context).runs.push({ ...context.marks, text: part.replaceAll("\u{a0}", " ") })
+    })
+  }
+  const readItem = (element, context, number) => {
+    end()
+    item = itemBlock(element, number)
+    readChildren(element, { ...context, block: TEXT })
+    if (item) start(context)
+    end()
+  }
+  const readList = (list, context) => {
+    let number = list.tagName === "OL" ? list.start : null
+    end()
+    for (const child of list.childNodes) {
+      if (child.nodeName !== "LI") read(child, context)
+      else {
+        if (number !== null && child.hasAttribute("value")) number = child.value
+        readItem(child, context, number)
+        if (number !== null) number++
+      }
+    }
+    end()
+  }
+  const readChildren = (element, context) => {
+    for (const child of element.childNodes) read(child, context)
+  }
+  const read = (node, outer) => {
+    if (node.nodeType === Node.TEXT_NODE) return addText(node.data, outer)
+    const tag = node.nodeName.toUpperCase()
+    if (node.nodeType !== Node.ELEMENT_NODE || SKIPPED.has(tag)) return
+    const { display, visibility, whiteSpace } = node.style
+    if (pasted && (node.hidden || display === "none" || visibility === "hidden")) return
+    const context = { ...outer, marks: marksOf(node, outer.marks) }
+    if (tag === "PRE" || whiteSpace) context.pre = tag === "PRE" || whiteSpace.startsWith("pre")
+    if (outer.cell && (tag === "BR" || BLOCKS.has(tag))) {
+      addText(" ", outer)
+      readChildren(node, context)
+      addText(" ", outer)
+    } else if (tag === "BR") breakLine(context)
+    else if (tag === "UL" || tag === "OL") readList(node, context)
+    else if (tag === "LI") readItem(node, context, null)
+    else if (tag === "TD" || tag === "TH") {
+      trimEnd()
+      if (node.previousElementSibling) start(context).runs.push({ text: "\t" })
+      readChildren(node, { ...context, cell: true })
+    } else if (tag === "BLOCKQUOTE" || BLOCKS.has(tag)) {
+      end()
+      readChildren(node, tag === "BLOCKQUOTE" ? { ...context, block: QUOTE } : context)
+      end()
+    } else readChildren(node, context)
+  }
+
+  readChildren(root, { block: TEXT, marks: {}, pre: false, cell: false })
+  end()
+  return lines
+}
+
+export function writeLines(lines) {
+  const isGap = (line) => line.block === "text" && isBlank(line)
+  const first = lines.findIndex((line) => !isGap(line))
+  const last = lines.findLastIndex((line) => !isGap(line))
+  return writeRichText(
+    lines.slice(Math.max(first, 0), last + 1).map((line) => (isGap(line) ? { ...line, runs: [] } : line)),
+  )
+}
+
+export const readHtml = (html) => readLines(new DOMParser().parseFromString(html, "text/html").body, true)
+
+export const literalText = (text) => writeRichText(text.split(NEWLINE).map((words) => ({ runs: [{ text: words }] })))
+
+function element(tag, children = [], attributes = {}) {
+  const node = document.createElement(tag)
+  for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value)
+  node.append(...children)
+  return node
+}
+
+function dressLink(link, href) {
+  link.setAttribute("href", href)
+  if (!/^http/i.test(href)) return link
+  link.setAttribute("target", "_blank")
+  link.setAttribute("rel", "noopener noreferrer")
+  return link
+}
+
+function buildInline(node) {
+  if (node.type === "text") return node.text
+  if (node.type === "code") return element("code", [node.text])
+  const children = node.children.map(buildInline)
+  return node.type === "link" ? dressLink(element("a", children), node.href) : element(MARK_TAGS[node.type], children)
+}
+
+export function buildLines(text) {
+  const fragment = document.createDocumentFragment()
+  let list = null
+  let number = 0
+  for (const line of parseRichText(text)) {
+    const children = line.children.length ? line.children.map(buildInline) : [element("br")]
+    const tag = { numbered: "ol", bullet: "ul", check: "ul" }[line.block]
+    if (!tag) {
+      list = null
+      fragment.append(element(line.block === "quote" ? "blockquote" : "div", children))
+      continue
+    }
+    if (list?.localName !== tag) {
+      list = element(tag)
+      fragment.append(list)
+      number = line.number
+      if (tag === "ol" && number !== 1) list.setAttribute("start", number)
+    }
+    const item = element("li", children)
+    if (line.block === "check") item.setAttribute("data-checked", line.checked)
+    if (tag === "ol" && line.number !== number) item.setAttribute("value", line.number)
+    number = line.number + 1
+    list.append(item)
+  }
+  return fragment
+}
+
+const exec = (command, value) => document.execCommand(command, false, value)
+
+export function rangeIn(root) {
+  const selection = root?.ownerDocument.getSelection()
+  const range = selection?.rangeCount ? selection.getRangeAt(0) : null
+  return range && root.contains(range.commonAncestorContainer) ? range : null
+}
+
+export function selectRange(range) {
+  const selection = document.getSelection()
+  selection.removeAllRanges()
+  selection.addRange(range)
+}
+
+export function caretToEnd(root) {
+  const selection = document.getSelection()
+  selection.selectAllChildren(root)
+  selection.collapseToEnd()
+}
+
+function closestIn(root, node, selector) {
+  const found = (node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement)?.closest(selector)
+  return found && found !== root && root.contains(found) ? found : null
+}
+
+export const linkAt = (root, range) => closestIn(root, range.startContainer, "a")
+
+export function blockAt(root, range) {
+  const item = closestIn(root, range.startContainer, "li")
+  if (item) return item.closest("ul, ol").localName === "ol" ? "numbered" : item.hasAttribute("data-checked") ? "check" : "bullet"
+  return closestIn(root, range.startContainer, "blockquote") ? "quote" : "text"
+}
+
+export function formatsAt(root, range) {
+  const formats = Object.keys(MARK_COMMANDS).filter((mark) => document.queryCommandState(MARK_COMMANDS[mark]))
+  const block = blockAt(root, range)
+  if (block !== "text") formats.push(block)
+  if (linkAt(root, range)) formats.push("link")
+  if (closestIn(root, range.startContainer, "code")) formats.push("code")
+  return formats
+}
+
+const itemsIn = (root, range) => [...root.querySelectorAll("li")].filter((item) => range.intersectsNode(item))
+
+function withNeighbors(items) {
+  const found = new Set()
+  const isCheck = (item) => item.hasAttribute("data-checked")
+  for (const item of items) {
+    found.add(item)
+    for (const step of ["previousElementSibling", "nextElementSibling"])
+      for (let next = item[step]; next && isCheck(next) === isCheck(item); next = next[step]) found.add(next)
+  }
+  return found
+}
+
+function lineRanges(root, range) {
+  const ranges = []
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT)
+  let home = null
+  let open = null
+  while (walker.nextNode()) {
+    const node = walker.currentNode
+    if (node.nodeType === Node.ELEMENT_NODE) {
+      if (node.matches("br, div, li, blockquote, p")) open = null
+      continue
+    }
+    const from = node === range.startContainer ? range.startOffset : 0
+    const to = node === range.endContainer ? range.endOffset : node.length
+    if (!range.intersectsNode(node) || !node.data.slice(from, to).replace(HOLDS, "")) continue
+    const block = closestIn(root, node, "div, li, blockquote, p")
+    if (!open || block !== home) {
+      open = document.createRange()
+      open.setStart(node, from)
+      ranges.push(open)
+    }
+    home = block
+    open.setEnd(node, to)
+  }
+  return ranges
+}
+
+const insertMarkup = (html) =>
+  exec("insertHTML", html.replaceAll("<code>", `${CARET_HOLD}<code>`).replaceAll("</code>", `</code>${CARET_HOLD}`))
+
+function unwrapCode(codes) {
+  const selection = document.getSelection()
+  const { startContainer, startOffset, endContainer, endOffset } = selection.getRangeAt(0).cloneRange()
+  for (const code of codes) code.replaceWith(...code.childNodes)
+  if (startContainer.isConnected && endContainer.isConnected)
+    selection.setBaseAndExtent(startContainer, startOffset, endContainer, endOffset)
+}
+
+function toggleCodeAtCaret(root, range) {
+  const selection = document.getSelection()
+  const code = closestIn(root, range.startContainer, "code")
+  if (!code) {
+    const started = element("code", [CODE_HOLD])
+    range.insertNode(started)
+    selection.collapse(started.firstChild, 1)
+    return
+  }
+  const rest = range.cloneRange()
+  rest.setEnd(code, code.childNodes.length)
+  if (rest.toString().replace(HOLDS, "")) return unwrapCode([code])
+  const hold = document.createTextNode(CARET_HOLD)
+  code.after(hold)
+  selection.collapse(hold, 1)
+}
+
+function toggleCode(root, range) {
+  if (range.collapsed) return toggleCodeAtCaret(root, range)
+  const lines = lineRanges(root, range).filter((line) => line.toString().replace(HOLDS, "").trim())
+  const codes = lines.map((line) => {
+    const code = closestIn(root, line.startContainer, "code")
+    return code?.contains(line.endContainer) ? code : null
+  })
+  if (codes.every(Boolean)) return unwrapCode(new Set(codes))
+  const before = new Set(root.querySelectorAll("code"))
+  for (const line of lines.reverse()) {
+    const words = line.toString().replace(HOLDS, "")
+    if (words.includes("`")) continue
+    selectRange(line)
+    insertMarkup(element("code", [words]).outerHTML)
+  }
+  const made = [...root.querySelectorAll("code")].filter((code) => !before.has(code))
+  if (made.length) document.getSelection().setBaseAndExtent(made[0], 0, made.at(-1), made.at(-1).childNodes.length)
+}
+
+export function applyFormat(root, name) {
+  const range = rangeIn(root)
+  if (!range) return
+  if (MARK_COMMANDS[name]) return exec(MARK_COMMANDS[name])
+  if (name === "code") return toggleCode(root, range)
+  const block = blockAt(root, range)
+  if (name === "quote") {
+    if (block !== "text" && block !== "quote") exec(block === "numbered" ? "insertOrderedList" : "insertUnorderedList")
+    return exec("formatBlock", block === "quote" ? "div" : "blockquote")
+  }
+  if (block === "quote") exec("formatBlock", "div")
+  if (name !== block && (block === "bullet" || block === "check") && name !== "numbered") {
+    for (const item of withNeighbors(itemsIn(root, range))) {
+      if (name === "check") item.setAttribute("data-checked", "false")
+      else item.removeAttribute("data-checked")
+    }
+    return
+  }
+  exec(name === "numbered" ? "insertOrderedList" : "insertUnorderedList")
+  if (name !== "check" || block === "check") return
+  for (const item of itemsIn(root, rangeIn(root) ?? range))
+    if (!item.hasAttribute("data-checked")) item.setAttribute("data-checked", "false")
+}
+
+export function applyLink(root, link, href) {
+  const range = rangeIn(root)
+  if (link && href) dressLink(link, href)
+  else if (link) {
+    document.getSelection().selectAllChildren(link)
+    exec("unlink")
+  } else if (range?.collapsed) exec("insertHTML", dressLink(element("a", [href]), href).outerHTML)
+  else if (range) {
+    exec("createLink", href)
+    for (const made of root.querySelectorAll("a:not([rel])")) dressLink(made, href)
+  }
+}
+
+export function leaveEmptyQuote(root) {
+  const range = rangeIn(root)
+  const quote = range?.collapsed ? closestIn(root, range.startContainer, "blockquote") : null
+  if (!quote || quote.textContent || blockAt(root, range) !== "quote") return false
+  exec("formatBlock", "div")
+  return true
+}
+
+export function insertText(text) {
+  if (text) exec("insertText", text)
+}
+
+export function insertLines(lines) {
+  const text = writeLines(lines)
+  if (!text) return false
+  const holder = element("div", [buildLines(text)])
+  const inline = holder.children.length === 1 && holder.firstElementChild.localName === "div"
+  insertMarkup((inline ? holder.firstElementChild : holder).innerHTML)
+  return true
+}
+
+export function rangeAtPoint(root, x, y) {
+  const range = document.createRange()
+  const spot = document.caretPositionFromPoint?.(x, y)
+  const found = spot ? { node: spot.offsetNode, offset: spot.offset } : null
+  const legacy = found ? null : document.caretRangeFromPoint?.(x, y)
+  const node = found?.node ?? legacy?.startContainer
+  if (!node || !root.contains(node)) return null
+  range.setStart(node, found?.offset ?? legacy.startOffset)
+  return range
+}
+
+export function checkItemAt(root, event) {
+  const item = event.target.closest?.("li[data-checked]")
+  if (!item || !root.contains(item)) return null
+  const box = item.getBoundingClientRect()
+  const inGutter = getComputedStyle(item).direction === "rtl" ? event.clientX > box.right : event.clientX < box.left
+  return inGutter ? item : null
+}
+
+export function checkItemAtCaret(root) {
+  const range = rangeIn(root)
+  return range && closestIn(root, range.startContainer, "li[data-checked]")
+}
+
+export const toggleItem = (item) => {
+  const checked = item.getAttribute("data-checked") !== "true"
+  item.setAttribute("data-checked", checked)
+  return checked
+}
+
+export function tidy(root, inputType) {
+  const range = rangeIn(root)
+  for (const item of root.querySelectorAll("ol > li[data-checked]")) item.removeAttribute("data-checked")
+  for (const item of root.querySelectorAll("li[value] + li[value]"))
+    if (item.value === item.previousElementSibling.value) item.removeAttribute("value")
+  for (const code of root.querySelectorAll("code"))
+    if (!code.textContent.replace(HOLDS, "") && !(range && code.contains(range.startContainer))) code.remove()
+  if (inputType !== "insertParagraph" || !range) return
+  const code = closestIn(root, range.startContainer, "code")
+  if (code && !code.textContent.replace(HOLDS, "")) unwrapCode([code])
+  const item = closestIn(root, range.startContainer, "li[data-checked]")
+  const fresh = [item, item?.previousElementSibling].find((entry) => entry && !entry.textContent)
+  fresh?.setAttribute("data-checked", "false")
+}
+
+export function dropTrailingGaps(root) {
+  while (root.lastChild && !root.lastChild.textContent.trim() && !root.lastChild.querySelector?.("li")) root.lastChild.remove()
+}
