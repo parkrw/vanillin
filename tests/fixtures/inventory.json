@@ -1693,6 +1693,30 @@
     ],
     "data": {}
   },
+  "tile-chart": {
+    "classes": [
+      "chart",
+      "chart-reference-dot",
+      "chart-surface",
+      "tile-chart",
+      "tile-chart--bars",
+      "tile-chart--gauge",
+      "tile-chart--ring",
+      "tile-chart--runs",
+      "tile-chart--trend",
+      "tile-chart-center",
+      "tile-chart-center--stacked",
+      "tile-chart-center-total",
+      "tile-chart-legend",
+      "tile-chart-legend-dot",
+      "tile-chart-legend-item",
+      "tile-chart-run",
+      "tile-chart-tooltip"
+    ],
+    "data": {
+      "data-outcome": []
+    }
+  },
   "time-picker": {
     "classes": [
       "time-picker",

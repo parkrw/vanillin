@@ -1106,6 +1106,22 @@
         "cn.js"
       ]
     },
+    "tile-chart": {
+      "type": "ui",
+      "files": [
+        "tile-chart.css",
+        "tile-chart.jsx"
+      ],
+      "requires": [
+        "chart",
+        "tooltip"
+      ],
+      "lib": [
+        "chart-math.js",
+        "cn.js",
+        "use-anchor-position.js"
+      ]
+    },
     "time-picker": {
       "type": "ui",
       "files": [
