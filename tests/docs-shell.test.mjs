@@ -214,6 +214,131 @@ export default async function run({ page, baseUrl, test, eq }) {
     eq(await page.evaluate(landed), true, "expected diff to rest just below the topnav, its link active")
   })
 
+  await test("a clicked rail link whose heading cannot reach the top stays active until the reader scrolls", async () => {
+    await page.goto(`${baseUrl}/#cli`)
+    await page.waitForFunction(() => document.querySelector(".pg-main > h2")?.textContent === "CLI")
+    await page.waitForSelector('[data-pg="rail"]')
+    const active = () => page.locator('.pg-rail-link[data-active="true"]').allTextContents()
+    await page.locator(".pg-rail-link", { hasText: "Global flags" }).click()
+    await page.waitForFunction(() => {
+      const { scrollHeight, clientHeight } = document.documentElement
+      return scrollY >= scrollHeight - clientHeight - 1
+    })
+    const ratio = await page.evaluate(
+      () => document.getElementById("global-flags").getBoundingClientRect().top / innerHeight
+    )
+    eq(ratio > 0.4, true, `precondition: the heading rests below the observed band, at ${ratio} of the viewport`)
+    await page.waitForTimeout(300)
+    eq((await active()).join("|"), "Global flags")
+
+    await page.mouse.move(640, 360)
+    await page.mouse.wheel(0, -120)
+    await page.waitForFunction(
+      () => document.querySelector('.pg-rail-link[data-active="true"]')?.textContent !== "Global flags",
+      null,
+      { timeout: 5000 }
+    )
+    eq((await active()).length, 1, "the observer's heading takes over")
+  })
+
+  await test("a rail link clicked while an earlier click still scrolls the other way stays active", async () => {
+    await page.goto(`${baseUrl}/#cli`)
+    await page.waitForFunction(() => document.querySelector(".pg-main > h2")?.textContent === "CLI")
+    await page.waitForSelector('[data-pg="rail"]')
+    const end = await page.evaluate(() => {
+      const { scrollHeight, clientHeight } = document.documentElement
+      window.scrollTo({ top: scrollHeight, behavior: "instant" })
+      return scrollHeight - clientHeight
+    })
+    // The browser carries the first scroll's speed past the second click, away from its heading.
+    await page.evaluate(async (end) => {
+      const links = [...document.querySelectorAll(".pg-rail-link")]
+      links[0].click()
+      do await new Promise((resolve) => setTimeout(resolve, 60))
+      while (scrollY > end - 20)
+      links.at(-1).click()
+    }, end)
+    await page.waitForFunction((end) => scrollY >= end - 1, end, { timeout: 5000 })
+    await page.waitForTimeout(300)
+    eq((await page.locator('.pg-rail-link[data-active="true"]').allTextContents()).join("|"), "Global flags")
+  })
+
+  await test("a rail click whose scroll is stopped short hands the highlight back", async () => {
+    await page.goto(`${baseUrl}/#cli`)
+    await page.waitForSelector('.pg-main > h2:text-is("CLI")')
+    await page.waitForSelector('[data-pg="rail"]')
+    // An instant scroll cancels the smooth one, as a key press does in Chrome.
+    const during = await page.evaluate(async () => {
+      // The jump's own scroll events arrive after the click, and must not release it.
+      window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" })
+      await new Promise((resolve) => setTimeout(resolve, 200))
+      window.scrollTo({ top: 0, behavior: "instant" })
+      ;[...document.querySelectorAll(".pg-rail-link")].at(-1).click()
+      do await new Promise((resolve) => setTimeout(resolve, 5))
+      while (scrollY < 50)
+      window.scrollBy({ top: 20, behavior: "instant" })
+      return document.querySelector('.pg-rail-link[data-active="true"]')?.textContent
+    })
+    eq(during, "Global flags", "precondition: the click lit its link")
+    await page.waitForFunction(
+      () => document.querySelector('.pg-rail-link[data-active="true"]')?.textContent !== "Global flags",
+      null,
+      { timeout: 5000 }
+    )
+    const below = await page.evaluate(
+      () => document.getElementById("global-flags").getBoundingClientRect().top > innerHeight
+    )
+    eq(below, true, "the scroll stopped with the heading still off screen")
+  })
+
+  await test("a rail click overridden before it gets closer hands the highlight back", async () => {
+    await page.goto(`${baseUrl}/#cli`)
+    await page.waitForSelector('.pg-main > h2:text-is("CLI")')
+    await page.waitForSelector('[data-pg="rail"]')
+    const during = await page.evaluate(async () => {
+      const { scrollHeight, clientHeight } = document.documentElement
+      window.scrollTo({ top: (scrollHeight - clientHeight) / 2, behavior: "instant" })
+      await new Promise((resolve) => setTimeout(resolve, 200))
+      ;[...document.querySelectorAll(".pg-rail-link")].at(-1).click()
+      await Promise.resolve()
+      const lit = document.querySelector('.pg-rail-link[data-active="true"]')?.textContent
+      window.scrollTo({ top: 0, behavior: "instant" })
+      return lit
+    })
+    eq(during, "Global flags", "precondition: the click lit its link")
+    await page.waitForTimeout(300)
+    eq(await page.evaluate(() => scrollY), 0, "precondition: the scroll was overridden")
+    await page.waitForFunction(
+      () => document.querySelector('.pg-rail-link[data-active="true"]')?.textContent !== "Global flags",
+      null,
+      { timeout: 5000 }
+    )
+  })
+
+  await test("a clicked rail link's highlight does not carry over to the next page", async () => {
+    // Tall enough that nothing scrolls, so only the route change can release the click.
+    await page.setViewportSize({ width: 1280, height: 8000 })
+    try {
+      await page.goto(`${baseUrl}/#separator`)
+      await page.waitForSelector('.pg-main > h2:text-is("Separator")')
+      const usage = page.locator(".pg-rail-link", { hasText: /^Usage$/ })
+      await usage.click()
+      await page.waitForFunction(
+        () => document.querySelector('.pg-rail-link[data-active="true"]')?.textContent === "Usage"
+      )
+      await page.goto(`${baseUrl}/#input`)
+      await page.waitForSelector('.pg-main > h2:text-is("Input")')
+      eq(await usage.count(), 1, "precondition: the next page has a Usage link too")
+      eq(await page.evaluate(() => scrollY), 0, "precondition: nothing scrolled")
+      await page.waitForFunction(() => {
+        const active = document.querySelector('.pg-rail-link[data-active="true"]')
+        return active && active.textContent !== "Usage"
+      }, null, { timeout: 5000 })
+    } finally {
+      await page.setViewportSize({ width: 1280, height: 720 })
+    }
+  })
+
   await test("rail present on component pages with TOC entries", async () => {
     await page.goto(`${baseUrl}/#checkbox`)
     await page.waitForSelector(".pg-section > h3")

@@ -4,6 +4,7 @@ import { docs } from "./registry.js"
 const RAIL_MIN = 160
 const RAIL_MAX = 360
 const RAIL_DEFAULT = 220
+const SCROLL_SETTLE_MS = 500
 
 function slugify(text) {
   return text
@@ -51,8 +52,32 @@ function useHeadings(route) {
   return headings
 }
 
-function useActiveHeading(headings) {
+function useActiveHeading(headings, route) {
   const [activeId, setActiveId] = useState(null)
+  const [picked, setPicked] = useState(null)
+
+  useEffect(() => setPicked(null), [route])
+
+  useEffect(() => {
+    if (!picked) return
+    const toRest = () => Math.abs(window.scrollY - picked.restY)
+    const onSettle = () => {
+      if (toRest() > 1) setPicked(null)
+    }
+    let arrived = toRest() <= 1
+    let timer = setTimeout(onSettle, SCROLL_SETTLE_MS)
+    const onScroll = () => {
+      clearTimeout(timer)
+      if (toRest() <= 1) arrived = true
+      else if (arrived) setPicked(null)
+      else timer = setTimeout(onSettle, SCROLL_SETTLE_MS)
+    }
+    window.addEventListener("scroll", onScroll, { passive: true })
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener("scroll", onScroll)
+    }
+  }, [picked])
 
   useEffect(() => {
     if (!headings.length) return
@@ -76,12 +101,19 @@ function useActiveHeading(headings) {
     return () => observer.disconnect()
   }, [headings])
 
-  return activeId
+  const pick = (el) => {
+    const { scrollHeight, clientHeight } = document.documentElement
+    const top = window.scrollY + el.getBoundingClientRect().top - parseFloat(getComputedStyle(el).scrollMarginTop)
+    setPicked({ id: el.id, restY: Math.max(0, Math.min(top, scrollHeight - clientHeight)) })
+    el.scrollIntoView({ behavior: "smooth" })
+  }
+
+  return [picked?.id ?? activeId, pick]
 }
 
 export function TableOfContents({ route }) {
   const headings = useHeadings(route)
-  const activeId = useActiveHeading(headings)
+  const [activeId, pick] = useActiveHeading(headings, route)
   const [width, setWidth] = useState(() => {
     const stored = Number(localStorage.getItem("pg-rail-width"))
     return stored >= RAIL_MIN && stored <= RAIL_MAX ? stored : RAIL_DEFAULT
@@ -126,7 +158,7 @@ export function TableOfContents({ route }) {
                 onClick={(e) => {
                   e.preventDefault()
                   const el = document.getElementById(id)
-                  if (el) el.scrollIntoView({ behavior: "smooth" })
+                  if (el) pick(el)
                 }}
               >
                 {text}
