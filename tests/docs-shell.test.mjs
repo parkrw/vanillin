@@ -501,6 +501,22 @@ export default async function run({ page, baseUrl, test, eq }) {
     eq(await page.evaluate(() => scrollY), 0)
   })
 
+  await test("the content box stays within 40rem at the phone breakpoint", async () => {
+    await page.goto(`${baseUrl}/#button`)
+    await page.waitForSelector('.pg-main > h2:text-is("Button")')
+    try {
+      await page.setViewportSize({ width: 720, height: 900 })
+      await page.waitForTimeout(150)
+      const content = await page.locator(".pg-main").evaluate((el) => {
+        const cs = getComputedStyle(el)
+        return el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)
+      })
+      eq(content <= 640, true, `content box is ${content}px`)
+    } finally {
+      await page.setViewportSize({ width: 1280, height: 720 })
+    }
+  })
+
   // CI's Linux fonts set the same words wider than macOS's do, so a bar that
   // fits only on narrow metrics passes here and scrolls sideways there.
   // Letter-spacing widens every face alike, so this fails on any platform.

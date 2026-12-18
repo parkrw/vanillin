@@ -1789,7 +1789,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
 
     const original = page.viewportSize()
     const wide = await measure()
-    await page.setViewportSize({ width: 640, height: original.height })
+    await page.setViewportSize({ width: 390, height: original.height })
     await page.waitForTimeout(200)
     let narrow
     try {

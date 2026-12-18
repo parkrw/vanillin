@@ -103,6 +103,7 @@
   .pg-body:has(.pg-sidebar) {
     grid-template-columns: 1fr;
     --pg-gutter: 1.5rem;
+    --pg-main-max: calc(40rem + 2 * var(--pg-gutter));
   }
 
   .pg-body > .pg-sidebar {
