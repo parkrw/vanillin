@@ -15,7 +15,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     page.evaluate(
       async ([url, filesUrl, options]) => {
         const react = await import("/@id/react")
-        const { createElement: h, StrictMode, useRef } = react.createElement ? react : react.default
+        const { createElement: h, Activity, StrictMode, useRef } = react.createElement ? react : react.default
         const dom = await import("/@id/react-dom/client")
         const createRoot = dom.createRoot ?? dom.default.createRoot
         const { Composer } = await import(url)
@@ -44,7 +44,12 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
           state.ref = useRef(null)
           return h(Composer, { label: "Reply", placeholder: "Write here", ref: state.ref, onSend, files: upload ? files : undefined, ...state.props, ...extra })
         }
-        state.render = (extra) => state.root.render(strict ? h(StrictMode, null, h(App, { extra })) : h(App, { extra }))
+        const draw = (mode, extra) => {
+          const shown = h(Activity, { mode }, h(App, { extra }))
+          state.root.render(strict ? h(StrictMode, null, shown) : shown)
+        }
+        state.render = (extra) => draw("visible", extra)
+        state.show = (mode) => draw(mode)
         window.__cp = state
         state.render()
         while (!host.querySelector(".composer-box")) await new Promise(requestAnimationFrame)
@@ -690,10 +695,12 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
 
   for (const [name, options] of [["takes none", {}], ["is full", { upload: true, max: 0 }]]) {
     for (const formatting of [true, false]) {
-      await test(`a file dropped on a ${formatting ? "formatted" : "plain"} box that ${name} goes nowhere, and the page stays`, async () => {
+      await test(`a file dropped or pasted on a ${formatting ? "formatted" : "plain"} box that ${name} goes nowhere, and the page stays`, async () => {
         await withComposer({ ...options, formatting }, async () => {
           eq(await transfer("dragover", { files: ["shot.png"] }), false)
           eq(await transfer("drop", { files: ["shot.png"] }), false, "the browser does not open the file")
+          await transfer("paste", { files: ["shot.png"] })
+          eq(await box.evaluate((el) => el.querySelector("img") === null && (el.value ?? el.textContent)), "")
           eq(await probe.locator(".attachment").count(), 0)
           eq(await isHeld(), true)
           eq(await probe.locator(".composer").getAttribute("data-dragging"), null)
@@ -732,6 +739,19 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       same(await sent(), [{ body: "log", format: "md", attachmentIds: ["f1"] }])
       eq(await probe.locator(".attachment").count(), 0)
       eq(await box.textContent(), "")
+    })
+  })
+
+  await test("a refused upload holds Send until its card is removed", async () => {
+    await withComposer({ upload: true }, async () => {
+      await transfer("drop", { files: ["bad.png"] })
+      await box.click()
+      await type("log")
+      await page.evaluate(() => window.__cp.uploads["bad.png"].reject(new Error("too large")))
+      await probe.getByText("too large").waitFor()
+      eq(await isHeld(), true)
+      await probe.getByRole("button", { name: "Remove bad.png" }).click()
+      eq(await isHeld(), false)
     })
   })
 
@@ -841,6 +861,13 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
         same(await held(), value, "and stays held")
         await rerender({ draftOwner: "u2" })
         eq(await box.evaluate((el) => el.value ?? el.textContent), "theirs")
+        await rerender({ draftOwner: "u1" })
+        eq(await box.evaluate((el) => el.value ?? el.textContent), "", "and leaves with its owner")
+        await box.click()
+        await type(" ")
+        same(await held(), value, "a space is no draft, so theirs is not let go")
+        await type("mine")
+        eq((await held()).owner, "u1", "words take the key over")
       })
     })
 
@@ -958,6 +985,30 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     await withComposer({ strict: true, draftKey: "k", draft: { key: "k", value: { owner: null, text: "**hi**", format: "md" } } }, async () => {
       eq(await box.locator("strong").count(), 1)
       eq(await box.textContent(), "hi")
+    })
+  })
+
+  await test("a plain body is sent and counted without the space around it", async () => {
+    await withComposer({ formatting: false, maxLength: 4 }, async () => {
+      await box.click()
+      await type("  a  b  ")
+      eq(await probe.locator(".composer-status").textContent(), "")
+      eq(await body(), "a  b")
+    })
+  })
+
+  await test("an Activity hide and show keeps the text, and the toolbar still follows the caret", async () => {
+    await withComposer({ draftKey: "k", draft: { key: "k", value: { owner: null, text: "**bo** it", format: "md" } } }, async () => {
+      await select("strong", 2)
+      await type("ld")
+      await page.evaluate(() => sessionStorage.clear())
+      for (const mode of ["hidden", "visible"]) {
+        await page.evaluate((mode) => window.__cp.show(mode), mode)
+        await settle()
+      }
+      eq(await box.textContent(), "bold it")
+      await select("strong", 1)
+      await shows(["Bold"])
     })
   })
 

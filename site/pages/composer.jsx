@@ -191,7 +191,7 @@ import "./ui/composer/composer.css"
           <Reply pg="cp-draft" label="Reply with a draft" minLines={3} draftKey="pg-composer-draft" draftOwner="demo" />
         </ComponentPreview>
         <p>
-          With a <code>draftKey</code> the text is held in <code>sessionStorage</code> as it is typed, for this tab alone, until a send is accepted. Pass the signed-in user as <code>draftOwner</code>: a draft left by anyone else is never shown. Another key loads that key's draft. Files are not held.
+          With a <code>draftKey</code> the text is held in <code>sessionStorage</code> as it is typed, for this tab alone, until a send is accepted. Pass the signed-in user as <code>draftOwner</code>: a draft left by anyone else is never shown, and typing over it replaces it. Another key loads that key's draft. Files are not held.
         </p>
       </section>
 
@@ -200,7 +200,7 @@ import "./ui/composer/composer.css"
         <ComponentPreview code={`<Composer label="Note" formatting={false} onSend={send} />`}>
           <Reply pg="cp-plain" label="Note" placeholder="Add a note" formatting={false} minLines={3} />
         </ComponentPreview>
-        <p>Without formatting the box is a textarea, the toolbar is gone, and the body is sent as typed with no <code>format</code>.</p>
+        <p>Without formatting the box is a textarea, the toolbar is gone, and the body is sent as typed, less the space around it, with no <code>format</code>.</p>
       </section>
 
       <section className="pg-section">
