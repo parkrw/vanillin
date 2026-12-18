@@ -223,6 +223,22 @@ async function suite({ page, baseUrl, test, eq, requested, pageErrors, setServe 
     eq(await page.evaluate(() => document.activeElement?.getAttribute("data-pg")), "demo-sidebar-video")
   })
 
+  await test("on a phone the navigation sheet opens the video, then returns focus to its menu button", async () => {
+    try {
+      await page.setViewportSize({ width: 390, height: 900 })
+      await page.locator('[data-pg="nav-trigger"]').click()
+      const sheet = page.locator('[data-pg="nav-sheet"]')
+      await sheet.locator('[data-pg="demo-sidebar-video"]').click()
+      await playing()
+      await sheet.waitFor({ state: "detached" })
+      await page.keyboard.press("Escape")
+      await dialog.waitFor({ state: "detached" })
+      eq(await page.evaluate(() => document.activeElement?.getAttribute("data-pg")), "nav-trigger")
+    } finally {
+      await page.setViewportSize({ width: 1280, height: 720 })
+    }
+  })
+
   await test("the command palette lists the Demo group, and its Demo video entry opens the video, then returns focus to the search button", async () => {
     await page.locator('[data-pg="search-trigger"]').click()
     const demoGroup = page.locator('[data-pg="cmd-palette"] .command-group', { has: page.locator(".command-group-heading", { hasText: /^Demo$/ }) })

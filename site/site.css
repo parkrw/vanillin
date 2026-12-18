@@ -96,6 +96,20 @@
   }
 }
 
+/* Phones: a docked sidebar would leave the page a column about 80px wide, so
+   the nav moves into a sheet behind the topnav's menu button. Same width as
+   the one that drops the topnav's menus, whose place the button takes. */
+@media (max-width: 45rem) {
+  .pg-body:has(.pg-sidebar) {
+    grid-template-columns: 1fr;
+    --pg-gutter: 1.5rem;
+  }
+
+  .pg-body > .pg-sidebar {
+    display: none;
+  }
+}
+
 /* ------------------------------------------------------------------ */
 /*  Top navbar                                                         */
 /* ------------------------------------------------------------------ */
@@ -206,7 +220,7 @@
 
 /* The bar never wraps, so narrow screens shed width instead: first the search
    pill's floor and shortcut hint (touch screens have no ⌘K), then the menu
-   triggers. Search and the sidebar still reach every page without them. */
+   triggers. Search and the navigation sheet still reach every page. */
 @media (max-width: 48rem) {
   .pg-search-trigger {
     width: auto;
@@ -223,6 +237,15 @@
   .pg-topnav .pg-topnav-menu {
     display: none;
   }
+}
+
+.pg-topnav .pg-nav-trigger {
+  flex-shrink: 0;
+  margin-inline: -0.5rem;
+}
+
+.dialog.pg-nav-sheet {
+  padding: 0;
 }
 
 /* Command palette dialog — a touch more presence than the stock dialog */

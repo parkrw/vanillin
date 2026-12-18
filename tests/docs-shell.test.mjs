@@ -1,5 +1,5 @@
 export default async function run({ page, baseUrl, test, eq }) {
-  const { categories, registry } = await import(new URL("../site/registry.js", import.meta.url))
+  const { categories, docsGroups, registry } = await import(new URL("../site/registry.js", import.meta.url))
 
   await test("empty hash routes to the home page", async () => {
     await page.goto(`${baseUrl}/`)
@@ -424,6 +424,81 @@ export default async function run({ page, baseUrl, test, eq }) {
     } finally {
       await page.setViewportSize({ width: 1280, height: 720 })
     }
+  })
+
+  await test("no Get started or Docs page scrolls sideways on a phone", async () => {
+    try {
+      for (const width of [320, 390, 720]) {
+        await page.setViewportSize({ width, height: 900 })
+        for (const [slug, { title }] of docsGroups.slice(0, 2).flatMap(({ entries }) => Object.entries(entries))) {
+          await page.goto(`${baseUrl}/#${slug}`)
+          await page.waitForSelector(`.pg-main > h2:text-is("${title}")`)
+          await page.waitForTimeout(150)
+          const scroll = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+          eq(scroll, 0, `#${slug} at ${width}: sideways scroll`)
+        }
+      }
+    } finally {
+      await page.setViewportSize({ width: 1280, height: 720 })
+    }
+  })
+
+  await test("on a phone the sidebar is a sheet behind a menu button, and its links open their page at the top", async () => {
+    const shown = () =>
+      page.evaluate(() => ({
+        sidebar: document.querySelector(".pg-sidebar").getClientRects().length > 0,
+        trigger: document.querySelector('[data-pg="nav-trigger"]') !== null,
+      }))
+    const sheet = page.locator('[data-pg="nav-sheet"]')
+    // Loaded first, so the page is tall enough to take a wrongly restored offset.
+    await page.goto(`${baseUrl}/#theming`)
+    await page.waitForSelector('.pg-main > h2:text-is("Theming")')
+    await page.goto(`${baseUrl}/#introduction`)
+    await page.waitForSelector('.pg-main > h2:text-is("Introduction")')
+    try {
+      await page.setViewportSize({ width: 721, height: 900 })
+      await page.waitForTimeout(100)
+      eq(JSON.stringify(await shown()), JSON.stringify({ sidebar: true, trigger: false }), "721")
+      await page.setViewportSize({ width: 720, height: 900 })
+      await page.waitForTimeout(100)
+      eq(JSON.stringify(await shown()), JSON.stringify({ sidebar: false, trigger: true }), "720")
+
+      await page.setViewportSize({ width: 390, height: 900 })
+      await page.evaluate(() => window.scrollTo({ top: 800, behavior: "instant" }))
+      eq(await page.evaluate(() => scrollY), 800, "precondition: scrolled down")
+      await page.locator('[data-pg="nav-trigger"]').click()
+      eq(await sheet.locator('.pg-nav-link[data-active="true"]').textContent(), "Introduction")
+      await sheet.locator('a[href="#theming"]').click()
+      await page.waitForSelector('.pg-main > h2:text-is("Theming")')
+      await sheet.waitFor({ state: "detached" })
+      await page.waitForTimeout(100)
+      eq(await page.evaluate(() => scrollY), 0, "the new page opens at the top")
+      eq(await page.evaluate(() => document.activeElement.dataset.pg), "nav-trigger", "focus returns to the button")
+
+      await page.locator('[data-pg="nav-trigger"]').click()
+      await sheet.waitFor()
+      await page.setViewportSize({ width: 721, height: 900 })
+      await sheet.waitFor({ state: "detached" })
+      eq(await page.evaluate(() => document.body.style.position), "", "widening past the breakpoint with the sheet open unlocks the page")
+    } finally {
+      await page.setViewportSize({ width: 1280, height: 720 })
+    }
+  })
+
+  await test("a page opened from the command palette starts at the top", async () => {
+    await page.goto(`${baseUrl}/#theming`)
+    await page.waitForSelector('.pg-main > h2:text-is("Theming")')
+    await page.goto(`${baseUrl}/#introduction`)
+    await page.waitForSelector('.pg-main > h2:text-is("Introduction")')
+    await page.evaluate(() => window.scrollTo({ top: 800, behavior: "instant" }))
+    eq(await page.evaluate(() => scrollY), 800, "precondition: scrolled down")
+    await page.locator('[data-pg="search-trigger"]').click()
+    await page.locator('[data-pg="cmd-palette-input"]').fill("Theming")
+    await page.keyboard.press("Enter")
+    await page.waitForSelector('.pg-main > h2:text-is("Theming")')
+    await page.locator('[data-pg="cmd-palette"]').waitFor({ state: "detached" })
+    await page.waitForTimeout(100)
+    eq(await page.evaluate(() => scrollY), 0)
   })
 
   // CI's Linux fonts set the same words wider than macOS's do, so a bar that

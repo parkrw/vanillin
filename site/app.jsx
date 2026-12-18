@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react"
+import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { TableOfContents } from "./toc.jsx"
 import { ModeToggle } from "../ui/mode-toggle/mode-toggle.jsx"
 import {
@@ -27,6 +27,14 @@ import {
   CommandItem,
 } from "../ui/command/command.jsx"
 import { Button } from "../ui/button/button.jsx"
+import {
+  Sheet,
+  SheetTrigger,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetDescription,
+} from "../ui/sheet/sheet.jsx"
 import { setSiteDark, useSiteDark } from "./color-scheme.js"
 import { DemoVideoDialog, openDemoVideo } from "./demo-video.jsx"
 import { docs, docsGroups, categories, registry } from "./registry.js"
@@ -36,6 +44,7 @@ import "../ui/breadcrumb/breadcrumb.css"
 import "../ui/navigation-menu/navigation-menu.css"
 import "../ui/command/command.css"
 import "../ui/button/button.css"
+import "../ui/sheet/sheet.css"
 
 function useHashRoute() {
   const [hash, setHash] = useState(() => window.location.hash.slice(1))
@@ -188,8 +197,9 @@ function DocsGroupItem({ group: { label, entries }, menu }) {
   )
 }
 
-function TopNav({ dark, onPaletteOpen }) {
+function TopNav({ route, dark, onPaletteOpen }) {
   const scrolled = useScrolled()
+  const phone = usePhone()
   const [openMenu, setOpenMenu] = useState("")
   // A click inside the hover delay still has an open timer pending; without
   // this the panel would pop open over the page the click just navigated to.
@@ -207,6 +217,7 @@ function TopNav({ dark, onPaletteOpen }) {
 
   return (
     <header className="pg-topnav" data-scrolled={scrolled}>
+      {phone && <NavSheet route={route} />}
       <a href="#home" className="pg-logo" data-pg="logo">vanillin</a>
 
       <NavigationMenu className="pg-topnav-menu" value={openMenu} onValueChange={onMenuChange}>
@@ -253,7 +264,7 @@ function TopNav({ dark, onPaletteOpen }) {
   )
 }
 
-function NavLinkList({ entries, route }) {
+function NavLinkList({ entries, route, onNavigate }) {
   return (
     <ul className="pg-nav-list">
       {Object.entries(entries).map(([slug, { title, page, video }]) => (
@@ -262,7 +273,10 @@ function NavLinkList({ entries, route }) {
             <button
               type="button"
               className="pg-nav-link"
-              onClick={(event) => openDemoVideo(event.currentTarget)}
+              onClick={(event) => {
+                onNavigate?.()
+                openDemoVideo(onNavigate ? document.querySelector('[data-pg="nav-trigger"]') : event.currentTarget)
+              }}
               data-pg="demo-sidebar-video"
             >
               {title}
@@ -271,6 +285,7 @@ function NavLinkList({ entries, route }) {
             <a
               className="pg-nav-link"
               href={`#${slug}`}
+              onClick={onNavigate}
               data-active={route === slug}
               data-todo={!page}
             >
@@ -283,22 +298,13 @@ function NavLinkList({ entries, route }) {
   )
 }
 
-const SIDEBAR_MIN = 180
-const SIDEBAR_MAX = 400
-const SIDEBAR_DEFAULT = 230
-
-function Sidebar({ route }) {
+function SidebarNav({ route, onNavigate }) {
   const [openCats, setOpenCats] = useState(() => {
     const initial = new Set()
     const cat = categoryForSlug(route)
     if (cat) initial.add(cat)
     return initial
   })
-  const [width, setWidth] = useState(() => {
-    const stored = Number(localStorage.getItem("pg-sidebar-width"))
-    return stored >= SIDEBAR_MIN && stored <= SIDEBAR_MAX ? stored : SIDEBAR_DEFAULT
-  })
-  const widthRef = useRef(width)
 
   useEffect(() => {
     const cat = categoryForSlug(route)
@@ -320,6 +326,111 @@ function Sidebar({ route }) {
       return next
     })
   }
+
+  return (
+    <nav className="pg-nav" aria-label="Docs navigation">
+      <section className="pg-nav-group" aria-label="Get started">
+        <div className="pg-nav-label">Get started</div>
+        <NavLinkList entries={docsGroups[0].entries} route={route} onNavigate={onNavigate} />
+      </section>
+
+      <section className="pg-nav-group" aria-label="Components">
+        <div className="pg-nav-label">Components</div>
+        {categories.map(({ label, entries }) => {
+          const isOpen = openCats.has(label)
+          return (
+            <div key={label} className="pg-nav-cat" data-open={isOpen}>
+              <button
+                className="pg-nav-cat-btn"
+                onClick={() => toggleCat(label)}
+                data-active={route in entries}
+                aria-expanded={isOpen}
+              >
+                {label}
+                <svg
+                  className="pg-nav-cat-chevron"
+                  viewBox="0 0 12 12"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M3 4.5 6 7.5 9 4.5" />
+                </svg>
+              </button>
+              <div className="pg-nav-cat-items">
+                <NavLinkList entries={entries} route={route} onNavigate={onNavigate} />
+              </div>
+            </div>
+          )
+        })}
+      </section>
+
+      <section className="pg-nav-group" aria-label="Docs">
+        <div className="pg-nav-label">Docs</div>
+        <NavLinkList entries={docsGroups[1].entries} route={route} onNavigate={onNavigate} />
+      </section>
+
+      <section className="pg-nav-group" aria-label="Demo">
+        <div className="pg-nav-label">Demo</div>
+        <NavLinkList entries={docsGroups[2].entries} route={route} onNavigate={onNavigate} />
+      </section>
+    </nav>
+  )
+}
+
+// The width where site.css hides the sidebar.
+const phoneQuery = window.matchMedia("(max-width: 45rem)")
+
+function usePhone() {
+  return useSyncExternalStore(
+    (listener) => {
+      phoneQuery.addEventListener("change", listener)
+      return () => phoneQuery.removeEventListener("change", listener)
+    },
+    () => phoneQuery.matches,
+  )
+}
+
+function NavSheet({ route }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <Sheet open={open} onOpenChange={setOpen}>
+      <SheetTrigger
+        as={Button}
+        variant="ghost"
+        size="icon"
+        className="pg-nav-trigger"
+        aria-label="Open navigation"
+        data-pg="nav-trigger"
+      >
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
+          <path d="M2 4h12M2 8h12M2 12h12" />
+        </svg>
+      </SheetTrigger>
+      <SheetContent side="left" className="pg-nav-sheet" data-pg="nav-sheet">
+        <SheetHeader className="sr-only">
+          <SheetTitle>Navigation</SheetTitle>
+          <SheetDescription>Every docs page, component and demo.</SheetDescription>
+        </SheetHeader>
+        <SidebarNav route={route} onNavigate={() => setOpen(false)} />
+      </SheetContent>
+    </Sheet>
+  )
+}
+
+const SIDEBAR_MIN = 180
+const SIDEBAR_MAX = 400
+const SIDEBAR_DEFAULT = 230
+
+function Sidebar({ route }) {
+  const [width, setWidth] = useState(() => {
+    const stored = Number(localStorage.getItem("pg-sidebar-width"))
+    return stored >= SIDEBAR_MIN && stored <= SIDEBAR_MAX ? stored : SIDEBAR_DEFAULT
+  })
+  const widthRef = useRef(width)
 
   const startResize = (e) => {
     e.preventDefault()
@@ -345,56 +456,7 @@ function Sidebar({ route }) {
 
   return (
     <aside className="pg-sidebar" style={{ width }}>
-      <nav className="pg-nav" aria-label="Docs navigation">
-        <section className="pg-nav-group" aria-label="Get started">
-          <div className="pg-nav-label">Get started</div>
-          <NavLinkList entries={docsGroups[0].entries} route={route} />
-        </section>
-
-        <section className="pg-nav-group" aria-label="Components">
-          <div className="pg-nav-label">Components</div>
-          {categories.map(({ label, entries }) => {
-            const isOpen = openCats.has(label)
-            return (
-              <div key={label} className="pg-nav-cat" data-open={isOpen}>
-                <button
-                  className="pg-nav-cat-btn"
-                  onClick={() => toggleCat(label)}
-                  data-active={route in entries}
-                  aria-expanded={isOpen}
-                >
-                  {label}
-                  <svg
-                    className="pg-nav-cat-chevron"
-                    viewBox="0 0 12 12"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path d="M3 4.5 6 7.5 9 4.5" />
-                  </svg>
-                </button>
-                <div className="pg-nav-cat-items">
-                  <NavLinkList entries={entries} route={route} />
-                </div>
-              </div>
-            )
-          })}
-        </section>
-
-        <section className="pg-nav-group" aria-label="Docs">
-          <div className="pg-nav-label">Docs</div>
-          <NavLinkList entries={docsGroups[1].entries} route={route} />
-        </section>
-
-        <section className="pg-nav-group" aria-label="Demo">
-          <div className="pg-nav-label">Demo</div>
-          <NavLinkList entries={docsGroups[2].entries} route={route} />
-        </section>
-      </nav>
+      <SidebarNav route={route} />
       <div
         className="pg-sidebar-handle"
         onPointerDown={startResize}
@@ -469,9 +531,19 @@ export function App() {
   }, [])
 
   // The window is the scroll container now (sticky topnav needs it) — hash
-  // routing alone never resets it between pages.
+  // routing alone never resets it between pages. An overlay that navigates
+  // still holds the scroll lock here, and puts the old offset back on release.
   useEffect(() => {
     window.scrollTo(0, 0)
+    const { body } = document
+    if (body.style.position !== "fixed") return
+    const observer = new MutationObserver(() => {
+      if (body.style.position === "fixed") return
+      observer.disconnect()
+      window.scrollTo(0, 0)
+    })
+    observer.observe(body, { attributes: true, attributeFilter: ["style"] })
+    return () => observer.disconnect()
   }, [route])
 
   const isHome = route === "home"
@@ -481,7 +553,7 @@ export function App() {
 
   return (
     <div className="pg">
-      <TopNav dark={dark} onPaletteOpen={() => setPaletteOpen(true)} />
+      <TopNav route={route} dark={dark} onPaletteOpen={() => setPaletteOpen(true)} />
       <div className="pg-body">
         {!fullBleed && <Sidebar route={route} />}
         <main
