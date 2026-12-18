@@ -263,6 +263,34 @@ export default async function run({ page, baseUrl, test, eq }) {
     eq((await page.locator('.pg-rail-link[data-active="true"]').allTextContents()).join("|"), "Global flags")
   })
 
+  await test("a rail click whose scroll is stopped short hands the highlight back", async () => {
+    await page.goto(`${baseUrl}/#cli`)
+    await page.waitForSelector('.pg-main > h2:text-is("CLI")')
+    await page.waitForSelector('[data-pg="rail"]')
+    // An instant scroll cancels the smooth one, as a key press does in Chrome.
+    const during = await page.evaluate(async () => {
+      // The jump's own scrollend arrives after the click, and must not release it.
+      window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" })
+      await new Promise((resolve) => setTimeout(resolve, 200))
+      window.scrollTo({ top: 0, behavior: "instant" })
+      ;[...document.querySelectorAll(".pg-rail-link")].at(-1).click()
+      do await new Promise((resolve) => setTimeout(resolve, 5))
+      while (scrollY < 50)
+      window.scrollBy({ top: 20, behavior: "instant" })
+      return document.querySelector('.pg-rail-link[data-active="true"]')?.textContent
+    })
+    eq(during, "Global flags", "precondition: the click lit its link")
+    await page.waitForFunction(
+      () => document.querySelector('.pg-rail-link[data-active="true"]')?.textContent !== "Global flags",
+      null,
+      { timeout: 5000 }
+    )
+    const below = await page.evaluate(
+      () => document.getElementById("global-flags").getBoundingClientRect().top > innerHeight
+    )
+    eq(below, true, "the scroll stopped with the heading still off screen")
+  })
+
   await test("a clicked rail link's highlight does not carry over to the next page", async () => {
     // Tall enough that nothing scrolls, so only the route change can release the click.
     await page.setViewportSize({ width: 1280, height: 8000 })
