@@ -531,10 +531,40 @@ export default async function run({ page, baseUrl, test, eq }) {
         const { width, animationName, padding } = getComputedStyle(el)
         return [width, animationName, padding].join(" ")
       })
-      eq(look, "320px sheet-in-left 0px")
+      eq(look, "320px pg-nav-sheet-in 0px")
     } finally {
       await page.keyboard.press("Escape")
       await sheet.waitFor({ state: "detached" })
+      await page.setViewportSize({ width: 1280, height: 720 })
+    }
+  })
+
+  await test("on a phone the navigation sheet leaves the palette and the kit's own sheets as they were", async () => {
+    const look = (el) => {
+      const { width, animationName, padding } = getComputedStyle(el)
+      return [width, animationName, padding].join(" ")
+    }
+    const palette = page.locator('[data-pg="cmd-palette"]')
+    await page.goto("about:blank")
+    await page.setViewportSize({ width: 390, height: 900 })
+    try {
+      await openRoute(page, baseUrl, "button")
+      await page.locator('[data-pg="nav-trigger"]').waitFor()
+      await page.locator('[data-pg="search-trigger"]').click()
+      await palette.waitFor()
+      eq((await palette.evaluate(look)).split(" ").at(-1), "0px", "palette padding")
+      await page.keyboard.press("Escape")
+      await palette.waitFor({ state: "detached" })
+
+      // Drawer's stylesheet brings its own copy of dialog.css, which outranks a sheet.css loaded before it.
+      await openRoute(page, baseUrl, "drawer")
+      await openRoute(page, baseUrl, "sheet")
+      await page.locator('button:has-text("Open right")').click()
+      const sheet = page.locator('.sheet[data-state="open"]')
+      await sheet.waitFor()
+      eq(await sheet.evaluate(look), "320px sheet-in-right 24px")
+    } finally {
+      await page.goto("about:blank")
       await page.setViewportSize({ width: 1280, height: 720 })
     }
   })

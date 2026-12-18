@@ -245,20 +245,41 @@
   margin-inline: -0.5rem;
 }
 
-/* Several component sheets import dialog.css again, and a later copy outranks
-   ui/sheet's single-class rules, so the width and slide are restated here. */
+/* Styled here, without ui/sheet/sheet.css: that file imports dialog.css again,
+   and a copy loaded with the shell changes which rules win in the palette and
+   in every sheet a page opens. */
 .dialog.pg-nav-sheet {
+  inset-block: 0;
+  inset-inline: 0 auto;
   width: min(20rem, 100% - 3rem);
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
   padding: 0;
+  border: none;
+  border-radius: 0;
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .dialog.pg-nav-sheet[data-state="open"] {
-    animation-name: sheet-in-left;
+    animation-name: pg-nav-sheet-in;
   }
 
   .dialog.pg-nav-sheet[data-state="closed"] {
-    animation-name: sheet-out-left;
+    animation-name: pg-nav-sheet-out;
+  }
+}
+
+@keyframes pg-nav-sheet-in {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes pg-nav-sheet-out {
+  to {
+    transform: translateX(-100%);
   }
 }
 

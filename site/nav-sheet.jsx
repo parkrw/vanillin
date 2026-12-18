@@ -9,11 +9,8 @@ import {
   SheetDescription,
 } from "../ui/sheet/sheet.jsx"
 
-// Loaded on phones only: in the shell, this file's order against command.css's
-// copy of dialog.css would restyle the sheets or the palette on every page.
-import "../ui/sheet/sheet.css"
-
-export default function NavSheet({ children }) {
+// Styled by .pg-nav-sheet in site.css, which says why sheet.css is not imported.
+export function NavSheet({ children }) {
   const [open, setOpen] = useState(false)
   return (
     <Sheet open={open} onOpenChange={setOpen}>

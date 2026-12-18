@@ -29,6 +29,7 @@ import {
 import { Button } from "../ui/button/button.jsx"
 import { setSiteDark, useSiteDark } from "./color-scheme.js"
 import { DemoVideoDialog, openDemoVideo } from "./demo-video.jsx"
+import { NavSheet } from "./nav-sheet.jsx"
 import { docs, docsGroups, categories, registry } from "./registry.js"
 
 import "../ui/mode-toggle/mode-toggle.css"
@@ -209,9 +210,7 @@ function TopNav({ route, dark, onPaletteOpen }) {
   return (
     <header className="pg-topnav" data-scrolled={scrolled}>
       {phone && (
-        <Suspense fallback={null}>
-          <NavSheet>{(close) => <SidebarNav route={route} onNavigate={close} />}</NavSheet>
-        </Suspense>
+        <NavSheet>{(close) => <SidebarNav route={route} onNavigate={close} />}</NavSheet>
       )}
       <a href="#home" className="pg-logo" data-pg="logo">vanillin</a>
 
@@ -561,7 +560,6 @@ export function App() {
   )
 }
 
-const NavSheet = lazy(() => import("./nav-sheet.jsx"))
 const HomePage = lazy(() => import("./pages/home.jsx"))
 const ConsolePage = lazy(() => import("./showcase/console/index.jsx"))
 const OrderPage = lazy(() => import("./showcase/order/index.jsx"))
