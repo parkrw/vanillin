@@ -27,14 +27,6 @@ import {
   CommandItem,
 } from "../ui/command/command.jsx"
 import { Button } from "../ui/button/button.jsx"
-import {
-  Sheet,
-  SheetTrigger,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetDescription,
-} from "../ui/sheet/sheet.jsx"
 import { setSiteDark, useSiteDark } from "./color-scheme.js"
 import { DemoVideoDialog, openDemoVideo } from "./demo-video.jsx"
 import { docs, docsGroups, categories, registry } from "./registry.js"
@@ -42,7 +34,6 @@ import { docs, docsGroups, categories, registry } from "./registry.js"
 import "../ui/mode-toggle/mode-toggle.css"
 import "../ui/breadcrumb/breadcrumb.css"
 import "../ui/navigation-menu/navigation-menu.css"
-import "../ui/sheet/sheet.css"
 import "../ui/command/command.css"
 import "../ui/button/button.css"
 
@@ -217,7 +208,11 @@ function TopNav({ route, dark, onPaletteOpen }) {
 
   return (
     <header className="pg-topnav" data-scrolled={scrolled}>
-      {phone && <NavSheet route={route} />}
+      {phone && (
+        <Suspense fallback={null}>
+          <NavSheet>{(close) => <SidebarNav route={route} onNavigate={close} />}</NavSheet>
+        </Suspense>
+      )}
       <a href="#home" className="pg-logo" data-pg="logo">vanillin</a>
 
       <NavigationMenu className="pg-topnav-menu" value={openMenu} onValueChange={onMenuChange}>
@@ -394,33 +389,6 @@ function usePhone() {
   )
 }
 
-function NavSheet({ route }) {
-  const [open, setOpen] = useState(false)
-  return (
-    <Sheet open={open} onOpenChange={setOpen}>
-      <SheetTrigger
-        as={Button}
-        variant="ghost"
-        size="icon"
-        className="pg-nav-trigger"
-        aria-label="Open navigation"
-        data-pg="nav-trigger"
-      >
-        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
-          <path d="M2 4h12M2 8h12M2 12h12" />
-        </svg>
-      </SheetTrigger>
-      <SheetContent side="left" className="pg-nav-sheet" data-pg="nav-sheet">
-        <SheetHeader className="sr-only">
-          <SheetTitle>Navigation</SheetTitle>
-          <SheetDescription>Every docs page, component and demo.</SheetDescription>
-        </SheetHeader>
-        <SidebarNav route={route} onNavigate={() => setOpen(false)} />
-      </SheetContent>
-    </Sheet>
-  )
-}
-
 const SIDEBAR_MIN = 180
 const SIDEBAR_MAX = 400
 const SIDEBAR_DEFAULT = 230
@@ -593,6 +561,7 @@ export function App() {
   )
 }
 
+const NavSheet = lazy(() => import("./nav-sheet.jsx"))
 const HomePage = lazy(() => import("./pages/home.jsx"))
 const ConsolePage = lazy(() => import("./showcase/console/index.jsx"))
 const OrderPage = lazy(() => import("./showcase/order/index.jsx"))

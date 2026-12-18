@@ -94,4 +94,18 @@ export default async function run({ page, baseUrl, test, eq, near }) {
       eq(after.text, "Open right", "focus returned to the trigger")
     })
   }
+
+  await test("a right sheet keeps its 20rem width and slide on a fresh load", async () => {
+    await page.goto("about:blank")
+    await page.goto(`${baseUrl}/#sheet`)
+    await page.locator('button:has-text("Open right")').click()
+    await page.waitForSelector('.sheet[data-state="open"]')
+    const look = await sheet.evaluate((el) => {
+      const { width, animationName } = getComputedStyle(el)
+      return `${width} ${animationName}`
+    })
+    await page.keyboard.press("Escape")
+    await page.waitForSelector(".sheet", { state: "detached" })
+    eq(look, "320px sheet-in-right")
+  })
 }

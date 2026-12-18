@@ -463,7 +463,7 @@ export default async function run({ page, baseUrl, test, eq }) {
       await page.waitForTimeout(100)
       eq(JSON.stringify(await shown()), JSON.stringify({ sidebar: true, trigger: false }), "721")
       await page.setViewportSize({ width: 720, height: 900 })
-      await page.waitForTimeout(100)
+      await page.locator('[data-pg="nav-trigger"]').waitFor()
       eq(JSON.stringify(await shown()), JSON.stringify({ sidebar: false, trigger: true }), "720")
 
       await page.setViewportSize({ width: 390, height: 900 })
