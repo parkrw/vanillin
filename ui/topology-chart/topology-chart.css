@@ -1,0 +1,202 @@
+.topology-chart {
+  position: relative;
+  inline-size: 100%;
+  overflow-x: auto;
+  container: vanillin-topology-chart / inline-size;
+  font-size: var(--text-md);
+}
+
+.topology-chart:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 var(--ring-offset) var(--background), 0 0 0 calc(var(--ring-offset) + var(--ring-width)) var(--ring);
+}
+
+.topology-chart-list {
+  display: none;
+}
+
+.topology-chart-figure {
+  display: block;
+  max-inline-size: none;
+  font-family: var(--font-sans);
+}
+
+.topology-chart-summary {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@container vanillin-topology-chart (max-width: 40rem) {
+  .topology-chart-list {
+    display: block;
+  }
+
+  .topology-chart-list ~ .topology-chart-figure,
+  .topology-chart-list ~ .topology-chart-summary {
+    display: none;
+  }
+}
+
+.topology-chart-figure text {
+  fill: var(--muted-foreground);
+  unicode-bidi: plaintext;
+}
+
+.topology-chart-figure .topology-chart-title {
+  fill: var(--card-foreground);
+  font-weight: var(--weight-semibold);
+}
+
+.topology-chart-figure .topology-chart-code {
+  fill: var(--card-foreground);
+  font-family: var(--font-mono);
+}
+
+.topology-chart-figure .topology-chart-heading {
+  font-weight: var(--weight-medium);
+}
+
+.topology-chart-icon {
+  color: var(--muted-foreground);
+}
+
+.topology-chart-node,
+.topology-chart-port,
+.topology-chart-chip,
+.topology-chart-label {
+  --topology-chart-tone: var(--border);
+}
+
+.topology-chart-edge {
+  --topology-chart-tone: var(--muted-foreground);
+}
+
+.topology-chart [data-tone="primary"] {
+  --topology-chart-tone: var(--primary);
+}
+
+.topology-chart [data-tone="info"] {
+  --topology-chart-tone: var(--info);
+}
+
+.topology-chart [data-tone="success"] {
+  --topology-chart-tone: var(--success);
+}
+
+.topology-chart [data-tone="destructive"] {
+  --topology-chart-tone: var(--destructive);
+}
+
+.topology-chart-box {
+  fill: var(--card);
+  stroke: var(--topology-chart-tone);
+  stroke-width: var(--border-width);
+  rx: var(--radius-panel);
+  transition: fill var(--motion-fast) var(--motion-ease);
+}
+
+.topology-chart-port > .topology-chart-box,
+.topology-chart-chip > .topology-chart-box {
+  fill: var(--background);
+  rx: var(--radius-item);
+}
+
+.topology-chart-node[data-tone="muted"] > .topology-chart-face > .topology-chart-box,
+.topology-chart-port[data-tone="muted"] > .topology-chart-box,
+.topology-chart-chip[data-tone="muted"] > .topology-chart-box {
+  stroke: var(--muted-foreground);
+  stroke-dasharray: 4 3;
+}
+
+.topology-chart-node[data-tone="muted"] .topology-chart-title,
+.topology-chart-port[data-tone="muted"] .topology-chart-code,
+.topology-chart-chip[data-tone="muted"] .topology-chart-code {
+  fill: var(--muted-foreground);
+}
+
+.topology-chart-tag > rect {
+  fill: var(--muted);
+  rx: var(--radius-indicator);
+}
+
+.topology-chart-wire {
+  fill: none;
+  stroke: var(--topology-chart-tone);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.topology-chart-edge[data-dashed] > .topology-chart-wire {
+  stroke-dasharray: 5 4;
+}
+
+.topology-chart-head {
+  fill: var(--topology-chart-tone);
+}
+
+.topology-chart-label > rect {
+  fill: var(--background);
+  stroke: var(--topology-chart-tone);
+  stroke-width: var(--border-width);
+  rx: var(--radius-indicator);
+}
+
+.topology-chart-link {
+  outline: none;
+  text-decoration: none;
+}
+
+.topology-chart-link:hover > .topology-chart-box {
+  fill: var(--accent);
+}
+
+.topology-chart-figure .topology-chart-link:focus-visible > .topology-chart-box,
+.topology-chart-node:focus-visible > .topology-chart-face > .topology-chart-box {
+  stroke: var(--ring);
+  stroke-width: var(--ring-width);
+  stroke-dasharray: none;
+}
+
+.topology-chart-node:focus-visible {
+  outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .topology-chart-box {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .topology-chart:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  .topology-chart-figure {
+    forced-color-adjust: none;
+    --card: Canvas;
+    --background: Canvas;
+    --accent: Canvas;
+    --muted: Canvas;
+    --card-foreground: CanvasText;
+    --muted-foreground: CanvasText;
+    --border: CanvasText;
+    --primary: CanvasText;
+    --info: CanvasText;
+    --success: CanvasText;
+    --destructive: CanvasText;
+    --ring: Highlight;
+  }
+
+  .topology-chart-figure .topology-chart-link > text {
+    fill: LinkText;
+  }
+}
