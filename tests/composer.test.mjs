@@ -1607,6 +1607,95 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     }
   })
 
+  await test("an accepted send keeps what another box on the draft typed meanwhile", async () => {
+    await mount({ answer: "wait", draftKey: "k", draft: { key: "k", value: { owner: null, text: "hello", format: "md" } } })
+    await page.evaluate(() => {
+      window.__first = window.__cp
+      window.__first.host.id = "cp-first"
+    })
+    try {
+      await withComposer({ draftKey: "k" }, async () => {
+        await page.evaluate(() => document.querySelector("#cp-first .composer-send").click())
+        eq(await page.evaluate(() => window.__first.sent.length), 1, "precondition: the first box's send is on its way")
+        await page.evaluate(() => window.__cp.ref.current.focus())
+        await type(" more")
+        eq((await held()).text, "hello more", "precondition: the second box wrote the newer draft")
+        await page.evaluate(() => window.__first.answers.shift().resolve(true))
+        await settle()
+        eq((await held())?.text, "hello more")
+      })
+    } finally {
+      await page.evaluate(() => {
+        window.__first.root.unmount()
+        window.__first.host.remove()
+        removeEventListener("unhandledrejection", window.__first.onEscape)
+        delete window.__first
+      })
+    }
+  })
+
+  await test("a hidden box keeps words of its own when another box's send cleared the draft", async () => {
+    await mount({ draftKey: "k" })
+    await page.evaluate(() => {
+      window.__first = window.__cp
+      window.__first.host.id = "cp-first"
+    })
+    const first = page.locator("#cp-first .composer-box")
+    try {
+      await withComposer({ draftKey: "k" }, async () => {
+        await page.evaluate(() => window.__first.ref.current.focus())
+        await type("mine")
+        await page.evaluate(() => window.__cp.ref.current.focus())
+        await type("theirs")
+        await press(`${chord}+Enter`)
+        await settle()
+        eq((await sent())[0]?.body, "theirs", "precondition: only the second box's words were sent")
+        eq(await first.textContent(), "mine", "precondition: the send left the first box alone")
+        for (const mode of ["hidden", "visible"]) {
+          await page.evaluate((mode) => window.__first.show(mode), mode)
+          await settle()
+        }
+        eq(await first.textContent(), "mine")
+      })
+    } finally {
+      await page.evaluate(() => {
+        window.__first.root.unmount()
+        window.__first.host.remove()
+        removeEventListener("unhandledrejection", window.__first.onEscape)
+        delete window.__first
+      })
+    }
+  })
+
+  await test("the same words typed again after a send outlast an Activity hide, held or not", async () => {
+    for (const full of [false, true]) {
+      await withComposer({ draftKey: "k" }, async () => {
+        await page.evaluate((full) => {
+          window.__setItem = Storage.prototype.setItem
+          if (full)
+            Storage.prototype.setItem = () => {
+              throw new DOMException("full", "QuotaExceededError")
+            }
+        }, full)
+        try {
+          await box.click()
+          await type("ok")
+          await press(`${chord}+Enter`)
+          await settle()
+          eq(await box.textContent(), "", "precondition: it was sent")
+          await type("ok")
+          for (const mode of ["hidden", "visible"]) {
+            await page.evaluate((mode) => window.__cp.show(mode), mode)
+            await settle()
+          }
+          eq(await box.textContent(), "ok")
+        } finally {
+          await page.evaluate(() => (Storage.prototype.setItem = window.__setItem))
+        }
+      })
+    }
+  })
+
   await test("the page's refused reply stays until it is accepted", async () => {
     const demo = page.locator('[data-pg="cp-refused"]')
     const field = demo.locator(".composer-box")

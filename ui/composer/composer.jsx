@@ -81,6 +81,8 @@ const KEY_NAMES = { Meta: "⌘", Control: "Ctrl" }
 const carriesFiles = (transfer) => Array.from(transfer?.types ?? []).includes("Files")
 const neverChanges = () => () => {}
 const openBoxes = new Set()
+const lastSent = new Map()
+const draftId = (key, owner) => JSON.stringify([key, owner ?? null])
 
 function readDraft(key, owner) {
   if (key == null) return null
@@ -99,6 +101,7 @@ function holdDraft(key, owner, { text, format, words }) {
     else if (readDraft(key, owner)) sessionStorage.removeItem(key)
     return words
   } catch {
+    lastSent.delete(draftId(key, owner))
     return false
   }
 }
@@ -257,7 +260,7 @@ export function Composer({
     const was = opened.current
     const sameDraft = was && was.key === draftKey && was.owner === draftOwner
     const draft = readDraft(draftKey, draftOwner)
-    const isSentElsewhere = isHeld.current && !draft
+    const isSentElsewhere = !draft && lastSent.get(draftId(draftKey, draftOwner)) === wordsOf(latest.current)
     if (sameDraft && was.formatting === formatting && !isSentElsewhere) return
     opened.current = { key: draftKey, owner: draftOwner, formatting }
     if (was && !sameDraft) filesRef.current?.clear()
@@ -364,10 +367,13 @@ export function Composer({
     if (!accepted) return
     for (const item of filesRef.current?.staged ?? []) if (attachmentIds.includes(item.id)) filesRef.current.remove(item.key)
     const { key, owner } = opened.current
-    const isStillOpen = boxRef.current && key === draftKey && owner === draftOwner && wordsOf(latest.current) === words
-    if (isStillOpen || wordsOf(readDraft(draftKey, draftOwner) ?? EMPTY) === words) holdDraft(draftKey, draftOwner, EMPTY)
+    const isSame = boxRef.current && key === draftKey && owner === draftOwner && wordsOf(latest.current) === words
+    const isOutdated = isSame && !isHeld.current
+    if (isOutdated || wordsOf(readDraft(draftKey, draftOwner) ?? EMPTY) === words) holdDraft(draftKey, draftOwner, EMPTY)
     emptyOnce.current(draftKey, draftOwner, words)
-    if (draftKey != null) for (const box of openBoxes) box(draftKey, draftOwner, words)
+    if (draftKey == null) return
+    lastSent.set(draftId(draftKey, draftOwner), words)
+    for (const box of openBoxes) box(draftKey, draftOwner, words)
   }
 
   const checkItem = (item) => {
