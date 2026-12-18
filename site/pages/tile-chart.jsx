@@ -365,7 +365,7 @@ const diskConfig = {
         { name: "runs", type: 'string | string[]', description: '"o" for a success and "x" for a failure, oldest first' },
       ]} />
       <ApiReference title="TileChartTooltip" props={[
-        { name: "title", type: "string", description: "Heading; without one, a cartesian chart is headed by its XAxis dataKey value and a pie by nothing" },
+        { name: "title", type: "string", description: "Heading; without one, a bar, line or area chart is headed by its category axis's dataKey value (the YAxis when layout is vertical), and a pie or scatter by nothing" },
         { name: "unit", type: "string", default: '""', description: "Follows each figure" },
       ]} />
     </>
