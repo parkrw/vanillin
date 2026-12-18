@@ -1674,7 +1674,6 @@
       "tile-chart--runs",
       "tile-chart--trend",
       "tile-chart-center",
-      "tile-chart-center--small",
       "tile-chart-center--stacked",
       "tile-chart-center-total",
       "tile-chart-legend",

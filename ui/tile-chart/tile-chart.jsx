@@ -95,12 +95,12 @@ TileChartTooltip.chartRole = "tooltip"
 
 const RING_GAP = 3
 const RING_LEAST = 1.5
-const CENTER_LARGE = 5
+const CENTER_LARGE = 4.8
 const CENTER_FITS = 7
 const WIDE_FROM = 0x2e80
 const WIDE = /[^\p{ASCII}\p{N}\p{Z}\p{P}]/u
 const widthOf = (text) =>
-  Array.from(text).reduce((sum, c) => sum + (c.codePointAt(0) >= WIDE_FROM || WIDE.test(c) ? 2 : /[MWmw%@]/.test(c) ? 1.8 : /[A-Z]/.test(c) ? 1.2 : 1), 0)
+  Array.from(text).reduce((sum, c) => sum + (c.codePointAt(0) >= WIDE_FROM || WIDE.test(c) ? 2 : /[MWmw%@]/.test(c) ? 1.8 : /[A-Z+<=>~#&]/.test(c) ? 1.2 : 1), 0)
 
 function ringArcs(counts) {
   const drawn = counts.filter((n) => n > 0).length
@@ -144,8 +144,8 @@ export function TileChartRing({ parts, title, lead = false, of = false, mixed = 
       >
         {centered && (
           <text
-            className={cn("tile-chart-center", width > CENTER_LARGE && "tile-chart-center--small")}
-            style={width > CENTER_FITS ? { "--tile-chart-center-scale": CENTER_FITS / width } : undefined}
+            className="tile-chart-center"
+            style={width > CENTER_LARGE ? { "--tile-chart-center-scale": CENTER_LARGE / width } : undefined}
             x="50%"
             y="50%"
             dy="0.35em"

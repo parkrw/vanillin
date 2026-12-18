@@ -44,13 +44,9 @@
 
 .tile-chart-center {
   fill: var(--foreground);
-  font-size: min(var(--text-lg), 22cqmax);
+  font-size: calc(min(var(--text-lg), 22cqmax) * var(--tile-chart-center-scale, 1));
   font-weight: var(--weight-semibold);
   font-variant-numeric: tabular-nums;
-}
-
-.tile-chart-center--small {
-  font-size: calc(min(var(--text-xs), 15cqmax) * var(--tile-chart-center-scale, 1));
 }
 
 .tile-chart-center--stacked {
