@@ -96,10 +96,10 @@ TileChartTooltip.chartRole = "tooltip"
 const RING_GAP = 3
 const RING_LEAST = 1.5
 const CENTER_LARGE = 5
-const CENTER_FITS = 8
+const CENTER_FITS = 7
 const WIDE_FROM = 0x2e80
 const widthOf = (text) =>
-  Array.from(text).reduce((sum, c) => sum + (c.codePointAt(0) >= WIDE_FROM ? 2 : /[MW]/.test(c) ? 1.6 : /[A-Z]/.test(c) ? 1.2 : 1), 0)
+  Array.from(text).reduce((sum, c) => sum + (c.codePointAt(0) >= WIDE_FROM ? 2 : /[MWmw%@]/.test(c) ? 1.8 : /[A-Z]/.test(c) ? 1.2 : 1), 0)
 
 function ringArcs(counts) {
   const drawn = counts.filter((n) => n > 0).length
