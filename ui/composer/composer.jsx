@@ -80,6 +80,7 @@ const KEY_NAMES = { Meta: "⌘", Control: "Ctrl" }
 
 const carriesFiles = (transfer) => Array.from(transfer?.types ?? []).includes("Files")
 const neverChanges = () => () => {}
+const openBoxes = new Set()
 
 function readDraft(key, owner) {
   if (key == null) return null
@@ -171,7 +172,7 @@ export function Composer({
   const [message, setMessage] = useState(EMPTY)
   const latest = useRef(message)
   const opened = useRef(null)
-  const loadLatest = useRef(null)
+  const emptyOnce = useRef(null)
   const loads = useRef(0)
   const savedRange = useRef(null)
   const unvisited = useRef(true)
@@ -234,13 +235,25 @@ export function Composer({
     if (document.activeElement === box) caretToEnd(box)
   }
 
-  loadLatest.current = load
+  emptyOnce.current = (key, owner, words) => {
+    const now = opened.current
+    if (now?.key !== key || now.owner !== owner || wordsOf(latest.current) !== words) return
+    if (boxRef.current) load(EMPTY)
+    else opened.current = null
+  }
+
+  useEffect(() => {
+    const box = (...sent) => emptyOnce.current(...sent)
+    openBoxes.add(box)
+    return () => openBoxes.delete(box)
+  }, [])
 
   useLayoutEffect(() => {
     const was = opened.current
     const sameDraft = was && was.key === draftKey && was.owner === draftOwner
     if (sameDraft && was.formatting === formatting) return
     opened.current = { key: draftKey, owner: draftOwner, formatting }
+    if (was && !sameDraft) filesRef.current?.clear()
     load(sameDraft ? latest.current : (readDraft(draftKey, draftOwner) ?? EMPTY))
     measureLine()
   }, [draftKey, draftOwner, formatting])
@@ -342,10 +355,8 @@ export function Composer({
     if (!accepted) return
     for (const item of filesRef.current?.staged ?? []) if (attachmentIds.includes(item.id)) filesRef.current.remove(item.key)
     if (wordsOf(readDraft(draftKey, draftOwner) ?? EMPTY) === words) holdDraft(draftKey, draftOwner, EMPTY)
-    const { key, owner } = opened.current
-    if (key !== draftKey || owner !== draftOwner || wordsOf(latest.current) !== words) return
-    if (boxRef.current) loadLatest.current(EMPTY)
-    else opened.current = null
+    emptyOnce.current(draftKey, draftOwner, words)
+    if (draftKey != null) for (const box of openBoxes) box(draftKey, draftOwner, words)
   }
 
   const checkItem = (item) => {

@@ -1370,6 +1370,35 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     })
   })
 
+  await test("files staged for one draft do not go out with another", async () => {
+    await withComposer({ upload: true, draftKey: "k" }, async () => {
+      await transfer("drop", { files: ["one.png"] })
+      await page.evaluate(() => window.__cp.uploads["one.png"].resolve({ id: "f1" }))
+      await settle()
+      await rerender({ draftKey: "k2" })
+      await box.click()
+      await type("other")
+      await press(`${chord}+Enter`)
+      await settle()
+      same(await sent(), [{ body: "other", format: "md", attachmentIds: [] }])
+    })
+  })
+
+  await test("a box opened again before its answer empties once the send is accepted", async () => {
+    await withComposer({ answer: "wait", draftKey: "k" }, async () => {
+      await box.click()
+      await type("sent")
+      await press(`${chord}+Enter`)
+      await page.evaluate(() => window.__cp.root.render(null))
+      await settle()
+      await rerender()
+      eq(await box.textContent(), "sent", "precondition: the held draft came back")
+      await answer("resolve", true)
+      same(await held(), null, "precondition: the send was accepted")
+      eq(await box.textContent(), "")
+    })
+  })
+
   await test("the page's refused reply stays until it is accepted", async () => {
     const demo = page.locator('[data-pg="cp-refused"]')
     const field = demo.locator(".composer-box")
