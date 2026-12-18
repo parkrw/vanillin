@@ -63,7 +63,9 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       [at("ui/composer/composer.jsx"), at("ui/attachment-input/attachment-input.jsx"), options],
     )
   const unmount = () =>
-    page.evaluate(() => {
+    page.evaluate(async () => {
+      for (const pending of window.__cp?.answers.splice(0) ?? []) pending.resolve(false)
+      await new Promise((resolve) => setTimeout(resolve))
       window.__cp?.root.unmount()
       window.__cp?.host.remove()
       if (window.__cp) removeEventListener("unhandledrejection", window.__cp.onEscape)
@@ -1694,6 +1696,48 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
         }
       })
     }
+  })
+
+  await test("a box opened again before its answer does not send the same draft twice", async () => {
+    await withComposer({ answer: "wait", draftKey: "k" }, async () => {
+      await box.click()
+      await type("sent")
+      await press(`${chord}+Enter`)
+      eq((await sent()).length, 1, "precondition: the send is on its way")
+      await page.evaluate(() => window.__cp.root.render(null))
+      await settle()
+      eq(await box.count(), 0, "precondition: gone")
+      await rerender()
+      eq(await box.textContent(), "sent", "precondition: the held draft came back")
+      await box.press(`${chord}+Enter`)
+      await settle()
+      eq((await sent()).length, 1, "the pending send is not repeated")
+      eq(await sendButton.textContent(), "Sending")
+      await answer("resolve", true)
+      eq(await box.textContent(), "")
+    })
+  })
+
+  await test("a send on its way holds its own draft alone", async () => {
+    await withComposer({ answer: "wait", draftKey: "k" }, async () => {
+      await box.click()
+      await type("one")
+      await press(`${chord}+Enter`)
+      eq(await sendButton.textContent(), "Sending")
+      await rerender({ draftKey: "k2" })
+      eq(await sendButton.textContent(), "Send")
+      await box.click()
+      await type("two")
+      await press(`${chord}+Enter`)
+      same((await sent()).map((message) => message.body), ["one", "two"])
+      await rerender({ draftKey: "k" })
+      eq(await sendButton.textContent(), "Sending", "the first is still on its way")
+      await answer("resolve", false)
+      eq(await sendButton.textContent(), "Send")
+      eq(await box.textContent(), "one", "refused, so it stays")
+      await answer("resolve", true)
+      eq(await held("k2"), null)
+    })
   })
 
   await test("the page's refused reply stays until it is accepted", async () => {

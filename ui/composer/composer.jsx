@@ -83,6 +83,19 @@ const neverChanges = () => () => {}
 const openBoxes = new Set()
 const lastSent = new Map()
 const draftId = (key, owner) => JSON.stringify([key, owner ?? null])
+const flights = new Set()
+const flightWatchers = new Set()
+
+function watchFlights(watcher) {
+  flightWatchers.add(watcher)
+  return () => flightWatchers.delete(watcher)
+}
+
+function setFlight(flight, isOut) {
+  if (isOut) flights.add(flight)
+  else flights.delete(flight)
+  for (const watcher of flightWatchers) watcher()
+}
 
 function readDraft(key, owner) {
   if (key == null) return null
@@ -182,10 +195,11 @@ export function Composer({
   const savedRange = useRef(null)
   const unvisited = useRef(true)
   const dragged = useRef(false)
-  const inFlight = useRef(false)
   const filesRef = useRef(files)
   filesRef.current = files
-  const [sending, setSending] = useState(false)
+  const [ownFlight] = useState(() => ({}))
+  const flight = draftKey == null ? ownFlight : draftId(draftKey, draftOwner)
+  const sending = useSyncExternalStore(watchFlights, () => flights.has(flight), () => false)
   const [formats, setFormats] = useState([])
   const [notice, setNotice] = useState({ count: 0, text: "" })
   const [prompt, promptDialog] = usePrompt()
@@ -351,19 +365,17 @@ export function Composer({
   const ready = message.words && over <= 0 && (files?.settled ?? true)
 
   const send = async () => {
-    if (!ready || inFlight.current) return
+    if (!ready || flights.has(flight)) return
     const words = wordsOf(message)
     const attachmentIds = [...(files?.ids ?? [])]
-    inFlight.current = true
-    setSending(true)
+    setFlight(flight, true)
     let accepted = false
     try {
       accepted = await onSend({ body, format: message.format, attachmentIds })
     } catch (error) {
       if (process.env.NODE_ENV !== "production") console.error(error)
     }
-    inFlight.current = false
-    setSending(false)
+    setFlight(flight, false)
     if (!accepted) return
     for (const item of filesRef.current?.staged ?? []) if (attachmentIds.includes(item.id)) filesRef.current.remove(item.key)
     const { key, owner } = opened.current

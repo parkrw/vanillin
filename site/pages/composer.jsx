@@ -173,7 +173,7 @@ import "./ui/composer/composer.css"
           <Refusable />
         </ComponentPreview>
         <p>
-          The box empties only when <code>onSend</code> answers something truthy. A falsy answer or a rejection keeps the text, the files and the draft, so show the reason yourself. Text typed and files added while a send is on its way stay in the box.
+          The box empties only when <code>onSend</code> answers something truthy. A falsy answer or a rejection keeps the text, the files and the draft, so show the reason yourself. Text typed and files added while a send is on its way stay in the box. Send is held until <code>onSend</code> answers, also in a box reopened on the same draft, so time out a request that may never end.
         </p>
         <p>
           A reply can be stored and its answer still be lost on the way back. The message then stays in the box, and a second send stores it twice unless your server recognizes it: send an id you keep until a send is accepted, and drop a repeat.
