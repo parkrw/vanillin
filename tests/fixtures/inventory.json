@@ -1324,6 +1324,21 @@
       ]
     }
   },
+  "rich-text": {
+    "classes": [
+      "rich-text",
+      "rich-text-check",
+      "rich-text-check-box",
+      "rich-text-check-text",
+      "rich-text-checklist",
+      "rich-text-code",
+      "rich-text-line",
+      "rich-text-link",
+      "rich-text-list",
+      "rich-text-quote"
+    ],
+    "data": {}
+  },
   "scroll-area": {
     "classes": [
       "scroll-area",

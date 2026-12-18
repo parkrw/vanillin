@@ -866,6 +866,20 @@
         "direction.jsx"
       ]
     },
+    "rich-text": {
+      "type": "ui",
+      "files": [
+        "rich-text.css",
+        "rich-text.jsx"
+      ],
+      "requires": [
+        "checkbox"
+      ],
+      "lib": [
+        "cn.js",
+        "rich-text.js"
+      ]
+    },
     "scroll-area": {
       "type": "ui",
       "files": [
@@ -1285,6 +1299,7 @@
     "format.js": [],
     "parse-date.js": [],
     "portal.jsx": [],
+    "rich-text.js": [],
     "schema.js": [],
     "scroll-lock.js": [],
     "use-anchor-position.js": [
