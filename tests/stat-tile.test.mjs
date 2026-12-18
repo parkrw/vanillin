@@ -106,13 +106,30 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       eq(await line("st-open"), "underline")
       eq(await line("st-default"), "none")
       const link = pg("st-link").locator("a")
-      const ring = () => link.evaluate((el) => getComputedStyle(el).boxShadow)
-      eq(await ring(), "none")
-      await page.keyboard.press("Shift")
+      const ring = (el) => {
+        const s = getComputedStyle(el)
+        return s.outlineStyle === "none" ? 0 : parseFloat(s.outlineWidth)
+      }
+      eq(await link.evaluate(ring), 0)
       await link.focus()
-      eq((await ring()) !== "none", true)
+      eq((await link.evaluate(ring)) >= 2, true)
       eq(await link.evaluate((el) => el.getBoundingClientRect().height >= 24), true)
       await link.blur()
+    })
+
+    await test("stat-tile: an opening label keeps its focus outline under forced colors", async () => {
+      await page.emulateMedia({ forcedColors: "active" })
+      try {
+        for (const label of [pg("st-link").locator("a"), pg("st-open").locator("button")]) {
+          await label.focus()
+          const { style, width } = await label.evaluate((el) => ({ style: getComputedStyle(el).outlineStyle, width: parseFloat(getComputedStyle(el).outlineWidth) }))
+          eq(style !== "none", true, `outline-style is "${style}"`)
+          eq(width >= 2, true, `outline-width is ${width}px`)
+          await label.blur()
+        }
+      } finally {
+        await page.emulateMedia({ forcedColors: null })
+      }
     })
 
     await test("stat-tile: the label is a link with href, a button with onOpen alone, and text otherwise", async () => {
