@@ -237,7 +237,7 @@ export function Composer({
 
   emptyOnce.current = (key, owner, words) => {
     const now = opened.current
-    if (now?.key !== key || now.owner !== owner || wordsOf(latest.current) !== words) return
+    if (!now || now.key !== key || now.owner !== owner || wordsOf(latest.current) !== words) return
     if (boxRef.current) load(EMPTY)
     else opened.current = null
   }
