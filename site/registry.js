@@ -134,6 +134,7 @@ export const categories = [
       timeline: { title: "Timeline", page: lazy(() => import("./pages/timeline.jsx")) },
       "live-value": { title: "Live Value", page: lazy(() => import("./pages/live-value.jsx")) },
       sparkline: { title: "Sparkline", page: lazy(() => import("./pages/sparkline.jsx")) },
+      "tile-chart": { title: "Tile Chart", page: lazy(() => import("./pages/tile-chart.jsx")) },
       "copy-field": { title: "Copy Field", page: lazy(() => import("./pages/copy-field.jsx")) },
       truncate: { title: "Truncate", page: lazy(() => import("./pages/truncate.jsx")) },
       facts: { title: "Facts", page: lazy(() => import("./pages/facts.jsx")) },

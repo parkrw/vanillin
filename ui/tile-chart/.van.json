@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "name": "tile-chart",
+  "kitVersion": "0.1.0",
+  "source": "github:parkrw/vanillin@v0.1.0",
+  "requires": [
+    "chart",
+    "tooltip"
+  ],
+  "files": {
+    "tile-chart.css": "sha256-g7qFIXnuIQmRy0p01JYRAxyVKQ8+LPFWnG1CWakBeek=",
+    "tile-chart.jsx": "sha256-S7UuzeFhjh5dZ62oIIBTeDH16oBtKpzSshzhDf3IC1o="
+  }
+}

@@ -1,0 +1,131 @@
+.tile-chart,
+.tile-chart-legend {
+  --tile-chart-track: color-mix(in oklab, var(--muted-foreground) 25%, transparent);
+  --tile-chart-warning: light-dark(oklch(from var(--warning) 0.62 c 92), oklch(from var(--warning) calc(l + 0.1) c 92));
+}
+
+.tile-chart {
+  flex: none;
+}
+
+.tile-chart.chart {
+  aspect-ratio: auto;
+}
+
+.tile-chart .chart-surface {
+  direction: ltr;
+}
+
+.tile-chart--ring.chart {
+  inline-size: var(--tile-chart-size, 5.25rem);
+  block-size: var(--tile-chart-size, 5.25rem);
+}
+
+.tile-chart--gauge.chart {
+  inline-size: calc(var(--tile-chart-size, 5.25rem) * 1.4);
+  block-size: calc(var(--tile-chart-size, 5.25rem) * 0.7);
+}
+
+.tile-chart--trend.chart,
+.tile-chart--runs {
+  inline-size: min(100%, var(--tile-chart-width, 10rem));
+  block-size: var(--tile-chart-height, 3.5rem);
+}
+
+.tile-chart--bars.chart {
+  inline-size: min(100%, calc(var(--tile-chart-bars) * 0.75rem));
+  block-size: var(--tile-chart-height, 3.5rem);
+}
+
+.tile-chart-center {
+  fill: var(--foreground);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.tile-chart-center--small {
+  font-size: var(--text-xs);
+}
+
+.tile-chart-center--stacked {
+  font-size: var(--text-sm);
+}
+
+.tile-chart-center-total {
+  fill: var(--muted-foreground);
+}
+
+.tile-chart--runs {
+  display: flex;
+  justify-content: flex-end;
+  align-items: flex-end;
+  gap: 2px;
+  overflow: hidden;
+  direction: ltr;
+}
+
+.tile-chart-run {
+  flex: none;
+  inline-size: max(2px, calc((100% - (var(--tile-chart-slots) - 1) * 2px) / var(--tile-chart-slots)));
+  border-radius: 1px;
+}
+
+.tile-chart-run[data-outcome="success"] {
+  block-size: 60%;
+  background-color: var(--success);
+}
+
+.tile-chart-run[data-outcome="failure"] {
+  block-size: 100%;
+  background-color: var(--destructive);
+}
+
+.tile-chart-run[data-outcome="unknown"] {
+  block-size: 30%;
+  background-color: var(--muted-foreground);
+}
+
+.tile-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+  line-height: 1.333;
+}
+
+.tile-chart-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.tile-chart-legend-dot {
+  flex: none;
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  border-radius: 50%;
+}
+
+.tile-chart-tooltip {
+  position: fixed;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  background: none;
+  color: inherit;
+  pointer-events: none;
+}
+
+@media (forced-colors: active) {
+  .tile-chart-run,
+  .tile-chart-legend-dot,
+  .tile-chart .chart-reference-dot {
+    forced-color-adjust: none;
+  }
+}
