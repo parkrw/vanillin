@@ -1263,6 +1263,73 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     })
   })
 
+  await test("an accepted send lets go of a draft held in the other format", async () => {
+    await withComposer({ formatting: false, draftKey: "k", draft: { key: "k", value: { owner: null, text: "**hi**", format: "md" } } }, async () => {
+      await box.click()
+      await press(`${chord}+Enter`)
+      await settle()
+      eq((await sent())[0]?.body, "hi", "precondition: it was sent")
+      eq(await box.inputValue(), "", "precondition: the box was emptied")
+      same(await held(), null)
+    })
+  })
+
+  await test("an accepted send lets go of a draft whose marks changed on the way", async () => {
+    await withComposer({ answer: "wait", draftKey: "k" }, async () => {
+      await box.click()
+      await type("hello")
+      await press(`${chord}+Enter`)
+      await press("ControlOrMeta+a", `${chord}+b`)
+      eq((await held()).text, "**hello**", "precondition: the mark was held")
+      await answer("resolve", true)
+      eq(await box.textContent(), "", "precondition: the box was emptied")
+      same(await held(), null)
+    })
+  })
+
+  await test("a send accepted while an Activity hides the box empties it", async () => {
+    await withComposer({ answer: "wait", draftKey: "k" }, async () => {
+      await box.click()
+      await type("sent")
+      await press(`${chord}+Enter`)
+      eq((await sent()).length, 1, "precondition: it was sent")
+      await page.evaluate(() => window.__cp.show("hidden"))
+      await settle()
+      await answer("resolve", true)
+      same(await held(), null, "precondition: the send was accepted")
+      await page.evaluate(() => window.__cp.show("visible"))
+      await settle()
+      eq(await box.textContent(), "")
+      eq(await isHeld(), true)
+    })
+  })
+
+  await test("Checklist over a bullet and a checked item keeps the check", async () => {
+    await withComposer({ answer: "refuse", draftKey: "k", draft: { key: "k", value: { owner: null, text: "- a\n- [x] b", format: "md" } } }, async () => {
+      await select("li:first-child", 0, 1, "li:last-child")
+      await tool("Checklist").click()
+      eq(await body(), "- [ ] a\n- [x] b")
+    })
+  })
+
+  await test("checking a second item is announced like the first", async () => {
+    await withComposer({ draftKey: "k", draft: { key: "k", value: { owner: null, text: "- [ ] a\n- [ ] b", format: "md" } } }, async () => {
+      await select("li:first-child", 1)
+      await press(`${chord}+Shift+Enter`)
+      eq(await probe.locator(".composer-notice").textContent(), "Checked", "precondition: the first is announced")
+      await page.evaluate(() => {
+        window.__said = 0
+        window.__ear = new MutationObserver(() => window.__said++)
+        window.__ear.observe(document.querySelector("#cp-probe .composer-notice"), { childList: true, characterData: true, subtree: true })
+      })
+      await select("li:last-child", 1)
+      await press(`${chord}+Shift+Enter`)
+      await settle()
+      eq((await held()).text, "- [x] a\n- [x] b", "precondition: the second is checked")
+      eq(await page.evaluate(() => (window.__ear.disconnect(), window.__said > 0)), true)
+    })
+  })
+
   await test("the page's refused reply stays until it is accepted", async () => {
     const demo = page.locator('[data-pg="cp-refused"]')
     const field = demo.locator(".composer-box")

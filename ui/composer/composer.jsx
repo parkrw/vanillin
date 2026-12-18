@@ -101,6 +101,8 @@ function holdDraft(key, owner, { text, format, words }) {
   }
 }
 
+const wordsOf = ({ text, format }) => plainText(text, format)
+
 function plainMessage(text) {
   const words = text.trim() !== ""
   return { text, format: undefined, words, bare: text === "" }
@@ -178,7 +180,7 @@ export function Composer({
   filesRef.current = files
   const [sending, setSending] = useState(false)
   const [formats, setFormats] = useState([])
-  const [notice, setNotice] = useState("")
+  const [notice, setNotice] = useState({ count: 0, text: "" })
   const [prompt, promptDialog] = usePrompt()
   const keys = useSyncExternalStore(neverChanges, sendKeys, () => "Control+Enter")
 
@@ -323,8 +325,7 @@ export function Composer({
 
   const send = async () => {
     if (!ready || inFlight.current) return
-    const { text } = message
-    const words = plainText(text, message.format)
+    const words = wordsOf(message)
     const attachmentIds = [...(files?.ids ?? [])]
     inFlight.current = true
     setSending(true)
@@ -338,14 +339,16 @@ export function Composer({
     setSending(false)
     if (!accepted) return
     for (const item of filesRef.current?.staged ?? []) if (attachmentIds.includes(item.id)) filesRef.current.remove(item.key)
-    if (readDraft(draftKey, draftOwner)?.text === text) holdDraft(draftKey, draftOwner, EMPTY)
+    if (wordsOf(readDraft(draftKey, draftOwner) ?? EMPTY) === words) holdDraft(draftKey, draftOwner, EMPTY)
     const { key, owner } = opened.current
-    if (!boxRef.current || key !== draftKey || owner !== draftOwner) return
-    if (plainText(latest.current.text, latest.current.format) === words) loadLatest.current(EMPTY)
+    if (key !== draftKey || owner !== draftOwner || wordsOf(latest.current) !== words) return
+    if (boxRef.current) loadLatest.current(EMPTY)
+    else opened.current = null
   }
 
   const checkItem = (item) => {
-    setNotice(toggleItem(item) ? labels.checked : labels.unchecked)
+    const text = toggleItem(item) ? labels.checked : labels.unchecked
+    setNotice(({ count }) => ({ count: count + 1, text }))
     changed()
   }
 
@@ -515,7 +518,7 @@ export function Composer({
             {sending ? labels.sending : labels.send}
           </InputGroupButton>
           <span role="status" className="composer-notice">
-            {notice}
+            <span key={notice.count}>{notice.text}</span>
           </span>
         </InputGroupAddon>
       </InputGroup>

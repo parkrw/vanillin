@@ -372,8 +372,8 @@ export function applyFormat(root, name) {
   if (block === "quote") exec("formatBlock", "div")
   if (name !== block && (block === "bullet" || block === "check") && name !== "numbered") {
     for (const item of withNeighbors(itemsIn(root, range))) {
-      if (name === "check") item.setAttribute("data-checked", "false")
-      else item.removeAttribute("data-checked")
+      if (name === "bullet") item.removeAttribute("data-checked")
+      else if (!item.hasAttribute("data-checked")) item.setAttribute("data-checked", "false")
     }
     return
   }
