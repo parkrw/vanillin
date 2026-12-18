@@ -40,6 +40,7 @@ const PALETTE_SIZE = 5
 const isNum = (v) => typeof v === "number" && Number.isFinite(v)
 const toCount = (v) => (isNum(v) && v > 0 ? v : 0)
 const read = (v) => (typeof v === "number" ? v.toLocaleString() : String(v))
+const readShort = (v) => v.toLocaleString(undefined, { notation: "compact" })
 const toneColor = (tone, fallback = TONES.muted) => (Object.hasOwn(TONES, tone) ? TONES[tone] : fallback)
 const nameOf = (title, figures) => [title, figures || "no data"].filter(Boolean).join(": ")
 
@@ -93,6 +94,7 @@ TileChartTooltip.chartRole = "tooltip"
 
 const RING_GAP = 3
 const RING_LEAST = 1.5
+const CENTER_FITS = 8
 
 function ringArcs(counts) {
   const drawn = counts.filter((n) => n > 0).length
@@ -111,15 +113,21 @@ function ringArcs(counts) {
 }
 
 const readParts = (parts) =>
-  (parts ?? []).map(([n, tone, label, text]) => ({ count: toCount(n), name: label, value: text ?? read(toCount(n)), color: toneColor(tone) }))
+  (parts ?? []).map(([n, tone, label, text]) => ({ count: toCount(n), text, name: label, value: text ?? read(toCount(n)), color: toneColor(tone) }))
 
 export function TileChartRing({ parts, title, lead = false, of = false, mixed = false, className, "aria-label": ariaLabel, ...props }) {
   const rows = readParts(parts)
   const total = rows.reduce((sum, row) => sum + row.count, 0)
   const { gap, arcs } = ringArcs(rows.map((row) => row.count))
   const data = total > 0 ? rows.map((row, i) => ({ arc: arcs[i], fill: row.color })) : [{ arc: 1, fill: TRACK }]
-  const first = total > 0 && !mixed ? (lead ? rows[0].value : `${percentOf(rows[0].count / total)}%`) : null
-  const rest = lead && of ? `/${read(total)}` : ""
+  const centerOf = (write) => {
+    if (!lead) return [`${percentOf(rows[0].count / total)}%`, ""]
+    return [rows[0].text ?? write(rows[0].count), of ? `/${write(total)}` : ""]
+  }
+  const centered = total > 0 && !mixed
+  const exact = centered ? centerOf(read) : []
+  const [first, rest] = exact.join("").length > CENTER_FITS ? centerOf(readShort) : exact
+  const length = centered ? (first + rest).length : 0
   return (
     <ChartContainer config={NO_CONFIG} initialDimension={RING_SIZE} className={cn("tile-chart tile-chart--ring", className)} {...props}>
       <PieChart
@@ -128,9 +136,10 @@ export function TileChartRing({ parts, title, lead = false, of = false, mixed = 
         endAngle={-270}
         aria-label={ariaLabel ?? nameOf(title, rows.map((row) => `${row.value} ${row.name}`).join(" · "))}
       >
-        {first != null && (
+        {centered && (
           <text
-            className={cn("tile-chart-center", (first + rest).length > 5 && "tile-chart-center--small")}
+            className={cn("tile-chart-center", length > 5 && "tile-chart-center--small")}
+            style={length > CENTER_FITS ? { "--tile-chart-center-scale": CENTER_FITS / length } : undefined}
             x="50%"
             y="50%"
             dy="0.35em"

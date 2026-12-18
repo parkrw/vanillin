@@ -16,6 +16,11 @@
   direction: ltr;
 }
 
+.tile-chart--ring.chart,
+.tile-chart--gauge.chart {
+  container-type: size;
+}
+
 .tile-chart--ring.chart {
   inline-size: var(--tile-chart-size, 5.25rem);
   block-size: var(--tile-chart-size, 5.25rem);
@@ -39,17 +44,17 @@
 
 .tile-chart-center {
   fill: var(--foreground);
-  font-size: var(--text-lg);
+  font-size: min(var(--text-lg), 22cqmax);
   font-weight: var(--weight-semibold);
   font-variant-numeric: tabular-nums;
 }
 
 .tile-chart-center--small {
-  font-size: var(--text-xs);
+  font-size: calc(min(var(--text-xs), 15cqmax) * var(--tile-chart-center-scale, 1));
 }
 
 .tile-chart-center--stacked {
-  font-size: var(--text-sm);
+  font-size: min(var(--text-sm), 12cqmax);
 }
 
 .tile-chart-center-total {

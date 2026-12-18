@@ -163,6 +163,44 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     eq(long.width < long.hole, true, long.width + " inside " + long.hole)
   })
 
+  await test("a center of any length fits the hole, a long count abbreviated", async () => {
+    const read = (parts, of = true) =>
+      mount("TileChartRing", { lead: true, of, parts }, (el) => ({
+        text: el.querySelector(".tile-chart-center").textContent,
+        name: el.querySelector("svg").getAttribute("aria-label"),
+        width: el.querySelector(".tile-chart-center").getBoundingClientRect().width,
+        hole: el.querySelector("svg").getBoundingClientRect().width * 0.75,
+      }))
+    const five = await read([[12345, "info", "a"], [55545, "muted", "b"]])
+    const four = await read([[1234, "info", "a"], [4444, "muted", "b"]])
+    const worded = await read([[3200, "info", "used", "3,200 gigabytes"], [800, "muted", "free"]])
+    json([five.text, four.text, worded.text], ["12K/68K", "1.2K/5.7K", "3,200 gigabytes/4K"])
+    eq(five.name, "12,345 a · 55,545 b", "the name keeps the exact counts")
+    for (const m of [five, four, worded]) eq(m.width < m.hole, true, m.text + " at " + m.width + " inside " + m.hole)
+    eq((await read([[12345, "info", "a"]], false)).text, "12,345", "a count that fits is not abbreviated")
+  })
+
+  await test("center text shrinks with its chart and never grows past its step", async () => {
+    const read = (name, props, size) =>
+      mount(name, { ...props, style: { "--tile-chart-size": size } }, (el) => {
+        const text = el.querySelector(".tile-chart-center")
+        const pie = [...el.querySelectorAll("[data-role=pie]")].at(0)
+        return { font: parseFloat(getComputedStyle(text).fontSize), width: text.getBoundingClientRect().width, hole: 2 * Number(pie.dataset.inner) }
+      })
+    const charts = { TileChartRing: { parts: [[7, "success", "a"], [2, "muted", "b"]] }, TileChartGauge: { used: 1, of: 1 }, TileChartGauges: { outer: ["a", 1, 1], inner: ["b", 1, 1] } }
+    for (const [name, props] of Object.entries(charts)) {
+      const [small, usual, large] = [await read(name, props, "40px"), await read(name, props, undefined), await read(name, props, "160px")]
+      for (const m of [small, usual, large]) eq(m.width < m.hole, true, name + ": " + m.width + " inside " + m.hole)
+      eq(small.font < usual.font, true, name + " shrinks")
+      near(large.font, usual.font, 0.01, name + " keeps its step")
+    }
+  })
+
+  await test("lead reads a part's text in place of its count", async () => {
+    const text = await mount("TileChartRing", { lead: true, parts: [[3200, "info", "used", "3.2 TB"], [800, "muted", "free", "0.8 TB"]] }, (el) => el.querySelector(".tile-chart-center").textContent)
+    eq(text, "3.2 TB")
+  })
+
   await test("each tone paints its token, and an unknown tone reads muted", async () => {
     const fills = (await arcs("tile-ring", 3)).map((arc) => arc.fill)
     const expected = []

@@ -94,7 +94,8 @@ import "./ui/tile-chart/tile-chart.css"
         <h3>Ring</h3>
         <p>
           Parts run clockwise from 12 o'clock with a gap between them, and a tiny part still shows. The center reads the first part's share,
-          its count with <code>lead</code>, its count of the total with <code>lead of</code>, or nothing with <code>mixed</code>.
+          its count with <code>lead</code>, its count of the total with <code>lead of</code>, or nothing with <code>mixed</code>. A center too long for the hole is abbreviated,
+          then shrunk, and the name and tooltip keep the full figures.
         </p>
         <ComponentPreview code={`<TileChartRing title="Servers" parts={[[999, "success", "running"], [1, "destructive", "failed"]]} />
 <TileChartRing title="Alerts" lead parts={[[2, "destructive", "urgent"], [2, "warning", "minor"]]} />
