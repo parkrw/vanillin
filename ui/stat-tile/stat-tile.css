@@ -31,11 +31,17 @@
   min-inline-size: min(100%, 5rem);
 }
 
+.stat-tile-top,
+.stat-tile-label:has(.stat-tile-node),
+.stat-tile-figure:has(> .stat-tile-legend, > .stat-tile-value > .stat-tile-node),
+.stat-tile-hint:has(> .stat-tile-node) {
+  min-inline-size: min-content;
+}
+
 .stat-tile-top {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  min-inline-size: min-content;
   margin-block-end: var(--space-3);
 }
 
@@ -107,6 +113,10 @@
   line-height: 1.35;
 }
 
+.stat-tile-value:has(> .stat-tile-node) {
+  min-inline-size: min-content;
+}
+
 .stat-tile--mono .stat-tile-value {
   font-family: var(--font-mono);
 }
@@ -118,7 +128,7 @@
 .stat-tile-node {
   display: block;
   min-inline-size: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .stat-tile .stat-tile-copy {
@@ -153,7 +163,10 @@
 .stat-tile-figure:has(> .stat-tile-legend) {
   display: grid;
   grid-template-columns: minmax(2rem, auto) auto minmax(min-content, 1fr);
-  min-inline-size: min-content;
+}
+
+.stat-tile-figure:has(> .stat-tile-legend):has(> .stat-tile-value > .stat-tile-node) {
+  grid-template-columns: minmax(min-content, auto) auto minmax(min-content, 1fr);
 }
 
 .stat-tile-legend {
@@ -173,6 +186,7 @@
 
 .stat-tile-body {
   display: flow-root;
+  clear: inline-end;
   margin-block-start: var(--space-3);
 }
 

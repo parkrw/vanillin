@@ -315,7 +315,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       eq(got.spill <= 1, true, `legend ends ${got.spill}px past the row`)
     })
 
-    await test("stat-tile: aside and legend content never paints over the side", async () => {
+    await test("stat-tile: a node in any slot never paints over the side", async () => {
       const got = await page.evaluate(async () => {
         const { draw, h } = window.__stat
         const probe = (inlineSize) => h("div", { className: "probe", style: { inlineSize, blockSize: "1rem" } })
@@ -327,14 +327,21 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
           return [p.right > s.left + 1 && p.top < s.bottom - 1, p.right > c.right, p.top >= s.bottom - 1].join()
         }
         const icon = h("svg", { viewBox: "0 0 24 24" })
+        const tall = (blockSize) => h("div", { style: { inlineSize: "6rem", blockSize } })
         return {
+          children: overlap(await draw({ key: "body-side", label: "Disk", value: "38%", side: tall("6rem") }, probe("10rem"))),
+          value: overlap(await draw({ key: "value-side", label: "Disk", value: probe("8rem"), side: side("3rem") })),
+          label: overlap(await draw({ key: "label-side", label: probe("8rem"), value: 3, side: side("1.5rem") })),
+          hint: overlap(await draw({ key: "hint-side", label: "Disk", value: 3, hint: probe("10rem"), side: tall("5rem") })),
+          both: overlap(await draw({ key: "node-legend", label: "Disk", value: h("b", { style: { whiteSpace: "nowrap" } }, "4.2 of 10"), legend: probe("5rem"), side: tall("3rem") })),
           aside: overlap(await draw({ key: "aside-side", icon, label: "Members", value: 3, aside: probe("4.5rem"), side: side("2.5rem") })),
           legend: overlap(await draw({ key: "legend-side", label: "Members", value: 3, legend: probe("5rem"), side: side("3rem") })),
           fits: overlap(await draw({ key: "aside-fits", icon, label: "Members", value: 3, aside: probe("2rem"), side: side("2.5rem") })),
         }
       })
-      eq(got.aside, "false,false,true", "over the side, past the card, under the side")
-      eq(got.legend, "false,false,true", "over the side, past the card, under the side")
+      for (const slot of ["children", "value", "label", "hint", "both", "aside", "legend"]) {
+        eq(got[slot], "false,false,true", `${slot}: over the side, past the card, under the side`)
+      }
       eq(got.fits, "false,false,false", "a short aside stays on the side's row")
     })
 

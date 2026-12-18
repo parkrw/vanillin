@@ -319,7 +319,7 @@ import "./ui/tooltip/tooltip.css"
         { name: "copy", type: "boolean | string", default: "false", description: "Adds a button that copies the value, or this string. With true, a value that is not a string or number draws no button" },
         { name: "mono", type: "boolean", default: "false", description: "Sets the value in the mono face; a string or number keeps left-to-right order" },
         { name: "loading", type: "boolean", default: "false", description: "Draws bars for the value, hint and side and sets aria-busy; the icon and label stay" },
-        { name: "children", type: "ReactNode", description: "Follow the hint" },
+        { name: "children", type: "ReactNode", description: "Follow the hint, below the side however tall it is" },
         { name: "className", type: "string", description: "Additional CSS classes on the card" },
       ]} />
     </>
