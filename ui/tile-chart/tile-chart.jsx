@@ -70,7 +70,7 @@ function Tip({ label, rows, cursor, defaultIndex, trigger, ...props }) {
   const heading = typeof label === "function" ? label(layout, index) : label
   return (
     <div ref={ref} popover="manual" aria-hidden="true" className="tile-chart-tooltip">
-      <ChartTooltipContent active payload={payload} label={heading == null ? undefined : String(heading)} {...props} />
+      <ChartTooltipContent active payload={payload} label={String(heading)} hideLabel={heading == null} {...props} />
     </div>
   )
 }

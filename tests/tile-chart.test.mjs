@@ -658,6 +658,40 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     )
   })
 
+  await test("an untitled tooltip has no heading, even when the config labels the series' dataKey", async () => {
+    json(
+      await mount(
+        (h, kit, chart) =>
+          h(
+            chart.ChartContainer,
+            { config: { visitors: { label: "Visitors" }, chrome: { label: "Chrome" }, safari: { label: "Safari" } } },
+            h(
+              chart.PieChart,
+              {},
+              h(chart.Pie, { data: [{ browser: "chrome", visitors: 275 }, { browser: "safari", visitors: 200 }], dataKey: "visitors", nameKey: "browser" }),
+              h(kit.TileChartTooltip, { defaultIndex: 0 }),
+            ),
+          ),
+        null,
+        readTip,
+      ),
+      [null, [["Chrome", "275", "true"], ["Safari", "200", null]]],
+    )
+    json(
+      await mount(
+        (h, kit, chart) =>
+          h(
+            chart.ChartContainer,
+            { config: { gb: { label: "Storage" } } },
+            h(chart.BarChart, { data: [{ gb: 4 }, { gb: 9 }] }, h(chart.Bar, { dataKey: "gb" }), h(kit.TileChartTooltip, { defaultIndex: 1 })),
+          ),
+        null,
+        readTip,
+      ),
+      [null, [["Storage", "9", null]]],
+    )
+  })
+
   await test("a slice with no value is left out of the tooltip and the mark stays on its own row", async () => {
     json(
       await mount((h, kit, chart) =>
