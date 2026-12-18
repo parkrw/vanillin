@@ -194,6 +194,7 @@ const CONTROL_HEIGHT_ALLOWLIST = {
   "sidebar/sidebar.css .sidebar-group-label": "a group's title row, text rather than a control",
   "sidebar/sidebar.css .sidebar-menu-button--lg": "an avatar beside two lines of text; its content sets the height",
   'slider/slider.css .slider[data-orientation="vertical"]': "the track length of a vertical slider",
+  "stat-tile/stat-tile.css .stat-tile-icon": "the icon box of a stat tile; media, not a control",
   "table/table.css .table-head": "a table header row",
   "tabs/tabs.css .tabs-list": "the 24px touch floor of its triggers plus its 3px padding and their 1px inset; the step sets it above that",
   "textarea/textarea.css .textarea": "the minimum of a multi-line field, a few lines of text",

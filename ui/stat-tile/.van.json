@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "name": "stat-tile",
+  "kitVersion": "0.1.0",
+  "source": "github:parkrw/vanillin@v0.1.0",
+  "requires": [
+    "button",
+    "card",
+    "copy-field",
+    "skeleton",
+    "status-dot",
+    "truncate"
+  ],
+  "files": {
+    "stat-tile.css": "sha256-eUOUjIBHbC/HN/5BTZWZl0AOWN0dGCJdTAtZOIxuLlc=",
+    "stat-tile.jsx": "sha256-jNwKotm5fUaYstlRnM9hsFuQ16do1s9mDKFcc3EKavA="
+  }
+}

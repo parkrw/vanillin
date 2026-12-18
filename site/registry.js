@@ -141,6 +141,7 @@ export const categories = [
       format: { title: "Format", page: lazy(() => import("./pages/format.jsx")) },
       marker: { title: "Marker", page: lazy(() => import("./pages/marker.jsx")) },
       panel: { title: "Panel", page: lazy(() => import("./pages/panel.jsx")) },
+      "stat-tile": { title: "Stat Tile", page: lazy(() => import("./pages/stat-tile.jsx")) },
       "page-header": { title: "Page Header", page: lazy(() => import("./pages/page-header.jsx")) },
     },
   },

@@ -1,0 +1,208 @@
+@import "../button/button.css";
+@import "../card/card.css";
+@import "../skeleton/skeleton.css";
+@import "../status-dot/status-dot.css";
+@import "../truncate/truncate.css";
+
+.card.stat-tile {
+  display: flow-root;
+  padding: var(--space-6);
+}
+
+.stat-tile-side-content {
+  float: inline-end;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  max-inline-size: 100%;
+  margin-inline-start: var(--space-3);
+}
+
+.stat-tile-side-content:empty,
+.stat-tile-body:empty {
+  display: none;
+}
+
+.stat-tile-label,
+.stat-tile-figure,
+.stat-tile-hint {
+  min-inline-size: min(100%, 5rem);
+}
+
+.stat-tile-top,
+.stat-tile-label:has(.stat-tile-node),
+.stat-tile-figure:has(> .stat-tile-legend, > .stat-tile-value > .stat-tile-node),
+.stat-tile-hint:has(> .stat-tile-node) {
+  min-inline-size: min-content;
+}
+
+.stat-tile-top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-block-end: var(--space-3);
+}
+
+.stat-tile-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+  border-radius: var(--radius-control);
+  background-color: var(--muted);
+}
+
+.stat-tile-icon svg {
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+
+.stat-tile-aside {
+  flex: 1;
+}
+
+.stat-tile-label {
+  display: flow-root;
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+  line-height: max(24px, calc(1.25rem * var(--text-scale)));
+  color: var(--muted-foreground);
+}
+
+.stat-tile-name {
+  display: block;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  font: inherit;
+  color: var(--foreground);
+  text-align: start;
+  cursor: pointer;
+}
+
+.stat-tile-name,
+.stat-tile-name .truncate-text {
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, currentColor 40%, transparent);
+  text-underline-offset: 0.25em;
+}
+
+.stat-tile-name:hover,
+.stat-tile-name:hover .truncate-text {
+  text-decoration-color: currentColor;
+}
+
+.stat-tile-figure {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.stat-tile-value {
+  min-inline-size: 0;
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+}
+
+.stat-tile-value:has(> .stat-tile-node) {
+  min-inline-size: min-content;
+}
+
+.stat-tile--mono .stat-tile-value {
+  font-family: var(--font-mono);
+}
+
+.stat-tile--mono .stat-tile-value .truncate-text {
+  direction: ltr;
+}
+
+.stat-tile-node {
+  display: block;
+  min-inline-size: 0;
+  overflow-wrap: break-word;
+}
+
+.stat-tile .stat-tile-copy {
+  flex: none;
+  inline-size: max(24px, var(--control-height-xs));
+  block-size: max(24px, var(--control-height-xs));
+  color: var(--muted-foreground);
+}
+
+.stat-tile .stat-tile-copy:hover {
+  color: var(--accent-foreground);
+}
+
+.stat-tile .stat-tile-copy[data-state="copied"] {
+  color: var(--success);
+}
+
+.stat-tile .stat-tile-copy svg {
+  inline-size: 0.875rem;
+  block-size: 0.875rem;
+}
+
+.stat-tile-live {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.stat-tile-figure:has(> .stat-tile-legend) {
+  display: grid;
+  grid-template-columns: minmax(2rem, auto) auto minmax(min-content, 1fr);
+}
+
+.stat-tile-figure:has(> .stat-tile-legend):has(> .stat-tile-value > .stat-tile-node) {
+  grid-template-columns: minmax(min-content, auto) auto minmax(min-content, 1fr);
+}
+
+.stat-tile-legend {
+  grid-column: 3;
+  justify-self: end;
+}
+
+.stat-tile-hint {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  margin-block-start: var(--space-1);
+  font-size: var(--text-sm);
+  line-height: calc(1.25rem * var(--text-scale));
+  color: var(--muted-foreground);
+}
+
+.stat-tile-body {
+  display: flow-root;
+  clear: inline-end;
+  margin-block-start: var(--space-3);
+}
+
+.stat-tile-bar {
+  inline-size: 6rem;
+  max-inline-size: 100%;
+  block-size: 0.8lh;
+  margin-block: 0.1lh;
+}
+
+.stat-tile-value .stat-tile-bar {
+  inline-size: 4rem;
+}
+
+.stat-tile-side-content > .stat-tile-bar {
+  inline-size: 4rem;
+  block-size: var(--control-height-md);
+  margin-block: 0;
+}
