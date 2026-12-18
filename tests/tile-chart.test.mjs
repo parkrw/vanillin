@@ -327,6 +327,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     const fill = (pg, i) => image(pg, i).locator(".chart-bar").first().evaluate((el) => getComputedStyle(el).fill)
     eq(await fill("tile-bars", 0), await color("tile-bars", "var(--chart-1)"))
     eq(await fill("tile-bars", 1), await color("tile-bars", "var(--destructive)"))
+    eq(await mount("TileChartBars", { values: [1], tone: "danger" }, (el) => el.querySelector(".chart-bar").getAttribute("fill")), "var(--chart-1)", "an unknown tone")
   })
 
   await test("trend series share one scale from the lowest reading to the highest, a dot on each latest", async () => {
@@ -350,7 +351,9 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     near(dots[0].x, 6 + 4 * step, 0.1, "short of the right edge")
   })
 
-  await test("type draws a curve by default and straight segments for linear", async () => {
+  await test("type draws a curve by default and straight segments for linear and step", async () => {
+    const step = await mount("TileChartTrend", { points: [1, 5], type: "step" }, (el) => el.querySelector(".chart-line").getAttribute("d"))
+    eq(step.match(/L/g).length, 3, "across, up, across")
     eq(/C/.test((await line("tile-trend", 0)).paths[0]), true)
     eq(/C/.test((await line("tile-trend", 1)).paths[0]), false)
   })
@@ -475,6 +478,14 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     json(out, ["s0-success", "var(--success)"])
   })
 
+  await test("thresholds band every series, each dot by its own reading", async () => {
+    const out = await mount("TileChartTrend", { thresholds: [60, 80], series: [{ name: "a", pts: [10, 90] }, { name: "b", pts: [90, 70] }] }, (el) => ({
+      strokes: [...el.querySelectorAll('[data-key^="s1-"] .chart-line')].map((p) => p.getAttribute("stroke")),
+      dots: [...el.querySelectorAll(".chart-reference-dot")].map((dot) => dot.getAttribute("fill")),
+    }))
+    json(out, { strokes: ["var(--success)", "var(--tile-chart-warning)", "var(--destructive)"], dots: ["var(--destructive)", "var(--tile-chart-warning)"] })
+  })
+
   await test("banded trends on one page clip by their own ids, finite even with nothing to draw", async () => {
     const ids = await host("tile-thresholds").locator("clipPath").evaluateAll((els) => els.map((el) => el.id))
     eq(ids.length, 6)
@@ -490,6 +501,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     near(await dot({ points: [40, 50], max: 100 }), at(0.5), 0.01)
     near(await dot({ points: [40, 50] }), at(1), 0.01, "without max the highest reading is at the top")
     near(await dot({ points: [40, 200], max: 100 }), at(1), 0.01)
+    near(await dot({ points: [-50, 50], max: 100 }), at(2 / 3), 0.01, "a negative reading lowers the floor")
   })
 
   const runs = (pg, i) =>
@@ -839,6 +851,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     json(dots, [[await color("tile-default", "var(--success)"), "true", 8], [await color("tile-default", "var(--muted-foreground)"), "true", 8]])
     json(await mount("TileChartLegend", { parts: [[3, "info", "done", "3 h"], [Number.NaN, "muted", "left"]] }, (el) => [...el.querySelectorAll("li")].map((li) => li.textContent)), ["3 h done", "0 left"])
     eq(await mount("TileChartLegend", {}, (el) => el.innerHTML), "")
+    json(await mount("TileChartLegend", { parts: [[1, "info", "a"]], className: "mine", id: "key" }, (el) => [el.firstChild.className, el.firstChild.id]), ["tile-chart-legend mine", "key"])
   })
 
   await test("a legend in a narrow tile wraps and keeps every part in view", async () => {

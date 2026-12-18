@@ -197,7 +197,7 @@ import "./ui/tile-chart/tile-chart.css"
         <h3>Thresholds</h3>
         <p>
           <code>thresholds</code> takes a warning and a critical value and tones each stretch of the line by the band it sits in. A
-          descending pair reads lower as worse. <code>max</code> holds the scale from zero to a fixed top.
+          descending pair reads lower as worse. <code>max</code> holds the scale from zero to a fixed top, unless a reading passes either end.
         </p>
         <ComponentPreview code={`<TileChartTrend title="Load" unit="%" max={100} thresholds={[60, 80]} points={[24, 32, 28, 45, 70, 68, 94, 72]} />
 <TileChartTrend title="Free space" unit="%" max={100} thresholds={[40, 20]} points={[85, 80, 72, 60, 45, 30, 25, 15]} />`}>
@@ -358,7 +358,7 @@ const diskConfig = {
         { name: "series", type: "{ name?, pts }[]", description: "Several series, colored from the chart palette in order" },
         { name: "labels", type: "string[]", description: "Heads the tooltip of each point" },
         { name: "unit", type: "string", default: '""', description: "Follows each figure, with its own leading space" },
-        { name: "max", type: "number", description: "Runs the scale from zero to max, or to the highest reading past it" },
+        { name: "max", type: "number", description: "Runs the scale from zero to max; a reading past either end extends it" },
         { name: "thresholds", type: "[warning, critical]", description: "Tones every series by band; a reading on a threshold is in the worse band" },
         { name: "type", type: '"monotone" | "linear" | "step"', default: '"monotone"', description: "The line's shape" },
       ]} />
