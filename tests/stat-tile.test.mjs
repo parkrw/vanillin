@@ -298,6 +298,46 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       eq(m.body > 0, true)
     })
 
+    await test("stat-tile: a long value gives way to the legend, which stays in its row", async () => {
+      const got = await page.evaluate(async () => {
+        const { draw, h } = window.__stat
+        const tile = await draw({
+          key: "long-legend",
+          label: "Snapshot",
+          value: "Waiting for the first snapshot",
+          legend: h("div", { className: "probe", style: { inlineSize: "6rem", blockSize: "1rem" } }),
+        })
+        const right = (s) => tile.querySelector(s).getBoundingClientRect().right
+        const text = tile.querySelector(".stat-tile-value .truncate-text")
+        return { clipped: text.scrollWidth > text.clientWidth, spill: right(".probe") - right(".stat-tile-figure") }
+      })
+      eq(got.clipped, true, "precondition: the value is too long for the row")
+      eq(got.spill <= 1, true, `legend ends ${got.spill}px past the row`)
+    })
+
+    await test("stat-tile: aside and legend content never paints over the side", async () => {
+      const got = await page.evaluate(async () => {
+        const { draw, h } = window.__stat
+        const probe = (inlineSize) => h("div", { className: "probe", style: { inlineSize, blockSize: "1rem" } })
+        const side = (blockSize) => h("div", { style: { inlineSize: "8.5rem", blockSize } })
+        const overlap = (tile) => {
+          const p = tile.querySelector(".probe").getBoundingClientRect()
+          const s = tile.querySelector(".stat-tile-side-content").getBoundingClientRect()
+          const c = tile.getBoundingClientRect()
+          return [p.right > s.left + 1 && p.top < s.bottom - 1, p.right > c.right, p.top >= s.bottom - 1].join()
+        }
+        const icon = h("svg", { viewBox: "0 0 24 24" })
+        return {
+          aside: overlap(await draw({ key: "aside-side", icon, label: "Members", value: 3, aside: probe("4.5rem"), side: side("2.5rem") })),
+          legend: overlap(await draw({ key: "legend-side", label: "Members", value: 3, legend: probe("5rem"), side: side("3rem") })),
+          fits: overlap(await draw({ key: "aside-fits", icon, label: "Members", value: 3, aside: probe("2rem"), side: side("2.5rem") })),
+        }
+      })
+      eq(got.aside, "false,false,true", "over the side, past the card, under the side")
+      eq(got.legend, "false,false,true", "over the side, past the card, under the side")
+      eq(got.fits, "false,false,false", "a short aside stays on the side's row")
+    })
+
     await test("stat-tile: loading keeps the icon and label, draws bars for the value, hint and side, and is busy", async () => {
       const got = await pg("st-loading").evaluate((el) => ({
         busy: el.getAttribute("aria-busy"),

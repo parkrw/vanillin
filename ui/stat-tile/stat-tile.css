@@ -25,7 +25,6 @@
   display: none;
 }
 
-.stat-tile-top,
 .stat-tile-label,
 .stat-tile-figure,
 .stat-tile-hint {
@@ -36,6 +35,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
+  min-inline-size: min-content;
   margin-block-end: var(--space-3);
 }
 
@@ -56,7 +56,6 @@
 
 .stat-tile-aside {
   flex: 1;
-  min-inline-size: 0;
 }
 
 .stat-tile-label {
@@ -151,9 +150,15 @@
   white-space: nowrap;
 }
 
+.stat-tile-figure:has(> .stat-tile-legend) {
+  display: grid;
+  grid-template-columns: minmax(2rem, auto) auto minmax(min-content, 1fr);
+  min-inline-size: min-content;
+}
+
 .stat-tile-legend {
-  min-inline-size: 0;
-  margin-inline-start: auto;
+  grid-column: 3;
+  justify-self: end;
 }
 
 .stat-tile-hint {
