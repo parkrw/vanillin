@@ -11,6 +11,7 @@ import {
   Cell,
   ChartContainer,
   ChartTooltipContent,
+  Dot,
   LayoutContext,
   Line,
   Pie,
@@ -94,7 +95,11 @@ TileChartTooltip.chartRole = "tooltip"
 
 const RING_GAP = 3
 const RING_LEAST = 1.5
+const CENTER_LARGE = 5
 const CENTER_FITS = 8
+const WIDE_FROM = 0x2e80
+const widthOf = (text) =>
+  Array.from(text).reduce((sum, c) => sum + (c.codePointAt(0) >= WIDE_FROM ? 2 : /[MW]/.test(c) ? 1.6 : /[A-Z]/.test(c) ? 1.2 : 1), 0)
 
 function ringArcs(counts) {
   const drawn = counts.filter((n) => n > 0).length
@@ -126,8 +131,8 @@ export function TileChartRing({ parts, title, lead = false, of = false, mixed = 
   }
   const centered = total > 0 && !mixed
   const exact = centered ? centerOf(read) : []
-  const [first, rest] = exact.join("").length > CENTER_FITS ? centerOf(readShort) : exact
-  const length = centered ? (first + rest).length : 0
+  const [first, rest] = widthOf(exact.join("")) > CENTER_FITS ? centerOf(readShort) : exact
+  const width = centered ? widthOf(first + rest) : 0
   return (
     <ChartContainer config={NO_CONFIG} initialDimension={RING_SIZE} className={cn("tile-chart tile-chart--ring", className)} {...props}>
       <PieChart
@@ -138,8 +143,8 @@ export function TileChartRing({ parts, title, lead = false, of = false, mixed = 
       >
         {centered && (
           <text
-            className={cn("tile-chart-center", length > 5 && "tile-chart-center--small")}
-            style={length > CENTER_FITS ? { "--tile-chart-center-scale": CENTER_FITS / length } : undefined}
+            className={cn("tile-chart-center", width > CENTER_LARGE && "tile-chart-center--small")}
+            style={width > CENTER_FITS ? { "--tile-chart-center-scale": CENTER_FITS / width } : undefined}
             x="50%"
             y="50%"
             dy="0.35em"
@@ -324,13 +329,14 @@ export function TileChartTrend({ points, series, labels, title, unit = "", max, 
       readings,
       latest: readings.findLastIndex(isNum),
       colorOf: (v) => (banded ? TONES[bandOf(v, thresholds)] : own),
+      key: `s${i}`,
       passes: banded
-        ? BANDS.map((band) => ({ key: `s${i}-${band}`, color: TONES[band], clipPath: `url(#${id}-${band})` }))
+        ? BANDS.map((band) => ({ key: `s${i}-${band}`, color: TONES[band], clipPath: `url(#${id}-${band})`, activeDot: false }))
         : [{ key: `s${i}`, color: own }],
     }
   })
   const data = Array.from({ length }, (_, j) =>
-    Object.fromEntries(lines.flatMap(({ passes, readings }) => passes.map(({ key }) => [key, readings[j]]))),
+    Object.fromEntries(lines.flatMap(({ key, passes, readings }) => [key, ...passes.map((pass) => pass.key)].map((dataKey) => [dataKey, readings[j]]))),
   )
   const shown = lines.filter((line) => line.latest >= 0)
   const figures = shown.map((line) => [line.name, read(line.readings[line.latest]) + unit].filter(Boolean).join(" ")).join(", ")
@@ -344,14 +350,18 @@ export function TileChartTrend({ points, series, labels, title, unit = "", max, 
         )}
         <YAxis hide domain={trendDomain(lines.map((line) => line.readings), max)} allowDataOverflow />
         {lines.flatMap(({ passes }, i) =>
-          passes.map(({ key, color, clipPath }) =>
+          passes.map(({ key, color, ...pass }) =>
             i === 0 ? (
-              <Area key={key} dataKey={key} type={type} stroke={color} fill={color} fillOpacity={0.12} strokeWidth={LINE_WIDTH} clipPath={clipPath} />
+              <Area key={key} dataKey={key} type={type} stroke={color} fill={color} fillOpacity={0.12} strokeWidth={LINE_WIDTH} {...pass} />
             ) : (
-              <Line key={key} dataKey={key} type={type} stroke={color} strokeWidth={LINE_WIDTH} dot={false} clipPath={clipPath} />
+              <Line key={key} dataKey={key} type={type} stroke={color} strokeWidth={LINE_WIDTH} dot={false} {...pass} />
             ),
           ),
         )}
+        {banded &&
+          lines.map(({ key, colorOf }) => (
+            <Line key={key} dataKey={key} stroke="none" dot={false} activeDot={(point) => <Dot {...point} fill={colorOf(point.value)} />} />
+          ))}
         {shown.map(({ readings, latest, colorOf }, i) => (
           <ReferenceDot key={i} x={latest} y={readings[latest]} r={4} fill={colorOf(readings[latest])} stroke="var(--background)" strokeWidth={2} />
         ))}

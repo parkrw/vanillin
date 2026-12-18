@@ -180,6 +180,16 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     eq((await read([[12345, "info", "a"]], false)).text, "12,345", "a count that fits is not abbreviated")
   })
 
+  await test("a center in wide letters fits the hole too", async () => {
+    for (const text of ["120時間", "時間時間時間", "WWWWW", "MMMMMM", "ABCDE", "OFFLINE!", "100,000", "999K/999K"]) {
+      const m = await mount("TileChartRing", { lead: true, parts: [[120, "info", "used", text], [48, "muted", "free"]] }, (el) => ({
+        width: el.querySelector(".tile-chart-center").getBoundingClientRect().width,
+        hole: el.querySelector("svg").getBoundingClientRect().width * 0.75,
+      }))
+      eq(m.width < m.hole, true, text + " at " + m.width + " inside " + m.hole)
+    }
+  })
+
   await test("center text shrinks with its chart and never grows past its step", async () => {
     const read = (name, props, size) =>
       mount(name, { ...props, style: { "--tile-chart-size": size } }, (el) => {
@@ -706,6 +716,25 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     await hover("tile-trend", 1, 0.05, 0.5)
     json((await tip()).rows, [["Copies", "1"]], "a lone series is named by the title")
     await leave()
+  })
+
+  await test("a banded trend's hover marker is painted whole in its reading's band", async () => {
+    await hover("tile-thresholds", 1, (6 + (4 * 148) / 7) / 160, 0.5)
+    const fills = await image("tile-thresholds", 1).evaluate((svg) =>
+      [...svg.querySelectorAll(".chart-dot--active")]
+        .filter((dot) => {
+          const clip = dot.closest("[clip-path]")?.getAttribute("clip-path").match(/#([^)]+)/)[1]
+          if (!clip) return true
+          const rect = document.getElementById(clip).firstChild
+          const [y, height] = ["y", "height"].map((name) => Number(rect.getAttribute(name)))
+          const cy = Number(dot.getAttribute("cy"))
+          const r = Number(dot.getAttribute("r")) - Number(dot.getAttribute("stroke-width")) / 2
+          return Math.min(y + height, cy + r) - Math.max(y, cy - r) > 0.01
+        })
+        .map((dot) => dot.getAttribute("fill")),
+    )
+    await leave()
+    json(fills, ["var(--success)"])
   })
 
   await test("a banded trend's tooltip swatch takes the band of the reading under the pointer", async () => {
