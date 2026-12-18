@@ -20,7 +20,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
         const createRoot = dom.createRoot ?? dom.default.createRoot
         const { Composer } = await import(url)
         const { useStagedAttachments } = await import(filesUrl)
-        const { answer = "accept", upload, max, strict, dir, width = 560, draft, ...props } = options
+        const { answer = "accept", upload, max, strict, dir, width = 560, draft, handlers = [], stops = [], ...props } = options
         if (draft) sessionStorage.setItem(draft.key, typeof draft.value === "string" ? draft.value : JSON.stringify(draft.value))
         const host = document.createElement("div")
         host.id = "cp-probe"
@@ -38,6 +38,12 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
           if (answer === "throw") throw new Error("offline")
           return new Promise((resolve, reject) => state.answers.push({ resolve, reject }))
         }
+        state.calls = []
+        for (const name of handlers)
+          props[name] = (event) => {
+            state.calls.push(name)
+            if (stops.includes(name)) event.preventDefault()
+          }
         const send = (file) => new Promise((resolve, reject) => (state.uploads[file.name] = { resolve, reject }))
         function App({ extra }) {
           const files = useStagedAttachments(send, { max })
@@ -1027,7 +1033,6 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     await withComposer({ draftKey: "k", draft: { key: "k", value: { owner: null, text: "**bo** it", format: "md" } } }, async () => {
       await select("strong", 2)
       await type("ld")
-      await page.evaluate(() => sessionStorage.clear())
       for (const mode of ["hidden", "visible"]) {
         await page.evaluate((mode) => window.__cp.show(mode), mode)
         await settle()
@@ -1497,6 +1502,109 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       await tool("Checklist").click()
       eq(await body(), "- [ ] a\n- [ ] b")
     })
+  })
+
+  await test("a file added to a send accepted while hidden does not go out with another draft", async () => {
+    await withComposer({ upload: true, answer: "wait", draftKey: "k" }, async () => {
+      await box.click()
+      await type("first")
+      await press(`${chord}+Enter`)
+      eq((await sent()).length, 1, "precondition: it was sent")
+      await transfer("drop", { files: ["two.png"] })
+      await page.evaluate(() => window.__cp.uploads["two.png"].resolve({ id: "f2" }))
+      await settle()
+      await page.evaluate(() => window.__cp.show("hidden"))
+      await settle()
+      await answer("resolve", true)
+      await rerender({ draftKey: "k2" })
+      await box.click()
+      await type("other")
+      await press(`${chord}+Enter`)
+      await settle()
+      same((await sent())[1], { body: "other", format: "md", attachmentIds: [] })
+    })
+  })
+
+  await test("a hidden box lets go of a draft another box sent", async () => {
+    await mount({ draftKey: "k", draft: { key: "k", value: { owner: null, text: "sent", format: "md" } } })
+    await page.evaluate(() => {
+      window.__first = window.__cp
+      window.__first.host.id = "cp-first"
+      window.__first.show("hidden")
+    })
+    await settle()
+    try {
+      await withComposer({ draftKey: "k" }, async () => {
+        eq(await box.textContent(), "sent", "precondition: both hold the draft")
+        await box.press(`${chord}+Enter`)
+        await settle()
+        same(await held(), null, "precondition: the send was accepted")
+        await page.evaluate(() => window.__first.show("visible"))
+        await settle()
+        eq(await page.locator("#cp-first .composer-box").textContent(), "")
+      })
+    } finally {
+      await page.evaluate(() => {
+        window.__first.root.unmount()
+        window.__first.host.remove()
+        removeEventListener("unhandledrejection", window.__first.onEscape)
+        delete window.__first
+      })
+    }
+  })
+
+  await test("an accepted send lets go of a draft whose last write did not fit", async () => {
+    await withComposer({ draftKey: "k", draft: { key: "k", value: { owner: null, text: "old", format: "md" } } }, async () => {
+      await page.evaluate(() => {
+        window.__setItem = Storage.prototype.setItem
+        Storage.prototype.setItem = () => {
+          throw new DOMException("full", "QuotaExceededError")
+        }
+      })
+      try {
+        await page.evaluate(() => window.__cp.ref.current.focus())
+        await type(" new")
+        await press(`${chord}+Enter`)
+        await settle()
+        eq((await sent())[0]?.body, "old new", "precondition: it was sent")
+        eq(await box.textContent(), "", "precondition: the box was emptied")
+        same(await held(), null)
+      } finally {
+        await page.evaluate(() => (Storage.prototype.setItem = window.__setItem))
+      }
+    })
+  })
+
+  await test("a typed space clears the placeholder", async () => {
+    await withComposer({}, async () => {
+      await box.click()
+      await type(" ")
+      eq(await box.evaluate((el) => el.textContent.length), 1, "precondition: the space went in")
+      eq((await styles(box, ["content"], "::before"))[0].includes("Write here"), false)
+    })
+  })
+
+  await test("the caller's own drag, drop and paste handlers run, and one that stops a file drop keeps it", async () => {
+    const handlers = ["onDragEnter", "onDragOver", "onDragLeave", "onDrop", "onPaste"]
+    await withComposer({ upload: true, handlers }, async () => {
+      for (const type of ["dragenter", "dragover", "dragleave", "drop", "paste"]) await transfer(type, { files: ["a.png"] })
+      same(await page.evaluate(() => window.__cp.calls), handlers)
+      eq(await probe.locator(".attachment").count(), 2, "counter-precondition: the drop and the paste attach")
+    })
+    await withComposer({ upload: true, handlers, stops: ["onDrop", "onPaste"] }, async () => {
+      for (const type of ["drop", "paste"]) await transfer(type, { files: ["a.png"] })
+      eq(await probe.locator(".attachment").count(), 0)
+    })
+  })
+
+  await test("rtl: a space typed first does not turn the box around", async () => {
+    for (const formatting of [true, false]) {
+      await withComposer({ formatting, dir: "rtl" }, async () => {
+        await box.click()
+        await type(" ")
+        eq(await box.evaluate((el) => getComputedStyle(el).direction), "rtl")
+      })
+    }
   })
 
   await test("the page's refused reply stays until it is accepted", async () => {

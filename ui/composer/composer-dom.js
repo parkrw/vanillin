@@ -40,7 +40,7 @@ const NEWLINE = /\r\n?|\n/
 
 const isBlank = (line) => line.runs.every((run) => !run.text.trim())
 export const hasWords = (lines) => !lines.every(isBlank)
-export const isBare = (lines) => lines.length < 2 && lines.every((line) => line.block === "text" && isBlank(line))
+export const isBare = (lines) => lines.length < 2 && lines.every((line) => line.block === "text" && !line.runs.length)
 
 function marksOf(element, marks) {
   const next = { ...marks }

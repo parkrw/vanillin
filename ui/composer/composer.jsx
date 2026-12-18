@@ -93,12 +93,13 @@ function readDraft(key, owner) {
 }
 
 function holdDraft(key, owner, { text, format, words }) {
-  if (key == null) return
+  if (key == null) return false
   try {
     if (words) sessionStorage.setItem(key, JSON.stringify({ owner: owner ?? null, text, format }))
     else if (readDraft(key, owner)) sessionStorage.removeItem(key)
+    return words
   } catch {
-    return
+    return false
   }
 }
 
@@ -172,6 +173,7 @@ export function Composer({
   const [message, setMessage] = useState(EMPTY)
   const latest = useRef(message)
   const opened = useRef(null)
+  const isHeld = useRef(false)
   const emptyOnce = useRef(null)
   const loads = useRef(0)
   const savedRange = useRef(null)
@@ -220,7 +222,7 @@ export function Composer({
   const changed = () => {
     if (formatting) describeItems()
     show(formatting ? readBox() : plainMessage(boxRef.current.value))
-    holdDraft(draftKey, draftOwner, latest.current)
+    isHeld.current = holdDraft(draftKey, draftOwner, latest.current)
   }
 
   const load = ({ text, format }) => {
@@ -239,8 +241,10 @@ export function Composer({
   emptyOnce.current = (key, owner, words) => {
     const now = opened.current
     if (!now || now.key !== key || now.owner !== owner || wordsOf(latest.current) !== words) return
-    if (boxRef.current) load(EMPTY)
-    else opened.current = null
+    isHeld.current = false
+    if (boxRef.current) return load(EMPTY)
+    latest.current = EMPTY
+    opened.current = { key, owner }
   }
 
   useEffect(() => {
@@ -252,10 +256,13 @@ export function Composer({
   useLayoutEffect(() => {
     const was = opened.current
     const sameDraft = was && was.key === draftKey && was.owner === draftOwner
-    if (sameDraft && was.formatting === formatting) return
+    const draft = readDraft(draftKey, draftOwner)
+    const isSentElsewhere = isHeld.current && !draft
+    if (sameDraft && was.formatting === formatting && !isSentElsewhere) return
     opened.current = { key: draftKey, owner: draftOwner, formatting }
     if (was && !sameDraft) filesRef.current?.clear()
-    load(sameDraft ? latest.current : (readDraft(draftKey, draftOwner) ?? EMPTY))
+    load(sameDraft && !isSentElsewhere ? latest.current : (draft ?? EMPTY))
+    isHeld.current = draft !== null
     measureLine()
   }, [draftKey, draftOwner, formatting])
 
@@ -297,7 +304,7 @@ export function Composer({
       }
       const held = latest.current.text.trimEnd()
       show(plainMessage(held ? `${held}\n\n${text}` : text))
-      holdDraft(draftKey, draftOwner, latest.current)
+      isHeld.current = holdDraft(draftKey, draftOwner, latest.current)
     },
   }))
 
@@ -356,7 +363,9 @@ export function Composer({
     setSending(false)
     if (!accepted) return
     for (const item of filesRef.current?.staged ?? []) if (attachmentIds.includes(item.id)) filesRef.current.remove(item.key)
-    if (wordsOf(readDraft(draftKey, draftOwner) ?? EMPTY) === words) holdDraft(draftKey, draftOwner, EMPTY)
+    const { key, owner } = opened.current
+    const isStillOpen = boxRef.current && key === draftKey && owner === draftOwner && wordsOf(latest.current) === words
+    if (isStillOpen || wordsOf(readDraft(draftKey, draftOwner) ?? EMPTY) === words) holdDraft(draftKey, draftOwner, EMPTY)
     emptyOnce.current(draftKey, draftOwner, words)
     if (draftKey != null) for (const box of openBoxes) box(draftKey, draftOwner, words)
   }
@@ -444,7 +453,7 @@ export function Composer({
     "aria-label": label,
     "aria-invalid": over > 0 || undefined,
     "aria-describedby": statusId,
-    dir: message.bare ? undefined : "auto",
+    dir: message.words ? "auto" : undefined,
     style: { "--composer-lines": shownLines },
     onFocus: () => {
       unvisited.current = false
