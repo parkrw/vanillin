@@ -1,5 +1,7 @@
+import { openRoute } from "./route.mjs"
+
 export default async function run({ page, baseUrl, test, eq }) {
-  const { categories, registry } = await import(new URL("../site/registry.js", import.meta.url))
+  const { categories, docsGroups, registry } = await import(new URL("../site/registry.js", import.meta.url))
 
   await test("empty hash routes to the home page", async () => {
     await page.goto(`${baseUrl}/`)
@@ -421,6 +423,162 @@ export default async function run({ page, baseUrl, test, eq }) {
         eq(shell.hint, width > 768, `${width}: shortcut hint shown`)
         eq(shell.menu, width > 720, `${width}: menu triggers shown`)
       }
+    } finally {
+      await page.setViewportSize({ width: 1280, height: 720 })
+    }
+  })
+
+  await test("no Get started or Docs page scrolls sideways on a phone", async () => {
+    try {
+      for (const width of [320, 390, 720]) {
+        await page.setViewportSize({ width, height: 900 })
+        for (const [slug, { title }] of docsGroups.slice(0, 2).flatMap(({ entries }) => Object.entries(entries))) {
+          await page.goto(`${baseUrl}/#${slug}`)
+          await page.waitForSelector(`.pg-main > h2:text-is("${title}")`)
+          await page.waitForTimeout(150)
+          const scroll = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+          eq(scroll, 0, `#${slug} at ${width}: sideways scroll`)
+        }
+      }
+    } finally {
+      await page.setViewportSize({ width: 1280, height: 720 })
+    }
+  })
+
+  await test("on a phone the sidebar is a sheet behind a menu button, and its links open their page at the top", async () => {
+    const shown = () =>
+      page.evaluate(() => ({
+        sidebar: document.querySelector(".pg-sidebar").getClientRects().length > 0,
+        trigger: document.querySelector('[data-pg="nav-trigger"]') !== null,
+      }))
+    const sheet = page.locator('[data-pg="nav-sheet"]')
+    await page.goto("about:blank")
+    // Loaded first, so the page is tall enough to take a wrongly restored offset.
+    await page.goto(`${baseUrl}/#theming`)
+    await page.waitForSelector('.pg-main > h2:text-is("Theming")')
+    await page.goto(`${baseUrl}/#introduction`)
+    await page.waitForSelector('.pg-main > h2:text-is("Introduction")')
+    try {
+      await page.setViewportSize({ width: 721, height: 900 })
+      await page.waitForTimeout(100)
+      eq(JSON.stringify(await shown()), JSON.stringify({ sidebar: true, trigger: false }), "721")
+      await page.setViewportSize({ width: 720, height: 900 })
+      await page.locator('[data-pg="nav-trigger"]').waitFor()
+      eq(JSON.stringify(await shown()), JSON.stringify({ sidebar: false, trigger: true }), "720")
+
+      await page.setViewportSize({ width: 390, height: 900 })
+      await page.evaluate(() => window.scrollTo({ top: 800, behavior: "instant" }))
+      eq(await page.evaluate(() => scrollY), 800, "precondition: scrolled down")
+      await page.locator('[data-pg="nav-trigger"]').click()
+      eq(await sheet.locator('.pg-nav-link[data-active="true"]').textContent(), "Introduction")
+      await sheet.locator('a[href="#theming"]').click()
+      await page.waitForSelector('.pg-main > h2:text-is("Theming")')
+      await sheet.waitFor({ state: "detached" })
+      await page.waitForTimeout(100)
+      eq(await page.evaluate(() => scrollY), 0, "the new page opens at the top")
+      eq(await page.evaluate(() => document.activeElement.dataset.pg), "nav-trigger", "focus returns to the button")
+
+      await page.locator('[data-pg="nav-trigger"]').click()
+      await sheet.waitFor()
+      await page.setViewportSize({ width: 721, height: 900 })
+      await sheet.waitFor({ state: "detached" })
+      eq(await page.evaluate(() => document.body.style.position), "", "widening past the breakpoint with the sheet open unlocks the page")
+    } finally {
+      await page.setViewportSize({ width: 1280, height: 720 })
+    }
+  })
+
+  await test("a page opened from the command palette starts at the top", async () => {
+    await page.goto("about:blank")
+    await page.goto(`${baseUrl}/#theming`)
+    await page.waitForSelector('.pg-main > h2:text-is("Theming")')
+    await page.goto(`${baseUrl}/#introduction`)
+    await page.waitForSelector('.pg-main > h2:text-is("Introduction")')
+    await page.evaluate(() => window.scrollTo({ top: 800, behavior: "instant" }))
+    eq(await page.evaluate(() => scrollY), 800, "precondition: scrolled down")
+    await page.locator('[data-pg="search-trigger"]').click()
+    await page.locator('[data-pg="cmd-palette-input"]').fill("Theming")
+    await page.keyboard.press("Enter")
+    await page.waitForSelector('.pg-main > h2:text-is("Theming")')
+    await page.locator('[data-pg="cmd-palette"]').waitFor({ state: "detached" })
+    await page.waitForTimeout(100)
+    eq(await page.evaluate(() => scrollY), 0)
+  })
+
+  await test("the command palette fills its dialog edge to edge", async () => {
+    await page.goto("about:blank")
+    await openRoute(page, baseUrl, "button")
+    const palette = page.locator('[data-pg="cmd-palette"]')
+    await page.locator('[data-pg="search-trigger"]').click()
+    await palette.waitFor()
+    try {
+      eq(await palette.evaluate((el) => getComputedStyle(el).padding), "0px")
+    } finally {
+      await page.keyboard.press("Escape")
+      await palette.waitFor({ state: "detached" })
+    }
+  })
+
+  await test("the navigation sheet keeps its width and slide on a page that loads dialog styles after it", async () => {
+    const sheet = page.locator('[data-pg="nav-sheet"]')
+    await page.goto("about:blank")
+    await page.setViewportSize({ width: 390, height: 900 })
+    try {
+      await openRoute(page, baseUrl, "alert-dialog")
+      await page.locator('[data-pg="nav-trigger"]').click()
+      await sheet.waitFor()
+      const look = await sheet.evaluate((el) => {
+        const { width, animationName, padding } = getComputedStyle(el)
+        return [width, animationName, padding].join(" ")
+      })
+      eq(look, "320px pg-nav-sheet-in 0px")
+    } finally {
+      await page.keyboard.press("Escape")
+      await sheet.waitFor({ state: "detached" })
+      await page.setViewportSize({ width: 1280, height: 720 })
+    }
+  })
+
+  await test("on a phone the navigation sheet leaves the palette and the kit's own sheets as they were", async () => {
+    const look = (el) => {
+      const { width, animationName, padding } = getComputedStyle(el)
+      return [width, animationName, padding].join(" ")
+    }
+    const palette = page.locator('[data-pg="cmd-palette"]')
+    await page.goto("about:blank")
+    await page.setViewportSize({ width: 390, height: 900 })
+    try {
+      await openRoute(page, baseUrl, "button")
+      await page.locator('[data-pg="nav-trigger"]').waitFor()
+      await page.locator('[data-pg="search-trigger"]').click()
+      await palette.waitFor()
+      eq((await palette.evaluate(look)).split(" ").at(-1), "0px", "palette padding")
+      await page.keyboard.press("Escape")
+      await palette.waitFor({ state: "detached" })
+
+      // Drawer's stylesheet brings its own copy of dialog.css, which outranks a sheet.css loaded before it.
+      await openRoute(page, baseUrl, "drawer")
+      await openRoute(page, baseUrl, "sheet")
+      await page.locator('button:has-text("Open right")').click()
+      const sheet = page.locator('.sheet[data-state="open"]')
+      await sheet.waitFor()
+      eq(await sheet.evaluate(look), "320px sheet-in-right 24px")
+    } finally {
+      await page.goto("about:blank")
+      await page.setViewportSize({ width: 1280, height: 720 })
+    }
+  })
+
+  await test("the content box stays within 40rem at the phone breakpoint", async () => {
+    await openRoute(page, baseUrl, "input")
+    try {
+      await page.setViewportSize({ width: 720, height: 900 })
+      await page.waitForTimeout(150)
+      const content = await page.locator(".pg-main").evaluate((el) => {
+        const cs = getComputedStyle(el)
+        return el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)
+      })
+      eq(content <= 640, true, `content box is ${content}px`)
     } finally {
       await page.setViewportSize({ width: 1280, height: 720 })
     }

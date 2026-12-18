@@ -96,6 +96,21 @@
   }
 }
 
+/* Phones: a docked sidebar would leave the page a column about 80px wide, so
+   the nav moves into a sheet behind the topnav's menu button. Same width as
+   the one that drops the topnav's menus, whose place the button takes. */
+@media (max-width: 45rem) {
+  .pg-body:has(.pg-sidebar) {
+    grid-template-columns: 1fr;
+    --pg-gutter: 1.5rem;
+    --pg-main-max: calc(40rem + 2 * var(--pg-gutter));
+  }
+
+  .pg-body > .pg-sidebar {
+    display: none;
+  }
+}
+
 /* ------------------------------------------------------------------ */
 /*  Top navbar                                                         */
 /* ------------------------------------------------------------------ */
@@ -206,7 +221,7 @@
 
 /* The bar never wraps, so narrow screens shed width instead: first the search
    pill's floor and shortcut hint (touch screens have no ⌘K), then the menu
-   triggers. Search and the sidebar still reach every page without them. */
+   triggers. Search and the navigation sheet still reach every page. */
 @media (max-width: 48rem) {
   .pg-search-trigger {
     width: auto;
@@ -222,6 +237,49 @@
 @media (max-width: 45rem) {
   .pg-topnav .pg-topnav-menu {
     display: none;
+  }
+}
+
+.pg-topnav .pg-nav-trigger {
+  flex-shrink: 0;
+  margin-inline: -0.5rem;
+}
+
+/* Styled here, without ui/sheet/sheet.css: that file imports dialog.css again,
+   and a copy loaded with the shell changes which rules win in the palette and
+   in every sheet a page opens. */
+.dialog.pg-nav-sheet {
+  inset-block: 0;
+  inset-inline: 0 auto;
+  width: min(20rem, 100% - 3rem);
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dialog.pg-nav-sheet[data-state="open"] {
+    animation-name: pg-nav-sheet-in;
+  }
+
+  .dialog.pg-nav-sheet[data-state="closed"] {
+    animation-name: pg-nav-sheet-out;
+  }
+}
+
+@keyframes pg-nav-sheet-in {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes pg-nav-sheet-out {
+  to {
+    transform: translateX(-100%);
   }
 }
 
