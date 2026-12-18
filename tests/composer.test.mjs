@@ -1740,6 +1740,112 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     })
   })
 
+  await test("a link dragged inside the box takes nothing else with it", async () => {
+    await withComposer({ answer: "refuse", draftKey: "k", draft: { key: "k", value: { owner: null, text: "abc [here](https://a.example/) end", format: "md" } } }, async () => {
+      await select("div", 2)
+      await page.evaluate(() => {
+        const link = document.querySelector("#cp-probe .composer-box a")
+        const rect = link.parentElement.getBoundingClientRect()
+        const data = new DataTransfer()
+        data.setData("text/html", link.outerHTML)
+        data.setData("text/plain", link.href)
+        const init = { bubbles: true, cancelable: true, dataTransfer: data, clientX: rect.right - 2, clientY: rect.top + 8 }
+        link.dispatchEvent(new DragEvent("dragstart", init))
+        link.parentElement.dispatchEvent(new DragEvent("drop", init))
+      })
+      eq(await body(), "abc [here](https://a.example/) end[here](https://a.example/)")
+    })
+  })
+
+  for (const formatting of [true, false]) {
+    await test(`${formatting ? "formatted" : "plain"}: undo never brings one draft's text into another`, async () => {
+      await withComposer({ formatting, draftKey: "k", draft: { key: "k2", value: { owner: null, text: "theirs" } } }, async () => {
+        await box.click()
+        await type("secret one")
+        await press("Enter")
+        await type("secret two")
+        await rerender({ draftKey: "k2" })
+        await box.focus()
+        for (let i = 0; i < 6; i++) await press("ControlOrMeta+z")
+        eq(await box.evaluate((el) => (el.value ?? el.textContent).includes("secret")), false)
+        eq((await held("k2")).text, "theirs")
+      })
+    })
+  }
+
+  await test("marks turned on one after another from the keyboard add up", async () => {
+    await withComposer({ answer: "refuse" }, async () => {
+      await box.click()
+      for (const name of ["Bold", "Italic"]) {
+        await tool(name).focus()
+        await press("Enter")
+      }
+      await type("x")
+      eq(await body(), "***x***")
+    })
+  })
+
+  await test("a press on a link in the box opens nothing", async () => {
+    await withComposer({ draftKey: "k", draft: { key: "k", value: { owner: null, text: "[here](https://a.example/)", format: "md" } } }, async () => {
+      let opened = 0
+      const count = () => opened++
+      page.on("popup", count)
+      const before = page.url()
+      await box.locator("a").click()
+      await box.locator("a").click()
+      await settle()
+      page.off("popup", count)
+      eq(opened, 0)
+      eq(page.url(), before)
+      eq(await box.evaluate((el) => document.activeElement === el), true)
+    })
+  })
+
+  await test("Backspace takes an empty quote or list line off", async () => {
+    for (const name of ["Quote", "Bulleted list", "Checklist"]) {
+      await withComposer({}, async () => {
+        await box.click()
+        await tool(name).click()
+        await shows([name])
+        await press("Backspace")
+        await shows([], name)
+      })
+    }
+  })
+
+  await test("text appended to an empty box that has focus is typed on from its end", async () => {
+    for (const formatting of [true, false]) {
+      await withComposer({ formatting, draftKey: "k" }, async () => {
+        await box.click()
+        await page.evaluate(() => window.__cp.ref.current.append("Hi"))
+        await settle()
+        await type("!")
+        eq((await held()).text, "Hi!")
+      })
+    }
+  })
+
+  await test("two thousand pasted lines land within two seconds, and keep their spacing", async () => {
+    await withComposer({ answer: "refuse" }, async () => {
+      await box.click()
+      const took = await box.evaluate((el) => {
+        const data = new DataTransfer()
+        data.setData("text/plain", Array.from({ length: 2000 }, (_, i) => `12:00:${i} web-02 kernel: something happened here`).join("\n"))
+        const started = performance.now()
+        el.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: data }))
+        return performance.now() - started
+      })
+      eq(took < 2000, true, `${Math.round(took)}ms`)
+      const lines = (await body()).split("\n")
+      same([lines.length, lines[1999]], [2000, "12:00:1999 web-02 kernel: something happened here"])
+      await press("ControlOrMeta+a", "Backspace")
+      await type("ab")
+      await press("ArrowLeft")
+      await transfer("paste", { text: "1  2\n\n  3\t4\n" })
+      eq(await body(), "a1  2\n\n  3\t4b")
+    })
+  })
+
   await test("the page's refused reply stays until it is accepted", async () => {
     const demo = page.locator('[data-pg="cp-refused"]')
     const field = demo.locator(".composer-box")

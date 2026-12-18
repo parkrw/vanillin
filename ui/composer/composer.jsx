@@ -195,6 +195,7 @@ export function Composer({
   const savedRange = useRef(null)
   const unvisited = useRef(true)
   const dragged = useRef(false)
+  const placing = useRef(false)
   const filesRef = useRef(files)
   filesRef.current = files
   const [ownFlight] = useState(() => ({}))
@@ -317,6 +318,9 @@ export function Composer({
         const before = box.childNodes.length > 0
         box.append(buildLines(`${before ? "\n" : ""}${literalText(text)}`))
         changed()
+        if (before) return
+        if (document.activeElement === box) caretToEnd(box)
+        else unvisited.current = true
         return
       }
       const held = latest.current.text.trimEnd()
@@ -414,7 +418,10 @@ export function Composer({
   const place = (transfer) => {
     const html = transfer.getData("text/html")
     const text = transfer.getData("text/plain")
+    placing.current = true
     if (!(html && insertLines(readHtml(html)))) insertText(boxRef.current, text)
+    placing.current = false
+    tidy(boxRef.current)
     changed()
   }
 
@@ -507,13 +514,15 @@ export function Composer({
             data-empty={message.bare ? "" : undefined}
             onBlur={refreshFormats}
             onInput={(event) => {
+              if (placing.current) return
               if (!event.nativeEvent.isComposing) tidy(boxRef.current, event.nativeEvent.inputType)
               changed()
               refreshFormats()
             }}
             onPaste={onBoxPaste}
-            onDragStart={() => {
-              dragged.current = true
+            onDragStart={(event) => {
+              const range = rangeIn(boxRef.current)
+              dragged.current = Boolean(range && !range.collapsed && range.intersectsNode(event.target))
             }}
             onDragEnd={() => {
               dragged.current = false

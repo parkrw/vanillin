@@ -414,6 +414,10 @@ export function leaveEmptyQuote(root) {
 
 export function insertText(root, text) {
   if (!text) return
+  const range = rangeIn(root)
+  const isProse = range && blockAt(root, range) === "text" && !closestIn(root, startNode(range), "code")
+  const lines = text.split(NEWLINE).map((words) => ({ ...TEXT, runs: words ? [{ text: words }] : [] }))
+  if (isProse && lines.length > 1 && insertLines(lines)) return
   const before = new Set(root.querySelectorAll("li"))
   exec("insertText", text)
   for (const item of root.querySelectorAll("li")) {
