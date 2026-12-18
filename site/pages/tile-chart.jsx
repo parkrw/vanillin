@@ -151,7 +151,7 @@ import "./ui/tile-chart/tile-chart.css"
 
       <section className="pg-section">
         <h3>Bars</h3>
-        <p>The latest bar is solid and the rest are faint. A small bar keeps a minimum height, and a missing reading leaves its slot empty.</p>
+        <p>The latest bar is solid and the rest are a faint fill inside an edge in the full color. A small bar keeps a minimum height, and a missing reading leaves its slot empty.</p>
         <ComponentPreview code={`const dollars = (v) => (v < 0 ? "-" : "") + "$" + Math.abs(v).toLocaleString("en-US")
 
 <TileChartBars

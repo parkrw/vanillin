@@ -917,12 +917,13 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       const fill = (el) => getComputedStyle(el).fill
       return {
         page,
+        bars: [...document.querySelectorAll('[data-pg="tile-bars"] .chart-bar')].map((el) => (parseFloat(getComputedStyle(el).strokeWidth) >= 1 ? ratio(getComputedStyle(el).stroke) : 0)),
         tones: [...document.querySelectorAll('[data-pg="tile-ring"] [aria-label^="Checks"] .chart-sector')].map((el) => ratio(fill(el))),
         text: [...document.querySelectorAll('[data-pg="tile-ring"] .tile-chart-center, [data-pg="tile-ring"] .tile-chart-center-total')].map((el) => ratio(fill(el))),
       }
     })
 
-  await test("every tone clears 3:1 and the center text 4.5:1, in light and dark", async () => {
+  await test("every tone and every bar's edge clears 3:1 and the center text 4.5:1, in light and dark", async () => {
     const light = await contrasts()
     try {
       await page.emulateMedia({ colorScheme: "dark" })
@@ -930,7 +931,9 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       await openRoute(page, baseUrl, "tile-chart")
       const dark = await contrasts()
       eq(light.page > 0.9 && dark.page < 0.1, true, "precondition: the scheme flipped")
-      for (const [scheme, { tones, text }] of Object.entries({ light, dark })) {
+      for (const [scheme, { bars, tones, text }] of Object.entries({ light, dark })) {
+        eq(bars.length, 9)
+        for (const ratio of bars) eq(ratio >= 3, true, scheme + " bar edge at " + ratio.toFixed(2))
         eq(tones.length, 5)
         for (const ratio of tones) eq(ratio >= 3, true, scheme + " tone at " + ratio.toFixed(2))
         eq(text.length, 5)

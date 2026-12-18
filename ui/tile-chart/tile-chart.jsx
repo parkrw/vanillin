@@ -264,7 +264,7 @@ export function TileChartBars({ values, labels, title, format = read, tone, clas
         aria-label={ariaLabel ?? nameOf(title, latest >= 0 && `latest ${format(list[latest])}`)}
       >
         <YAxis hide domain={[0, 1]} allowDataOverflow />
-        <Bar dataKey="height" fill={color} radius={[2, 2, 0, 0]} activeBar={SOLID}>
+        <Bar dataKey="height" fill={color} stroke={color} strokeWidth={1} radius={[2, 2, 0, 0]} activeBar={SOLID}>
           {data.map((_, i) => (
             <Cell key={i} fillOpacity={i === latest ? 1 : 0.45} />
           ))}
