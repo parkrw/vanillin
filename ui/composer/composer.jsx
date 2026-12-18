@@ -82,6 +82,7 @@ const carriesFiles = (transfer) => Array.from(transfer?.types ?? []).includes("F
 const neverChanges = () => () => {}
 const openBoxes = new Set()
 const lastSent = new Map()
+const missedWrites = new Map()
 const draftId = (key, owner) => JSON.stringify([key, owner ?? null])
 const flights = new Set()
 const flightWatchers = new Set()
@@ -109,12 +110,15 @@ function readDraft(key, owner) {
 
 function holdDraft(key, owner, { text, format, words }) {
   if (key == null) return false
+  const id = draftId(key, owner)
   try {
     if (words) sessionStorage.setItem(key, JSON.stringify({ owner: owner ?? null, text, format }))
     else if (readDraft(key, owner)) sessionStorage.removeItem(key)
+    missedWrites.delete(id)
     return words
   } catch {
-    lastSent.delete(draftId(key, owner))
+    lastSent.delete(id)
+    if (!missedWrites.has(id)) missedWrites.set(id, {})
     return false
   }
 }
@@ -372,6 +376,7 @@ export function Composer({
     if (!ready || flights.has(flight)) return
     const words = wordsOf(message)
     const attachmentIds = [...(files?.ids ?? [])]
+    const missedAtSend = isHeld.current ? undefined : missedWrites.get(flight)
     setFlight(flight, true)
     let accepted = false
     try {
@@ -384,12 +389,17 @@ export function Composer({
     for (const item of filesRef.current?.staged ?? []) if (attachmentIds.includes(item.id)) filesRef.current.remove(item.key)
     const { key, owner } = opened.current
     const isSame = boxRef.current && key === draftKey && owner === draftOwner && wordsOf(latest.current) === words
-    const isOutdated = isSame && !isHeld.current
-    if (isOutdated || wordsOf(readDraft(draftKey, draftOwner) ?? EMPTY) === words) holdDraft(draftKey, draftOwner, EMPTY)
+    const missed = missedWrites.get(flight)
+    const isOutdated = missed && (missed === missedAtSend || (isSame && !isHeld.current))
+    const stored = wordsOf(readDraft(draftKey, draftOwner) ?? EMPTY)
+    if (isOutdated || stored === words) holdDraft(draftKey, draftOwner, EMPTY)
     emptyOnce.current(draftKey, draftOwner, words)
     if (draftKey == null) return
     lastSent.set(draftId(draftKey, draftOwner), words)
-    for (const box of openBoxes) box(draftKey, draftOwner, words)
+    for (const box of openBoxes) {
+      box(draftKey, draftOwner, words)
+      if (isOutdated && stored) box(draftKey, draftOwner, stored)
+    }
   }
 
   const checkItem = (item) => {

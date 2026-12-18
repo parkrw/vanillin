@@ -1555,26 +1555,117 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     }
   })
 
-  await test("an accepted send lets go of a draft whose last write did not fit", async () => {
-    await withComposer({ draftKey: "k", draft: { key: "k", value: { owner: null, text: "old", format: "md" } } }, async () => {
-      await page.evaluate(() => {
-        window.__setItem = Storage.prototype.setItem
-        Storage.prototype.setItem = () => {
-          throw new DOMException("full", "QuotaExceededError")
-        }
-      })
-      try {
-        await page.evaluate(() => window.__cp.ref.current.focus())
-        await type(" new")
-        await press(`${chord}+Enter`)
-        await settle()
-        eq((await sent())[0]?.body, "old new", "precondition: it was sent")
-        eq(await box.textContent(), "", "precondition: the box was emptied")
-        same(await held(), null)
-      } finally {
-        await page.evaluate(() => (Storage.prototype.setItem = window.__setItem))
+  const withFullStorage = async (fn) => {
+    await page.evaluate(() => {
+      window.__setItem = Storage.prototype.setItem
+      Storage.prototype.setItem = () => {
+        throw new DOMException("full", "QuotaExceededError")
       }
     })
+    try {
+      await fn()
+    } finally {
+      await page.evaluate(() => (Storage.prototype.setItem = window.__setItem))
+    }
+  }
+  const sendUnheld = async () => {
+    await page.evaluate(() => window.__cp.ref.current.focus())
+    await type(" new")
+    await press(`${chord}+Enter`)
+    await settle()
+    eq((await sent())[0]?.body, "old new", "precondition: it was sent")
+  }
+  const OLD = { draftKey: "k", draft: { key: "k", value: { owner: null, text: "old", format: "md" } } }
+
+  await test("an accepted send lets go of a draft whose last write did not fit", async () => {
+    await withComposer(OLD, () =>
+      withFullStorage(async () => {
+        await sendUnheld()
+        eq(await box.textContent(), "", "precondition: the box was emptied")
+        same(await held(), null)
+      }),
+    )
+  })
+
+  for (const [way, leave] of [
+    ["closed", () => page.evaluate(() => window.__cp.root.render(null))],
+    ["hidden", () => page.evaluate(() => window.__cp.show("hidden"))],
+    ["on another draft", () => rerender({ draftKey: "k2" })],
+  ]) {
+    await test(`a box ${way} before its answer lets go of a draft whose last write did not fit`, async () => {
+      await withComposer({ ...OLD, answer: "wait" }, () =>
+        withFullStorage(async () => {
+          await sendUnheld()
+          await leave()
+          await settle()
+          eq((await held())?.text, "old", "precondition: the last write did not fit")
+          await answer("resolve", true)
+          same(await held(), null)
+        }),
+      )
+    })
+  }
+
+  await test("a box opened again on an older draft empties once the send that replaced it is accepted", async () => {
+    await withComposer({ ...OLD, answer: "wait" }, () =>
+      withFullStorage(async () => {
+        await sendUnheld()
+        await page.evaluate(() => window.__cp.root.render(null))
+        await settle()
+        await rerender()
+        eq(await box.textContent(), "old", "precondition: the older draft came back")
+        await answer("resolve", true)
+        same(await held(), null)
+        eq(await box.textContent(), "")
+      }),
+    )
+  })
+
+  await test("a draft written again after a send whose words did not fit is kept", async () => {
+    await withComposer({ ...OLD, answer: "wait" }, async () => {
+      await withFullStorage(sendUnheld)
+      for (const _ of " new") await press("Backspace")
+      eq(await box.textContent(), "old", "precondition: the older words were typed back")
+      await page.evaluate(() => window.__cp.root.render(null))
+      await settle()
+      await answer("resolve", true)
+      eq((await held())?.text, "old")
+    })
+  })
+
+  await test("the footer names the platform's send keys, and a touch screen leaves them out", async () => {
+    const hint = probe.locator(".composer-keys")
+    for (const [platform, names] of [
+      ["MacIntel", ["⌘", "Enter"]],
+      ["Linux x86_64", ["Ctrl", "Enter"]],
+    ]) {
+      await page.evaluate((platform) => {
+        Object.defineProperty(navigator, "platform", { value: platform, configurable: true })
+        Object.defineProperty(navigator, "userAgentData", { value: undefined, configurable: true })
+      }, platform)
+      try {
+        await withComposer({}, async () => {
+          same(await hint.locator(".kbd").allTextContents(), names, platform)
+          eq(await hint.isVisible(), true, "counter-precondition: a mouse shows them")
+        })
+      } finally {
+        await page.evaluate(() => {
+          delete navigator.platform
+          delete navigator.userAgentData
+        })
+      }
+    }
+    const context = await page.context().browser().newContext({ hasTouch: true })
+    try {
+      const phone = await context.newPage()
+      await openRoute(phone, baseUrl, "composer")
+      eq(await phone.evaluate(() => matchMedia("(pointer: coarse)").matches), true, "precondition: a touch screen")
+      const composer = phone.locator(".composer").first()
+      eq(await composer.locator(".composer-send").isVisible(), true, "precondition: the footer shows")
+      eq(await composer.locator(".composer-keys").isVisible(), false)
+    } finally {
+      await context.close()
+    }
   })
 
   await test("a typed space clears the placeholder", async () => {
