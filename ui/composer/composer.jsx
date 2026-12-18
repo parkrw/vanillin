@@ -280,11 +280,12 @@ export function Composer({
     const sameDraft = was && was.key === draftKey && was.owner === draftOwner
     const draft = readDraft(draftKey, draftOwner)
     const isSentElsewhere = !draft && lastSent.get(draftId(draftKey, draftOwner)) === wordsOf(latest.current)
-    if (sameDraft && was.formatting === formatting && !isSentElsewhere) return
+    const keepsWords = sameDraft && !isSentElsewhere
+    if (keepsWords && was.formatting === formatting) return
     opened.current = { key: draftKey, owner: draftOwner, formatting }
     if (was && !sameDraft) filesRef.current?.clear()
-    load(sameDraft && !isSentElsewhere ? latest.current : (draft ?? EMPTY))
-    isHeld.current = draft !== null
+    load(keepsWords ? latest.current : (draft ?? EMPTY))
+    if (!keepsWords) isHeld.current = draft !== null
     measureLine()
   }, [draftKey, draftOwner, formatting])
 

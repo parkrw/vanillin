@@ -113,14 +113,15 @@ export function readLines(root, pasted = false) {
     if (item) start(context)
     end()
   }
+  const isHidden = ({ hidden, style }) => pasted && (hidden || style.display === "none" || style.visibility === "hidden")
   const readList = (list, context) => {
     let number = list.tagName === "OL" ? list.start : null
     end()
     for (const child of list.childNodes) {
-      if (child.nodeName !== "LI") read(child, context)
+      if (child.nodeName !== "LI" || isHidden(child)) read(child, context)
       else {
         if (number !== null && child.hasAttribute("value")) number = child.value
-        readItem(child, context, number)
+        read(child, context, number)
         if (number !== null) number++
       }
     }
@@ -129,12 +130,12 @@ export function readLines(root, pasted = false) {
   const readChildren = (element, context) => {
     for (const child of element.childNodes) read(child, context)
   }
-  const read = (node, outer) => {
+  const read = (node, outer, number = null) => {
     if (node.nodeType === Node.TEXT_NODE) return addText(node.data, outer)
     const tag = node.nodeName.toUpperCase()
     if (node.nodeType !== Node.ELEMENT_NODE || SKIPPED.has(tag)) return
-    const { display, visibility, whiteSpace } = node.style
-    if (pasted && (node.hidden || display === "none" || visibility === "hidden")) return
+    if (isHidden(node)) return
+    const { whiteSpace } = node.style
     const context = { ...outer, marks: marksOf(node, outer.marks) }
     if (tag === "PRE" || whiteSpace) context.pre = tag === "PRE" || whiteSpace.startsWith("pre")
     if (outer.cell && (tag === "BR" || BLOCKS.has(tag))) {
@@ -143,7 +144,7 @@ export function readLines(root, pasted = false) {
       addText(" ", outer)
     } else if (tag === "BR") breakLine(context)
     else if (tag === "UL" || tag === "OL") readList(node, context)
-    else if (tag === "LI") readItem(node, context, null)
+    else if (tag === "LI") readItem(node, context, number)
     else if (tag === "TD" || tag === "TH") {
       trimEnd()
       if (node.previousElementSibling) start(context).runs.push({ text: "\t" })

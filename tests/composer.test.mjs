@@ -1633,6 +1633,37 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     })
   })
 
+  await test("a pasted list item keeps its own marks, and a hidden one is dropped", async () => {
+    const read = await page.evaluate(
+      async ([url, cases]) => {
+        const { readHtml, writeLines } = await import(url)
+        return cases.map((html) => writeLines(readHtml(html)))
+      },
+      [
+        at("ui/composer/composer-dom.js"),
+        ['<ul><li style="font-weight:700">Bold</li></ul>', "<ul><li hidden>secret</li><li>shown</li></ul>", '<ol><li>one</li><li style="display:none">secret</li><li>two</li></ol>'],
+      ],
+    )
+    same(read, ["- **Bold**", "- shown", "1. one\n2. two"])
+  })
+
+  await test("an accepted send lets go of an older draft after a switch between formatted and plain", async () => {
+    await withComposer(OLD, () =>
+      withFullStorage(async () => {
+        await page.evaluate(() => window.__cp.ref.current.focus())
+        await type(" new")
+        await rerender({ formatting: false })
+        eq(await box.inputValue(), "old new", "precondition: the newer words came along")
+        eq((await held())?.text, "old", "precondition: the last write did not fit")
+        await box.press(`${chord}+Enter`)
+        await settle()
+        eq((await sent())[0]?.body, "old new", "precondition: it was sent")
+        eq(await box.inputValue(), "", "precondition: the box was emptied")
+        same(await held(), null)
+      }),
+    )
+  })
+
   await test("the footer names the platform's send keys, and a touch screen leaves them out", async () => {
     const hint = probe.locator(".composer-keys")
     for (const [platform, names] of [
