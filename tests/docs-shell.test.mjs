@@ -1,3 +1,5 @@
+import { openRoute } from "./route.mjs"
+
 export default async function run({ page, baseUrl, test, eq }) {
   const { categories, docsGroups, registry } = await import(new URL("../site/registry.js", import.meta.url))
 
@@ -450,6 +452,7 @@ export default async function run({ page, baseUrl, test, eq }) {
         trigger: document.querySelector('[data-pg="nav-trigger"]') !== null,
       }))
     const sheet = page.locator('[data-pg="nav-sheet"]')
+    await page.goto("about:blank")
     // Loaded first, so the page is tall enough to take a wrongly restored offset.
     await page.goto(`${baseUrl}/#theming`)
     await page.waitForSelector('.pg-main > h2:text-is("Theming")')
@@ -486,6 +489,7 @@ export default async function run({ page, baseUrl, test, eq }) {
   })
 
   await test("a page opened from the command palette starts at the top", async () => {
+    await page.goto("about:blank")
     await page.goto(`${baseUrl}/#theming`)
     await page.waitForSelector('.pg-main > h2:text-is("Theming")')
     await page.goto(`${baseUrl}/#introduction`)
@@ -501,9 +505,42 @@ export default async function run({ page, baseUrl, test, eq }) {
     eq(await page.evaluate(() => scrollY), 0)
   })
 
+  await test("the command palette fills its dialog edge to edge", async () => {
+    await page.goto("about:blank")
+    await openRoute(page, baseUrl, "button")
+    const palette = page.locator('[data-pg="cmd-palette"]')
+    await page.locator('[data-pg="search-trigger"]').click()
+    await palette.waitFor()
+    try {
+      eq(await palette.evaluate((el) => getComputedStyle(el).padding), "0px")
+    } finally {
+      await page.keyboard.press("Escape")
+      await palette.waitFor({ state: "detached" })
+    }
+  })
+
+  await test("the navigation sheet keeps its width and slide on a page that loads dialog styles after it", async () => {
+    const sheet = page.locator('[data-pg="nav-sheet"]')
+    await page.goto("about:blank")
+    await page.setViewportSize({ width: 390, height: 900 })
+    try {
+      await openRoute(page, baseUrl, "alert-dialog")
+      await page.locator('[data-pg="nav-trigger"]').click()
+      await sheet.waitFor()
+      const look = await sheet.evaluate((el) => {
+        const { width, animationName, padding } = getComputedStyle(el)
+        return [width, animationName, padding].join(" ")
+      })
+      eq(look, "320px sheet-in-left 0px")
+    } finally {
+      await page.keyboard.press("Escape")
+      await sheet.waitFor({ state: "detached" })
+      await page.setViewportSize({ width: 1280, height: 720 })
+    }
+  })
+
   await test("the content box stays within 40rem at the phone breakpoint", async () => {
-    await page.goto(`${baseUrl}/#button`)
-    await page.waitForSelector('.pg-main > h2:text-is("Button")')
+    await openRoute(page, baseUrl, "input")
     try {
       await page.setViewportSize({ width: 720, height: 900 })
       await page.waitForTimeout(150)

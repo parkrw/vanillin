@@ -42,9 +42,9 @@ import { docs, docsGroups, categories, registry } from "./registry.js"
 import "../ui/mode-toggle/mode-toggle.css"
 import "../ui/breadcrumb/breadcrumb.css"
 import "../ui/navigation-menu/navigation-menu.css"
+import "../ui/sheet/sheet.css"
 import "../ui/command/command.css"
 import "../ui/button/button.css"
-import "../ui/sheet/sheet.css"
 
 function useHashRoute() {
   const [hash, setHash] = useState(() => window.location.hash.slice(1))

@@ -245,8 +245,21 @@
   margin-inline: -0.5rem;
 }
 
+/* Several component sheets import dialog.css again, and a later copy outranks
+   ui/sheet's single-class rules, so the width and slide are restated here. */
 .dialog.pg-nav-sheet {
+  width: min(20rem, 100% - 3rem);
   padding: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dialog.pg-nav-sheet[data-state="open"] {
+    animation-name: sheet-in-left;
+  }
+
+  .dialog.pg-nav-sheet[data-state="closed"] {
+    animation-name: sheet-out-left;
+  }
 }
 
 /* Command palette dialog — a touch more presence than the stock dialog */
