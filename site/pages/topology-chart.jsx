@@ -358,7 +358,7 @@ import "./ui/hover-card/hover-card.css"
         { name: "tags", type: "string[]", description: "Small labels that wrap under the lines" },
         { name: "icon", type: "Component", description: "Drawn before the title. Receives x, y, width and height, so it must render an svg that takes them" },
         { name: "ports", type: "{ id, label, detail, tone, href, onOpen, name }[]", description: "Full-width rows, such as addresses" },
-        { name: "chips", type: "{ id, label, detail, tone, href, onOpen, name }[]", description: "Small boxes in columns. A detail that does not fit is dropped" },
+        { name: "chips", type: "{ id, label, detail, tone, href, onOpen, name }[]", description: "Small boxes in columns. A detail that does not fit is left out, and shows on hover" },
         { name: "tone", type: '"primary" | "info" | "success" | "destructive" | "muted"', description: "Colors the box's edge; muted dashes it" },
         { name: "href", type: "string", description: "Makes the node, port or chip a link" },
         { name: "onOpen", type: "(event) => void", description: "Runs on a plain click in place of following href. Needs an href" },

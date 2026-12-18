@@ -144,6 +144,11 @@ test("boxes: long text is cut to the room it has and keeps the whole text beside
   assert.ok(port.label.x + textWidth(port.label.text, MONO) < port.detail.x - textWidth(port.detail.text, TEXT))
 })
 
+test("ports: a long label leaves its detail room for an ellipsis, and takes all of it when there is none", () => {
+  const [n] = topologyLayout({ lanes: lanes([node("gw", { ports: [{ label: "2001:db8:85a3::8a2e:370:7334", detail: "NAT" }, { label: "203.0.113.117", detail: "NAT" }, { label: "123456789-1234" }] })]) }, { width: 100 }).lanes[0].nodes
+  assert.deepEqual(n.ports.map((port) => [port.label.text.endsWith("…"), port.detail.text]), [[true, "…"], [false, "…"], [false, ""]])
+})
+
 test("chips: fill two rows, and the last slot counts the rest", () => {
   const at = (count) => find(topologyLayout({ lanes: lanes([node("net", { href: "/net", chips: chips(count) })]) }, { width: 300 }), "net")
   assert.equal(columnsOf(at(4)), 2, "precondition: two columns")
@@ -160,6 +165,8 @@ test("chips: a detail that does not fit is dropped before the label is cut", () 
   const [a, b, c] = find(topologyLayout(graph, { width: 300 }), "net").chips
   assert.deepEqual([a.label.text, a.detail.text], ["bastion-01", ""])
   assert.equal(a.name, "bastion-01, 198.51.100.15", "its name keeps it")
+  assert.equal(a.label.full, "bastion-01, 198.51.100.15", "and so does the title shown on hover")
+  assert.equal(b.label.full, "db", "counter-precondition: a detail on screen is not repeated")
   assert.deepEqual([b.label.text, b.detail.text], ["db", ".14"])
   assert.equal(c.detail.x, a.label.x, "a detail alone starts where a label would")
 })

@@ -277,10 +277,55 @@ export default async function run({ page, baseUrl, repoRoot, engine, test, eq, n
     eq(await card("pair").count(), 0)
   })
 
+  await test("a port's detail with no room is still readable on hover", async () => {
+    const seen = await page.evaluate(async (kitUrl) => {
+      const react = await import("/@id/react")
+      const { createElement: h } = react.createElement ? react : react.default
+      const dom = await import("/@id/react-dom/client")
+      const createRoot = dom.createRoot ?? dom.default.createRoot
+      const { TopologyChart } = await import(kitUrl)
+      const graph = { lanes: [{ nodes: [{ id: "gw", title: "Gateway", ports: [{ id: "p", label: "203.0.113.117", detail: "NAT" }] }] }] }
+      const at = async (width) => {
+        const host = document.createElement("div")
+        host.style.width = width
+        document.body.append(host)
+        const root = createRoot(host)
+        root.render(h(TopologyChart, { label: "Ports", graph }))
+        await new Promise((done) => setTimeout(done, 100))
+        const text = host.querySelector(".topology-chart-port").textContent
+        root.unmount()
+        host.remove()
+        return text
+      }
+      return { wide: await at("600px"), narrow: await at("160px") }
+    }, kitUrl)
+    eq(seen.wide.includes("NAT"), true, "precondition: it shows when it fits")
+    eq(seen.narrow.includes("NAT"), true, `narrow port reads ${seen.narrow}`)
+  })
+
+  await test("a touch tap leaves the card shut, as the page says", async () => {
+    const context = await page.context().browser().newContext({ hasTouch: true })
+    try {
+      const phone = await context.newPage()
+      await openRoute(phone, baseUrl, "topology-chart")
+      const pool = phone.locator('[data-pg="tc-card"] g.topology-chart-node[tabindex="0"]')
+      await pool.evaluate((el) => el.addEventListener("pointerdown", (event) => { window.__pressed = event.pointerType }))
+      await phone.touchscreen.tap(...(await centerOf(pool.locator(".topology-chart-title"))))
+      await phone.waitForTimeout(800)
+      eq(await phone.evaluate(() => window.__pressed), "touch", "precondition: the tap reached the node")
+      const open = await phone.locator('[data-pg="tc-card"] .hover-card[aria-label="pool"]').evaluate((el) => el.matches(":popover-open"))
+      eq(open, false)
+    } finally {
+      await context.close()
+    }
+  })
+
   await test("the card opens on keyboard focus, stays while focus moves within the node, and closes on Escape", async () => {
     const pool = chart("tc-card").getByRole("group", { name: "pool", exact: true }).first()
     eq(await pool.getAttribute("tabindex"), "0", "a folded node with a card and no link takes a Tab stop")
-    await pool.focus()
+    await chart("tc-card").getByRole("link", { name: /more in farm/ }).focus()
+    await page.keyboard.press("Tab")
+    eq(await pool.evaluate((el) => el === document.activeElement), true, "Tab reaches it")
     await waitForCard("pool", true)
     await page.keyboard.press("Escape")
     await waitForCard("pool", false)
@@ -288,10 +333,11 @@ export default async function run({ page, baseUrl, repoRoot, engine, test, eq, n
       window.__toggles = 0
       root.querySelector('.hover-card[aria-label="farm"]').addEventListener("toggle", () => window.__toggles++)
     })
-    await chart("tc-card").getByRole("link", { name: "farm", exact: true }).focus()
+    await page.keyboard.press(engine === "webkit" ? "Alt+Shift+Tab" : "Shift+Tab")
     await waitForCard("farm", true)
     await page.waitForFunction(() => window.__toggles === 1)
-    await chart("tc-card").getByRole("link", { name: /more in farm/ }).focus()
+    await page.keyboard.press(engine === "webkit" ? "Alt+Shift+Tab" : "Shift+Tab")
+    eq(await page.evaluate(() => document.activeElement.getAttribute("aria-label")), "farm", "focus moved from +n to the node")
     await settle()
     eq(await isOpen("farm"), true)
     eq(await page.evaluate(() => window.__toggles), 1, "it never blinked shut on the way")
@@ -500,7 +546,7 @@ export default async function run({ page, baseUrl, repoRoot, engine, test, eq, n
       const chips = Array.from({ length: 30 }, (_, i) => ({ id: i, label: `vm-${i}` }))
       root.render(h(TopologyChart, { label: "In a dialog", dir: "rtl", graph: { lanes: [{ nodes: [{ id: "n", title: "net", chips, card: h("button", null, "Act") }] }] } }))
       await new Promise((done) => setTimeout(done, 50))
-      dialog.querySelector(".topology-chart-node").focus()
+      dialog.querySelector(".topology-chart-node").focus({ focusVisible: true })
       await new Promise((done) => setTimeout(done, 400))
       const button = dialog.querySelector(".hover-card button")
       const r = button.getBoundingClientRect()

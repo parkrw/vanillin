@@ -18,6 +18,10 @@ function openHere(event, onOpen) {
   onOpen(event)
 }
 
+function openFromKeyboard(event) {
+  if (!event.target.matches(":focus-visible")) event.preventDefault()
+}
+
 function keepOpenInside(event) {
   if (event.currentTarget.contains(event.relatedTarget)) event.preventDefault()
 }
@@ -132,7 +136,14 @@ function Node({ node, edges, rtl, root }) {
   const stop = folded && !item.href ? { tabIndex: 0, role: "group", "aria-label": node.name || undefined } : null
   return (
     <HoverCard>
-      <HoverCardTrigger as="g" className="topology-chart-node" data-tone={item.tone} onBlur={keepOpenInside} {...stop}>
+      <HoverCardTrigger
+        as="g"
+        className="topology-chart-node"
+        data-tone={item.tone}
+        onFocus={openFromKeyboard}
+        onBlur={keepOpenInside}
+        {...stop}
+      >
         {body}
       </HoverCardTrigger>
       {folded && root && (
