@@ -395,5 +395,17 @@ test("summary: names each lane's nodes and each edge drawn, and no other", () =>
   )
 })
 
+test("names: a box with no text goes by its id, and one with neither still reads as something", () => {
+  const graph = { lanes: lanes([{ id: "a-1" }], [{ chips: [{ id: "c" }] }]), edges: [{ from: "a-1", to: "c" }] }
+  const chart = topologyLayout(graph)
+  assert.equal(find(chart, "a-1").name, "a-1")
+  assert.equal(topologySummary(chart), "Lane 0: a-1. Lane 1: unnamed. a-1 to c.")
+})
+
+test("text: a zero in lines, tags or a title is text, and null and false are not", () => {
+  const [n] = topologyLayout({ lanes: lanes([{ title: 0, lines: [0, null, "errors"], tags: [false, 0] }]) }).lanes[0].nodes
+  assert.deepEqual([n.title.text, n.lines.map((line) => line.text), n.tags.map((tag) => tag.label.text)], ["0", ["0", "errors"], ["0"]])
+})
+
 console.log(`\nchart-topology: ${passed} passed, ${failed} failed`)
 if (failed > 0) process.exit(1)
