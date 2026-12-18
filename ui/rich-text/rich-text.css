@@ -1,0 +1,62 @@
+.rich-text {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.rich-text-line {
+  margin: 0;
+}
+
+.rich-text-list,
+.rich-text-checklist {
+  margin: 0;
+  padding: 0;
+}
+
+.rich-text-list {
+  padding-inline-start: max(1.5em, calc(var(--rich-text-digits, 0) * 1ch + 1em));
+  font-variant-numeric: tabular-nums;
+}
+
+.rich-text-checklist {
+  list-style: none;
+}
+
+.rich-text-check {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.rich-text-check-box {
+  display: flex;
+  align-items: center;
+  block-size: 1lh;
+}
+
+.rich-text-check-text {
+  min-inline-size: 0;
+}
+
+.rich-text-quote {
+  margin: 0;
+  padding-inline-start: var(--space-3);
+  border-inline-start: 2px solid color-mix(in oklab, currentColor 30%, transparent);
+}
+
+.rich-text-code {
+  padding: 0.125em 0.375em;
+  border-radius: var(--radius-item);
+  background-color: color-mix(in oklab, currentColor 8%, transparent);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  font-family: var(--font-mono);
+  font-size: 0.875em;
+}
+
+.rich-text-link {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}

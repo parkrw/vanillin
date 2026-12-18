@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "name": "rich-text",
+  "kitVersion": "0.1.0",
+  "source": "github:parkrw/vanillin@v0.1.0",
+  "requires": [
+    "checkbox"
+  ],
+  "files": {
+    "rich-text.css": "sha256-x+GD8pDRRVKskhSW6a+Nss5nhFmJ3aAfW9PrxMB9/bc=",
+    "rich-text.jsx": "sha256-+RSnDCuTRij7q2l5n3LeiKxJ0Kv6QH0FU/CfCDN+7JM="
+  }
+}
