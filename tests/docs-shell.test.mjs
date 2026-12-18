@@ -269,7 +269,7 @@ export default async function run({ page, baseUrl, test, eq }) {
     await page.waitForSelector('[data-pg="rail"]')
     // An instant scroll cancels the smooth one, as a key press does in Chrome.
     const during = await page.evaluate(async () => {
-      // The jump's own scrollend arrives after the click, and must not release it.
+      // The jump's own scroll events arrive after the click, and must not release it.
       window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" })
       await new Promise((resolve) => setTimeout(resolve, 200))
       window.scrollTo({ top: 0, behavior: "instant" })
@@ -289,6 +289,30 @@ export default async function run({ page, baseUrl, test, eq }) {
       () => document.getElementById("global-flags").getBoundingClientRect().top > innerHeight
     )
     eq(below, true, "the scroll stopped with the heading still off screen")
+  })
+
+  await test("a rail click overridden before it gets closer hands the highlight back", async () => {
+    await page.goto(`${baseUrl}/#cli`)
+    await page.waitForSelector('.pg-main > h2:text-is("CLI")')
+    await page.waitForSelector('[data-pg="rail"]')
+    const during = await page.evaluate(async () => {
+      const { scrollHeight, clientHeight } = document.documentElement
+      window.scrollTo({ top: (scrollHeight - clientHeight) / 2, behavior: "instant" })
+      await new Promise((resolve) => setTimeout(resolve, 200))
+      ;[...document.querySelectorAll(".pg-rail-link")].at(-1).click()
+      await Promise.resolve()
+      const lit = document.querySelector('.pg-rail-link[data-active="true"]')?.textContent
+      window.scrollTo({ top: 0, behavior: "instant" })
+      return lit
+    })
+    eq(during, "Global flags", "precondition: the click lit its link")
+    await page.waitForTimeout(300)
+    eq(await page.evaluate(() => scrollY), 0, "precondition: the scroll was overridden")
+    await page.waitForFunction(
+      () => document.querySelector('.pg-rail-link[data-active="true"]')?.textContent !== "Global flags",
+      null,
+      { timeout: 5000 }
+    )
   })
 
   await test("a clicked rail link's highlight does not carry over to the next page", async () => {

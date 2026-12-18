@@ -4,6 +4,7 @@ import { docs } from "./registry.js"
 const RAIL_MIN = 160
 const RAIL_MAX = 360
 const RAIL_DEFAULT = 220
+const SCROLL_SETTLE_MS = 500
 
 function slugify(text) {
   return text
@@ -60,22 +61,21 @@ function useActiveHeading(headings, route) {
   useEffect(() => {
     if (!picked) return
     const toRest = () => Math.abs(window.scrollY - picked.restY)
-    let nearest = toRest()
-    let closingIn = nearest <= 1
-    const onScroll = () => {
-      const distance = toRest()
-      if (distance < nearest) closingIn = true
-      if (closingIn && distance > nearest + 1) setPicked(null)
-      nearest = Math.min(nearest, distance)
+    const onSettle = () => {
+      if (toRest() > 1) setPicked(null)
     }
-    const onScrollEnd = () => {
-      if (closingIn && toRest() > 1) setPicked(null)
+    let arrived = toRest() <= 1
+    let timer = setTimeout(onSettle, SCROLL_SETTLE_MS)
+    const onScroll = () => {
+      clearTimeout(timer)
+      if (toRest() <= 1) arrived = true
+      else if (arrived) setPicked(null)
+      else timer = setTimeout(onSettle, SCROLL_SETTLE_MS)
     }
     window.addEventListener("scroll", onScroll, { passive: true })
-    window.addEventListener("scrollend", onScrollEnd)
     return () => {
+      clearTimeout(timer)
       window.removeEventListener("scroll", onScroll)
-      window.removeEventListener("scrollend", onScrollEnd)
     }
   }, [picked])
 
