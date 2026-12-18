@@ -124,6 +124,15 @@ test("only http, https and mailto addresses pass, in any letter case", () => {
     assert.equal(richTextHref(href), null, JSON.stringify(href))
 })
 
+test("a hidden or direction-flipping character is refused in a host and encoded after it", () => {
+  for (const code of [0x200b, 0x202e, 0xfeff, 0xad]) {
+    const hidden = String.fromCodePoint(code)
+    assert.equal(richTextHref(`https://x${hidden}.example`), null, code.toString(16))
+    assert.equal(richTextHref(`https://x.example/a${hidden}b`), `https://x.example/a${encodeURIComponent(hidden)}b`, code.toString(16))
+  }
+  assert.equal(richTextHref("https://x.example/caf\u{e9}"), "https://x.example/caf\u{e9}")
+})
+
 test("a link to a refused address stays as typed", () => {
   for (const typed of ["[a](javascript:alert)", "[a](JaVaScRiPt:alert(1))", "[a](data:text/html,x)", "[a](/b)", "[](https://x.example)", "[a](https://x.example", "[a] (https://x.example)"])
     assert.deepEqual(inline(typed), [text(typed)], typed)

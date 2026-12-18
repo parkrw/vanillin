@@ -47,7 +47,7 @@ const DIALECT = [
   ["`code`", "Code, with nothing inside it read as a mark"],
   ["[text](https://example.com)", "Link to an http:, https: or mailto: address"],
   ["- item", "Bullet"],
-  ["3. item", "Numbered, showing the number as written"],
+  ["3. item", "Numbered, keeping its own number"],
   ["- [ ] item, - [x] item", "Checklist"],
   ["> line", "Quote"],
   ["\\*", "A backslash keeps the marker after it as typed"],
@@ -146,7 +146,7 @@ import "./ui/rich-text/rich-text.css"
 
       <section className="pg-section">
         <h3>The dialect</h3>
-        <p>Marks nest. A marker that never closes, closes around nothing or sits between spaces stays as typed.</p>
+        <p>Marks nest. A mark that never closes, closes around nothing or sits between spaces stays as typed. So does an address with parentheses in it, unless they are written as %28 and %29.</p>
         <Table>
           <TableHeader>
             <TableRow>
@@ -198,8 +198,8 @@ richTextHref("javascript:alert(1)")                     // null`}>
       <ApiReference title="lib/rich-text.js" props={[
         { name: "parseRichText", type: "(text) → Line[]", description: "One entry per line: block (text, bullet, numbered, check or quote), number or checked where it applies, and children, the inline nodes" },
         { name: "writeRichText", type: "(lines) → string", description: "Lines of { block, number?, checked?, runs }, each run { text, bold?, italic?, underline?, strike?, code?, href? }" },
-        { name: "plainText", type: "(text, format) → string", description: "The words alone, each link followed by its address. With any format but md, the text as stored" },
-        { name: "richTextHref", type: "(href) → string | null", description: "The address made safe to store and link, or null when it is not http:, https: or mailto:" },
+        { name: "plainText", type: "(text, format) → string", description: "The words without their marks, with each line's list or quote prefix and each link's address unless its text already says it. With any format but md, the text as stored" },
+        { name: "richTextHref", type: "(href) → string | null", description: "The address made safe to store and link, or null when it is malformed or not http:, https: or mailto:" },
         { name: "RICH_TEXT_FORMAT", type: "string", description: "The format name, md" },
       ]} />
     </>

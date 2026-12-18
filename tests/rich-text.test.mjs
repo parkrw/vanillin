@@ -225,6 +225,23 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       eq((await render({ text: prefix + "w".repeat(200), format: "md" }, 120)).overflow, 0, JSON.stringify(prefix))
   })
 
+  await test("code, links and the quote bar follow the dark scheme", async () => {
+    const read = async () => [
+      (await styles(body("rt-links").locator("a").first(), ["color"]))[0],
+      (await styles(body("rt-default").locator("code"), ["background-color"]))[0],
+      (await styles(body("rt-blocks").locator("blockquote"), ["border-inline-start-color"]))[0],
+    ]
+    const light = await read()
+    await page.evaluate(() => document.documentElement.classList.add("dark"))
+    try {
+      const dark = await read()
+      eq(dark[0], (await styles(body("rt-links"), ["color"]))[0])
+      for (const [i, part] of ["link", "code", "quote bar"].entries()) eq(dark[i] !== light[i], true, `${part}: ${light[i]} to ${dark[i]}`)
+    } finally {
+      await page.evaluate(() => document.documentElement.classList.remove("dark"))
+    }
+  })
+
   await test("an Arabic body mirrors its quote bar, lists and checklist inside an English page", async () => {
     const rtl = body("rt-rtl")
     eq(await rtl.evaluate((el) => getComputedStyle(el.parentElement).direction), "ltr", "precondition: the page reads left to right")
