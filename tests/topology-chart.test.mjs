@@ -236,10 +236,13 @@ export default async function run({ page, baseUrl, repoRoot, engine, test, eq, n
     eq(await paint("tc-default", '.topology-chart-edge[data-tone="destructive"] .topology-chart-wire', "stroke"), red)
     eq(await paint("tc-default", '.topology-chart-edge[data-tone="destructive"] .topology-chart-head', "fill"), red)
     eq(await paint("tc-default", '.topology-chart-node[data-tone="destructive"] .topology-chart-box', "stroke"), red)
+    eq(await paint("tc-default", '.topology-chart-label[data-tone="destructive"] > rect', "stroke"), red, "its label too")
+    eq(await paint("tc-edges", ".topology-chart-label > rect", "stroke"), border, "counter-precondition: a plain label")
     const farm = '.topology-chart-node[data-tone="info"]'
     eq(await paint("tc-card", `${farm} > .topology-chart-face > .topology-chart-box`, "stroke"), blue)
     eq(await paint("tc-card", `${farm} .topology-chart-edge .topology-chart-wire`, "stroke"), muted, "a plain edge inside a toned node")
     eq(await paint("tc-card", `${farm} .topology-chart-chip .topology-chart-box`, "stroke"), border, "a plain chip inside a toned node")
+    eq(await paint("tc-card", 'a[aria-label$="more in farm"] .topology-chart-box', "stroke"), border, "the +n chip, though it opens the node")
   })
 
   await test("dashes mark a dashed edge and a muted node, and no other", async () => {
@@ -620,6 +623,44 @@ export default async function run({ page, baseUrl, repoRoot, engine, test, eq, n
       JSON.stringify(out),
       JSON.stringify({ titles: ["one", "two"], same: true, className: "topology-chart mine", margin: "4px", id: "topo", lane: false, cleared: true }),
     )
+  })
+
+  await test("padding on the root is left out of the figure's width", async () => {
+    await mount("tc-padded", { graph: { lanes: [{ nodes: [{ title: "a" }] }] }, style: { inlineSize: "30rem", paddingInline: "2rem" } })
+    try {
+      near(await widthOf("tc-padded"), 480 - 64, 1)
+      eq(await chart("tc-padded").evaluate((el) => el.scrollWidth > el.clientWidth), false)
+    } finally {
+      await unmount()
+    }
+  })
+
+  await test("ports, chips and +n run the onOpen of what they open, and name wins over the visible text", async () => {
+    const seen = await page.evaluate(async (kitUrl) => {
+      const react = await import("/@id/react")
+      const { createElement: h } = react.createElement ? react : react.default
+      const dom = await import("/@id/react-dom/client")
+      const createRoot = dom.createRoot ?? dom.default.createRoot
+      const { TopologyChart } = await import(kitUrl)
+      const host = document.createElement("div")
+      document.body.append(host)
+      const root = createRoot(host)
+      const opened = []
+      const part = (name) => ({ label: name, name: `the ${name}`, href: "#topology-chart", onOpen: (event) => opened.push(`${name} ${event.type}`) })
+      const node = { ...part("node"), title: "node", ports: [part("port")], chips: Array.from({ length: 12 }, (_, i) => part(`chip${i}`)) }
+      root.render(h(TopologyChart, { label: "Openers", graph: { lanes: [{ nodes: [node] }] } }))
+      await new Promise((done) => setTimeout(done, 50))
+      const links = [...host.querySelectorAll("a")]
+      const names = links.map((a) => a.getAttribute("aria-label"))
+      for (const a of [links[0], links[1], links[2], links.at(-1)]) a.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }))
+      root.unmount()
+      host.remove()
+      return { opened, names: [names[0], names[1], names[2], names.at(-1).replace(/\d+/, "n")] }
+    }, kitUrl)
+    eq(JSON.stringify(seen), JSON.stringify({
+      opened: ["node click", "port click", "chip0 click", "node click"],
+      names: ["the node", "the port", "the chip0", "n more in node"],
+    }))
   })
 
   await test("the card works inside a modal dialog", async () => {

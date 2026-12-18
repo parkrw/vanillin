@@ -149,6 +149,26 @@ test("ports: a long label leaves its detail room for an ellipsis, and takes all 
   assert.deepEqual(n.ports.map((port) => [port.label.text.endsWith("…"), port.detail.text]), [[true, "…"], [false, "…"], [false, ""]])
 })
 
+test("ports: a short detail does not cut a label that fits beside it", () => {
+  const graph = { lanes: lanes([node("gw", { ports: [{ id: "p", label: "198.51.100.0/24", detail: "3" }] })]) }
+  const [port] = topologyLayout(graph, { width: 1200 }).lanes[0].nodes[0].ports
+  assert.ok(textWidth("198.51.100.0/24", MONO) + 6 + textWidth("3", TEXT) <= port.w - 16, "precondition: both fit")
+  assert.deepEqual([port.label.text, port.detail.text], ["198.51.100.0/24", "3"])
+})
+
+test("boxes: at their natural width nothing in them is cut, whatever its length", () => {
+  for (let label = 1; label < 24; label++)
+    for (let detail = 0; detail < 12; detail++) {
+      const port = { label: "8".repeat(label), detail: "i".repeat(detail) }
+      const n = node("n".repeat(label), { lines: ["m".repeat(detail)], tags: ["t".repeat(label)], ports: [port] })
+      const chart = topologyLayout({ lanes: lanes([n]) })
+      const [placed] = chart.lanes[0].nodes
+      if (placed.w === 280) continue
+      for (const text of [placed.title, ...placed.lines, placed.tags[0].label, placed.ports[0].label, placed.ports[0].detail])
+        assert.equal(text.text, text.full, `${label} and ${detail}`)
+    }
+})
+
 test("chips: fill two rows, and the last slot counts the rest", () => {
   const at = (count) => find(topologyLayout({ lanes: lanes([node("net", { href: "/net", chips: chips(count) })]) }, { width: 300 }), "net")
   assert.equal(columnsOf(at(4)), 2, "precondition: two columns")
