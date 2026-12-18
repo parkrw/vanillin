@@ -1789,6 +1789,37 @@
       ]
     }
   },
+  "topology-chart": {
+    "classes": [
+      "topology-chart",
+      "topology-chart-box",
+      "topology-chart-chip",
+      "topology-chart-code",
+      "topology-chart-edge",
+      "topology-chart-face",
+      "topology-chart-figure",
+      "topology-chart-head",
+      "topology-chart-heading",
+      "topology-chart-icon",
+      "topology-chart-label",
+      "topology-chart-lane",
+      "topology-chart-line",
+      "topology-chart-link",
+      "topology-chart-list",
+      "topology-chart-node",
+      "topology-chart-port",
+      "topology-chart-summary",
+      "topology-chart-tag",
+      "topology-chart-title",
+      "topology-chart-wire"
+    ],
+    "data": {
+      "data-dashed": [
+        ""
+      ],
+      "data-tone": []
+    }
+  },
   "tour-callout": {
     "classes": [
       "tour-callout",

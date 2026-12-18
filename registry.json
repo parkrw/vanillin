@@ -1165,6 +1165,23 @@
         "use-controllable-state.js"
       ]
     },
+    "topology-chart": {
+      "type": "ui",
+      "files": [
+        "topology-chart.css",
+        "topology-chart.jsx"
+      ],
+      "requires": [
+        "hover-card"
+      ],
+      "lib": [
+        "chart-topology.js",
+        "cn.js",
+        "compose-refs.js",
+        "direction.jsx",
+        "portal.jsx"
+      ]
+    },
     "tour-callout": {
       "type": "ui",
       "files": [
@@ -1225,6 +1242,7 @@
     "chart-math.js": [],
     "chart-sankey.js": [],
     "chart-stats.js": [],
+    "chart-topology.js": [],
     "chart-treemap.js": [],
     "cn.js": [],
     "command-score.js": [],
