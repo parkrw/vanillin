@@ -182,7 +182,7 @@ export function Carousel({
       const goal = liveStepGoal()
       const underway = goal && Math.abs(goal.to - to) < 1
       stepGoalRef.current = past || Math.abs(to - from) >= 1
-        ? { item, past, to, left: Math.abs(to - from), seen: performance.now() }
+        ? { item, past, to, seen: performance.now() }
         : null
       if (!underway) el.scrollTo({ [vertical ? "top" : "left"]: to, behavior: "smooth" })
     },
@@ -363,6 +363,7 @@ export function CarouselContent({ className, children, ...props }) {
   } = useCarousel()
   const dragRef = useRef(null)
   const recentringRef = useRef(false)
+  const ownJumpRef = useRef(false)
 
   /*
    * Clone counts for loop mode.  Initialised to 1 (floor); a layout
@@ -389,22 +390,26 @@ export function CarouselContent({ className, children, ...props }) {
   useLayoutEffect(() => {
     const el = contentRef.current
     if (!el) return
+    const isAt = (goal) => Math.abs((vertical ? el.scrollTop : el.scrollLeft) - goal.to) < 1
     const onScroll = () => {
       const goal = stepGoalRef.current
       if (!goal) return
       goal.seen = performance.now()
-      const left = Math.abs((vertical ? el.scrollTop : el.scrollLeft) - goal.to)
-      const landed = left < 1 && !goal.past
-      const taken = left - goal.left > (vertical ? el.clientHeight : el.clientWidth) / 2
-      if (landed || taken) stepGoalRef.current = null
-      else goal.left = left
+      if (!goal.past && isAt(goal)) stepGoalRef.current = null
+    }
+    const onScrollEnd = () => {
+      const goal = stepGoalRef.current
+      if (goal && !ownJumpRef.current && !(goal.past && isAt(goal))) stepGoalRef.current = null
+      ownJumpRef.current = false
     }
     const drop = () => { stepGoalRef.current = null }
     el.addEventListener("scroll", onScroll, { passive: true })
+    el.addEventListener("scrollend", onScrollEnd)
     el.addEventListener("wheel", drop, { passive: true })
     el.addEventListener("touchstart", drop, { passive: true })
     return () => {
       el.removeEventListener("scroll", onScroll)
+      el.removeEventListener("scrollend", onScrollEnd)
       el.removeEventListener("wheel", drop)
       el.removeEventListener("touchstart", drop)
     }
@@ -489,6 +494,7 @@ export function CarouselContent({ className, children, ...props }) {
       }
       const cir = closest.getBoundingClientRect()
       const rir = realItem.getBoundingClientRect()
+      ownJumpRef.current = true
       el.style.scrollSnapType = "none"
       if (vertical) {
         el.scrollTop += rir.top - cir.top
@@ -559,6 +565,7 @@ export function CarouselContent({ className, children, ...props }) {
         cancelAnimationFrame(d.frame)
         dragRef.current = null
         if (d.active && el) {
+          ownJumpRef.current = true
           delete el.dataset.dragging
           el.style.scrollSnapType = ""
           if (el.hasPointerCapture(d.pointerId)) el.releasePointerCapture(d.pointerId)
@@ -605,6 +612,7 @@ export function CarouselContent({ className, children, ...props }) {
 
       if (!drag.active) return // plain click — let it through
 
+      ownJumpRef.current = true
       delete el.dataset.dragging
       el.style.scrollSnapType = ""
       if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId)

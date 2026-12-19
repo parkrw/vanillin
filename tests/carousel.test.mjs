@@ -296,26 +296,55 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     near(await scrollLeftOf("c-rtl"), third, 2, "on the third slide")
   })
 
-  await test("a step after another scroll took over mid-flight counts from the visible slide", async () => {
-    await resetScroll("c-basic")
+  await test("a step soon after another scroll took over counts from the visible slide", async () => {
     const second = await slideOffset("c-basic", 1)
-    const takenAt = await page.evaluate(async () => {
+    // Without scrollend the carousel learns of it once the track has stood still for a second.
+    const rest = (await page.evaluate(() => "onscrollend" in window)) ? 200 : 1100
+    // Taken over in its first pixels, then with most of the way behind it.
+    for (const far of [2, 200]) {
+      await resetScroll("c-basic")
+      const takenAt = await page.evaluate(async (far) => {
+        const root = document.querySelector('[data-pg="c-basic"]')
+        const content = root.querySelector(".carousel-content")
+        for (let i = 0; i < 3; i++) root.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }))
+        while (content.scrollLeft <= far) await new Promise(requestAnimationFrame)
+        const at = content.scrollLeft
+        content.scrollTo({ left: 0 })
+        return at
+      }, far)
+      eq(takenAt < (await slideOffset("c-basic", 3)) - 2, true, `the other scroll came mid-flight (scrollLeft=${takenAt})`)
+      await page.waitForTimeout(rest)
+      near(await scrollLeftOf("c-basic"), 0, 2, "the other scroll won")
+      await pressAll("c-basic", ["ArrowRight"])
+      await waitForScrollAt("c-basic", second)
+      await page.waitForTimeout(400)
+      near(await scrollLeftOf("c-basic"), second, 2, "one slide on from the first")
+    }
+  })
+
+  await test("a press while a swipe is still settling counts from the slide it is heading to", async () => {
+    await resetScroll("c-basic")
+    const third = await slideOffset("c-basic", 2)
+    const box = await el("c-basic", ".carousel-content").boundingBox()
+    const [cx, cy] = [box.x + box.width / 2, box.y + box.height / 2]
+    await page.mouse.move(cx, cy)
+    await page.mouse.down()
+    await page.mouse.move(cx - 80, cy, { steps: 5 })
+    await page.evaluate(() => {
       const root = document.querySelector('[data-pg="c-basic"]')
       const content = root.querySelector(".carousel-content")
-      for (let i = 0; i < 3; i++) root.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }))
-      while (content.scrollLeft <= 2) await new Promise(requestAnimationFrame)
-      const at = content.scrollLeft
-      content.scrollTo({ left: 0 })
-      return at
+      // Two frames on, the scrollend of the drag's own last write has fired.
+      content.addEventListener("pointerup", () => requestAnimationFrame(() => requestAnimationFrame(() => {
+        window.__swipePressedAt = content.scrollLeft
+        root.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }))
+      })), { once: true })
     })
-    eq(takenAt < (await slideOffset("c-basic", 3)) - 2, true, `the other scroll came mid-flight (scrollLeft=${takenAt})`)
-    // The carousel drops its goal once the track has stood still for a second.
-    await page.waitForTimeout(1100)
-    near(await scrollLeftOf("c-basic"), 0, 2, "the other scroll won")
-    await pressAll("c-basic", ["ArrowRight"])
-    await waitForScrollAt("c-basic", second)
-    await page.waitForTimeout(400)
-    near(await scrollLeftOf("c-basic"), second, 2, "one slide on from the first")
+    await page.mouse.up()
+    await waitForScrollAt("c-basic", third)
+    const pressedAt = await page.evaluate(() => window.__swipePressedAt)
+    eq(pressedAt < third / 2 - 2, true, `the press came before the swipe landed (scrollLeft=${pressedAt})`)
+    near(await scrollLeftOf("c-basic"), third, 2, "the swipe and the press each moved one slide")
+    await page.mouse.move(0, 0)
   })
 
   await test("a jump away from a nearly landed step leaves nothing for the next press", async () => {
@@ -642,8 +671,9 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
   })
 
   await test("loop: a recentre that fires mid-scroll keeps the steps still owed", async () => {
-    // Linux WebKit's stall outlasts the 120ms settle timer, so the recentre runs
-    // with the track partway over the clones. A scrollend mid-flight is that state.
+    // Linux WebKit can stall a scroll for longer than the 120ms settle timer, so
+    // the recentre runs with the track partway over the clones. Running the
+    // timer's callback there gives that state in any engine.
     await startOnReal("c-loop", 4)
     const early = await page.evaluate(async () => {
       const root = document.querySelector('[data-pg="c-loop"]')
@@ -651,22 +681,26 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       const items = [...content.querySelectorAll(".carousel-item")]
       const firstClone = items.findIndex((item, i) => i > 4 && item.hasAttribute("data-carousel-clone"))
       const offset = (i) => items[i].offsetLeft - items[0].offsetLeft
-      for (let i = 0; i < 3; i++) {
-        root.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }))
+      const { setTimeout } = window
+      let settle
+      window.setTimeout = (fn, ms, ...rest) => {
+        if (ms === 120) settle = fn
+        return setTimeout.call(window, fn, ms, ...rest)
       }
-      while (content.scrollLeft < offset(firstClone) - 20) await new Promise(requestAnimationFrame)
+      try {
+        for (let i = 0; i < 3; i++) {
+          root.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }))
+        }
+        while (content.scrollLeft < offset(firstClone) - 20) await new Promise(requestAnimationFrame)
+      } finally {
+        window.setTimeout = setTimeout
+      }
       const at = content.scrollLeft
-      content.dispatchEvent(new Event("scrollend"))
-      return {
-        at,
-        listens: "onscrollend" in content,
-        jumped: content.scrollLeft < at - 100,
-        short: at < offset(firstClone + 2) - 2,
-      }
+      settle()
+      return { at, jumped: content.scrollLeft < at - 100, short: at < offset(firstClone + 2) - 2 }
     })
     eq(early.short, true, `the recentre came before the third step landed (scrollLeft=${early.at})`)
-    // An engine without scrollend recentres from the settle timer instead.
-    if (early.listens) eq(early.jumped, true, "the track recenterOf")
+    eq(early.jumped, true, "the track recentred")
     await waitForRealAtEdge("c-loop", 2)
     eq(await realAtEdge("c-loop"), 2, "three nexts from the last slide")
   })
