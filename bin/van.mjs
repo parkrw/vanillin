@@ -17,7 +17,7 @@
  */
 
 import { spawnSync } from "node:child_process"
-import { readFileSync, readSync, realpathSync, existsSync, readdirSync, mkdirSync, mkdtempSync, writeFileSync, rmSync, renameSync, statSync } from "node:fs"
+import { readFileSync, readSync, realpathSync, existsSync, readdirSync, mkdirSync, mkdtempSync, writeFileSync, rmSync, renameSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { resolve, dirname, join, isAbsolute, relative, basename } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -168,9 +168,10 @@ export function loadRegistry() {
  */
 export function unreadableSidecar(project) {
   const ui = join(project.root, project.paths.ui)
-  const entries = existsSync(ui) ? readdirSync(ui).filter((name) => !name.startsWith(".")) : []
+  const links = existsSync(ui) ? readdirSync(ui, { withFileTypes: true }).filter((e) => e.isSymbolicLink()) : []
   const dirs = [
-    ...entries.map((name) => join(ui, name)).filter((dir) => statSync(dir, { throwIfNoEntry: false })?.isDirectory()),
+    ...[...installedSlugs(project)].map((slug) => join(ui, slug)),
+    ...links.map((e) => join(ui, e.name)).filter((dir) => existsSync(join(dir, ".van.json"))),
     join(project.root, project.paths.lib),
     join(project.root, project.paths.styles),
   ]
@@ -1156,7 +1157,7 @@ export function libClosureFor(registry, slugs) {
 /** The lib/ files a run over `targets` answers for: their own, and those of the dependencies van installed. */
 function libFilesFor(project, registry, targets, installs = new Map()) {
   const deps = resolveClosure(registry, targets).components.filter(
-    (slug) => installs.get(slug) || readManifest(join(project.root, project.paths.ui, slug)),
+    (slug) => installs.get(slug) || existsSync(join(project.root, project.paths.ui, slug, ".van.json")),
   )
   return libClosureFor(registry, [...targets, ...deps])
 }

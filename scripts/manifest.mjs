@@ -39,7 +39,7 @@ export function readManifest(componentDir) {
   try {
     manifest = JSON.parse(readFileSync(p, "utf8"))
   } catch (e) {
-    if (e.code === "ENOENT" || e.code === "ENOTDIR") return null
+    if (e.code === "ENOENT") return null
     throw e
   }
   const err = schemaVersionError(manifest?.schemaVersion, MANIFEST_SCHEMA_VERSION)

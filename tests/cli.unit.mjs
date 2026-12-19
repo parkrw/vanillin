@@ -1873,6 +1873,33 @@ test("a plain file where a dependency belongs does not crash diff or update", (d
   assert.match(readFileSync(join(dir, "ui/button/button.jsx"), "utf8"), /b\n$/)
 })
 
+test("add refuses a plain file where a dependency belongs before writing anything", (dir) => {
+  const kit = makeKit("0.1.0", { alert: { "alert.jsx": imports("badge") }, badge: { "badge.jsx": "a\n" } })
+  project(dir)
+  mkdirSync(join(dir, "ui"))
+  writeFileSync(join(dir, "ui/badge"), "../shared-badge")
+
+  const r = kit.van(dir, "add", "alert")
+  assert.equal(r.code, 1, r.all)
+  assert.doesNotMatch(r.all, /\n\s+at /, "stack trace leaked")
+  assert.ok(!existsSync(join(dir, "ui/alert")), "alert was written before the refusal")
+  assert.equal(readFileSync(join(dir, "ui/badge"), "utf8"), "../shared-badge")
+})
+
+test("a link that loops in ui/ does not stop a run", (dir) => {
+  const kit = makeKit("0.1.0", { badge: { "badge.jsx": "a\n" }, button: { "button.jsx": imports("badge") } })
+  project(dir)
+  assert.equal(kit.van(dir, "add", "button").code, 0)
+  rmSync(join(dir, "ui/badge"), { recursive: true })
+  for (const name of ["loop", "badge"]) symlinkSync(name, join(dir, "ui", name))
+
+  for (const args of [["diff"], ["update"], ["list"]]) {
+    const r = kit.van(dir, ...args)
+    assert.doesNotMatch(r.all, /ELOOP|\n\s+at /, args.join(" "))
+    assert.equal(r.code, 0, `${args.join(" ")}: ${r.all}`)
+  }
+})
+
 test("a component with no sidecar triggers no installs", (dir) => {
   const { kit } = newDependency(dir)
   rmSync(join(dir, "ui/button/.van.json"))
