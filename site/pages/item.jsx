@@ -1,6 +1,7 @@
 import {
   Item,
   ItemMedia,
+  ItemControl,
   ItemContent,
   ItemTitle,
   ItemDescription,
@@ -13,6 +14,12 @@ import {
 import "../../ui/item/item.css"
 import { Button } from "../../ui/button/button.jsx"
 import "../../ui/button/button.css"
+import { Checkbox } from "../../ui/checkbox/checkbox.jsx"
+import "../../ui/checkbox/checkbox.css"
+import { RadioGroup, RadioGroupItem } from "../../ui/radio-group/radio-group.jsx"
+import "../../ui/radio-group/radio-group.css"
+import { Switch } from "../../ui/switch/switch.jsx"
+import "../../ui/switch/switch.css"
 import { ComponentPreview } from "../code-example.jsx"
 import { InstallSnippet } from "../install-snippet.jsx"
 import { ApiReference } from "../api-reference.jsx"
@@ -46,6 +53,8 @@ function SettingsIcon() {
     </svg>
   )
 }
+
+const stack = { display: "flex", flexDirection: "column", gap: "0.75rem" }
 
 export default function ItemPage() {
   return (
@@ -252,10 +261,214 @@ import "./ui/item/item.css"
         </ComponentPreview>
       </section>
 
+      <section className="pg-section">
+        <h3>As a control row</h3>
+        <p>Render the item as a label and put a radio, switch or checkbox in <code>ItemControl</code>. A press anywhere on the row operates the control; a link inside the row still opens. Name the control with the title and describe it with the description, and render the content parts as spans, because a label holds only inline elements. If another button comes before the control, set <code>htmlFor</code> on the row to the control's id.</p>
+        <ComponentPreview code={`import { Item, ItemControl, ItemContent, ItemTitle, ItemDescription } from "./ui/item/item"
+import { RadioGroup, RadioGroupItem } from "./ui/radio-group/radio-group"
+import { Switch } from "./ui/switch/switch"
+import { Checkbox } from "./ui/checkbox/checkbox"
+import "./ui/item/item.css"
+import "./ui/radio-group/radio-group.css"
+import "./ui/switch/switch.css"
+import "./ui/checkbox/checkbox.css"
+
+<RadioGroup defaultValue="daily" aria-label="Schedule">
+  <Item as="label" variant="outline">
+    <ItemControl>
+      <RadioGroupItem value="daily" aria-labelledby="daily" aria-describedby="daily-about" />
+    </ItemControl>
+    <ItemContent as="span">
+      <ItemTitle as="span" id="daily">Daily</ItemTitle>
+      <ItemDescription as="span" id="daily-about">Runs every night at 02:00</ItemDescription>
+    </ItemContent>
+  </Item>
+  <Item as="label" variant="outline">
+    <ItemControl>
+      <RadioGroupItem value="weekly" aria-labelledby="weekly" aria-describedby="weekly-about" />
+    </ItemControl>
+    <ItemContent as="span">
+      <ItemTitle as="span" id="weekly">Weekly</ItemTitle>
+      <ItemDescription as="span" id="weekly-about">Runs on Sunday at 02:00</ItemDescription>
+    </ItemContent>
+  </Item>
+</RadioGroup>
+<Item as="label" variant="outline">
+  <ItemContent as="span">
+    <ItemTitle as="span" id="encrypt">Encrypt backups</ItemTitle>
+    <ItemDescription as="span" id="encrypt-about">Restoring one needs your key</ItemDescription>
+  </ItemContent>
+  <ItemControl>
+    <Switch aria-labelledby="encrypt" aria-describedby="encrypt-about" />
+  </ItemControl>
+</Item>
+<Item as="label" variant="outline">
+  <ItemControl>
+    <Checkbox aria-labelledby="terms" aria-describedby="terms-about" />
+  </ItemControl>
+  <ItemContent as="span">
+    <ItemTitle as="span" id="terms">Accept the terms</ItemTitle>
+    <ItemDescription as="span" id="terms-about">Covers storage and restores. <a href="#item">Read them</a></ItemDescription>
+  </ItemContent>
+</Item>
+<Item as="label" variant="outline">
+  <ItemControl>
+    <Checkbox defaultChecked="indeterminate" aria-labelledby="volumes" />
+  </ItemControl>
+  <ItemContent as="span">
+    <ItemTitle as="span" id="volumes">All volumes</ItemTitle>
+  </ItemContent>
+</Item>`}>
+          <div data-pg="item-control" style={{ width: "100%", maxWidth: "28rem", ...stack }}>
+            <RadioGroup defaultValue="daily" aria-label="Schedule">
+              <Item as="label" variant="outline">
+                <ItemControl>
+                  <RadioGroupItem value="daily" aria-labelledby="item-daily" aria-describedby="item-daily-about" />
+                </ItemControl>
+                <ItemContent as="span">
+                  <ItemTitle as="span" id="item-daily">Daily</ItemTitle>
+                  <ItemDescription as="span" id="item-daily-about">Runs every night at 02:00</ItemDescription>
+                </ItemContent>
+              </Item>
+              <Item as="label" variant="outline">
+                <ItemControl>
+                  <RadioGroupItem value="weekly" aria-labelledby="item-weekly" aria-describedby="item-weekly-about" />
+                </ItemControl>
+                <ItemContent as="span">
+                  <ItemTitle as="span" id="item-weekly">Weekly</ItemTitle>
+                  <ItemDescription as="span" id="item-weekly-about">Runs on Sunday at 02:00</ItemDescription>
+                </ItemContent>
+              </Item>
+            </RadioGroup>
+            <Item as="label" variant="outline">
+              <ItemContent as="span">
+                <ItemTitle as="span" id="item-encrypt">Encrypt backups</ItemTitle>
+                <ItemDescription as="span" id="item-encrypt-about">Restoring one needs your key</ItemDescription>
+              </ItemContent>
+              <ItemControl>
+                <Switch aria-labelledby="item-encrypt" aria-describedby="item-encrypt-about" />
+              </ItemControl>
+            </Item>
+            <Item as="label" variant="outline">
+              <ItemControl>
+                <Checkbox aria-labelledby="item-terms" aria-describedby="item-terms-about" />
+              </ItemControl>
+              <ItemContent as="span">
+                <ItemTitle as="span" id="item-terms">Accept the terms</ItemTitle>
+                <ItemDescription as="span" id="item-terms-about">Covers storage and restores. <a href="#item">Read them</a></ItemDescription>
+              </ItemContent>
+            </Item>
+            <Item as="label" variant="outline">
+              <ItemControl>
+                <Checkbox defaultChecked="indeterminate" aria-labelledby="item-volumes" />
+              </ItemControl>
+              <ItemContent as="span">
+                <ItemTitle as="span" id="item-volumes">All volumes</ItemTitle>
+              </ItemContent>
+            </Item>
+          </div>
+        </ComponentPreview>
+      </section>
+
+      <section className="pg-section">
+        <h3>Disabled control row</h3>
+        <p>When the control is disabled, by its own prop or by a <code>fieldset</code> around the row, the row has no hover fill and shows the not-allowed cursor.</p>
+        <ComponentPreview code={`<RadioGroup aria-label="Plan">
+  <Item as="label" variant="outline">
+    <ItemControl><RadioGroupItem value="hourly" disabled aria-labelledby="hourly" /></ItemControl>
+    <ItemContent as="span"><ItemTitle as="span" id="hourly">Hourly</ItemTitle></ItemContent>
+  </Item>
+</RadioGroup>
+<Item as="label" variant="outline">
+  <ItemContent as="span"><ItemTitle as="span" id="replicate">Replicate offsite</ItemTitle></ItemContent>
+  <ItemControl><Switch disabled aria-labelledby="replicate" /></ItemControl>
+</Item>
+<fieldset disabled>
+  <Item as="label" variant="outline">
+    <ItemControl><Checkbox aria-labelledby="notify" /></ItemControl>
+    <ItemContent as="span"><ItemTitle as="span" id="notify">Email me each report</ItemTitle></ItemContent>
+  </Item>
+</fieldset>`}>
+          <div data-pg="item-control-disabled" style={{ width: "100%", maxWidth: "28rem", ...stack }}>
+            <RadioGroup aria-label="Plan">
+              <Item as="label" variant="outline">
+                <ItemControl><RadioGroupItem value="hourly" disabled aria-labelledby="item-hourly" /></ItemControl>
+                <ItemContent as="span"><ItemTitle as="span" id="item-hourly">Hourly</ItemTitle></ItemContent>
+              </Item>
+            </RadioGroup>
+            <Item as="label" variant="outline">
+              <ItemContent as="span"><ItemTitle as="span" id="item-replicate">Replicate offsite</ItemTitle></ItemContent>
+              <ItemControl><Switch disabled aria-labelledby="item-replicate" /></ItemControl>
+            </Item>
+            <fieldset disabled style={{ margin: 0, padding: 0, border: "none" }}>
+              <Item as="label" variant="outline">
+                <ItemControl><Checkbox aria-labelledby="item-notify" /></ItemControl>
+                <ItemContent as="span"><ItemTitle as="span" id="item-notify">Email me each report</ItemTitle></ItemContent>
+              </Item>
+            </fieldset>
+          </div>
+        </ComponentPreview>
+      </section>
+
+      <section className="pg-section">
+        <h3>Control row in a narrow column</h3>
+        <p>The control keeps its size and stays beside the title, and a long title wraps. <code>ItemActions</code> at the same width moves to its own line.</p>
+        <ComponentPreview code={`<Item as="label" variant="outline">
+  <ItemContent as="span">
+    <ItemTitle as="span" id="archive">archive_2026_12_nightly_full_us-central</ItemTitle>
+  </ItemContent>
+  <ItemControl><Switch aria-labelledby="archive" /></ItemControl>
+</Item>
+<Item variant="outline">
+  <ItemContent><ItemTitle>Last archive</ItemTitle></ItemContent>
+  <ItemActions><Button variant="ghost" size="sm">Open</Button></ItemActions>
+</Item>`}>
+          <div data-pg="item-control-narrow" style={{ width: "16rem", ...stack }}>
+            <Item as="label" variant="outline">
+              <ItemContent as="span">
+                <ItemTitle as="span" id="item-archive">archive_2026_12_nightly_full_us-central</ItemTitle>
+              </ItemContent>
+              <ItemControl><Switch aria-labelledby="item-archive" /></ItemControl>
+            </Item>
+            <Item variant="outline">
+              <ItemContent><ItemTitle>Last archive</ItemTitle></ItemContent>
+              <ItemActions><Button variant="ghost" size="sm">Open</Button></ItemActions>
+            </Item>
+          </div>
+        </ComponentPreview>
+      </section>
+
+      <section className="pg-section">
+        <h3>Control row, right to left</h3>
+        <ComponentPreview code={`<div dir="rtl">
+  <Item as="label" variant="outline">
+    <ItemControl><Checkbox aria-labelledby="rtl-notify" /></ItemControl>
+    <ItemContent as="span"><ItemTitle as="span" id="rtl-notify">إشعارات البريد</ItemTitle></ItemContent>
+  </Item>
+  <Item as="label" variant="outline">
+    <ItemContent as="span"><ItemTitle as="span" id="rtl-backup">نسخ احتياطي ليلي</ItemTitle></ItemContent>
+    <ItemControl><Switch aria-labelledby="rtl-backup" /></ItemControl>
+  </Item>
+</div>`}>
+          <div dir="rtl" data-pg="item-control-rtl" style={{ width: "100%", maxWidth: "28rem", ...stack }}>
+            <Item as="label" variant="outline">
+              <ItemControl><Checkbox aria-labelledby="item-rtl-notify" /></ItemControl>
+              <ItemContent as="span"><ItemTitle as="span" id="item-rtl-notify">إشعارات البريد</ItemTitle></ItemContent>
+            </Item>
+            <Item as="label" variant="outline">
+              <ItemContent as="span"><ItemTitle as="span" id="item-rtl-backup">نسخ احتياطي ليلي</ItemTitle></ItemContent>
+              <ItemControl><Switch aria-labelledby="item-rtl-backup" /></ItemControl>
+            </Item>
+          </div>
+        </ComponentPreview>
+      </section>
+
       <ApiReference props={[
         { name: "variant", type: '"default" | "outline" | "muted"', default: '"default"', description: "Visual style of the item" },
         { name: "size", type: '"default" | "sm" | "xs"', default: '"default"', description: "Padding and icon size" },
-        { name: "as", type: "ElementType", default: '"div"', description: "Render as a different element or component" },
+        { name: "as", type: "ElementType", default: '"div"', description: "Render as a different element or component; \"label\" makes the whole row operate the control in ItemControl" },
+        { name: "ItemControl", type: "span props", description: "Slot for one radio, switch or checkbox, at either end of the row" },
+        { name: "ItemContent, ItemTitle, ItemDescription: as", type: "ElementType", default: '"div"', description: "Render as a different element or component; use \"span\" inside a label" },
         { name: "ItemMedia: variant", type: '"default" | "icon" | "image"', default: '"default"', description: "Media slot style: icon renders a tinted circle, image renders a thumbnail (image variant not demoed above)" },
         { name: "className", type: "string", description: "Additional CSS classes" },
       ]} />

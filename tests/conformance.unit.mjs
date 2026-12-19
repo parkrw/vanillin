@@ -83,7 +83,6 @@ const STATIC_COMPONENTS = {
   field: "presentational form-field layout wrapper",
   input: "native <input> wrapper — no managed state",
   "input-group": "layout wrapper for input + addons — no own behavior",
-  item: "presentational list-item layout",
   kbd: "presentational keyboard-shortcut badge",
   label: "native <label> wrapper",
   marker: "presentational dot/ring indicator",
