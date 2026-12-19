@@ -1751,6 +1751,57 @@ test("a dependency that fails partway leaves no folder and holds back what needs
   assert.equal(kit.van(dir, "diff").code, 0)
 })
 
+test("a dependency that fails holds back only the component that needs it", (dir) => {
+  const kit = makeKit("0.1.0", { alert: { "alert.jsx": "a\n" }, button: { "button.jsx": "a\n" } })
+  project(dir)
+  kit.van(dir, "add", "alert", "button")
+  kit.publish("0.2.0", { alert: { "alert.jsx": imports("badge") }, badge: { "badge.jsx": "b".repeat(1 << 20) }, button: { "button.jsx": "b\n" } })
+
+  const r = vanCutOff(kit, dir, "update")
+  assert.equal(r.code, 1, r.all)
+  assert.match(r.all, /1 file failed/)
+  assert.equal(readFileSync(join(dir, "ui/alert/alert.jsx"), "utf8"), "a\n")
+  assert.equal(readFileSync(join(dir, "ui/button/button.jsx"), "utf8"), "b\n", "button was held back too")
+})
+
+test("a dangling link where a dependency belongs is kept, and the install fails by name", (dir) => {
+  const { kit } = newDependency(dir)
+  const link = join(dir, "ui/badge")
+  symlinkSync(join(dir, "not-checked-out"), link)
+
+  const r = kit.van(dir, "update")
+  assert.equal(r.code, 1, r.all)
+  assert.match(r.all, /ui\/badge failed/)
+  assert.ok(lstatSync(link).isSymbolicLink(), "the link was replaced by a folder")
+  assert.equal(readFileSync(join(dir, "ui/button/button.jsx"), "utf8"), "a\n")
+  assert.deepEqual(readdirSync(join(dir, "ui")).sort(), ["badge", "button", "icon"], "a temp folder was left behind")
+})
+
+test("a temp folder left by a killed update is not taken for a component", (dir) => {
+  const { kit } = newDependency(dir)
+  const left = join(dir, "ui/.badge.1.tmp")
+  mkdirSync(left)
+  writeFileSync(join(left, ".van.json"), JSON.stringify({ name: "badge", files: {} }) + "\n")
+
+  const r = kit.van(dir, "update")
+  assert.equal(r.code, 0, r.all)
+  assert.ok(existsSync(join(dir, "ui/badge/badge.jsx")))
+  const diff = kit.van(dir, "diff")
+  assert.equal(diff.code, 0, diff.all)
+})
+
+test("a newly required component gets its use client directive under rsc", (dir) => {
+  const kit = makeKit("0.1.0", { button: { "button.jsx": "a\n" } })
+  project(dir, { rsc: true })
+  kit.van(dir, "add", "button")
+  kit.publish("0.2.0", { badge: { "badge.jsx": "useThing()\n" }, button: { "button.jsx": imports("badge") } })
+
+  assert.equal(kit.van(dir, "update").code, 0)
+  assert.equal(readFileSync(join(dir, "ui/badge/badge.jsx"), "utf8"), '"use client"\n\nuseThing()\n')
+  const diff = kit.van(dir, "diff")
+  assert.equal(diff.code, 0, diff.all)
+})
+
 test("a folder of the consumer's own is never replaced by a newly required component", (dir) => {
   for (const kind of ["folder", "link"]) {
     const at = join(dir, kind)
@@ -1805,6 +1856,9 @@ test("a sidecar with no requires gets its missing dependency once, then records 
   rmSync(badge, { recursive: true })
   setKey(join(dir, "ui/button/.van.json"), "requires", undefined)
 
+  const diff = kit.van(dir, "diff")
+  assert.equal(diff.code, 1, "every file matches, but a component is missing")
+  assert.match(diff.out, /^1 component missing$/m)
   const r = kit.van(dir, "update")
   assert.equal(r.code, 0, r.all)
   assert.ok(existsSync(join(badge, "badge.jsx")), "the missing dependency was not installed")
@@ -1835,12 +1889,14 @@ test("a record behind a file that already matches the kit is caught up without a
   project(dir)
   kit.van(dir, "add", "widget")
   const a = join(dir, "ui/widget/a.jsx")
+  const c = join(dir, "ui/widget/c.jsx")
   const sidecar = join(dir, "ui/widget/.van.json")
   const b = join(dir, "ui/widget/b.jsx")
   writeFileSync(b, "mine\n")
-  kit.publish("0.2.0", { widget: { "a.jsx": "b\n", "b.jsx": "a\n" } })
+  kit.publish("0.2.0", { widget: { "a.jsx": "b\n", "b.jsx": "a\n", "c.jsx": "b\n" } })
   // An update killed between a file and its sidecar leaves this.
   writeFileSync(a, "b\n")
+  writeFileSync(c, "b\n")
   const before = readFileSync(sidecar, "utf8")
 
   assert.equal(kit.van(dir, "update", "--dry-run").code, 0)
@@ -1854,10 +1910,11 @@ test("a record behind a file that already matches the kit is caught up without a
   assert.equal(files["a.jsx"], hashBytes(Buffer.from("b\n")))
   assert.equal(files["b.jsx"], hashBytes(Buffer.from("a\n")), "the consumer's edit was recorded as the kit's")
 
-  kit.publish("0.3.0", { widget: { "a.jsx": "c\n", "b.jsx": "a\n" } })
+  kit.publish("0.3.0", { widget: { "a.jsx": "c\n", "b.jsx": "a\n", "c.jsx": "c\n" } })
   const next = kit.van(dir, "update")
   assert.equal(next.code, 0, next.all)
   assert.equal(readFileSync(a, "utf8"), "c\n")
+  assert.equal(readFileSync(c, "utf8"), "c\n")
   assert.equal(readFileSync(b, "utf8"), "mine\n")
 })
 
@@ -2331,7 +2388,7 @@ test("a sidecar that does not parse stops diff, update and add before anything i
     const marked = `<<<<<<< HEAD\n${readFileSync(sidecar, "utf8")}=======\n>>>>>>> theirs\n`
     writeFileSync(sidecar, marked)
 
-    for (const args of [["diff"], ["update"], ["add", "card"]]) {
+    for (const args of [["diff"], ["update"], ["add", "card"], ["build"]]) {
       const r = van(at, ...args)
       assert.equal(r.code, 1, `${args.join(" ")}: ${r.all}`)
       assert.match(r.err, new RegExp(`error ${sub}/\\.van\\.json cannot be read: .*JSON`), args.join(" "))
@@ -2340,6 +2397,10 @@ test("a sidecar that does not parse stops diff, update and add before anything i
     assert.equal(readFileSync(target, "utf8"), "/* an older kit copy */\n", "badge.css was rewritten")
     assert.equal(readFileSync(sidecar, "utf8"), marked)
     assert.ok(!existsSync(join(at, "ui/card")), "add installed a component")
+
+    rmSync(sidecar)
+    mkdirSync(sidecar)
+    assert.match(van(at, "diff").err, new RegExp(`error ${sub}/\\.van\\.json cannot be read: EISDIR`))
   }
 })
 

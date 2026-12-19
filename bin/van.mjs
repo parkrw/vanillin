@@ -194,7 +194,7 @@ export function installedSlugs(project) {
   if (!existsSync(dir)) return new Set()
   return new Set(
     readdirSync(dir, { withFileTypes: true })
-      .filter((e) => e.isDirectory())
+      .filter((e) => e.isDirectory() && !e.name.startsWith("."))
       .map((e) => e.name),
   )
 }
