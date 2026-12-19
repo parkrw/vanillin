@@ -1588,6 +1588,9 @@
       "slider",
       "slider-range",
       "slider-thumb",
+      "slider-tick",
+      "slider-tick-label",
+      "slider-ticks",
       "slider-track"
     ],
     "data": {

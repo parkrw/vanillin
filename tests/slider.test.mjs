@@ -115,24 +115,26 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     near(await now(thumbs.nth(1)), 90, 2, "upper follows click")
   })
 
-  const renderProbe = (id, sliders) =>
+  const renderProbe = (id, sliders, { provider, hostStyle = "" } = {}) =>
     page.evaluate(
-      async ({ sliderUrl, id, sliders }) => {
+      async ({ root, id, sliders, provider, hostStyle }) => {
         const reactModule = await import("/@id/react")
         const createElement = reactModule.createElement ?? reactModule.default.createElement
         const domModule = await import("/@id/react-dom/client")
         const createRoot = domModule.createRoot ?? domModule.default.createRoot
-        const { Slider } = await import(sliderUrl)
+        const { Slider } = await import(`${root}ui/slider/slider.jsx`)
+        const { DirectionProvider } = await import(`${root}lib/direction.jsx`)
         const host = document.createElement("div")
         host.id = id
-        host.style.cssText = "width: 200px; display: grid; gap: 2rem; padding-block: 1rem"
+        host.style.cssText = `width: 200px; display: grid; gap: 2rem; padding-block: 1rem; ${hostStyle}`
         document.body.appendChild(host)
-        createRoot(host).render(
-          sliders.map(([label, defaultValue]) => createElement(Slider, { key: label, defaultValue, "aria-label": label })),
+        const list = sliders.map(([label, defaultValue, props]) =>
+          createElement(Slider, { key: label, defaultValue, "aria-label": label, ...props }),
         )
+        createRoot(host).render(provider ? createElement(DirectionProvider, provider, list) : list)
         await new Promise((resolve) => setTimeout(resolve, 50))
       },
-      { sliderUrl: `/@fs/${repoRoot.replace(/^\//, "")}ui/slider/slider.jsx`, id, sliders },
+      { root: `/@fs/${repoRoot.replace(/^\//, "")}`, id, sliders, provider, hostStyle },
     )
   const ends = (label) => [
     page.getByRole("slider", { name: `${label} minimum`, exact: true }),
@@ -233,6 +235,197 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     near(await now(min), 10, 2, "minimum carries on down")
     eq(await now(max), 25, "maximum stops at the minimum")
     eq(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "Meet down minimum", "focus follows the moving thumb")
+  })
+
+  const root = (label) => page.locator(`.slider[aria-label="${label}"]`)
+  const labels = async (label) => (await root(label).locator(".slider-tick").allTextContents()).join(" ")
+  const geometry = (label) =>
+    root(label).evaluate((el) => {
+      const box = (node) => {
+        const { left, right, top, bottom, width, height } = node.getBoundingClientRect()
+        return { left, right, top, bottom, width, height, x: (left + right) / 2, y: (top + bottom) / 2 }
+      }
+      return {
+        root: box(el),
+        track: box(el.querySelector(".slider-track")),
+        thumb: box(el.querySelector(".slider-thumb")),
+        ticks: [...el.querySelectorAll(".slider-tick")].map(box),
+        labels: [...el.querySelectorAll(".slider-tick-label")].map(box),
+      }
+    })
+
+  await test("tickStep marks its multiples plus both ends, and drops a mark crowding an end", async () => {
+    await renderProbe("tick-step-probe", [
+      ["By 25", [0], { tickStep: 25, tickLabels: true }],
+      ["By 33", [0], { tickStep: 33, tickLabels: true }],
+      ["From 4", [4], { min: 4, tickStep: 50, tickLabels: true }],
+      ["From 30", [30], { min: 30, tickStep: 50, tickLabels: true }],
+      ["Below zero", [0], { min: -10, max: 10, tickStep: 5, tickLabels: true }],
+      ["Wider than the range", [0], { tickStep: 500, tickLabels: true }],
+      ["Half a spacing", [0], { max: 125, tickStep: 50, tickLabels: true }],
+      ["Both given", [0], { tickStep: 50, tickCount: 5, tickLabels: true }],
+    ])
+    eq(await labels("By 25"), "0 25 50 75 100")
+    eq(await labels("By 33"), "0 33 66 100", "99 crowds 100")
+    eq(await labels("From 4"), "4 50 100", "an uneven min")
+    eq(await labels("From 30"), "30 100", "50 crowds 30")
+    eq(await labels("Below zero"), "-10 -5 0 5 10")
+    eq(await labels("Wider than the range"), "0 100")
+    eq(await labels("Half a spacing"), "0 50 100 125", "exactly half a spacing stays")
+    eq(await labels("Both given"), "0 50 100", "tickStep wins")
+    const { track, ticks } = await geometry("From 4")
+    near(ticks[0].x, track.left, 1, "min at the track's start")
+    near(ticks[1].x, track.left + (track.width * 46) / 96, 1, "50 at its own fraction")
+    near(ticks[2].x, track.right, 1, "max at the track's end")
+  })
+
+  await test("tickCount spaces that many marks evenly, ends included", async () => {
+    await renderProbe("tick-count-probe", [
+      ["Count 5", [4], { min: 4, max: 24, tickCount: 5, tickLabels: true }],
+      ["Count 2", [0], { tickCount: 2, tickLabels: true }],
+      ["Thirds", [0], { tickCount: 4, tickLabels: true }],
+      ["Through zero", [0], { min: -0.3, max: 0.3, step: 0.1, tickCount: 7, tickLabels: true }],
+    ])
+    eq(await labels("Count 5"), "4 9 14 19 24")
+    eq(await labels("Count 2"), "0 100")
+    eq(await labels("Thirds"), "0 33.3 66.7 100")
+    eq(await labels("Through zero"), "-0.3 -0.2 -0.1 0 0.1 0.2 0.3", "no -0 from float noise")
+    const { track, ticks } = await geometry("Count 5")
+    ticks.forEach((tick, i) => near(tick.x, track.left + (track.width * i) / 4, 1, `mark ${i}`))
+  })
+
+  await test("fractional marks carry no float noise and keep their own decimals", async () => {
+    await renderProbe("tick-fraction-probe", [
+      ["Tenths", [0], { max: 0.5, step: 0.1, tickStep: 0.1, tickLabels: true }],
+      ["Quarters", [0], { max: 1, step: 0.25, tickStep: 0.25, tickLabels: true }],
+    ])
+    eq(await labels("Tenths"), "0 0.1 0.2 0.3 0.4 0.5")
+    eq(await labels("Quarters"), "0 0.25 0.5 0.75 1")
+  })
+
+  await test("tickLabels writes compact values in the provider's locale; without it the marks stand alone", async () => {
+    await renderProbe("tick-label-probe", [
+      ["Compact", [0], { max: 10000, tickStep: 2500, tickLabels: true }],
+      ["Bare", [0], { max: 10000, tickStep: 2500 }],
+    ])
+    eq(await labels("Compact"), "0 2.5K 5K 7.5K 10K")
+    eq(await root("Bare").locator(".slider-tick").count(), 5, "the marks still draw")
+    eq(await root("Bare").locator(".slider-tick-label").count(), 0)
+    await renderProbe("tick-locale-probe", [["Dezimal", [0], { max: 1, step: 0.5, tickStep: 0.5, tickLabels: true }]], { provider: { locale: "de-DE" } })
+    eq(await labels("Dezimal"), "0 0,5 1")
+  })
+
+  await test("a spacing that cannot draw marks leaves the slider's DOM and box as they were", async () => {
+    const cases = {
+      "No ticks": {},
+      "Labels alone": { tickLabels: true },
+      "Step 0": { tickStep: 0 },
+      "Step 0, count 5": { tickStep: 0, tickCount: 5 },
+      "Step below 0": { tickStep: -5 },
+      "Step NaN": { tickStep: NaN },
+      "Step Infinity": { tickStep: Infinity },
+      "Count 0": { tickCount: 0 },
+      "Count 1": { tickCount: 1 },
+      "Count below 0": { tickCount: -3 },
+      "Count NaN": { tickCount: NaN },
+      "Empty range": { min: 5, max: 5, tickStep: 1 },
+    }
+    await renderProbe("tick-none-probe", Object.entries(cases).map(([label, props]) => [label, [50], props]))
+    for (const label of Object.keys(cases)) {
+      eq(await root(label).evaluate((el) => [...el.children].map((child) => child.className).join(" ")), "slider-track slider-thumb", label)
+      eq(await root(label).evaluate((el) => getComputedStyle(el).marginBlockEnd), "0px", `${label}: no room reserved`)
+    }
+  })
+
+  await test("marks reserve room under the slider without growing the box the pointer maps to", async () => {
+    await renderProbe("tick-box-probe", [["Plain box", [50]], ["Marked box", [50], { tickStep: 25 }], ["Labelled box", [50], { tickStep: 25, tickLabels: true }]], { hostStyle: "gap: 0" })
+    const plain = await geometry("Plain box")
+    for (const label of ["Marked box", "Labelled box"]) {
+      const { root: box, ticks } = await geometry(label)
+      near(box.height, plain.root.height, 0.01, `${label}: height`)
+      near(box.width, plain.root.width, 0.01, `${label}: width`)
+      const room = await root(label).evaluate((el) => parseFloat(getComputedStyle(el).marginBlockEnd))
+      const drop = Math.max(...ticks.map((tick) => tick.bottom)) - box.bottom
+      eq(drop > 0 && drop <= room + 0.5, true, `${label}: marks drop ${drop}px into ${room}px`)
+    }
+  })
+
+  await test("marks are hidden from the accessibility tree", async () => {
+    const tree = await page.locator("#tick-label-probe").ariaSnapshot()
+    eq(tree.includes('slider "Compact"'), true, tree)
+    eq(tree.includes("2.5K"), false, tree)
+  })
+
+  await test("RTL puts min at the right, under the thumb's own travel", async () => {
+    await renderProbe("tick-rtl-probe", [["RTL ticks", [0], { tickStep: 25, tickLabels: true }]], { provider: { dir: "rtl" } })
+    eq(await labels("RTL ticks"), "0 25 50 75 100")
+    const { track, thumb, ticks } = await geometry("RTL ticks")
+    near(ticks[0].x, track.right, 1, "min at the right")
+    near(ticks[1].x, track.right - track.width / 4, 1, "25 a quarter in from the right")
+    near(ticks[4].x, track.left, 1, "max at the left")
+    eq(thumb.x > track.x, true, "the thumb at min is on the same side")
+  })
+
+  await test("vertical marks run bottom to top beside the track, and a click still lands on its value", async () => {
+    await renderProbe("tick-vertical-probe", [["Tall", [0], { tickStep: 25, tickLabels: true, orientation: "vertical" }]], { hostStyle: "display: flex; height: 200px" })
+    const { track, thumb: knob, ticks, labels: tall } = await geometry("Tall")
+    near(ticks[0].y, track.bottom, 1, "min at the bottom")
+    near(ticks[1].y, track.bottom - track.height / 4, 1, "25 a quarter up")
+    near(ticks[4].y, track.top, 1, "max at the top")
+    eq(tall.every((label) => label.left > knob.right), true, "labels clear the thumb")
+    const { room, far } = await root("Tall").evaluate((el) => ({
+      room: parseFloat(getComputedStyle(el).marginInlineEnd),
+      far: Math.max(...[...el.querySelectorAll(".slider-tick")].map((tick) => tick.getBoundingClientRect().right)) - el.getBoundingClientRect().right,
+    }))
+    eq(far <= room, true, `labels reach ${far}px into ${room}px`)
+    await clickAt("Tall", 0.5, 0.25)
+    near(await now(thumb("Tall")), 75, 1, "a click a quarter down")
+    await clickAt("Tall", 0.5, 0.9)
+    near(await now(thumb("Tall")), 10, 1, "a click near the bottom")
+  })
+
+  await test("labels clear the thumb at density 0.75 and 1.25", async () => {
+    for (const scale of [0.75, 1.25]) {
+      const label = `Density ${scale}`
+      await renderProbe(`tick-density-${scale * 100}`, [[label, [0], { tickStep: 25, tickLabels: true }]], { hostStyle: `--density-scale: ${scale}` })
+      const { thumb, ticks, labels: marks } = await geometry(label)
+      eq(ticks[0].top >= thumb.bottom, true, `${scale}: mark at ${ticks[0].top}, thumb ends ${thumb.bottom}`)
+      eq(marks[0].top - thumb.bottom >= 4, true, `${scale}: label clears the 4px focus ring`)
+    }
+  })
+
+  await test("marks dim with a disabled slider and take their colour from the theme", async () => {
+    await renderProbe("tick-disabled-probe", [["Dimmed", [50], { tickStep: 25, tickLabels: true, disabled: true }]])
+    const paint = (label) =>
+      root(label).evaluate((el) => ({
+        opacity: Number(getComputedStyle(el).opacity),
+        line: getComputedStyle(el.querySelector(".slider-tick"), "::before").backgroundColor,
+        width: getComputedStyle(el.querySelector(".slider-tick"), "::before").width,
+      }))
+    eq((await paint("Dimmed")).opacity < 1, true, "dimmed")
+    const light = await paint("By 25")
+    eq(light.opacity, 1, "an enabled one is not")
+    eq(light.width, "1px")
+    await page.emulateMedia({ colorScheme: "dark" })
+    await page.evaluate(() => document.documentElement.classList.add("dark"))
+    const dark = await paint("By 25")
+    await page.evaluate(() => document.documentElement.classList.remove("dark"))
+    await page.emulateMedia({ colorScheme: "light" })
+    eq(dark.line !== light.line, true, `light ${light.line}, dark ${dark.line}`)
+  })
+
+  await test("marks stay visible in forced colors", async () => {
+    await page.emulateMedia({ forcedColors: "active" })
+    const { line, canvas } = await root("By 25").evaluate((el) => {
+      const probe = document.createElement("span")
+      probe.style.color = "Canvas"
+      el.append(probe)
+      const canvas = getComputedStyle(probe).color
+      probe.remove()
+      return { line: getComputedStyle(el.querySelector(".slider-tick"), "::before").backgroundColor, canvas }
+    })
+    await page.emulateMedia({ forcedColors: null })
+    eq(line !== canvas, true, `line ${line} on ${canvas}`)
   })
 
   await test("controlled demo updates output", async () => {

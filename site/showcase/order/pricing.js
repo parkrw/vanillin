@@ -36,8 +36,6 @@ export const regionOf = (id) => USER_REGIONS.find((r) => r.id === id) ?? USER_RE
 export const softwareOf = (name) => SOFTWARE.find((s) => s.name === name)
 export const sizeOf = (name) => SIZES.find((s) => s.name === name) ?? SIZES[1]
 const pad2 = (n) => String(n).padStart(2, "0")
-/* Tick labels: thousands fold to "k" once the figure has five digits. */
-export const compact = (n) => (n >= 10000 ? `${n / 1000}k` : n.toLocaleString("en-US"))
 export const NAME_RE = /^[a-z][a-z0-9-]{0,39}$/
 
 /* A vDC draft, and a machine for one. A vDC starts empty; the `seq`

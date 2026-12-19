@@ -726,8 +726,8 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     await order.locator('.ck-slider-row[data-field="cpu"] .ck-slider-price', { hasText: "$120.00/mo" }).waitFor()
     await order.locator('.ck-slider-row[data-field="ram"] .ck-slider-price', { hasText: "$1,440.00/mo" }).waitFor()
     await page.waitForFunction(() => document.querySelector('.ck-slider-row[data-field="cpu"] .ck-slider-input').value === "60" && document.querySelector('.ck-slider-row[data-field="ram"] .ck-slider-input').value === "192")
-    eq(await texts(order.locator('.ck-slider-row[data-field="cpu"] .ck-slider-tick')), "4 | 50 | 100 | 150 | 200")
-    eq(await texts(order.locator('.ck-slider-row[data-field="ram"] .ck-slider-tick')), "8 | 256 | 512 | 768 | 1,024")
+    eq(await texts(order.locator('.ck-slider-row[data-field="cpu"] .slider-tick')), "4 | 50 | 100 | 150 | 200")
+    eq(await texts(order.locator('.ck-slider-row[data-field="ram"] .slider-tick')), "8 | 256 | 512 | 768 | 1K")
 
     // A pool that matches no plan reads Custom; Plans then checks no card,
     // and the comparison no row.
@@ -812,7 +812,7 @@ export default async function run({ page, baseUrl, test, eq, near }) {
 
     // Network: IPv4 is the one thing that costs, and its slider is bound to
     // its input both ways. Track → input: End on the thumb fills the input.
-    eq(await texts(order.locator('.ck-slider-row[data-field="ips"] .ck-slider-tick')), "0 | 8 | 16 | 24 | 32")
+    eq(await texts(order.locator('.ck-slider-row[data-field="ips"] .slider-tick')), "0 | 8 | 16 | 24 | 32")
     const ipThumb = order.locator('.slider[aria-label="Public IPs"] .slider-thumb')
     await ipThumb.focus()
     await page.keyboard.press("End")
@@ -887,9 +887,9 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     eq(await order.locator(".ck-slider-row .slider").count(), 4, "four tiers")
     eq(await texts(order.locator(".ck-slider-label .ck-hint")), "Tier 1 | Tier 2 | Tier 3 | Tier 4")
     eq(await texts(order.locator(".ck-slider-price")), "$25.00/mo | $20.00/mo | $0.00/mo | $0.00/mo")
-    eq(await texts(order.locator(".ck-slider-row").first().locator(".ck-slider-tick")), "0 | 2,500 | 5,000 | 7,500 | 10k")
+    eq(await texts(order.locator(".ck-slider-row").first().locator(".slider-tick")), "0 | 2.5K | 5K | 7.5K | 10K")
     const trackBox = await rect(order.locator(".ck-slider-row").first().locator(".slider-track"))
-    const lastTick = await rect(order.locator(".ck-slider-row").first().locator(".ck-slider-tick").last())
+    const lastTick = await rect(order.locator(".ck-slider-row").first().locator(".slider-tick").last())
     near(lastTick.x + lastTick.width / 2, trackBox.x + trackBox.width, 2, "the last tick sits under the track's end")
     eq(await order.locator(".ck-storage-mix-total").textContent(), "750 GB · $45.00/mo")
     eq(await order.locator(".ck-storage-mix-seg").count(), 2, "only tiers holding storage draw a segment")
@@ -979,7 +979,7 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     await order.locator(".ck-order-total-card .ck-order-total-live", { hasText: "$798.75" }).waitFor()
     eq(await texts(tiers.locator(".ck-option-delta")), "−$193.75/mo | no change | +$390.00/mo", "deltas re-price against the new choice")
     eq(await order.locator(".ck-order-select .select-value").textContent(), "SLC Cage 6 · Salt Lake City, UT")
-    eq(await texts(order.locator('.ck-slider-row[data-field="drStoragePct"] .ck-slider-tick')), "100 | 125 | 150 | 175 | 200")
+    eq(await texts(order.locator('.ck-slider-row[data-field="drStoragePct"] .slider-tick')), "100 | 125 | 150 | 175 | 200")
     const licences = order.locator(".ck-order-line", { hasText: "Replication licences" })
     eq(await licences.locator(".ck-order-line-price").textContent(), "$15.00/mo")
     eq(await licences.locator(".ck-order-line-meta").textContent(), "1 × $15.00")
