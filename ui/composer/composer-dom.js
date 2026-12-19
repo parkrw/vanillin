@@ -5,6 +5,7 @@ const MARK_COMMANDS = { bold: "bold", italic: "italic", underline: "underline", 
 const MARKS_OF_TAG = {
   B: "bold",
   STRONG: "bold",
+  TH: "bold",
   H1: "bold",
   H2: "bold",
   H3: "bold",
@@ -13,6 +14,10 @@ const MARKS_OF_TAG = {
   H6: "bold",
   I: "italic",
   EM: "italic",
+  ADDRESS: "italic",
+  CITE: "italic",
+  DFN: "italic",
+  VAR: "italic",
   U: "underline",
   INS: "underline",
   S: "strike",
@@ -37,6 +42,10 @@ const HOLD = "\u{feff}"
 const NEWLINE = /\r\n?|\n/
 const INHERITS = /^(inherit|unset)$/
 const UNSET = /^(revert|var\(|$)/
+const INLINE = /^(inline|contents|ruby|table-cell)/
+const KEEPS_SPACES = /^(pre|pre-wrap|break-spaces|preserve|preserve-spaces)$/
+const KEEPS_LINES = /^(pre-line|preserve-breaks)$/
+const INTEGER = /^\s*[+-]?\d+/
 
 const withoutHolds = (text) => text.replaceAll(HOLD, "")
 const isBlank = (line) => line.runs.every((run) => !run.text.trim())
@@ -57,6 +66,17 @@ function marksOf(element, marks) {
   if (textDecorationLine.includes("underline") && !next.href) next.underline = true
   if (textDecorationLine.includes("line-through")) next.strike = true
   return next
+}
+
+const isSet = (value) => !INHERITS.test(value) && !UNSET.test(value)
+
+function integerOf(element, name) {
+  const match = INTEGER.exec(element.getAttribute(name) ?? "")
+  return match && Number(match[0])
+}
+
+function isBlock(tag, { display }) {
+  return isSet(display) ? !INLINE.test(display) : BLOCKS.has(tag)
 }
 
 function checkedState(item) {
@@ -99,16 +119,17 @@ export function readLines(root, pasted = false) {
     end()
   }
   const addText = (raw, context) => {
+    if (context.unseen) return
     const text = withoutHolds(raw)
-    if (pasted && !context.pre) {
+    const collapse = (part) => {
       const ended = !line || /(^|[ \t])$/.test(line.runs.at(-1)?.text ?? "")
-      const shown = text.replace(/[ \t\r\n\f]+/g, " ").replace(ended ? /^ / : /(?!)/, "")
-      if (shown) start(context).runs.push({ ...context.marks, text: shown })
-      return
+      return part.replace(/[ \t\r\n\f]+/g, " ").replace(ended ? /^ / : /(?!)/, "")
     }
-    text.split(NEWLINE).forEach((part, index) => {
+    const parts = pasted && !context.keeps ? [text] : text.split(NEWLINE)
+    parts.forEach((part, index) => {
       if (index) breakLine(context)
-      if (part) start(context).runs.push({ ...context.marks, text: pasted ? part.replaceAll(" ", "\u{a0}") : part })
+      const shown = !pasted ? part : context.keeps === "spaces" ? part.replaceAll(" ", "\u{a0}") : collapse(part)
+      if (shown) start(context).runs.push({ ...context.marks, text: shown })
     })
   }
   const readItem = (element, context, number) => {
@@ -118,16 +139,16 @@ export function readLines(root, pasted = false) {
     if (item) start(context)
     end()
   }
-  const isHidden = ({ hidden, style }) => pasted && (hidden || style.display === "none" || style.visibility === "hidden")
+  const isHidden = ({ hidden, style }) => pasted && (hidden || style.display === "none")
   const readList = (list, context) => {
     const items = [...list.children].filter((child) => child.nodeName === "LI" && !isHidden(child))
     const step = list.reversed ? -1 : 1
-    let number = list.tagName !== "OL" ? null : list.reversed && !list.hasAttribute("start") ? items.length : list.start
+    let number = list.tagName !== "OL" ? null : (integerOf(list, "start") ?? (list.reversed ? items.length : 1))
     end()
     for (const child of list.childNodes) {
       if (child.nodeName !== "LI" || isHidden(child)) read(child, context)
       else {
-        if (number !== null && child.hasAttribute("value")) number = child.value
+        if (number !== null) number = integerOf(child, "value") ?? number
         read(child, context, number)
         if (number !== null) number += step
       }
@@ -142,10 +163,13 @@ export function readLines(root, pasted = false) {
     const tag = node.nodeName.toUpperCase()
     if (node.nodeType !== Node.ELEMENT_NODE || SKIPPED.has(tag)) return
     if (isHidden(node)) return
-    const { whiteSpace } = node.style
+    const { visibility, whiteSpace, whiteSpaceCollapse } = node.style
+    const space = whiteSpaceCollapse || whiteSpace
     const context = { ...outer, marks: marksOf(node, outer.marks) }
-    if (tag === "PRE" || !(INHERITS.test(whiteSpace) || UNSET.test(whiteSpace))) context.pre = tag === "PRE" || /^(pre|break-spaces)/.test(whiteSpace)
-    if (outer.cell && (tag === "BR" || BLOCKS.has(tag))) {
+    if (pasted && isSet(visibility)) context.unseen = visibility !== "visible"
+    if (isSet(space)) context.keeps = KEEPS_SPACES.test(space) ? "spaces" : KEEPS_LINES.test(space) && "lines"
+    else if (tag === "PRE") context.keeps = "spaces"
+    if (outer.cell && (tag === "BR" || isBlock(tag, node.style))) {
       addText(" ", outer)
       readChildren(node, context)
       addText(" ", outer)
@@ -156,14 +180,14 @@ export function readLines(root, pasted = false) {
       trimEnd()
       if (node.previousElementSibling) start(context).runs.push({ text: "\t" })
       readChildren(node, { ...context, cell: true })
-    } else if (tag === "BLOCKQUOTE" || BLOCKS.has(tag)) {
+    } else if (tag === "BLOCKQUOTE" || isBlock(tag, node.style)) {
       end()
       readChildren(node, tag === "BLOCKQUOTE" ? { ...context, block: QUOTE } : context)
       end()
     } else readChildren(node, context)
   }
 
-  readChildren(root, { block: TEXT, marks: {}, pre: false, cell: false })
+  readChildren(root, { block: TEXT, marks: {}, cell: false })
   end()
   for (const { runs } of lines) for (const run of runs) run.text = run.text.replaceAll("\u{a0}", " ")
   return lines

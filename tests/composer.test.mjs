@@ -2084,6 +2084,60 @@ export default async function run({ page, baseUrl, repoRoot, engine, test, eq, n
     })
   })
 
+  await test("words a page stacked with display: block stay on their own lines when pasted", async () => {
+    await withComposer({ answer: "refuse" }, async () => {
+      await box.click()
+      await transfer("paste", { html: '<span style="display: block">one</span><span style="display: block">two</span>', text: "one\ntwo" })
+      eq(await body(), "one\ntwo")
+    })
+  })
+
+  await test("a pasted pre-line paragraph keeps its breaks and drops the spaces the page collapsed", async () => {
+    const read = await page.evaluate(
+      async ([url, html]) => {
+        const { readHtml, writeLines } = await import(url)
+        return writeLines(readHtml(html))
+      },
+      [at("ui/composer/composer-dom.js"), '<p style="white-space: pre-line">\n    Dear Bob,\n    Thanks  again\n</p>'],
+    )
+    eq(read, "Dear Bob,\nThanks again")
+  })
+
+  await test("a pasted item whose value is no number keeps the number it showed", async () => {
+    const read = await page.evaluate(
+      async ([url, html]) => {
+        const { readHtml, writeLines } = await import(url)
+        return writeLines(readHtml(html))
+      },
+      [at("ui/composer/composer-dom.js"), '<ol><li value="">one</li><li>two</li></ol>'],
+    )
+    eq(read, "1. one\n2. two")
+  })
+
+  await test("pasted markup reads as the page showed it", async () => {
+    const cases = [
+      ['<a style="display:flex">one</a><span style="display:grid">two</span>', "one\ntwo"],
+      ['<div style="display:inline">one</div><p style="display:inline-block"> two</p>', "one two"],
+      ['<div style="display:contents">one</div><div style="display:inherit">two</div>', "one\ntwo"],
+      ['<p style="white-space-collapse: preserve">a  b</p><p style="white-space: nowrap">c  \n d</p>', "a  b\nc d"],
+      ['<pre><span style="white-space: normal">a  b</span></pre>', "`a b`"],
+      ['<div style="white-space: pre-line">a  b\n\n c<p style="white-space: normal">d\ne</p></div>', "a b\n\nc\nd e"],
+      ['<ol start="x"><li>a</li><li value="5th">b</li><li value="no">c</li></ol>', "1. a\n5. b\n6. c"],
+      ['<ol reversed start=""><li>a</li><li>b</li></ol>', "2. a\n1. b"],
+      ["<p><cite>a</cite> <var>b</var> <dfn>c</dfn></p><address>d</address>", "*a* *b* *c*\n*d*"],
+      ["<table><tr><th>a</th><td>b</td></tr></table>", "**a**\tb"],
+      ['<p>a <span style="visibility:hidden">b <span style="visibility:visible">c</span></span></p>', "a c"],
+    ]
+    const read = await page.evaluate(
+      async ([url, cases]) => {
+        const { readHtml, writeLines } = await import(url)
+        return cases.map(([html]) => writeLines(readHtml(html)))
+      },
+      [at("ui/composer/composer-dom.js"), cases],
+    )
+    same(read, cases.map(([, expected]) => expected))
+  })
+
   await test("the footer names the platform's send keys, and a touch screen leaves them out", async () => {
     const hint = probe.locator(".composer-keys")
     for (const [platform, names] of [
