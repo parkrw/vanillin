@@ -267,6 +267,13 @@ export default async function run({ page, baseUrl, test, eq, near }) {
       await consoleColour("--ck-orange"),
       "the current tab is underlined in orange",
     )
+    eq(await console_.locator(".ck-tabbar .tabs-list").evaluate((el) => el.matches(".tabs-list--underline")), true)
+    const current = console_.locator('.ck-tabbar .tabs-trigger[data-state="active"]')
+    const [bar, box] = [await rect(console_.locator(".ck-tabbar")), await rect(current)]
+    near(box.height, 37, 0.5, "the tab fills the bar")
+    near(box.bottom, bar.bottom - 1, 0.5, "the line sits on the bar's border")
+    eq(await style(current, "paddingInline"), "14px")
+    eq(await style(current, "fontSize"), "14px")
     await console_.locator(".ck-nav-overview").click()
     await page.waitForSelector(".ck-stats")
     eq((await tabs()).join(" | "), "Dashboard | Capacity | Health | Recent Events")

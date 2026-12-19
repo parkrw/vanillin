@@ -59,6 +59,41 @@
   pointer-events: none;
 }
 
+.tabs-list--underline {
+  flex-shrink: 0;
+  justify-content: flex-start;
+  max-width: 100%;
+  padding: 0;
+  border-radius: 0;
+  background-color: transparent;
+  overflow: auto hidden;
+  scrollbar-width: none;
+}
+
+.tabs-list--underline .tabs-trigger {
+  flex: none;
+  height: 100%;
+  border: 0;
+  border-block-end: 2px solid transparent;
+  border-radius: 0;
+  background-color: transparent;
+  box-shadow: none;
+  transition: color var(--motion-fast) var(--motion-ease), border-color var(--motion-fast) var(--motion-ease), box-shadow var(--motion-fast) var(--motion-ease);
+}
+
+.tabs-list--underline .tabs-trigger:hover {
+  color: var(--foreground);
+}
+
+.tabs-list--underline .tabs-trigger[data-state="active"] {
+  border-block-end-color: var(--primary);
+  font-weight: var(--weight-semibold);
+}
+
+.tabs-list--underline .tabs-trigger:focus-visible {
+  box-shadow: inset 0 0 0 var(--ring-width) var(--ring);
+}
+
 .tabs-content {
   flex: 1;
 }
