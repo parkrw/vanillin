@@ -469,7 +469,22 @@ test("a name every object inherits is an unknown component", (dir) => {
       assert.ok(r.err.includes(`unknown component "${slug}"`), r.all)
     }
   }
+  assert.equal(van(dir, "add", "badge", "constructor").code, 1)
   assert.ok(!existsSync(join(dir, "ui")), "an unknown component wrote files")
+})
+
+test("an installed folder with an inherited name is never matched to a kit component", (dir) => {
+  project(dir)
+  van(dir, "add", "badge")
+  mkdirSync(join(dir, "ui/toString"))
+  mkdirSync(join(dir, "ui/constructor"))
+  writeFileSync(join(dir, "ui/constructor/.van.json"), JSON.stringify({ name: "constructor", kitVersion: "0.0.1", files: {} }) + "\n")
+
+  for (const command of ["diff", "update"]) {
+    const r = van(dir, command)
+    assert.match(r.out, /constructor\n\s+! no longer in the kit/, r.all)
+    assert.doesNotMatch(r.all, /toString/)
+  }
 })
 
 test("add --dry-run writes nothing", (dir) => {
