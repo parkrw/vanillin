@@ -137,9 +137,9 @@ import "./ui/slider/slider.css"
         <h3>Ticks</h3>
         <p>
           <code>tickStep</code> draws a mark at each multiple of the number you
-          pass; <code>tickCount</code> draws that many, evenly spaced. Both
-          always mark <code>min</code> and <code>max</code> and leave out a mark
-          closer than half a spacing to either. <code>tickLabels</code> writes
+          pass; <code>tickCount</code> draws that many, evenly spaced. The
+          marks include <code>min</code> and <code>max</code>; another mark
+          closer than half a spacing to either is left out. <code>tickLabels</code> writes
           the values beside the marks, shortened for large numbers. Marks are
           hidden from screen readers, which read the value from the thumb.
         </p>

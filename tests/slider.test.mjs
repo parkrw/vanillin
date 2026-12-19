@@ -283,11 +283,13 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     await renderProbe("tick-count-probe", [
       ["Count 5", [4], { min: 4, max: 24, tickCount: 5, tickLabels: true }],
       ["Count 2", [0], { tickCount: 2, tickLabels: true }],
+      ["Count 2.5", [0], { tickCount: 2.5, tickLabels: true }],
       ["Thirds", [0], { tickCount: 4, tickLabels: true }],
       ["Through zero", [0], { min: -0.3, max: 0.3, step: 0.1, tickCount: 7, tickLabels: true }],
     ])
     eq(await labels("Count 5"), "4 9 14 19 24")
     eq(await labels("Count 2"), "0 100")
+    eq(await labels("Count 2.5"), "0 100", "a part of a mark is none")
     eq(await labels("Thirds"), "0 33.3 66.7 100")
     eq(await labels("Through zero"), "-0.3 -0.2 -0.1 0 0.1 0.2 0.3", "no -0 from float noise")
     const { track, ticks } = await geometry("Count 5")
