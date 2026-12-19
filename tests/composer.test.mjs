@@ -1764,6 +1764,85 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     })
   }
 
+  await test("a cut and paste beside code keeps its spacing", async () => {
+    await withComposer({ answer: "refuse", draftKey: "k", draft: { key: "k", value: { owner: null, text: "a  b ", format: "md" } } }, async () => {
+      await page.evaluate(() => window.__cp.ref.current.focus())
+      await transfer("paste", { html: "<code>ls</code>" })
+      eq(await body(), "a  b `ls`", "precondition: the box keeps both spaces")
+      await press("ControlOrMeta+a", "ControlOrMeta+x", "ControlOrMeta+v")
+      await settle()
+      eq(await body(), "a  b `ls`")
+    })
+  })
+
+  await test("a selection dragged from an item's words onto its box leaves the check alone", async () => {
+    await withComposer({ draftKey: "k", draft: { key: "k", value: { owner: null, text: "- [ ] task", format: "md" } } }, async () => {
+      const spot = await box.locator("li").evaluate((li) => {
+        const rect = li.getBoundingClientRect()
+        return { y: rect.top + 10, words: rect.left + 20, gutter: rect.left - 14 }
+      })
+      await page.mouse.move(spot.words, spot.y)
+      await page.mouse.down()
+      await page.mouse.move(spot.gutter, spot.y, { steps: 5 })
+      await page.mouse.up()
+      await settle()
+      eq(await page.evaluate(() => getSelection().toString().length > 0), true, "precondition: the drag selected words")
+      eq((await held()).text, "- [ ] task")
+    })
+  })
+
+  await test("a pasted inherit keeps the mark around it", async () => {
+    const read = await page.evaluate(async (url) => {
+      const { readHtml, writeLines } = await import(url)
+      return writeLines(readHtml('<p><b><span style="font-weight:inherit">x</span></b> <i><span style="font:inherit">y</span></i></p><pre><span style="white-space:inherit">a  b</span></pre>'))
+    }, at("ui/composer/composer-dom.js"))
+    eq(read, "**x** *y*\n`a  b`")
+  })
+
+  await test("Enter on a quote or list line emptied of code leaves it", async () => {
+    for (const name of ["Quote", "Bulleted list"]) {
+      await withComposer({}, async () => {
+        await box.click()
+        await tool(name).click()
+        await tool("Code").click()
+        await tool("Code").click()
+        await shows([name])
+        await press("Enter")
+        await shows([], name)
+      })
+    }
+  })
+
+  await test("a quote and the line below it are cut and pasted back as they were", async () => {
+    await withComposer({ answer: "refuse", draftKey: "k", draft: { key: "k", value: { owner: null, text: "> said\nanswer", format: "md" } } }, async () => {
+      await page.evaluate(() => window.__cp.ref.current.focus())
+      await press("ControlOrMeta+a", "ControlOrMeta+x")
+      await settle()
+      eq(await box.textContent(), "", "precondition: it was cut")
+      await press("ControlOrMeta+v")
+      await settle()
+      eq(await body(), "> said\nanswer")
+    })
+  })
+
+  await test("markup pasted on an empty quote line joins the quote", async () => {
+    await withComposer({ answer: "refuse" }, async () => {
+      await box.click()
+      await tool("Quote").click()
+      await transfer("paste", { html: "<b>said</b>" })
+      eq(await body(), "> **said**")
+    })
+  })
+
+  await test("a list with nothing in it is pasted as an empty list", async () => {
+    await withComposer({}, async () => {
+      await box.click()
+      await transfer("paste", { html: "<ul><li></li></ul>" })
+      eq(await box.locator("li").count(), 1)
+      await shows(["Bulleted list"])
+    })
+  })
+
   await test("the footer names the platform's send keys, and a touch screen leaves them out", async () => {
     const hint = probe.locator(".composer-keys")
     for (const [platform, names] of [

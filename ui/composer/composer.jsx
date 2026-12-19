@@ -201,6 +201,7 @@ export function Composer({
   const savedRange = useRef(null)
   const unvisited = useRef(true)
   const dragged = useRef(false)
+  const pressedItem = useRef(null)
   const placing = useRef(false)
   const filesRef = useRef(files)
   filesRef.current = files
@@ -440,7 +441,7 @@ export function Composer({
     const html = transfer.getData("text/html")
     const text = transfer.getData("text/plain")
     placing.current = true
-    if (!(html && insertLines(readHtml(html)))) insertText(boxRef.current, text)
+    if (!(html && insertLines(boxRef.current, readHtml(html)))) insertText(boxRef.current, text)
     placing.current = false
     tidy(boxRef.current)
     changed()
@@ -559,11 +560,12 @@ export function Composer({
             }}
             onDrop={onBoxDrop}
             onMouseDown={(event) => {
-              if (checkItemAt(boxRef.current, event)) event.preventDefault()
+              pressedItem.current = checkItemAt(boxRef.current, event)
+              if (pressedItem.current) event.preventDefault()
             }}
             onClick={(event) => {
               const item = checkItemAt(boxRef.current, event)
-              if (item) checkItem(item)
+              if (item && item === pressedItem.current) checkItem(item)
             }}
           />
         ) : (

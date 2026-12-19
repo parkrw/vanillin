@@ -37,6 +37,7 @@ const CARET_HOLD = "\u{200b}"
 const CODE_HOLD = "\u{2060}"
 const HOLDS = /[\u{200b}\u{2060}]/gu
 const NEWLINE = /\r\n?|\n/
+const KEEPS_PARENT = /^(inherit|unset|revert|var\(|$)/
 
 const withoutHolds = (text) => text.replace(HOLDS, "")
 const isBlank = (line) => line.runs.every((run) => !run.text.trim())
@@ -49,8 +50,8 @@ function marksOf(element, marks) {
   if (mark) next[mark] = true
   if (element.tagName === "A") next.href = richTextHref(element.getAttribute("href"))
   const { fontWeight, fontStyle, textDecorationLine } = element.style
-  if (fontWeight) next.bold = /^bold/.test(fontWeight) || Number(fontWeight) >= 600
-  if (fontStyle) next.italic = /^(italic|oblique)/.test(fontStyle)
+  if (!KEEPS_PARENT.test(fontWeight)) next.bold = /^bold/.test(fontWeight) || Number(fontWeight) >= 600
+  if (!KEEPS_PARENT.test(fontStyle)) next.italic = /^(italic|oblique)/.test(fontStyle)
   if (textDecorationLine.includes("underline") && !next.href) next.underline = true
   if (textDecorationLine.includes("line-through")) next.strike = true
   return next
@@ -138,7 +139,7 @@ export function readLines(root, pasted = false) {
     if (isHidden(node)) return
     const { whiteSpace } = node.style
     const context = { ...outer, marks: marksOf(node, outer.marks) }
-    if (tag === "PRE" || whiteSpace) context.pre = tag === "PRE" || whiteSpace.startsWith("pre")
+    if (tag === "PRE" || !KEEPS_PARENT.test(whiteSpace)) context.pre = tag === "PRE" || /^(pre|break-spaces)/.test(whiteSpace)
     if (outer.cell && (tag === "BR" || BLOCKS.has(tag))) {
       addText(" ", outer)
       readChildren(node, context)
@@ -409,8 +410,13 @@ export function applyLink(root, link, href) {
 
 export function leaveEmptyQuote(root) {
   const range = rangeIn(root)
-  const quote = range?.collapsed ? closestIn(root, startNode(range), "blockquote") : null
-  if (!quote || quote.textContent || blockAt(root, range) !== "quote") return false
+  const line = range?.collapsed ? closestIn(root, startNode(range), "li, blockquote") : null
+  if (!line || withoutHolds(line.textContent)) return false
+  if (line.textContent) {
+    line.replaceChildren(element("br"))
+    document.getSelection().collapse(line, 0)
+  }
+  if (line.localName === "li") return false
   exec("formatBlock", "div")
   return true
 }
@@ -441,10 +447,12 @@ function insertBuilt(text) {
   insertMarkup((inline ? holder.firstElementChild : holder).innerHTML)
 }
 
-export function insertLines(lines) {
+export function insertLines(root, lines) {
   const text = writeLines(lines)
-  if (text) insertBuilt(text)
-  return Boolean(text)
+  if (!text) return false
+  if (lines.find((line) => !isBlank(line))?.block === "quote") leaveEmptyQuote(root)
+  insertBuilt(text)
+  return true
 }
 
 export function copyWithoutHolds(root, transfer) {
@@ -458,7 +466,7 @@ export function copyWithoutHolds(root, transfer) {
     shell.append(copied)
     copied = shell
   }
-  transfer.setData("text/html", withoutHolds(element("div", [copied]).innerHTML))
+  transfer.setData("text/html", withoutHolds(element("div", [copied], { style: "white-space: pre-wrap" }).outerHTML))
   transfer.setData("text/plain", withoutHolds(document.getSelection().toString()).replaceAll("\u{a0}", " "))
   return true
 }
@@ -504,10 +512,10 @@ export function tidy(root, inputType) {
   const item = closestIn(root, startNode(range), "li")
   const previous = item?.previousElementSibling
   if (item?.hasAttribute("value") && item.value === previous?.value) item.removeAttribute("value")
-  const fresh = [item, previous].find((entry) => entry && !entry.textContent)
+  const fresh = [item, previous].find((entry) => entry && !withoutHolds(entry.textContent))
   if (fresh?.hasAttribute("data-checked")) fresh.setAttribute("data-checked", "false")
 }
 
 export function dropTrailingGaps(root) {
-  while (root.lastChild && !root.lastChild.textContent.trim() && !root.lastChild.querySelector?.("li")) root.lastChild.remove()
+  while (root.lastChild && !withoutHolds(root.lastChild.textContent).trim() && !root.lastChild.querySelector?.("li")) root.lastChild.remove()
 }
