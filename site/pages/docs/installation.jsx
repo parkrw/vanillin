@@ -91,7 +91,7 @@ import "./styles/van.css"`} />
 
       <CodeBlock language="bash" code={`van add button dialog card
 # or add everything at once
-van add --yes`} />
+van add --all`} />
 
       <p>
         Run bare <code>van add</code> in a terminal for an interactive
