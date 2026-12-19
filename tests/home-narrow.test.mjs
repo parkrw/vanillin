@@ -1,4 +1,4 @@
-const SECTIONS = [".pg-sb", ".pg-ss", ".pg-sd", ".pg-sl", ".pg-hd-all"]
+const SECTIONS = [".pg-ha", ".pg-sb", ".pg-ss", ".pg-sd", ".pg-sl", ".pg-hd-all"]
 const WIDTHS = [390, 768, 1024, 1440]
 
 export default async function run({ page, baseUrl, test, eq }) {
@@ -26,7 +26,7 @@ export default async function run({ page, baseUrl, test, eq }) {
   // install field may ellipsize its command and is left out; the hero test below holds it whole.
   const truncated = () =>
     page.evaluate(() =>
-      [...document.querySelectorAll(":is(.pg-sb, .pg-ss, .pg-sd, .pg-sl, .pg-hd-all) *")]
+      [...document.querySelectorAll(":is(.pg-ha, .pg-sb, .pg-ss, .pg-sd, .pg-sl, .pg-hd-all) *")]
         .filter((el) => getComputedStyle(el).textOverflow === "ellipsis" && el.scrollWidth > el.clientWidth + 1)
         .slice(0, 5)
         .map((el) => `${el.tagName.toLowerCase()}.${String(el.className?.baseVal ?? el.className).split(" ")[0]} "${el.textContent}"`),

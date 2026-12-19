@@ -92,8 +92,8 @@ export default function ContractsPage() {
 
       <p>
         <strong>Provenance only.</strong> Theming lives
-        in <code>van.config.json</code>. A theme split across sixty sidecars
-        has no single place to read it.
+        in <code>van.config.json</code>. A theme split across every
+        component's sidecar has no single place to read it.
       </p>
 
       <p>

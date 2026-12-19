@@ -9,7 +9,7 @@ export default function CliPage() {
       <p>
         <code>van</code> copies components into your project. It resolves
         dependencies, writes files, and stops; nothing is imported from
-        vanillin at runtime. Node 18+ stdlib only, no dependencies.
+        vanillin at runtime. Node 18.17 or newer, stdlib only, no dependencies.
       </p>
 
       <CodeBlock language="bash" code="van <command> [options]" />
@@ -212,6 +212,33 @@ van update --overwrite  # take the kit's copy where both sides changed`} />
       </p>
 
       <CodeBlock language="bash" code="van list" />
+
+      <h3>Without a terminal</h3>
+
+      <p>
+        Every command runs unattended: in a script, a CI job or an agent's
+        shell. Nothing prompts. Bare <code>van add</code> draws its
+        picker only in a terminal, and fails anywhere else.
+      </p>
+
+      <ul>
+        <li>
+          Exit code 0 means the command did everything it was asked. It
+          exits 1 on an unknown command, flag or component, an invalid{" "}
+          <code>van.config.json</code>, an <code>add</code> that skipped a
+          component you edited, an <code>update</code> that left a conflict
+          or a failure, and a <code>diff</code> that found a difference.
+        </li>
+        <li>
+          <code>--dry-run</code> prints the files <code>add</code> or{" "}
+          <code>update</code> would write and writes none.
+        </li>
+        <li>
+          Errors go to stderr. Colour is off when stdout is not a terminal
+          or <code>NO_COLOR</code> is set, and <code>--silent</code> leaves
+          only the errors.
+        </li>
+      </ul>
 
       <h3>Global flags</h3>
 

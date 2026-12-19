@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs"
 import { openRoute } from "./route.mjs"
 
 export default async function run({ page, baseUrl, test, eq }) {
@@ -356,20 +357,24 @@ export default async function run({ page, baseUrl, test, eq }) {
     eq(await page.locator('[data-pg="rail"]').count(), 0)
   })
 
-  await test("the home index lists every registry component under its category", async () => {
+  await test("the home index lists the components registry.json ships, under their categories, and no other page", async () => {
+    const { components } = JSON.parse(readFileSync(new URL("../registry.json", import.meta.url), "utf8"))
     const shown = await page.evaluate(() =>
       [...document.querySelectorAll(".pg-hd-all-cat")].map((cat) => ({
         label: cat.querySelector("h3").textContent,
         links: [...cat.querySelectorAll("a")].map((a) => `${a.getAttribute("href")} ${a.textContent}`),
       }))
     )
-    const expected = categories.map((c) => ({
-      label: c.label,
-      links: Object.entries(c.entries).map(([slug, { title }]) => `#${slug} ${title}`),
-    }))
+    const expected = categories
+      .map((c) => ({
+        label: c.label,
+        links: Object.entries(c.entries).filter(([slug]) => slug in components).map(([slug, { title }]) => `#${slug} ${title}`),
+      }))
+      .filter((c) => c.links.length)
     eq(JSON.stringify(shown), JSON.stringify(expected))
     const total = expected.reduce((n, c) => n + c.links.length, 0)
-    eq(total, Object.keys(registry).length, "every registry entry sits in a category")
+    eq(total, Object.keys(components).length, "every shipped component sits in a category")
+    eq(total < Object.keys(registry).length, true, "precondition: the site has pages that are not components")
     eq(await page.locator(".pg-hd-all h2").textContent(), `All ${total} components`)
   })
 
@@ -443,6 +448,22 @@ export default async function run({ page, baseUrl, test, eq }) {
     } finally {
       await page.setViewportSize({ width: 1280, height: 720 })
     }
+  })
+
+  await test("the Introduction card counts the components registry.json ships", async () => {
+    const { components } = JSON.parse(readFileSync(new URL("../registry.json", import.meta.url), "utf8"))
+    await page.goto(`${baseUrl}/#introduction`)
+    await page.waitForSelector('.pg-main > h2:text-is("Introduction")')
+    eq(await page.locator(".pg-main .card-description").first().textContent(), `${Object.keys(components).length} components, zero deps`)
+  })
+
+  await test("the Agents page shows the rules block the README carries", async () => {
+    await page.goto(`${baseUrl}/#agents`)
+    await page.waitForSelector('.pg-main > h2:text-is("Agents")')
+    const rules = await page.locator('.pg-main code[data-language="markdown"]').textContent()
+    eq(rules.startsWith("## UI components (vanillin)"), true, "precondition: the block is the rules")
+    const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8")
+    eq(readme.includes(`\n${rules}\n`), true, "README holds the same block")
   })
 
   await test("on a phone the sidebar is a sheet behind a menu button, and its links open their page at the top", async () => {

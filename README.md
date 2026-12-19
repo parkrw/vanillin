@@ -39,6 +39,7 @@ The other commands:
 | `van list` | every component, marking the ones you have |
 | `van build` | regenerate `van.css` after editing `van.config.json` |
 | `van diff` | which files you edited, and which the kit has changed since you copied them |
+| `van update` | merge the kit's changes into the components you have |
 
 `van add` with no names opens a picker — arrow keys move, space toggles, `a` selects everything, enter confirms. `van add --all` is the same choice without the picker: every component you don't have yet, dependencies included. Add `--overwrite` to it and installed components come down again too.
 
@@ -47,6 +48,24 @@ The other commands:
 For a one-off — trying the kit, or a single `add` in a project you don't want to touch — run it without installing: `npx github:parkrw/vanillin add button`.
 
 Pin a tag for a stable source, either way: `npm i -D github:parkrw/vanillin#v0.1.0` or `npx github:parkrw/vanillin#v0.1.0 add button`.
+
+### With an AI agent
+
+The components are files in your project, so an AI agent reads and edits them like the rest of your code, and no `van` command prompts once `add` has names. Paste this into the file your agent reads for project rules (`AGENTS.md`, `CLAUDE.md`), or save it in your docs folder and point `AGENTS.md` at it:
+
+```md
+## UI components (vanillin)
+
+- UI components are source files in this repo, under the `paths.ui` directory in `van.config.json`: `<slug>/<slug>.jsx` and `<slug>/<slug>.css`. Import both.
+- Read a component's `.jsx` for its exports and props before using it.
+- For a component the project lacks, run `npx --no van list`, then `npx --no van add <slug>`. Never write one from memory or add a UI package.
+- Style with plain CSS: the tokens in `globals.css` (`var(--primary)`, `var(--radius)`), each part's class (`.accordion-trigger`) and its `data-state`. A Tailwind utility on a kit component loses to the component's class.
+- `as` replaces `asChild`: `<CollapsibleTrigger as={Button}>`.
+- Editing a copied component is fine; `npx --no van diff` lists the edits.
+- Theme changes go in `van.config.json`, then `npx --no van build`. Never edit `van.css` or any `.van.json`.
+```
+
+`npx --no` runs the `van` your project installed and fails when there is none; plain `npx van` would download the unrelated `van` package from npm.
 
 ### Component API conventions
 

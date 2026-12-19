@@ -20,6 +20,8 @@
   tab-size: 2;
 }
 
+.pg-code-pre > code[data-language="markdown"] { white-space: pre-wrap; }
+
 .pg-code-pre > code {
   font: inherit;
   white-space: pre;

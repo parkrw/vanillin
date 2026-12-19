@@ -10,6 +10,7 @@ import "../../ui/hover-card/hover-card.css"
 import "../../ui/avatar/avatar.css"
 import "../../ui/badge/badge.css"
 import { ComponentPreview } from "../code-example.jsx"
+import { COMPONENT_COUNT } from "../kit.js"
 import { InstallSnippet } from "../install-snippet.jsx"
 import { ApiReference } from "../api-reference.jsx"
 import "../code-example.css"
@@ -162,7 +163,7 @@ import "./ui/hover-card/hover-card.css"
                 </p>
                 <div className="pg-row">
                   <Badge variant="secondary">MIT</Badge>
-                  <Badge variant="outline">75 components</Badge>
+                  <Badge variant="outline">{COMPONENT_COUNT} components</Badge>
                 </div>
               </div>
             </HoverCardContent>

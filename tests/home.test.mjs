@@ -1,8 +1,12 @@
+import { readFileSync } from "node:fs"
+
 const SECTIONS = [".pg-sb", ".pg-ss", ".pg-sd", ".pg-sl"]
 
 export default async function run({ page, baseUrl, test, eq }) {
   const { categories } = await import(new URL("../site/registry.js", import.meta.url))
-  const total = categories.reduce((n, c) => n + Object.keys(c.entries).length, 0)
+  const { components } = JSON.parse(readFileSync(new URL("../registry.json", import.meta.url), "utf8"))
+  const total = Object.keys(components).length
+  const indexed = categories.filter((c) => Object.keys(c.entries).some((slug) => slug in components))
 
   const openHome = async (width = 1440) => {
     await page.setViewportSize({ width, height: 900 })
@@ -11,17 +15,17 @@ export default async function run({ page, baseUrl, test, eq }) {
   }
   const settleFrames = () => page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
 
-  await test("the hero, the four sections and the index run down the page in that order", async () => {
+  await test("the hero, the agents section, the four showcases and the index run down the page in that order", async () => {
     await openHome()
     const headings = await page.evaluate(() =>
-      [".pg-hd-circuit-hero h1", ".pg-sb h2", ".pg-ss h2", ".pg-sd h2", ".pg-sl h2", ".pg-hd-all h2"].map((selector) => {
+      [".pg-hd-circuit-hero h1", ".pg-ha h2", ".pg-sb h2", ".pg-ss h2", ".pg-sd h2", ".pg-sl h2", ".pg-hd-all h2"].map((selector) => {
         const el = document.querySelector(selector)
         return { text: el.innerText.replace(/\n/g, " "), top: el.getBoundingClientRect().top }
       }),
     )
     eq(
       headings.map((h) => h.text).join(" | "),
-      `Components, wired into your repo. | Plug in a part | Make it yours before you install it | One dataset. Every way to look at it. | Press a key | All ${total} components`,
+      `Components, wired into your repo. | Your agent can read every line | Plug in a part | Make it yours before you install it | One dataset. Every way to look at it. | Press a key | All ${total} components`,
     )
     for (let i = 1; i < headings.length; i++) {
       eq(headings[i].top > headings[i - 1].top, true, `"${headings[i].text}" at ${headings[i].top} sits below "${headings[i - 1].text}" at ${headings[i - 1].top}`)
@@ -133,7 +137,7 @@ export default async function run({ page, baseUrl, test, eq }) {
     const tree = (await page.locator(".pg-hd-all-grid").ariaSnapshot()).split("\n").filter((line) => line.startsWith("- "))
     eq(
       tree.join("\n"),
-      categories.flatMap((c) => [`- heading "${c.label}" [level=3]`, "- list:"]).join("\n"),
+      indexed.flatMap((c) => [`- heading "${c.label}" [level=3]`, "- list:"]).join("\n"),
     )
 
     await page.setViewportSize({ width: 390, height: 900 })
@@ -157,13 +161,13 @@ export default async function run({ page, baseUrl, test, eq }) {
       eq(await page.locator(`.pg-sb-chips[data-side="${side}"] [role="tab"][tabindex="0"]`).count(), 1, `${side} tab stops`)
     }
     eq(await left.getAttribute("aria-orientation"), "vertical", "1440 orientation")
-    eq(await selected.textContent(), "<Calendar />", "precondition: first chip selected")
+    eq(await selected.textContent(), "<DataTable />", "precondition: first chip selected")
 
     await selected.focus()
     await page.keyboard.press("ArrowDown")
-    await page.waitForFunction(() => document.querySelector(".pg-sb-stage h3")?.textContent === "Candlestick")
-    eq(await selected.textContent(), "<CandlestickChart />", "selected after ArrowDown")
-    eq(await page.evaluate(() => document.activeElement.textContent), "<CandlestickChart />", "focused after ArrowDown")
+    await page.waitForFunction(() => document.querySelector(".pg-sb-stage h3")?.textContent === "Composer")
+    eq(await selected.textContent(), "<Composer />", "selected after ArrowDown")
+    eq(await page.evaluate(() => document.activeElement.textContent), "<Composer />", "focused after ArrowDown")
 
     await page.setViewportSize({ width: 390, height: 900 })
     await page.waitForFunction(() => document.querySelector('.pg-sb-chips[data-side="left"]').getAttribute("aria-orientation") === "horizontal")
@@ -189,7 +193,7 @@ export default async function run({ page, baseUrl, test, eq }) {
     eq(before.inside, false, "precondition: the last chip starts out of view")
     await selected.focus()
     for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowRight")
-    await page.waitForFunction(() => document.querySelector(".pg-sb-stage h3")?.textContent === "Carousel")
+    await page.waitForFunction(() => document.querySelector(".pg-sb-stage h3")?.textContent === "Resizable")
     eq(await lastChip.getAttribute("aria-selected"), "true", "last chip selected")
     eq((await inRow(30)).inside, true, "last chip scrolled into the row")
   })
@@ -201,7 +205,7 @@ export default async function run({ page, baseUrl, test, eq }) {
     const stops = await page.evaluate(() =>
       [...document.querySelectorAll(".pg-sb-chips")].map((list) => `${list.dataset.side} ${list.querySelector('[tabindex="0"]').textContent}`).join(" | "),
     )
-    eq(stops, "left <Calendar /> | right <Slider />")
+    eq(stops, "left <DataTable /> | right <Slider />")
     await page.locator('.pg-sb-stage [role="slider"]').last().focus()
     await page.keyboard.press("Tab")
     eq(await page.evaluate(() => document.activeElement.textContent), "<Slider />", "focus after Tab out of the stage")
@@ -315,6 +319,13 @@ export default async function run({ page, baseUrl, test, eq }) {
     } finally {
       await page.emulateMedia({ reducedMotion: null })
     }
+  })
+
+  await test("the agents section's button opens the Agents page", async () => {
+    await openHome()
+    eq(await page.locator(".pg-ha-grid li").count(), 4, "points")
+    await page.locator('.pg-ha a[href="#agents"]').click()
+    await page.waitForSelector('.pg-main > h2:text-is("Agents")')
   })
 
   await page.setViewportSize({ width: 1280, height: 720 })

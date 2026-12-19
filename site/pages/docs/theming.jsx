@@ -598,7 +598,7 @@ export default function ThemingPage() {
           computed-value round-trip.
         </li>
         <li>
-          <code>@property</code>: Baseline 2024 (Safari 15.4+,
+          <code>@property</code>: Baseline 2024 (Safari 16.4+,
           Firefox 128+, Chrome 85+).
         </li>
       </ul>

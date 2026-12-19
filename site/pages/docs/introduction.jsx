@@ -19,6 +19,7 @@ import "../../../ui/tabs/tabs.css"
 import "../../../ui/separator/separator.css"
 import "../../../ui/dialog/dialog.css"
 import { CodeBlock, ComponentPreview } from "../../code-example.jsx"
+import { COMPONENT_COUNT } from "../../kit.js"
 import "../../code-example.css"
 
 export default function IntroductionPage() {
@@ -76,6 +77,11 @@ export default function IntroductionPage() {
           Brand colours, radius, density, motion, fonts, and per-component
           variant and size overrides.
           See <a href="#configuration">Configuration</a>.
+        </li>
+        <li>
+          <strong>Ready for AI agents</strong>: the source, the CLI and
+          the theme config are things an agent can read, run and
+          check. See <a href="#agents">Agents</a>.
         </li>
       </ul>
 
@@ -149,14 +155,14 @@ function App() {
               </Avatar>
               <div>
                 <CardTitle>vanillin</CardTitle>
-                <CardDescription>69 components, zero deps</CardDescription>
+                <CardDescription>{COMPONENT_COUNT} components, zero deps</CardDescription>
               </div>
             </div>
           </CardHeader>
           <CardContent>
             <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
               <Badge>Stable</Badge>
-              <Badge variant="secondary">React 18+</Badge>
+              <Badge variant="secondary">React 19+</Badge>
               <Badge variant="outline">CSS only</Badge>
             </div>
           </CardContent>

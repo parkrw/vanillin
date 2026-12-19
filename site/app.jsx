@@ -31,6 +31,7 @@ import { setSiteDark, useSiteDark } from "./color-scheme.js"
 import { DemoVideoDialog, openDemoVideo } from "./demo-video.jsx"
 import { NavSheet } from "./nav-sheet.jsx"
 import { docs, docsGroups, categories, registry } from "./registry.js"
+import { isComponent } from "./kit.js"
 
 import "../ui/mode-toggle/mode-toggle.css"
 import "../ui/breadcrumb/breadcrumb.css"
@@ -231,7 +232,9 @@ function TopNav({ route, dark, onPaletteOpen }) {
                     >
                       <span className="pg-menu-link-title">
                         {label}
-                        <span className="pg-menu-link-count">{Object.keys(entries).length}</span>
+                        {Object.keys(entries).some(isComponent) && (
+                          <span className="pg-menu-link-count">{Object.keys(entries).filter(isComponent).length}</span>
+                        )}
                       </span>
                       <span className="pg-menu-link-desc">{desc}</span>
                     </NavigationMenuLink>
