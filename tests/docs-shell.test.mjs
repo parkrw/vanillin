@@ -859,6 +859,12 @@ export default async function run({ page, baseUrl, test, eq }) {
       await failChunk()
       await fresh.waitForTimeout(500)
       eq(await fresh.evaluate(() => window.__staleDocument), true, "a second failure seconds later reloads nothing")
+
+      await fresh.evaluate(() => sessionStorage.setItem("pg-chunk-reload", String(Date.now() - 11_000)))
+      const reloadedAgain = fresh.waitForEvent("load")
+      await failChunk()
+      await reloadedAgain
+      eq(await fresh.evaluate(() => window.__staleDocument), undefined, "a failure past the ten-second window reloads again")
     })
   })
 }
