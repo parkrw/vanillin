@@ -13,9 +13,9 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync
 import { tmpdir } from "node:os"
 import { join, basename } from "node:path"
 import { fileURLToPath } from "node:url"
-import { hashFile, hashBytes, readManifest, STYLESHEETS } from "../scripts/manifest.mjs"
+import { deriveLibDeps, deriveLibs, deriveRequires, hashFile, hashBytes, readManifest, STYLESHEETS } from "../scripts/manifest.mjs"
 import { buildRegistry } from "../scripts/build-registry.mjs"
-import { mergeFile, createPickerState, pickerHandleKey, pickerLines, drivePicker, pickerSelection, readKey } from "../bin/van.mjs"
+import { mergeFile, resolveClosure, createPickerState, pickerHandleKey, pickerLines, drivePicker, pickerSelection, readKey } from "../bin/van.mjs"
 
 const repoRoot = fileURLToPath(new URL("..", import.meta.url))
 const VAN = join(repoRoot, "bin", "van.mjs")
@@ -1134,9 +1134,10 @@ function makeKit(version, components, { deprecated = {}, repo } = {}) {
     root,
     bin: join(root, "bin", "van.mjs"),
     van: (dir, ...args) => spawnVan(kit.bin, dir, args),
-    /** Replace the whole ui/ tree and registry with `next`, then commit and tag. */
+    /** Replace the whole ui/ tree and registry with `next`, add `opts.lib`'s files to lib/, then commit and tag. */
     publish(nextVersion, next, opts = {}) {
       rmSync(join(root, "ui"), { recursive: true, force: true })
+      for (const [file, text] of Object.entries(opts.lib ?? {})) writeFileSync(join(root, "lib", file), text)
       const entries = {}
       for (const [slug, files] of Object.entries(next)) {
         for (const [rel, text] of Object.entries(files)) {
@@ -1146,8 +1147,8 @@ function makeKit(version, components, { deprecated = {}, repo } = {}) {
         entries[slug] = {
           type: "ui",
           files: Object.keys(files).sort(),
-          requires: [],
-          lib: [],
+          requires: deriveRequires(join(root, "ui", slug)),
+          lib: deriveLibs(join(root, "ui", slug)),
           ...(opts.deprecated?.[slug] && { deprecated: opts.deprecated[slug] }),
         }
       }
@@ -1159,7 +1160,7 @@ function makeKit(version, components, { deprecated = {}, repo } = {}) {
             kitVersion: nextVersion,
             source: repo ? `github:${repo}@v${nextVersion}` : `kit@v${nextVersion}`,
             components: entries,
-            lib: {},
+            lib: Object.fromEntries(readdirSync(join(root, "lib")).map((file) => [file, deriveLibDeps(join(root, "lib", file))])),
           },
           null,
           2,
@@ -1172,6 +1173,15 @@ function makeKit(version, components, { deprecated = {}, repo } = {}) {
   }
   kit.publish(version, components, { deprecated })
   return kit
+}
+
+/** Run the kit's CLI under a file-size limit, which stops a larger write partway with EFBIG, the way a kill or a full disk cuts it off. */
+function vanCutOff(kit, dir, ...args) {
+  const r = spawnSync("sh", ["-c", 'trap "" XFSZ; ulimit -f 64 && exec "$@"', "sh", process.execPath, "--require", FETCH_STUB, kit.bin, ...args, "--cwd", dir], {
+    encoding: "utf8",
+    env: { ...process.env, NO_COLOR: "1" },
+  })
+  return { code: r.status, all: r.stdout + r.stderr }
 }
 
 const lines = (n, tag = "line") => Array.from({ length: n }, (_, i) => `${tag} ${i + 1}\n`).join("")
@@ -1278,13 +1288,9 @@ test("an update cut off mid-write leaves the old file whole", (dir) => {
   kit.van(dir, "add", "widget")
   kit.publish("0.2.0", { widget: { "w.jsx": "b".repeat(1 << 20) } })
 
-  // A file-size limit stops the write partway with EFBIG, the way a kill or a full disk cuts it off.
-  const r = spawnSync("sh", ["-c", 'trap "" XFSZ; ulimit -f 64 && exec "$@"', "sh", process.execPath, "--require", FETCH_STUB, kit.bin, "update", "--cwd", dir], {
-    encoding: "utf8",
-    env: { ...process.env, NO_COLOR: "1" },
-  })
-  assert.equal(r.status, 1, r.stdout + r.stderr)
-  assert.match(r.stdout + r.stderr, /w\.jsx.*failed/)
+  const r = vanCutOff(kit, dir, "update")
+  assert.equal(r.code, 1, r.all)
+  assert.match(r.all, /w\.jsx.*failed/)
   assert.equal(readFileSync(join(dir, "ui/widget/w.jsx"), "utf8"), "a\n", "the interrupted write truncated the file")
   assert.deepEqual(readdirSync(join(dir, "ui/widget")).sort(), [".van.json", "w.jsx"], "the temp file was left behind")
 
@@ -1643,6 +1649,221 @@ test("a recorded hash that matches no release is refused as no base", (dir) => {
   assert.equal(r.code, 1, r.all)
   assert.match(r.all, /w\.jsx.*no base at v0\.1\.0 matching the record/)
   assert.doesNotMatch(readFileSync(local, "utf8"), /kit 10/, "merged against a base that does not match")
+})
+
+// ── update: new dependencies and records ────────────────────────────
+
+const imports = (...slugs) => slugs.map((slug) => `import {} from "../${slug}/${slug}.jsx"\n`).join("")
+const recordedRequires = (dir, slug) => readManifest(join(dir, "ui", slug)).requires
+
+/** button installed from 0.1.0; 0.2.0's imports badge, which imports icon, which imports lib/cn.js. */
+function newDependency(dir, icon = "icon\n") {
+  const kit = makeKit("0.1.0", { button: { "button.jsx": "a\n" } })
+  project(dir)
+  assert.equal(kit.van(dir, "add", "button").code, 0)
+  const next = {
+    badge: { "badge.css": "a\n", "badge.jsx": imports("icon") },
+    button: { "button.jsx": imports("badge") },
+    icon: { "icon.css": "a\n", "icon.jsx": `import { x } from "../../lib/cn.js"\n${icon}` },
+  }
+  kit.publish("0.2.0", next, { lib: { "cn.js": 'export { x } from "./x.js"\n', "x.js": "export const x = 1\n" } })
+  return { kit, next }
+}
+
+test("update installs a newly required component with its own dependencies and lib files", (dir) => {
+  const { kit, next } = newDependency(dir)
+
+  const diff = kit.van(dir, "diff", "button")
+  assert.equal(diff.code, 1, diff.all)
+  assert.match(diff.out, /ui\/badge — missing, newly required/)
+  assert.match(diff.out, /1 component missing/)
+
+  const dry = kit.van(dir, "update", "--dry-run")
+  assert.equal(dry.code, 0, dry.all)
+  for (const file of ["badge/badge.css", "badge/badge.jsx", "icon/icon.jsx"]) assert.match(dry.out, new RegExp(`\\+ ui/${file} new`))
+  assert.match(dry.out, /\+ lib\/x\.js new/)
+  assert.deepEqual(readdirSync(join(dir, "ui")), ["button"], "--dry-run installed a component")
+  assert.ok(!existsSync(join(dir, "lib/cn.js")), "--dry-run wrote a lib file")
+  assert.deepEqual(recordedRequires(dir, "button"), [], "--dry-run moved the record")
+
+  const r = kit.van(dir, "update", "button")
+  assert.equal(r.code, 0, r.all)
+  for (const [slug, files] of Object.entries(next)) {
+    const record = readManifest(join(dir, "ui", slug))
+    assert.equal(record.kitVersion, "0.2.0")
+    for (const [rel, text] of Object.entries(files)) {
+      assert.equal(readFileSync(join(dir, "ui", slug, rel), "utf8"), text)
+      assert.equal(record.files[rel], hashBytes(Buffer.from(text)), `${slug}/${rel} is not recorded as written`)
+    }
+  }
+  assert.deepEqual(recordedRequires(dir, "button"), ["badge"])
+  assert.deepEqual(recordedRequires(dir, "badge"), ["icon"])
+  for (const file of ["cn.js", "x.js"]) assert.ok(existsSync(join(dir, "lib", file)), `lib/${file} did not arrive with icon`)
+  assert.deepEqual(readdirSync(join(dir, "ui")).sort(), ["badge", "button", "icon"])
+  const after = kit.van(dir, "diff")
+  assert.equal(after.code, 0, after.all)
+  assert.match(kit.van(dir, "update").out, /up to date/)
+})
+
+test("a dependency two components newly require is installed once", (dir) => {
+  const kit = makeKit("0.1.0", { alert: { "alert.jsx": "a\n" }, button: { "button.jsx": "a\n" } })
+  project(dir)
+  kit.van(dir, "add", "alert", "button")
+  kit.publish("0.2.0", { alert: { "alert.jsx": imports("badge") }, badge: { "badge.jsx": "a\n" }, button: { "button.jsx": imports("badge") } })
+
+  assert.match(kit.van(dir, "diff").out, /1 component missing/)
+  const dry = kit.van(dir, "update", "--dry-run")
+  assert.equal(dry.out.match(/ui\/badge\/badge\.jsx new/g).length, 1, dry.out)
+  const r = kit.van(dir, "update")
+  assert.equal(r.code, 0, r.all)
+  assert.match(r.out, /3 files updated/)
+})
+
+test("a dependency the consumer deleted stays deleted through an update", (dir) => {
+  const kit = makeKit("0.1.0", { badge: { "badge.jsx": "a\n" }, button: { "button.jsx": imports("badge") } })
+  project(dir)
+  kit.van(dir, "add", "button")
+  rmSync(join(dir, "ui/badge"), { recursive: true })
+  kit.publish("0.2.0", { badge: { "badge.jsx": "b\n" }, button: { "button.jsx": imports("badge") + "b\n" } })
+
+  assert.doesNotMatch(kit.van(dir, "diff").out, /badge/)
+  const r = kit.van(dir, "update")
+  assert.equal(r.code, 0, r.all)
+  assert.match(readFileSync(join(dir, "ui/button/button.jsx"), "utf8"), /b\n$/, "button was not updated")
+  assert.ok(!existsSync(join(dir, "ui/badge")), "the deleted dependency came back")
+})
+
+test("a dependency that fails partway leaves no folder and holds back what needs it, and a rerun installs it", (dir) => {
+  const { kit } = newDependency(dir, "i".repeat(1 << 20))
+
+  const r = vanCutOff(kit, dir, "update")
+  assert.equal(r.code, 1, r.all)
+  assert.match(r.all, /ui\/icon failed/)
+  assert.match(r.all, /ui\/button skipped/)
+  assert.doesNotMatch(r.all, /\n\s+at /, "stack trace leaked")
+  assert.deepEqual(readdirSync(join(dir, "ui")), ["button"], "a half-written folder was left behind")
+  assert.equal(readFileSync(join(dir, "ui/button/button.jsx"), "utf8"), "a\n", "button now imports a component that is not there")
+  assert.deepEqual(recordedRequires(dir, "button"), [])
+
+  const rerun = kit.van(dir, "update")
+  assert.equal(rerun.code, 0, rerun.all)
+  assert.equal(readFileSync(join(dir, "ui/button/button.jsx"), "utf8"), imports("badge"))
+  assert.equal(kit.van(dir, "diff").code, 0)
+})
+
+test("a folder of the consumer's own is never replaced by a newly required component", (dir) => {
+  for (const kind of ["folder", "link"]) {
+    const at = join(dir, kind)
+    mkdirSync(at)
+    const { kit } = newDependency(at)
+    const own = kind === "folder" ? join(at, "ui/badge") : join(at, "shared-badge")
+    mkdirSync(own)
+    writeFileSync(join(own, "badge.jsx"), "mine\n")
+    if (kind === "link") symlinkSync(own, join(at, "ui/badge"))
+
+    assert.doesNotMatch(kit.van(at, "diff").out, /missing, newly required/, kind)
+    const r = kit.van(at, "update")
+    assert.equal(r.code, 0, r.all)
+    assert.deepEqual(readdirSync(own), ["badge.jsx"], `${kind}: files were added`)
+    assert.equal(readFileSync(join(own, "badge.jsx"), "utf8"), "mine\n", `${kind}: the consumer's file was replaced`)
+    assert.ok(!existsSync(join(at, "ui/icon")), `${kind}: installed a dependency of the consumer's own component`)
+    assert.deepEqual(recordedRequires(at, "button"), ["badge"])
+  }
+})
+
+test("a component with no sidecar triggers no installs", (dir) => {
+  const { kit } = newDependency(dir)
+  rmSync(join(dir, "ui/button/.van.json"))
+
+  assert.doesNotMatch(kit.van(dir, "diff").out, /missing, newly required/)
+  const r = kit.van(dir, "update")
+  assert.equal(r.code, 0, r.all)
+  assert.deepEqual(readdirSync(join(dir, "ui")), ["button"])
+  assert.deepEqual(readdirSync(join(dir, "ui/button")), ["button.jsx"], "invented a sidecar")
+})
+
+test("update with a name installs that component's new dependencies only", (dir) => {
+  const kit = makeKit("0.1.0", { alert: { "alert.jsx": "a\n" }, button: { "button.jsx": "a\n" } })
+  project(dir)
+  kit.van(dir, "add", "alert", "button")
+  kit.publish("0.2.0", {
+    alert: { "alert.jsx": imports("icon") },
+    badge: { "badge.jsx": "a\n" },
+    button: { "button.jsx": imports("badge") },
+    icon: { "icon.jsx": "a\n" },
+  })
+
+  assert.equal(kit.van(dir, "update", "button").code, 0)
+  assert.deepEqual(readdirSync(join(dir, "ui")).sort(), ["alert", "badge", "button"])
+})
+
+test("a sidecar with no requires gets its missing dependency once, then records it", (dir) => {
+  const kit = makeKit("0.1.0", { badge: { "badge.jsx": "a\n" }, button: { "button.jsx": imports("badge") } })
+  project(dir)
+  kit.van(dir, "add", "button")
+  const badge = join(dir, "ui/badge")
+  rmSync(badge, { recursive: true })
+  setKey(join(dir, "ui/button/.van.json"), "requires", undefined)
+
+  const r = kit.van(dir, "update")
+  assert.equal(r.code, 0, r.all)
+  assert.ok(existsSync(join(badge, "badge.jsx")), "the missing dependency was not installed")
+  assert.deepEqual(recordedRequires(dir, "button"), ["badge"])
+
+  rmSync(badge, { recursive: true })
+  assert.equal(kit.van(dir, "update").code, 0)
+  assert.ok(!existsSync(badge), "a dependency deleted after it was recorded came back")
+})
+
+test("requires holds while a file is unsettled, so its new dependency is still owed", (dir) => {
+  const { kit } = newDependency(dir)
+  writeFileSync(join(dir, "ui/button/button.jsx"), "mine\n")
+  recordHash(dir, "ui/button", "button.jsx", "sha256-matches-no-release")
+
+  assert.equal(kit.van(dir, "update").code, 1)
+  assert.deepEqual(recordedRequires(dir, "button"), [], "requires moved with button.jsx still unmerged")
+  rmSync(join(dir, "ui/badge"), { recursive: true })
+
+  const r = kit.van(dir, "update", "--overwrite")
+  assert.equal(r.code, 0, r.all)
+  assert.ok(existsSync(join(dir, "ui/badge/badge.jsx")), "button imports a component that is not there")
+  assert.deepEqual(recordedRequires(dir, "button"), ["badge"])
+})
+
+test("a record behind a file that already matches the kit is caught up without a word", (dir) => {
+  const kit = makeKit("0.1.0", { widget: { "a.jsx": "a\n", "b.jsx": "a\n" } })
+  project(dir)
+  kit.van(dir, "add", "widget")
+  const a = join(dir, "ui/widget/a.jsx")
+  const sidecar = join(dir, "ui/widget/.van.json")
+  const b = join(dir, "ui/widget/b.jsx")
+  writeFileSync(b, "mine\n")
+  kit.publish("0.2.0", { widget: { "a.jsx": "b\n", "b.jsx": "a\n" } })
+  // An update killed between a file and its sidecar leaves this.
+  writeFileSync(a, "b\n")
+  const before = readFileSync(sidecar, "utf8")
+
+  assert.equal(kit.van(dir, "update", "--dry-run").code, 0)
+  assert.equal(readFileSync(sidecar, "utf8"), before, "--dry-run wrote the sidecar")
+
+  const r = kit.van(dir, "update")
+  assert.equal(r.code, 0, r.all)
+  assert.doesNotMatch(r.out, /widget|updated/)
+  assert.match(r.out, /up to date/)
+  const { files } = readManifest(join(dir, "ui/widget"))
+  assert.equal(files["a.jsx"], hashBytes(Buffer.from("b\n")))
+  assert.equal(files["b.jsx"], hashBytes(Buffer.from("a\n")), "the consumer's edit was recorded as the kit's")
+
+  kit.publish("0.3.0", { widget: { "a.jsx": "c\n", "b.jsx": "a\n" } })
+  const next = kit.van(dir, "update")
+  assert.equal(next.code, 0, next.all)
+  assert.equal(readFileSync(a, "utf8"), "c\n")
+  assert.equal(readFileSync(b, "utf8"), "mine\n")
+})
+
+test("a lib file the registry does not list is an error", () => {
+  const registry = { components: { widget: { requires: [], lib: ["ghost.js"] } }, lib: {} }
+  assert.throws(() => resolveClosure(registry, ["widget"]), /unknown lib file "ghost\.js"/)
 })
 
 // ── update: the merge base in an install ────────────────────────────
@@ -2098,6 +2319,27 @@ test("a lib or styles sidecar from a newer van stops the update too", (dir) => {
     assert.equal(r.code, 1, r.all)
     assert.match(r.err, new RegExp(`${sub}/\\.van\\.json has schemaVersion 2`))
     assert.equal(readFileSync(target, "utf8"), "/* an older kit copy */\n", `${sub}: badge.css was rewritten`)
+  }
+})
+
+test("a sidecar that does not parse stops diff, update and add before anything is written", (dir) => {
+  for (const sub of ["ui/button", "lib"]) {
+    const at = join(dir, basename(sub))
+    mkdirSync(at)
+    const target = pendingUpdate(at)
+    const sidecar = join(at, sub, ".van.json")
+    const marked = `<<<<<<< HEAD\n${readFileSync(sidecar, "utf8")}=======\n>>>>>>> theirs\n`
+    writeFileSync(sidecar, marked)
+
+    for (const args of [["diff"], ["update"], ["add", "card"]]) {
+      const r = van(at, ...args)
+      assert.equal(r.code, 1, `${args.join(" ")}: ${r.all}`)
+      assert.match(r.err, new RegExp(`error ${sub}/\\.van\\.json cannot be read: .*JSON`), args.join(" "))
+      assert.doesNotMatch(r.all, /\n\s+at /, "stack trace leaked")
+    }
+    assert.equal(readFileSync(target, "utf8"), "/* an older kit copy */\n", "badge.css was rewritten")
+    assert.equal(readFileSync(sidecar, "utf8"), marked)
+    assert.ok(!existsSync(join(at, "ui/card")), "add installed a component")
   }
 })
 

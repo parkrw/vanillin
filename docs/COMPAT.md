@@ -37,7 +37,7 @@ There are no ranges to resolve: a project picks a tag (`npm i -D github:parkrw/v
 
 **`lib/`.** Every copied component imports from `lib/`, and `van update` keeps `lib/` current beside components a consumer may have edited. An edited component still calling the old signature of an updated primitive is a break the consumer cannot see coming, so signatures are covered from 1.0.0.
 
-**Formats.** Each format carries `schemaVersion`. A change to its shape bumps that number, and the CLI keeps a reader for the previous version, so a project written by the last major still reads. A file whose `schemaVersion` is newer than the CLI knows is refused before anything is written, with a message saying to update the kit. A file with no `schemaVersion` reads as 1.
+**Formats.** Each format carries `schemaVersion`. A change to its shape bumps that number, and the CLI keeps a reader for the previous version, so a project written by the last major still reads. A file whose `schemaVersion` is newer than the CLI knows is refused before anything is written, with a message saying to update the kit. A sidecar that does not parse is refused the same way, by name. A file with no `schemaVersion` reads as 1.
 
 ## What is not covered
 
@@ -57,7 +57,7 @@ There are no ranges to resolve: a project picks a tag (`npm i -D github:parkrw/v
 
 ## Upgrading
 
-`npm i -D github:parkrw/vanillin#vX.Y.Z`, then `van update`. It merges the kit's changes into files you edited, saves your side of a conflict as `<file>.orig`, and leaves `lib/` and `styles/` files you edited alone, reporting them. The merge base is the copy each file had in the release its sidecar records: read from the kit's own git history when the kit is a clone, otherwise fetched from `raw.githubusercontent.com`, in the repo the sidecar's `source` names. With neither, offline or for a fork that records no GitHub source, an edited file is listed as `diverged — no base …, use --overwrite` and left as it is.
+`npm i -D github:parkrw/vanillin#vX.Y.Z`, then `van update`. It merges the kit's changes into files you edited, saves your side of a conflict as `<file>.orig`, and leaves `lib/` and `styles/` files you edited alone, reporting them. A component that an installed one newly requires is installed with it; one you deleted stays deleted. The merge base is the copy each file had in the release its sidecar records: read from the kit's own git history when the kit is a clone, otherwise fetched from `raw.githubusercontent.com`, in the repo the sidecar's `source` names. With neither, offline or for a fork that records no GitHub source, an edited file is listed as `diverged — no base …, use --overwrite` and left as it is.
 
 From v0.1.0: a project set up by v0.1.0 has no `lib/.van.json` or `styles/.van.json`, so `van update` cannot tell your edits to those files from the kit's and lists each that differs as `differs, and no recorded hash says why — use --overwrite`. Delete each listed file you never edited and run `van update` again; it writes the current copy and records it. For a file you did edit, copy your changes aside, do the same, then reapply them. Avoid `--overwrite` for this, because it also replaces component files you edited.
 

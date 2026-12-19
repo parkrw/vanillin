@@ -6,7 +6,7 @@
 //   node scripts/manifest.mjs --write  — create/refresh every .van.json
 
 import { createHash } from "node:crypto"
-import { readdirSync, readFileSync, writeFileSync } from "node:fs"
+import { accessSync, chmodSync, constants, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { basename, join, resolve, dirname } from "node:path"
 import { fileURLToPath } from "node:url"
 import { schemaVersionError } from "./config-schema.mjs"
@@ -47,6 +47,31 @@ export function readManifest(componentDir) {
   return manifest
 }
 
+/** Write a file, creating its directory. Used for every generated output. */
+export function writeFileAtomic(path, contents) {
+  mkdirSync(dirname(path), { recursive: true })
+  let target = path
+  let mode
+  if (existsSync(path)) {
+    target = realpathSync(path)
+    accessSync(target, constants.W_OK)
+    mode = statSync(target).mode & 0o7777
+  } else if (lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink()) {
+    writeFileSync(path, contents)
+    return
+  }
+  const tmp = join(dirname(target), `.${basename(target)}.${process.pid}.tmp`)
+  try {
+    writeFileSync(tmp, contents)
+    if (mode !== undefined) chmodSync(tmp, mode)
+    renameSync(tmp, target)
+  } catch (err) {
+    rmSync(tmp, { force: true })
+    if (err.code !== "EACCES" && err.code !== "EPERM") throw err
+    writeFileSync(target, contents)
+  }
+}
+
 /**
  * Write .van.json with canonical key order and deterministic formatting.
  * Unknown keys are preserved after the canonical ones in their existing order.
@@ -75,7 +100,7 @@ export function writeManifest(componentDir, manifest) {
     if (!CANONICAL_KEYS.includes(key)) ordered[key] = manifest[key]
   }
 
-  writeFileSync(join(componentDir, ".van.json"), JSON.stringify(ordered, null, 2) + "\n")
+  writeFileAtomic(join(componentDir, ".van.json"), JSON.stringify(ordered, null, 2) + "\n")
 }
 
 /**

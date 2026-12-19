@@ -86,6 +86,12 @@ van add --dry-run      # print what would be written, write nothing`} />
         still lands. Use <code>--overwrite</code> to force.
       </p>
 
+      <p>
+        If a sidecar cannot be read, for example because a git merge left
+        conflict markers in it, every command stops before writing
+        anything and names the file.
+      </p>
+
       <h3>diff</h3>
 
       <p>
@@ -106,8 +112,9 @@ van diff --all        # include unchanged files in output`} />
         sides changed), <strong>removed upstream</strong> (the kit no
         longer ships the file), <strong>new upstream file</strong> (the
         kit added it), <strong>current</strong> (matches the kit). A
-        component the kit no longer ships is reported by name and left
-        as is; a deprecated one is reported with its note.
+        component that an installed one newly requires is listed as
+        missing. A component the kit no longer ships is reported by name
+        and left as is; a deprecated one is reported with its note.
       </p>
 
       <h3>update</h3>
@@ -119,6 +126,15 @@ van diff --all        # include unchanged files in output`} />
         if you did. Files where both sides changed go through a 3-way
         merge using <code>git merge-file</code>: clean merges land
         automatically, conflicts get markers for you to resolve.
+      </p>
+
+      <p>
+        A component that an installed one newly requires is installed
+        first, with its own dependencies and their <code>lib/</code> files.
+        If that fails, the component that needs it is left as it was and
+        the next run tries again. A dependency you deleted stays deleted,
+        and a folder of the same name with no <code>.van.json</code> is
+        yours, so it is left alone.
       </p>
 
       <p>

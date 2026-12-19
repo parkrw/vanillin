@@ -17,7 +17,7 @@
  */
 
 import { spawnSync } from "node:child_process"
-import { readFileSync, readSync, realpathSync, existsSync, readdirSync, mkdirSync, mkdtempSync, writeFileSync, rmSync, accessSync, chmodSync, renameSync, statSync, lstatSync, constants } from "node:fs"
+import { readFileSync, readSync, realpathSync, existsSync, readdirSync, mkdirSync, mkdtempSync, writeFileSync, rmSync, renameSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { resolve, dirname, join, isAbsolute, relative, basename } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -25,6 +25,7 @@ import { generate } from "../scripts/build-theme.mjs"
 import {
   readManifest,
   writeManifest,
+  writeFileAtomic,
   hashFile,
   hashBytes,
   generateDirManifest,
@@ -162,8 +163,8 @@ export function loadRegistry() {
  *
  * Checked once before any command runs, because commands read sidecars one
  * component at a time: finding a newer format halfway through an update would
- * leave the components before it already rewritten. A sidecar that does not
- * parse is skipped here and left to the command, which already reports it.
+ * leave the components before it already rewritten. The same goes for one that
+ * does not parse, such as a sidecar holding git conflict markers.
  */
 export function unreadableSidecar(project) {
   const ui = join(project.root, project.paths.ui)
@@ -177,8 +178,9 @@ export function unreadableSidecar(project) {
     let manifest
     try {
       manifest = JSON.parse(readFileSync(path, "utf8"))
-    } catch {
-      continue
+    } catch (err) {
+      if (err.code === "ENOENT") continue
+      return `${relative(project.root, path)} cannot be read: ${err.message}`
     }
     const err = schemaVersionError(manifest?.schemaVersion, MANIFEST_SCHEMA_VERSION)
     if (err) return `${relative(project.root, path)} ${err}`
@@ -398,19 +400,7 @@ export function resolveClosure(registry, slugs) {
     queue.push(...entry.requires)
   }
 
-  const lib = []
-  const libSeen = new Set()
-  const libQueue = components.flatMap((slug) => registry.components[slug].lib)
-  while (libQueue.length) {
-    const file = libQueue.shift()
-    if (libSeen.has(file)) continue
-    if (!(file in registry.lib)) throw new Error(`registry references unknown lib file "${file}"`)
-    libSeen.add(file)
-    lib.push(file)
-    libQueue.push(...registry.lib[file])
-  }
-
-  return { components: components.sort(), lib: lib.sort() }
+  return { components: components.sort(), lib: [...libClosureFor(registry, components)].sort() }
 }
 
 /**
@@ -449,6 +439,42 @@ export function recordSubstrate(dir, vouched, { kitVersion, source }) {
   })
 }
 
+function planComponent(project, registry, slug) {
+  const targetDir = join(project.root, project.paths.ui, slug)
+  const recorded = readManifest(targetDir)?.files || {}
+  const files = registry.components[slug].files.map((rel) => {
+    const contents = kitFileContent(project, slug, rel)
+    return { rel, contents, state: fileState(contents, join(targetDir, rel), recorded[rel]) }
+  })
+  return {
+    slug,
+    dir: `${project.paths.ui}/${slug}`,
+    files,
+    edited: files.filter((f) => f.state === "edited").map((f) => f.rel),
+  }
+}
+
+function writeComponent(registry, comp, dir) {
+  let written = 0
+  for (const f of comp.files) {
+    if (f.state === "identical") continue
+    writeFileAtomic(join(dir, f.rel), f.contents)
+    written++
+  }
+  // Provenance for what we actually wrote — hashes of the written bytes, not
+  // of the kit's tree, so an RSC-injected copy is still recognised as
+  // unedited the next time add or diff runs.
+  writeManifest(dir, {
+    schemaVersion: MANIFEST_SCHEMA_VERSION,
+    name: comp.slug,
+    kitVersion: registry.kitVersion,
+    source: registry.source,
+    requires: registry.components[comp.slug].requires,
+    files: Object.fromEntries(comp.files.map((f) => [f.rel, hashBytes(f.contents)])),
+  })
+  return written
+}
+
 /**
  * Plan an `add`: every file that would be written, with its state.
  *
@@ -461,22 +487,7 @@ export function planAdd(project, registry, slugs) {
   const { components, lib } = resolveClosure(registry, slugs)
   const plan = { components: [], lib: [] }
 
-  for (const slug of components) {
-    const entry = registry.components[slug]
-    const targetDir = join(project.root, project.paths.ui, slug)
-    const recorded = readManifest(targetDir)?.files || {}
-    const files = entry.files.map((rel) => {
-      const contents = kitFileContent(project, slug, rel)
-      const to = join(targetDir, rel)
-      return { rel, contents, to, state: fileState(contents, to, recorded[rel]) }
-    })
-    plan.components.push({
-      slug,
-      dir: `${project.paths.ui}/${slug}`,
-      files,
-      edited: files.filter((f) => f.state === "edited").map((f) => f.rel),
-    })
-  }
+  for (const slug of components) plan.components.push(planComponent(project, registry, slug))
 
   const libRecorded = readManifest(join(project.root, project.paths.lib))?.files || {}
   for (const file of lib) {
@@ -1047,26 +1058,7 @@ function cmdAdd(project, slugs) {
   }
 
   let written = 0
-  for (const comp of writable) {
-    for (const f of comp.files) {
-      if (f.state === "identical") continue
-      writeFileAtomic(f.to, f.contents)
-      written++
-    }
-    // Provenance for what we actually wrote — hashes of the written bytes, not
-    // of the kit's tree, so an RSC-injected copy is still recognised as
-    // unedited the next time add or diff runs.
-    const targetDir = join(project.root, project.paths.ui, comp.slug)
-    mkdirSync(targetDir, { recursive: true })
-    writeManifest(targetDir, {
-      schemaVersion: MANIFEST_SCHEMA_VERSION,
-      name: comp.slug,
-      kitVersion: registry.kitVersion,
-      source: registry.source,
-      requires: registry.components[comp.slug].requires,
-      files: Object.fromEntries(comp.files.map((f) => [f.rel, hashBytes(f.contents)])),
-    })
-  }
+  for (const comp of writable) written += writeComponent(registry, comp, join(project.root, comp.dir))
   const vouchedLib = {}
   for (const f of plan.lib) {
     if (blockedLib.includes(f)) continue
@@ -1135,10 +1127,15 @@ export function diffComponent(project, registry, slug) {
     else if (kit === was) state = "edited"
     else state = "diverged"
 
-    files.push(state === "removed" ? { rel, state, edited: local !== null && local !== was, gone: local === null } : { rel, state, was })
+    files.push(state === "removed" ? { rel, state, edited: local !== null && local !== was, gone: local === null } : { rel, state, was, kit })
   }
 
-  return { slug, kitVersion: manifest?.kitVersion || null, source: manifest?.source ?? null, tracked: manifest !== null, files }
+  const requires = manifest?.requires ?? []
+  const missing = entry.requires.filter(
+    (dep) => manifest && !requires.includes(dep) && !existsSync(join(project.root, project.paths.ui, dep)),
+  )
+
+  return { slug, kitVersion: manifest?.kitVersion || null, source: manifest?.source ?? null, tracked: manifest !== null, requires, missing, files }
 }
 
 /**
@@ -1154,8 +1151,9 @@ export function libClosureFor(registry, slugs) {
   while (queue.length) {
     const file = queue.shift()
     if (out.has(file)) continue
+    if (!(file in registry.lib)) throw new Error(`registry references unknown lib file "${file}"`)
     out.add(file)
-    if (registry.lib[file]) queue.push(...registry.lib[file])
+    queue.push(...registry.lib[file])
   }
   return out
 }
@@ -1361,6 +1359,7 @@ function cmdDiff(project, slugs) {
   }
 
   let differing = 0
+  const missing = new Set()
   const retired = slugs.length ? [] : retiredSlugs(project, registry, installed)
   sayRetired(retired)
   sayDeprecated(registry, targets)
@@ -1368,12 +1367,16 @@ function cmdDiff(project, slugs) {
     const result = diffComponent(project, registry, slug)
     const interesting = result.files.filter((f) => isPending(f, result.tracked))
     differing += interesting.length
-    if (!interesting.length && !flags.all) continue
+    for (const dep of result.missing) missing.add(dep)
+    if (!interesting.length && !result.missing.length && !flags.all) continue
 
     const version = result.tracked ? dim(` (installed from v${result.kitVersion})`) : dim(" (no .van.json)")
     say(`${bold(slug)}${version}`)
     for (const f of flags.all ? result.files : interesting) {
       say(`  ${f.rel} — ${DIFF_LABEL[f.state]({ ...f, untracked: !result.tracked })}`)
+    }
+    for (const dep of result.missing) {
+      say(`  ${project.paths.ui}/${dep} — missing, newly required — run \`van update\``)
     }
   }
 
@@ -1395,7 +1398,7 @@ function cmdDiff(project, slugs) {
     for (const line of lines) say(line)
   }
 
-  if (!differing && !retired.length) {
+  if (!differing && !missing.size && !retired.length) {
     const n = targets.length
     say(`${green("✓")} ${n} component${n === 1 ? " matches" : "s match"} kit v${registry.kitVersion}`)
     return
@@ -1404,6 +1407,7 @@ function cmdDiff(project, slugs) {
   say("")
   const summary = []
   if (differing) summary.push(differing === 1 ? "1 file differs" : `${differing} files differ`)
+  if (missing.size) summary.push(`${missing.size} component${missing.size === 1 ? "" : "s"} missing`)
   if (retired.length) summary.push(`${retired.length} no longer in the kit`)
   say(dim(summary.join(", ")))
   // Non-zero so `van diff` is usable as a CI drift check.
@@ -1446,6 +1450,36 @@ async function cmdUpdate(project, slugs) {
   const upToDate = `${green("✓")} all components up to date${retired.length ? dim(` (${retired.length} no longer in the kit)`) : ""}`
   sayDeprecated(registry, targets)
 
+  const installs = new Map()
+  const install = (slug, parent) => {
+    if (installs.has(slug)) return installs.get(slug)
+    const to = join(project.root, project.paths.ui, slug)
+    if (existsSync(to)) return true
+    installs.set(slug, true)
+    let ok = registry.components[slug].requires.map((dep) => install(dep, slug)).every(Boolean)
+
+    const dir = `${project.paths.ui}/${slug}`
+    const stage = join(dirname(to), `.${slug}.${process.pid}.tmp`)
+    say(`${bold(slug)} ${dim(`(required by ${parent})`)}`)
+    try {
+      if (!ok) throw new Error("a component it requires was not installed")
+      const comp = planComponent(project, registry, slug)
+      if (!flags.dryRun) {
+        writeComponent(registry, comp, stage)
+        renameSync(stage, to)
+      }
+      for (const f of comp.files) say(`  ${green("+")} ${dir}/${f.rel} ${dim("new")}`)
+      updated += comp.files.length
+    } catch (err) {
+      rmSync(stage, { recursive: true, force: true })
+      say(`  ${red("!")} ${dir} ${dim(`failed — ${err.message}`)}`)
+      ok = false
+      failed++
+    }
+    installs.set(slug, ok)
+    return ok
+  }
+
   for (const slug of targets) {
     const diff = diffComponent(project, registry, slug)
     const entry = registry.components[slug]
@@ -1454,16 +1488,23 @@ async function cmdUpdate(project, slugs) {
 
     const unresolved = (f) => f.state === "edited" && unresolvedConflict(join(targetDir, f.rel)) !== null
     const actionable = diff.files.filter((f) => isPending(f, diff.tracked) && (f.state !== "edited" || unresolved(f)))
-    if (!actionable.length) continue
 
-    const versionNote = diff.tracked ? dim(` (v${diff.kitVersion} → v${registry.kitVersion})`) : ""
-    say(`${bold(slug)}${versionNote}`)
+    const ready = diff.missing.map((dep) => install(dep, slug)).every(Boolean)
+    if (actionable.length || !ready) {
+      const versionNote = diff.tracked ? dim(` (v${diff.kitVersion} → v${registry.kitVersion})`) : ""
+      say(`${bold(slug)}${versionNote}`)
+    }
+    if (!ready) {
+      say(`  ${red("!")} ${dir} ${dim("skipped — a component it now requires was not installed")}`)
+      continue
+    }
 
     let resolved = true
-    const newHashes = {}
+    const stale = diff.files.filter((f) => diff.tracked && f.state === "current" && f.was !== f.kit)
+    const newHashes = Object.fromEntries(stale.map((f) => [f.rel, f.kit]))
     const dropped = []
 
-    for (const f of diff.files) {
+    for (const f of actionable.length ? diff.files : []) {
       const path = `${dir}/${f.rel}`
       const to = join(targetDir, f.rel)
 
@@ -1595,8 +1636,10 @@ async function cmdUpdate(project, slugs) {
 
     // Hashes advance per file, so a sibling of a failed file is not left on
     // disk at the new version under the old hash. kitVersion moves only once
-    // every file has, because it picks the merge base next time.
-    if (!flags.dryRun && (Object.keys(newHashes).length || dropped.length)) {
+    // every file has, because it picks the merge base next time, and requires
+    // moves with it.
+    const newRequires = diff.tracked && resolved && String(diff.requires) !== String(entry.requires)
+    if (!flags.dryRun && (Object.keys(newHashes).length || dropped.length || newRequires)) {
       try {
         const manifest = readManifest(targetDir) || {}
         const files = { ...manifest.files, ...newHashes }
@@ -1607,7 +1650,7 @@ async function cmdUpdate(project, slugs) {
           name: slug,
           kitVersion: resolved ? registry.kitVersion : (manifest.kitVersion ?? registry.kitVersion),
           source: registry.source,
-          requires: entry.requires,
+          requires: resolved ? entry.requires : diff.requires,
           files,
         })
       } catch (err) {
@@ -1617,7 +1660,8 @@ async function cmdUpdate(project, slugs) {
     }
   }
 
-  const libClosure = libClosureFor(registry, targets)
+  const added = [...installs.keys()].filter((slug) => installs.get(slug))
+  const libClosure = libClosureFor(registry, [...targets, ...added])
   // lib/ and styles/ are substrate: not components, but shipped from the kit
   // and hash-tracked the same way, so an update reaches them too.
   for (const { rel, files, contentsFor } of substrateDirs(project)) {
@@ -1679,33 +1723,6 @@ function cmdBuild(project) {
   const outPath = join(project.root, project.paths.css)
   writeFileAtomic(outPath, css)
   say(`${green("✓")} ${project.paths.css} (${css.length} bytes)`)
-}
-
-// ── writes ──────────────────────────────────────────────────────────
-
-/** Write a file, creating its directory. Used for every generated output. */
-export function writeFileAtomic(path, contents) {
-  mkdirSync(dirname(path), { recursive: true })
-  let target = path
-  let mode
-  if (existsSync(path)) {
-    target = realpathSync(path)
-    accessSync(target, constants.W_OK)
-    mode = statSync(target).mode & 0o7777
-  } else if (lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink()) {
-    writeFileSync(path, contents)
-    return
-  }
-  const tmp = join(dirname(target), `.${basename(target)}.${process.pid}.tmp`)
-  try {
-    writeFileSync(tmp, contents)
-    if (mode !== undefined) chmodSync(tmp, mode)
-    renameSync(tmp, target)
-  } catch (err) {
-    rmSync(tmp, { force: true })
-    if (err.code !== "EACCES" && err.code !== "EPERM") throw err
-    writeFileSync(target, contents)
-  }
 }
 
 // ── entry ───────────────────────────────────────────────────────────
