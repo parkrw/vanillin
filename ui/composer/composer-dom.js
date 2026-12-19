@@ -105,7 +105,7 @@ export function readLines(root, pasted = false) {
     }
     text.split(NEWLINE).forEach((part, index) => {
       if (index) breakLine(context)
-      if (part) start(context).runs.push({ ...context.marks, text: part })
+      if (part) start(context).runs.push({ ...context.marks, text: pasted ? part.replaceAll(" ", "\u{a0}") : part })
     })
   }
   const readItem = (element, context, number) => {

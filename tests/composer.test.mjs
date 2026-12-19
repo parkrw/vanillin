@@ -635,6 +635,8 @@ export default async function run({ page, baseUrl, repoRoot, engine, test, eq, n
       ["<h2>Title</h2><p>an <img src=x> image</p>", "**Title**\nan image"],
       ["<p>\n  one\n   two  </p>\n<p>  three <b> four </b> five</p>", "one two\nthree **four** five"],
       ["<pre>ls  -l\ncd /tmp</pre>", "`ls  -l`\n`cd /tmp`"],
+      ['<span style="white-space: pre-wrap">one </span>', "one "],
+      ['<p>one </p><p style="white-space: pre"> two </p>', "one\n two "],
       ["a <br><br> b", "a\n\nb"],
       ['<ul><li><input type="checkbox" checked disabled> shipped</li><li><input type="checkbox" disabled> next</li></ul>', "- [x] shipped\n- [ ] next"],
       ['<ul><li><button role="checkbox" aria-checked="true"></button><span>read</span></li></ul>', "- [x] read"],
@@ -1908,6 +1910,33 @@ export default async function run({ page, baseUrl, repoRoot, engine, test, eq, n
         delete window.__first
       })
     }
+  })
+
+  await test("a space cut after code is pasted back with it", async () => {
+    await withComposer({ answer: "refuse", draftKey: "k", draft: { key: "k", value: { owner: null, text: "run  next", format: "md" } } }, async () => {
+      await select("div", 4)
+      await transfer("paste", { html: "<code>ls</code>" })
+      eq(await body(), "run `ls` next", "precondition: a space follows the code")
+      const carried = await box.evaluate((el) => {
+        const texts = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+        let tail = null
+        while (texts.nextNode()) if (texts.currentNode.data.includes("next")) tail = texts.currentNode
+        const range = document.createRange()
+        range.setStartBefore(el.querySelector("code"))
+        range.setEnd(tail, tail.data.indexOf("next"))
+        el.focus()
+        getSelection().removeAllRanges()
+        getSelection().addRange(range)
+        const clipboardData = new DataTransfer()
+        const fire = (type) => el.dispatchEvent(new ClipboardEvent(type, { bubbles: true, cancelable: true, clipboardData }))
+        fire("cut")
+        const carried = new DOMParser().parseFromString(clipboardData.getData("text/html"), "text/html").body.textContent
+        fire("paste")
+        return carried.replace("\u{a0}", " ")
+      })
+      eq(carried, "ls ", "precondition: the cut carries the space")
+      eq(await body(), "run `ls` next")
+    })
   })
 
   await test("the footer names the platform's send keys, and a touch screen leaves them out", async () => {
