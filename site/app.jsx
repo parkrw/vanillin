@@ -27,6 +27,7 @@ import {
   CommandItem,
 } from "../ui/command/command.jsx"
 import { Button } from "../ui/button/button.jsx"
+import { ErrorBoundary } from "../ui/error-boundary/error-boundary.jsx"
 import { setSiteDark, useSiteDark } from "./color-scheme.js"
 import { DemoVideoDialog, openDemoVideo } from "./demo-video.jsx"
 import { NavSheet } from "./nav-sheet.jsx"
@@ -37,6 +38,10 @@ import "../ui/breadcrumb/breadcrumb.css"
 import "../ui/navigation-menu/navigation-menu.css"
 import "../ui/command/command.css"
 import "../ui/button/button.css"
+import "../ui/alert/alert.css"
+import "../ui/error-boundary/error-boundary.css"
+
+export const reloadPage = () => new Promise(() => window.location.reload())
 
 function useHashRoute() {
   const [hash, setHash] = useState(() => window.location.hash.slice(1))
@@ -532,25 +537,27 @@ export function App() {
           }
         >
           <PageBreadcrumb route={route} />
-          {isHome ? (
-            <Suspense fallback={null}>
-              <HomePage />
-            </Suspense>
-          ) : isConsole ? (
-            <Suspense fallback={null}>
-              <ConsolePage />
-            </Suspense>
-          ) : isOrder ? (
-            <Suspense fallback={null}>
-              <OrderPage />
-            </Suspense>
-          ) : entry?.page ? (
-            <Suspense fallback={null}>
-              <entry.page />
-            </Suspense>
-          ) : (
-            <p>Not built yet.</p>
-          )}
+          <ErrorBoundary resetKey={route} onRetry={reloadPage}>
+            {isHome ? (
+              <Suspense fallback={null}>
+                <HomePage />
+              </Suspense>
+            ) : isConsole ? (
+              <Suspense fallback={null}>
+                <ConsolePage />
+              </Suspense>
+            ) : isOrder ? (
+              <Suspense fallback={null}>
+                <OrderPage />
+              </Suspense>
+            ) : entry?.page ? (
+              <Suspense fallback={null}>
+                <entry.page />
+              </Suspense>
+            ) : (
+              <p>Not built yet.</p>
+            )}
+          </ErrorBoundary>
         </main>
         {!fullBleed && <TableOfContents route={route} />}
       </div>

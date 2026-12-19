@@ -8,6 +8,20 @@ import "./site.css"
 // source order: it re-themes the site and pins --density-scale so
 // [data-density] cannot override it. The kit's docs must render with kit
 // defaults. Scoping generated output to a preview container is a task-38 job.
-import { App } from "./app.jsx"
+import { ErrorBoundary } from "../ui/error-boundary/error-boundary.jsx"
+import { App, reloadPage } from "./app.jsx"
 
-createRoot(document.getElementById("root")).render(<App />)
+const RELOADED_AT = "pg-chunk-reload"
+const RELOAD_EVERY_MS = 10_000
+
+window.addEventListener("vite:preloadError", () => {
+  if (Date.now() - Number(sessionStorage.getItem(RELOADED_AT)) < RELOAD_EVERY_MS) return
+  sessionStorage.setItem(RELOADED_AT, String(Date.now()))
+  window.location.reload()
+})
+
+createRoot(document.getElementById("root")).render(
+  <ErrorBoundary onRetry={reloadPage}>
+    <App />
+  </ErrorBoundary>,
+)
