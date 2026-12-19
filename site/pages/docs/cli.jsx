@@ -29,7 +29,12 @@ export default function CliPage() {
         Detects your framework from <code>package.json</code> and
         resolves path aliases from <code>tsconfig.json</code> /{" "}
         <code>jsconfig.json</code>. An
-        existing <code>components.json</code> from shadcn is honoured.
+        existing <code>components.json</code> from shadcn is honored: its{" "}
+        <code>ui</code> alias, or <code>components</code> without one,
+        places the components, and <code>lib/</code> always goes beside
+        them. An alias that does not resolve is named in the output and
+        skipped. A path outside the project, as in a monorepo app whose components live in another
+        package, stops <code>init</code> before it writes anything.
       </p>
 
       <CodeBlock language="bash" code="van init" />
@@ -38,9 +43,16 @@ export default function CliPage() {
         Writes <code>van.config.json</code> with detected{" "}
         <code>framework</code>, <code>rsc</code>, and{" "}
         <code>paths</code>. Copies <code>globals.css</code>,{" "}
-        <code>defaults.css</code>, and <code>forced-colors.css</code>{" "}
-        into your styles directory. Generates an
+        <code>defaults.css</code>, <code>forced-colors.css</code>, and{" "}
+        <code>typeset.css</code> into your styles directory. Generates an
         initial <code>van.css</code> from the config.
+      </p>
+
+      <p>
+        A <code>globals.css</code> of your own in that directory is never
+        overwritten, not even with <code>--overwrite</code>: the kit's
+        stylesheets and <code>van.css</code> go into a <code>van/</code>{" "}
+        folder beside it.
       </p>
 
       <p>

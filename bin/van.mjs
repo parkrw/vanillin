@@ -278,11 +278,18 @@ export function detectLayout(root, detected = { styles: "styles" }) {
   const componentsJson = readJsonc(root, "components.json")
   const aliases = componentsJson?.aliases || {}
 
+  const unresolved = []
+
   /** A components.json alias -> a project-relative directory, or null. */
   const fromAlias = (specifier) => {
     if (typeof specifier !== "string") return null
-    if (specifier.startsWith(".") || !specifier.includes("/")) return joinRel(specifier) || null
-    return resolveAlias(specifier) || joinRel(specifier)
+    const resolved = resolveAlias(specifier)
+    if (resolved) return resolved
+    if (/^[@~#]/.test(specifier)) {
+      unresolved.push(specifier)
+      return null
+    }
+    return joinRel(specifier) || null
   }
 
   const layout = { ...PATH_DEFAULTS }
@@ -292,18 +299,28 @@ export function detectLayout(root, detected = { styles: "styles" }) {
   const components = fromAlias(aliases.components)
   layout.ui = ui || (components ? `${components}/ui` : "components/ui")
 
-  // lib/utils is a file alias in shadcn, so its directory is what we want.
-  const lib = fromAlias(aliases.lib) || fromAlias(aliases.utils)?.replace(/\/utils$/, "")
-  layout.lib = lib || `${layout.ui.replace(/\/ui$/, "")}/lib`
+  layout.lib = joinRel(dirname(layout.ui), "lib")
 
   // A Tailwind css entry names the project's global stylesheet; failing that,
   // the framework tells us where one belongs.
   const css = typeof componentsJson?.tailwind?.css === "string" ? joinRel(componentsJson.tailwind.css) : null
   layout.styles = css && css.includes("/") ? css.slice(0, css.lastIndexOf("/")) : detected.styles
+
+  const kept = []
+  while (!pathError(layout.styles) && isForeignGlobals(join(root, layout.styles, "globals.css"))) {
+    kept.push(`${layout.styles}/globals.css`)
+    layout.styles += "/van"
+  }
   layout.css = `${layout.styles}/van.css`
 
   const hints = [componentsJson && "components.json", detected.framework !== "unknown" && detected.framework]
-  return { layout, source: hints.filter(Boolean).join(" + ") || "defaults" }
+  return { layout, source: hints.filter(Boolean).join(" + ") || "defaults", unresolved, kept }
+}
+
+function isForeignGlobals(path) {
+  if (!existsSync(path)) return false
+  const css = readFileSync(path, "utf8")
+  return !(/@import\s+["']\.\/defaults\.css["']/.test(css) && /@property\s+--background\b/.test(css))
 }
 
 // ── framework awareness ─────────────────────────────────────────────
@@ -743,10 +760,22 @@ function cmdInit(project) {
   }
 
   const detected = detectFramework(project.root)
-  const { layout, source } = detectLayout(project.root, detected)
+  const { layout, source, unresolved, kept } = detectLayout(project.root, detected)
+  for (const [k, v] of Object.entries(layout)) {
+    const err = pathError(v)
+    if (err) {
+      fail(`components.json puts ${k} at "${v}", which ${err} — if another package owns the components, run \`van init\` there`)
+    }
+  }
+
   say(`${bold("van init")} ${dim(`in ${project.root}`)}`)
   say(`  framework: ${detected.framework}${detected.rsc ? ' — components get a "use client" directive' : ""}`)
   say(`  layout from ${source}: components → ${layout.ui}, primitives → ${layout.lib}, styles → ${layout.styles}`)
+  if (unresolved.length) {
+    const names = unresolved.map((a) => `"${a}"`).join(", ")
+    say(`  ${red("!")} no tsconfig.json or jsconfig.json path resolves ${names} from components.json — components go to ${layout.ui}`)
+  }
+  for (const path of kept) say(`  ${dim("=")} ${path} ${dim(`is yours, left alone — the kit's stylesheets go to ${layout.styles}`)}`)
 
   const config = initialConfig(layout, detected)
   writeFileAtomic(project.configPath, JSON.stringify(config, null, 2) + "\n")
@@ -788,7 +817,7 @@ function cmdInit(project) {
   say(`${bold("Next")}`)
   // typeset.css sits between the two: it reads the rhythm tokens globals.css
   // defines, and van.css stays last so it remains the override layer.
-  say(`  1. import the stylesheets, in this order:`)
+  say(`  1. import the stylesheets, in this order (paths are from the project root — adjust them to the importing file):`)
   say(`       import "./${layout.styles}/globals.css"`)
   say(`       import "./${layout.styles}/typeset.css"   // .typeset prose classes`)
   say(`       import "./${layout.css}"`)
