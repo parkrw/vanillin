@@ -802,6 +802,8 @@ test("parseFormData: hostile names are dropped and nothing is polluted", async (
         ["__proto__.polluted", "1"],
         ["constructor.prototype.polluted", "1"],
         ["pets.99999999.tag", "x"],
+        ["pets.99999999999999999999.tag", "x"],
+        ["pets.00.tag", "x"],
         ["pets.length.tag", "x"],
       ])
     )
@@ -917,6 +919,68 @@ test("parseFormData: parallel arrays sent last row first are whole", async () =>
   const r = await parseFormData(schema, formData(entries))
   assert.deepEqual(r.errors, {})
   assert.equal(r.values.c10.length, 1000)
+})
+
+test("resolver: a named field beside a numeric key keeps its error", async () => {
+  const schema = s.object({
+    sizes: s.object({
+      42: s.string().min(1, "Size required"),
+      note: s.string().min(1, "Note required"),
+      label: s.string().min(1, "Label required"),
+    }),
+  })
+  const r = await schemaResolver(schema)(
+    { sizes: { 42: "", note: "", label: "" } },
+    undefined,
+    RESOLVER_OPTIONS
+  )
+  assert.equal(r.errors.sizes[42].message, "Size required")
+  assert.equal(r.errors.sizes.note?.message, "Note required")
+  assert.equal(r.errors.sizes.label?.message, "Label required")
+  assert.equal(r.errors.root, undefined)
+})
+
+test("parseFormData: errors under numeric object keys survive serialization", async () => {
+  const declare = (key) =>
+    s.object({ stock: s.object({ [key]: s.string().min(1, "Required") }) })
+  const padded = await parseFormData(declare("007"), formData([["stock.007", ""]]))
+  const wire = JSON.parse(JSON.stringify(padded.errors))
+  assert.equal(wire.stock["007"]?.message, "Required")
+  const large = await parseFormData(declare("10000000"), formData([["stock.10000000", ""]]))
+  assert.equal(large.errors.stock["10000000"].message, "Required")
+  assert.ok(JSON.stringify(large.errors).length < 1000)
+})
+
+test("resolver: errors nest as arrays for a number segment and as objects for a string one", async () => {
+  const resolve = schemaResolver(
+    foreign(() => ({
+      issues: [
+        { message: "Row", path: ["rows", 1, "name"] },
+        { message: "Stock", path: ["stock", "42"] },
+        { message: "Note", path: ["stock", "note"] },
+        { message: "Dotted", path: ["a.b"] },
+      ],
+    }))
+  )
+  const { errors } = await resolve({}, undefined, RESOLVER_OPTIONS)
+  assert.ok(Array.isArray(errors.rows))
+  assert.equal(errors.rows[1].name.message, "Row")
+  assert.ok(!Array.isArray(errors.stock))
+  assert.equal(errors.stock["42"].message, "Stock")
+  assert.equal(errors.stock.note.message, "Note")
+  assert.equal(errors.a.b.message, "Dotted")
+})
+
+test("parseFormData: rows reach the union option that declares them", async () => {
+  const address = s.object({ city: s.string() })
+  const row = formData([["address.0.city", "Oslo"]])
+  for (const union of [s.union([address, s.array(address)]), s.union([s.array(address), address])]) {
+    const r = await parseFormData(s.object({ address: union }), row)
+    assert.deepEqual(r, { values: { address: [{ city: "Oslo" }] }, errors: {} })
+  }
+  const stock = s.union([s.literal("none"), s.object({ 42: s.string() })])
+  const r = await parseFormData(s.object({ stock }), formData([["stock.42", "x"]]))
+  assert.deepEqual(r, { values: { stock: { 42: "x" } }, errors: {} })
 })
 
 test("parseFormData: a field named like an inherited member keeps its value and its error", async () => {
