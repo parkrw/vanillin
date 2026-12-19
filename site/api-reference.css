@@ -15,13 +15,11 @@
 .pg-api-prop {
   font-weight: 500;
   font-size: 0.8125rem;
-  white-space: nowrap;
 }
 
 .pg-api-type {
   font-size: 0.75rem;
   color: var(--muted-foreground);
-  white-space: nowrap;
 }
 
 .pg-api-default {

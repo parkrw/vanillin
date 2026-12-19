@@ -775,6 +775,110 @@ export default async function run({ page, baseUrl, test, eq }) {
     await page.setViewportSize({ width: 1280, height: 720 })
   })
 
+  await test("flow text and blocks end on the same right edge of the column", async () => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    try {
+      await openRoute(page, baseUrl, "data-table")
+      const edges = await page.evaluate(() => {
+        const main = document.querySelector(".pg-main")
+        const right = (el) => Math.round(el.getBoundingClientRect().right)
+        // A paragraph long enough to wrap, or its box says nothing about its measure.
+        const prose = [...document.querySelectorAll(".pg-section > p")].find((p) => p.getClientRects().length && p.offsetHeight > 2 * parseFloat(getComputedStyle(p).lineHeight))
+        return {
+          column: Math.round(main.getBoundingClientRect().right - parseFloat(getComputedStyle(main).paddingRight)),
+          prose: right(prose),
+          preview: right(document.querySelector(".pg-section > .pg-preview")),
+        }
+      })
+      eq(edges.preview, edges.column, "preview reaches the column edge")
+      eq(edges.prose, edges.column, "wrapped paragraph reaches the column edge")
+    } finally {
+      await page.setViewportSize({ width: 1280, height: 720 })
+    }
+  })
+
+  await test("an API table shows all four columns without scrolling sideways", async () => {
+    await openRoute(page, baseUrl, "button")
+    const table = await page.locator(".pg-api-ref .table-container").first().evaluate((el) => ({
+      hidden: el.scrollWidth - el.clientWidth,
+      // The union type is wider than its cell on one line, so it only fits wrapped.
+      typeLines: Math.round(el.querySelector(".pg-api-type").getClientRects().length),
+    }))
+    eq(table.typeLines > 1, true, "the variant union wraps")
+    eq(table.hidden, 0, "no column is scrolled out of view")
+  })
+
+  await test("a table demo fills its preview", async () => {
+    await openRoute(page, baseUrl, "data-table")
+    const widths = await page.evaluate(() => {
+      const section = [...document.querySelectorAll(".pg-section")].find((s) => s.querySelector("h3")?.textContent === "Column visibility")
+      const content = section.querySelector(".pg-preview-content")
+      const cs = getComputedStyle(content)
+      return {
+        justify: cs.justifyContent,
+        inner: Math.round(content.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)),
+        table: Math.round(content.querySelector(".table-container").getBoundingClientRect().width),
+      }
+    })
+    eq(widths.justify, "center", "the preview still centers its children")
+    eq(widths.table, widths.inner, "table container spans the preview")
+  })
+
+  await test("a docs heading sits closer to what it introduces than to what precedes it", async () => {
+    await page.goto(`${baseUrl}/#installation`)
+    await page.waitForSelector('.pg-main > h2:text-is("Installation")')
+    const gaps = await page.evaluate(() => {
+      const h3 = document.querySelectorAll(".pg-main > h3")[1]
+      const box = (el) => el.getBoundingClientRect()
+      return {
+        above: Math.round(box(h3).top - box(h3.previousElementSibling).bottom),
+        below: Math.round(box(h3.nextElementSibling).top - box(h3).bottom),
+      }
+    })
+    eq(gaps.above, 32, "section gap above the heading")
+    eq(gaps.below, 12, "tight gap below the heading")
+  })
+
+  await test("a link in flow text takes the site accent and keeps its underline", async () => {
+    // A goto to the current URL reloads in WebKit, after the wait below has matched the old document.
+    await page.goto("about:blank")
+    await page.goto(`${baseUrl}/#installation`)
+    await page.waitForSelector('.pg-main > h2:text-is("Installation")')
+    const link = await page.locator(".pg-main > p a").first().evaluate((el) => {
+      const probe = document.createElement("span")
+      probe.style.color = "var(--pg-accent)"
+      document.body.append(probe)
+      const accent = getComputedStyle(probe).color
+      probe.remove()
+      const cs = getComputedStyle(el)
+      return { accent, color: cs.color, underline: cs.textDecorationLine }
+    })
+    eq(link.color, link.accent)
+    eq(link.underline, "underline")
+  })
+
+  await test("stacked previews keep a gap between their frames", async () => {
+    await openRoute(page, baseUrl, "password-input")
+    const gap = await page.evaluate(() => {
+      const second = document.querySelector(".pg-preview + .pg-preview")
+      return Math.round(second.getBoundingClientRect().top - second.previousElementSibling.getBoundingClientRect().bottom)
+    })
+    eq(gap, 12)
+  })
+
+  await test("the form-fields page does not scroll sideways on a phone", async () => {
+    await openRoute(page, baseUrl, "form-fields")
+    try {
+      await page.setViewportSize({ width: 390, height: 900 })
+      await page.waitForTimeout(150)
+      const source = await page.locator('[data-pg="ff-source-hand"]').evaluate((el) => el.scrollWidth - el.clientWidth)
+      eq(source > 0, true, "the hand-wired source is wider than the phone column")
+      eq(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0, "sideways scroll")
+    } finally {
+      await page.setViewportSize({ width: 1280, height: 720 })
+    }
+  })
+
   await test("every site entry declares an icon that the dev server serves", async () => {
     for (const entry of ["/", "/console.html", "/order.html"]) {
       const html = await (await page.request.get(`${baseUrl}${entry}`)).text()

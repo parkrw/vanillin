@@ -24,8 +24,8 @@
   /* Content column: a 40rem (640px) content box. The gutters are inside the
      cap (border-box), so they're added on top of the 40rem rather than eating
      into it — the calc tracks the gutter's 72rem step-down automatically.
-     Previews, code blocks and tables share this measure; prose is clamped
-     tighter still by --typeset-measure below. */
+     Text, previews, code blocks and tables all share this measure, so every
+     block ends on one right edge. */
   --pg-main-max: calc(40rem + 2 * var(--pg-gutter));
 
   /* Breathing room between the content column and the two side menus. It is
@@ -627,10 +627,6 @@ button.pg-nav-link {
   width: 100%;
   margin-inline: auto;
   min-width: 0;
-
-  /* Prose measure, consumed by the rules below and by styles/typeset.css
-     wherever a docs page opts into .typeset. ~68 characters. */
-  --typeset-measure: 62ch;
 }
 
 .pg-main--home {
@@ -665,15 +661,10 @@ button.pg-nav-link {
   box-shadow: none;
 }
 
-/* Only flow text takes the measure. Previews, code blocks and tables use the
-   full column, which is why the column is wider than the measure. */
-.pg-main > p,
-.pg-main > ul,
-.pg-main > ol,
-.pg-section > p,
-.pg-section > ul,
-.pg-section > ol {
-  max-inline-size: var(--typeset-measure);
+.pg-main > :is(p, ul, ol) a,
+.pg-section > :is(p, ul, ol) a {
+  color: var(--pg-accent);
+  text-underline-offset: 0.2em;
 }
 
 /* ------------------------------------------------------------------ */
@@ -700,7 +691,12 @@ button.pg-nav-link {
 }
 
 .pg-main > h3 {
+  margin-block: var(--pg-flow) 0;
   scroll-margin-top: calc(var(--pg-topnav-h) + 1rem);
+}
+
+.pg-main > h3 + * {
+  margin-block-start: var(--pg-flow-tight);
 }
 
 .pg-section {

@@ -82,6 +82,10 @@
   padding-inline: 0.75rem;
 }
 
+.pg-preview + .pg-preview {
+  margin-block-start: var(--pg-flow-tight);
+}
+
 .pg-preview-panel {
   padding: 0;
 }
@@ -94,6 +98,11 @@
   gap: 0.75rem;
   min-height: 10rem;
   padding: 2rem;
+}
+
+.pg-preview-content > .table-container,
+.pg-preview-content > :has(.table-container) {
+  inline-size: 100%;
 }
 
 .pg-preview-code .pg-code-block {
