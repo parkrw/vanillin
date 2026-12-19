@@ -1989,6 +1989,21 @@ export default async function run({ page, baseUrl, repoRoot, engine, test, eq, n
     eq(read, "x y ++z++ w")
   })
 
+  await test("Checklist over a bulleted and a numbered list paints no box the message lacks", async () => {
+    await withComposer({ answer: "refuse", draftKey: "k", draft: { key: "k", value: { owner: null, text: "- a\n1. b", format: "md" } } }, async () => {
+      await box.evaluate((el) => {
+        el.focus()
+        getSelection().selectAllChildren(el)
+      })
+      await tool("Checklist").click()
+      await settle()
+      const painted = await box.locator("li[data-checked]").count()
+      eq(painted > 0, true, "precondition: Checklist took")
+      const written = (await body()).split("\n").filter((line) => line.startsWith("- [")).length
+      eq(written, painted)
+    })
+  })
+
   await test("the footer names the platform's send keys, and a touch screen leaves them out", async () => {
     const hint = probe.locator(".composer-keys")
     for (const [platform, names] of [

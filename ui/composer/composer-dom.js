@@ -289,7 +289,7 @@ export function formatsAt(root, range) {
   return formats
 }
 
-const itemsIn = (root, range) => [...root.querySelectorAll("li")].filter((item) => range.intersectsNode(item))
+const itemsIn = (root, range) => [...root.querySelectorAll("ul > li")].filter((item) => range.intersectsNode(item))
 
 function withNeighbors(items) {
   const found = new Set()
