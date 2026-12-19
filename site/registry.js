@@ -211,6 +211,7 @@ export const categories = [
     entries: {
       bubble: { title: "Bubble", page: lazy(() => import("./pages/bubble.jsx")) },
       "rich-text": { title: "Rich Text", page: lazy(() => import("./pages/rich-text.jsx")) },
+      composer: { title: "Composer", page: lazy(() => import("./pages/composer.jsx")) },
       attachment: { title: "Attachment", page: lazy(() => import("./pages/attachment.jsx")) },
       "attachment-input": { title: "Attachment Input", page: lazy(() => import("./pages/attachment-input.jsx")) },
       "attachment-viewer": { title: "Attachment Viewer", page: lazy(() => import("./pages/attachment-viewer.jsx")) },

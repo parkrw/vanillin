@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "name": "composer",
+  "kitVersion": "0.1.0",
+  "source": "github:parkrw/vanillin@v0.1.0",
+  "requires": [
+    "attachment",
+    "attachment-input",
+    "button",
+    "confirm",
+    "input-group",
+    "kbd",
+    "shortcuts",
+    "toggle",
+    "toggle-group"
+  ],
+  "files": {
+    "composer-dom.js": "sha256-KMqv3svRU/u5cyWoA1cx3Wqn0rA3boIhU/heaLpRa50=",
+    "composer.css": "sha256-RUo8kfADePZ2pDBzmQArMdacTc51HX3/+4lRSDje7WE=",
+    "composer.jsx": "sha256-rebC75d/2l8J8+YaEq7mbB2SyIYp0G5lhwkw99bSZ9A="
+  }
+}

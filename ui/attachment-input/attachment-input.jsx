@@ -54,6 +54,84 @@ function XIcon() {
   )
 }
 
+export function useAttachmentTarget(
+  onFiles,
+  { accept, max, disabled = false, onDragEnter, onDragOver, onDragLeave, onDrop, onPaste } = {},
+) {
+  const inputRef = useRef(null)
+  const depth = useRef(0)
+  const [dragging, setDragging] = useState(false)
+  const cap = max ?? Infinity
+  const full = cap <= 0
+  const off = disabled || full
+
+  const take = (list) => {
+    const files = Array.from(list).filter((file) => accepts(accept, file)).slice(0, cap)
+    if (files.length) onFiles?.(files)
+  }
+
+  return {
+    targetProps: {
+      "data-dragging": dragging && !off ? "" : undefined,
+      "data-disabled": off ? "" : undefined,
+      onDragEnter: (event) => {
+        onDragEnter?.(event)
+        if (off || !carriesFiles(event)) return
+        event.preventDefault()
+        depth.current += 1
+        setDragging(true)
+      },
+      onDragOver: (event) => {
+        onDragOver?.(event)
+        if (off || !carriesFiles(event)) return
+        event.preventDefault()
+      },
+      onDragLeave: (event) => {
+        onDragLeave?.(event)
+        if (!carriesFiles(event) || depth.current === 0) return
+        depth.current -= 1
+        if (depth.current === 0) setDragging(false)
+      },
+      onDrop: (event) => {
+        onDrop?.(event)
+        depth.current = 0
+        setDragging(false)
+        if (off || event.defaultPrevented || !carriesFiles(event)) return
+        event.preventDefault()
+        take(event.dataTransfer.files)
+      },
+      onPaste: (event) => {
+        onPaste?.(event)
+        const data = event.clipboardData
+        if (off || event.defaultPrevented || !data?.files?.length) return
+        if (data.getData("text/plain")) return
+        event.preventDefault()
+        take(data.files)
+      },
+    },
+    triggerProps: {
+      type: "button",
+      disabled,
+      "aria-disabled": full || undefined,
+      onClick: () => {
+        if (!off) inputRef.current?.click()
+      },
+    },
+    inputProps: {
+      ref: inputRef,
+      type: "file",
+      hidden: true,
+      multiple: cap !== 1,
+      accept,
+      disabled: off,
+      onChange: (event) => {
+        take(event.target.files)
+        event.target.value = ""
+      },
+    },
+  }
+}
+
 export function AttachmentInput({
   accept,
   max,
@@ -69,85 +147,23 @@ export function AttachmentInput({
   onPaste,
   ...props
 }) {
-  const inputRef = useRef(null)
-  const depth = useRef(0)
-  const [dragging, setDragging] = useState(false)
-  const cap = max ?? Infinity
-  const full = cap <= 0
-  const off = disabled || full
-
-  const take = (list) => {
-    const files = Array.from(list).filter((file) => accepts(accept, file)).slice(0, cap)
-    if (files.length) onFiles?.(files)
-  }
+  const { targetProps, triggerProps, inputProps } = useAttachmentTarget(onFiles, {
+    accept,
+    max,
+    disabled,
+    onDragEnter,
+    onDragOver,
+    onDragLeave,
+    onDrop,
+    onPaste,
+  })
 
   return (
-    <div
-      {...props}
-      className={cn("attachment-input", className)}
-      data-dragging={dragging && !off ? "" : undefined}
-      data-disabled={off ? "" : undefined}
-      onDragEnter={(event) => {
-        onDragEnter?.(event)
-        if (off || !carriesFiles(event)) return
-        event.preventDefault()
-        depth.current += 1
-        setDragging(true)
-      }}
-      onDragOver={(event) => {
-        onDragOver?.(event)
-        if (off || !carriesFiles(event)) return
-        event.preventDefault()
-      }}
-      onDragLeave={(event) => {
-        onDragLeave?.(event)
-        if (!carriesFiles(event) || depth.current === 0) return
-        depth.current -= 1
-        if (depth.current === 0) setDragging(false)
-      }}
-      onDrop={(event) => {
-        onDrop?.(event)
-        depth.current = 0
-        setDragging(false)
-        if (off || event.defaultPrevented || !carriesFiles(event)) return
-        event.preventDefault()
-        take(event.dataTransfer.files)
-      }}
-      onPaste={(event) => {
-        onPaste?.(event)
-        const data = event.clipboardData
-        if (off || event.defaultPrevented || !data?.files?.length) return
-        if (Array.from(data.types ?? []).includes("text/plain")) return
-        event.preventDefault()
-        take(data.files)
-      }}
-    >
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        className="attachment-input-trigger"
-        aria-label={label}
-        disabled={disabled}
-        aria-disabled={full || undefined}
-        onClick={() => {
-          if (!off) inputRef.current?.click()
-        }}
-      >
+    <div {...props} className={cn("attachment-input", className)} {...targetProps}>
+      <Button {...triggerProps} variant="ghost" size="icon" className="attachment-input-trigger" aria-label={label}>
         <PaperclipIcon />
       </Button>
-      <input
-        ref={inputRef}
-        type="file"
-        hidden
-        multiple={cap !== 1}
-        accept={accept}
-        disabled={off}
-        onChange={(event) => {
-          take(event.target.files)
-          event.target.value = ""
-        }}
-      />
+      <input {...inputProps} />
       {children}
     </div>
   )

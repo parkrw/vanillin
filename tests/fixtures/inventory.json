@@ -611,6 +611,36 @@
       "data-value": []
     }
   },
+  "composer": {
+    "classes": [
+      "composer",
+      "composer-attach",
+      "composer-box",
+      "composer-files",
+      "composer-footer",
+      "composer-grip",
+      "composer-keys",
+      "composer-notice",
+      "composer-send",
+      "composer-status",
+      "composer-tool",
+      "composer-tool--apart",
+      "composer-toolbar",
+      "composer-tools"
+    ],
+    "data": {
+      "data-checked": [
+        "false"
+      ],
+      "data-disabled": [],
+      "data-empty": [
+        ""
+      ],
+      "data-invalid": [
+        ""
+      ]
+    }
+  },
   "confirm": {
     "classes": [
       "confirm",
