@@ -40,7 +40,7 @@ export default function CarouselPage() {
       <section className="pg-section">
         <h3>Default</h3>
         <p className="pg-prose">
-          Every arrow key press and button click counts, also while a slide is still scrolling: two quick presses move two slides.
+          Arrow key presses and button clicks add up while a slide is still scrolling: two quick presses move two slides.
         </p>
         <ComponentPreview code={`<Carousel>
   <CarouselContent>

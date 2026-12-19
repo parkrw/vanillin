@@ -491,6 +491,24 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     eq(snapAlign, "start", "scroll-snap-align is start")
   })
 
+  await test("align: center counts quick steps too", async () => {
+    await resetScroll("c-align")
+    const centerOf = (index) => page.evaluate((index) => {
+      const content = document.querySelector('[data-pg="c-align"] .carousel-content')
+      const item = content.querySelectorAll(".carousel-item")[index]
+      const [c, i] = [content.getBoundingClientRect(), item.getBoundingClientRect()]
+      return content.scrollLeft + (i.left + i.width / 2) - (c.left + c.width / 2)
+    }, index)
+    const [second, third] = [await centerOf(1), await centerOf(2)]
+    const moved = await pressAll("c-align", times(2, "ArrowRight"))
+    eq(moved < second - 2, true, `the last press came before the first landed (moved ${moved})`)
+    await waitForScrollAt("c-align", third)
+    near(await scrollLeftOf("c-align"), third, 2, "the third slide is centered")
+    await pressAll("c-align", times(2, "ArrowLeft"))
+    await waitForScrollAt("c-align", 0)
+    near(await scrollLeftOf("c-align"), 0, 2, "and back to the first")
+  })
+
   // ---- Loop ----
 
   await test("loop: both nav buttons enabled at start", async () => {
@@ -648,7 +666,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     })
     eq(early.short, true, `the recentre came before the third step landed (scrollLeft=${early.at})`)
     // An engine without scrollend recentres from the settle timer instead.
-    if (early.listens) eq(early.jumped, true, "the track recentred")
+    if (early.listens) eq(early.jumped, true, "the track recenterOf")
     await waitForRealAtEdge("c-loop", 2)
     eq(await realAtEdge("c-loop"), 2, "three nexts from the last slide")
   })
