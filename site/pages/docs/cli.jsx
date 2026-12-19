@@ -180,8 +180,9 @@ van update --overwrite  # take the kit's copy where both sides changed`} />
 
       <p>
         <code>--overwrite</code> replaces a file that both you and the kit
-        changed instead of merging it, and your side is not saved. It also
-        replaces a <code>lib/</code> or <code>styles/</code> file that
+        changed instead of merging it, and your side is not saved. A file
+        left in conflict is replaced too, and its <code>.orig</code> stays. It
+        also replaces a <code>lib/</code> or <code>styles/</code> file that
         differs from the kit's with no recorded hash. A file only you edited
         is kept. To reset a component you edited, run{" "}
         <code>van add &lt;slug&gt; --overwrite</code>, which also resets the
