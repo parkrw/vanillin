@@ -1,0 +1,113 @@
+export default async function run({ page, baseUrl, test, eq }) {
+  const KEY = "pg-theme"
+  const { THEME_PRESETS, validate } = await import(new URL("../scripts/config-schema.mjs", import.meta.url))
+
+  // The store reads the link, storage and the scheme once, at load.
+  const open = async (scheme = "light", search = "") => {
+    await page.emulateMedia({ colorScheme: scheme })
+    await page.goto("about:blank")
+    await page.goto(`${baseUrl}/${search}#button`)
+    await page.waitForSelector('.pg-main > h2:text-is("Button")')
+  }
+  const forget = async () => {
+    await page.goto(`${baseUrl}/#button`)
+    await page.evaluate((key) => localStorage.removeItem(key), KEY)
+  }
+  const read = () =>
+    page.evaluate(async () => {
+      const root = document.documentElement
+      const button = [...document.querySelectorAll(".pg-main .btn")].find((el) => el.className.trim() === "btn" && !el.disabled)
+      await Promise.allSettled(button.getAnimations().map((animation) => animation.finished))
+      return {
+        corner: getComputedStyle(button).borderTopLeftRadius,
+        scale: getComputedStyle(root).getPropertyValue("--density-scale").trim(),
+        radius: root.style.getPropertyValue("--radius"),
+        density: root.getAttribute("data-density"),
+        preset: root.getAttribute("data-preset"),
+      }
+    })
+
+  const panel = page.locator(".pg-theme-panel")
+  const chip = (name) => panel.locator(`[data-pg="theme-preset-${name}"]`)
+  // A chip updates the page inside a view transition, a frame or more after the click.
+  const choose = async (name) => {
+    await chip(name).click()
+    await page.waitForFunction((want) => (document.documentElement.getAttribute("data-preset") ?? "default") === want, name)
+  }
+  const openPanel = async () => {
+    await page.locator('[data-pg="theme-trigger"]').click()
+    await chip("default").waitFor()
+  }
+  const locked = () =>
+    panel.evaluate((el) => [
+      el.querySelector('[role="slider"]').getAttribute("aria-disabled") === "true",
+      [...el.querySelectorAll('[role="radio"]')].every((radio) => radio.disabled),
+    ])
+
+  try {
+    for (const scheme of ["light", "dark"]) {
+      await test(`${scheme}: sharp squares a button over a set radius and density, and default hands both back`, async () => {
+        await forget()
+        await open(scheme)
+        eq((await read()).preset, null, "precondition: no preset on an untouched root")
+
+        await openPanel()
+        const chips = await panel.locator('[data-pg^="theme-preset-"]').evaluateAll((els) => els.map((el) => el.dataset.pg.replace("theme-preset-", "")))
+        eq(chips.join(), Object.keys(THEME_PRESETS).join(), "a chip per kit preset")
+
+        await panel.locator('[role="slider"]').focus()
+        await page.keyboard.press("End")
+        await panel.locator('[role="radiogroup"][aria-label="Density"]').getByText("Roomy", { exact: true }).click()
+        const set = await read()
+        eq(JSON.stringify([set.radius, set.density, set.scale]), '["20px","spacious","1.25"]', "precondition: radius and density are set")
+        eq(JSON.stringify(await locked()), "[false,false]", "precondition: the controls are live")
+
+        await choose("sharp")
+        const sharp = await read()
+        eq(sharp.corner, "0px", "button corner under sharp")
+        eq(JSON.stringify([sharp.preset, sharp.radius, sharp.density, sharp.scale]), '["sharp","",null,"0.75"]', "the preset governs radius and density")
+        eq(JSON.stringify(await locked()), "[true,true]", "radius and density are disabled")
+
+        const config = JSON.parse(await panel.locator(".pg-ss-file + .pg-code-block pre").textContent())
+        eq(validate(config).errors.join("; "), "", "van.config.json errors")
+        eq(JSON.stringify(config.theme), '{"preset":"sharp"}', "config")
+
+        await choose("default")
+        eq(JSON.stringify(await read()), JSON.stringify(set), "default hands radius and density back")
+      })
+    }
+
+    await test("a reload and a share link restore the preset, and an unlisted preset name is ignored", async () => {
+      await forget()
+      await open()
+      const base = await read()
+      await openPanel()
+      await choose("soft")
+      const soft = await read()
+      eq(soft.corner !== base.corner, true, `button corner ${base.corner} -> ${soft.corner}`)
+      const link = await panel.locator('[data-pg="theme-share"] .copy-field-text').textContent()
+      eq(link, `${baseUrl}/?theme=ink-10-comfortable-soft#button`, "share link")
+
+      await open()
+      eq(JSON.stringify(await read()), JSON.stringify(soft), "a reload keeps the preset")
+
+      await forget()
+      await page.goto("about:blank")
+      await page.goto(link)
+      await page.waitForSelector('.pg-main > h2:text-is("Button")')
+      eq(JSON.stringify(await read()), JSON.stringify(soft), "the link restores the preset")
+
+      await forget()
+      await open("light", "?theme=ink-10-comfortable-evil")
+      eq(JSON.stringify(await read()), JSON.stringify(base), "an unlisted preset in a link")
+
+      await page.evaluate((key) => localStorage.setItem(key, '{"brand":"ink","radius":10,"density":"comfortable","preset":"<b>"}'), KEY)
+      await open()
+      eq(JSON.stringify(await read()), JSON.stringify(base), "an unlisted preset in storage")
+    })
+  } finally {
+    // Every suite shares this page and origin: a theme left in storage would restyle all that follow.
+    await forget()
+    await page.goto("about:blank")
+  }
+}

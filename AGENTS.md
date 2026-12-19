@@ -17,6 +17,7 @@ npm run changelog           # at release: fold changelog.d/ fragments into CHANG
 npm run changelog:guard     # what CI checks: every PR adds its fragment, CHANGELOG.md is unedited
 npm run theme               # van.config.json → styles/van.css
 npm run theme:defaults      # van.defaults.json → styles/defaults.css
+npm run theme:presets       # THEME_PRESETS → site/theme-presets.css, the docs site's preset chips
 ```
 
 No linter is configured.

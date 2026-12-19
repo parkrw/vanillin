@@ -56,7 +56,7 @@ export default async function run({ page, baseUrl, test, eq }) {
       const themed = await read()
       eq(themed.fill !== base.fill, true, `button fill ${base.fill} -> ${themed.fill}`)
       eq(JSON.stringify([themed.radius, themed.density, themed.address]), '["20px","spacious","#button"]', "radius, density and the cleaned address")
-      eq(themed.stored, '{"brand":"violet","radius":20,"density":"spacious"}', "the shared theme is stored")
+      eq(themed.stored, '{"brand":"violet","radius":20,"density":"spacious","preset":"default"}', "the shared theme is stored")
 
       await open()
       eq((await read()).fill, themed.fill, "a reload without the parameter keeps the theme")
