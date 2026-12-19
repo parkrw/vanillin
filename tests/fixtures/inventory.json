@@ -1026,6 +1026,7 @@
       "item--xs",
       "item-actions",
       "item-content",
+      "item-control",
       "item-description",
       "item-footer",
       "item-group",

@@ -4,9 +4,10 @@ import { Alert, AlertDescription, AlertTitle } from "../../../ui/alert/alert.jsx
 import { Button } from "../../../ui/button/button.jsx"
 import { Checkbox } from "../../../ui/checkbox/checkbox.jsx"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "../../../ui/collapsible/collapsible.jsx"
-import { Field, FieldContent, FieldDescription, FieldError, FieldLabel } from "../../../ui/field/field.jsx"
+import { FieldError } from "../../../ui/field/field.jsx"
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "../../../ui/hover-card/hover-card.jsx"
 import { Input } from "../../../ui/input/input.jsx"
+import { Item, ItemContent, ItemControl, ItemDescription, ItemTitle } from "../../../ui/item/item.jsx"
 import { Label } from "../../../ui/label/label.jsx"
 import { RadioGroupItem } from "../../../ui/radio-group/radio-group.jsx"
 import { Slider } from "../../../ui/slider/slider.jsx"
@@ -21,6 +22,7 @@ import "../../../ui/collapsible/collapsible.css"
 import "../../../ui/field/field.css"
 import "../../../ui/hover-card/hover-card.css"
 import "../../../ui/input/input.css"
+import "../../../ui/item/item.css"
 import "../../../ui/label/label.css"
 import "../../../ui/radio-group/radio-group.css"
 import "../../../ui/slider/slider.css"
@@ -76,37 +78,42 @@ export function Delta({ amount, included }) {
    one-sentence description. A blocked row stays visible and says why. */
 export function OptionRow({ value, name, meta, description, badge, delta, disabled, reason, recommended }) {
   return (
-    <label className="ck-option" data-disabled={disabled || undefined} data-recommended={recommended || undefined}>
-      <RadioGroupItem value={value} aria-label={name} disabled={disabled} />
-      <span className="ck-option-text">
-        <span className="ck-option-name">
+    <Item as="label" variant="outline" className="ck-option" data-disabled={disabled || undefined} data-recommended={recommended || undefined}>
+      <ItemControl>
+        <RadioGroupItem value={value} aria-label={name} disabled={disabled} />
+      </ItemControl>
+      <ItemContent as="span">
+        <ItemTitle as="span" className="ck-option-name">
           {name}
           {meta && <span className="ck-option-meta">{meta}</span>}
           {badge}
-        </span>
-        <span className="ck-option-desc">{description}</span>
+        </ItemTitle>
+        <ItemDescription as="span" className="ck-option-desc">{description}</ItemDescription>
         {disabled && reason && <span className="ck-option-reason">{reason}</span>}
-      </span>
+      </ItemContent>
       {delta !== undefined && <span className="ck-option-delta">{delta}</span>}
-    </label>
+    </Item>
   )
 }
 
-/* A switch or checkbox with its title and one sentence, on the kit's field. */
+/* A switch or checkbox with its title and one sentence, on the kit's item.
+   The title names the control, so the sentence stays out of its name. */
 export function SwitchRow({ id, title, meta, description, checked, onCheckedChange, disabled, reason, delta }) {
   return (
-    <Field orientation="horizontal" className="ck-switch-row" data-disabled={disabled || undefined}>
-      <FieldContent>
-        <FieldLabel htmlFor={id}>
+    <Item as="label" variant="outline" className="ck-switch-row" data-disabled={disabled || undefined}>
+      <ItemContent as="span">
+        <ItemTitle as="span" id={`${id}-title`}>
           {title}
           {meta && <span className="ck-option-meta">{meta}</span>}
           {delta}
-        </FieldLabel>
-        <FieldDescription>{description}</FieldDescription>
+        </ItemTitle>
+        <ItemDescription as="span">{description}</ItemDescription>
         {disabled && reason && <span className="ck-option-reason">{reason}</span>}
-      </FieldContent>
-      <Switch id={id} checked={checked} onCheckedChange={onCheckedChange} disabled={disabled} />
-    </Field>
+      </ItemContent>
+      <ItemControl>
+        <Switch id={id} aria-labelledby={`${id}-title`} checked={checked} onCheckedChange={onCheckedChange} disabled={disabled} />
+      </ItemControl>
+    </Item>
   )
 }
 
@@ -126,18 +133,20 @@ export function CheckLine({ id, title, note, checked, onCheckedChange, disabled,
 
 export function CheckRow({ id, title, meta, description, checked, onCheckedChange, disabled, reason, delta }) {
   return (
-    <Field orientation="horizontal" className="ck-check-row" data-disabled={disabled || undefined}>
-      <Checkbox id={id} checked={checked} onCheckedChange={onCheckedChange} disabled={disabled} />
-      <FieldContent>
-        <FieldLabel htmlFor={id}>
+    <Item as="label" variant="outline" className="ck-check-row" data-disabled={disabled || undefined}>
+      <ItemControl>
+        <Checkbox id={id} aria-labelledby={`${id}-title`} checked={checked} onCheckedChange={onCheckedChange} disabled={disabled} />
+      </ItemControl>
+      <ItemContent as="span">
+        <ItemTitle as="span" id={`${id}-title`}>
           {title}
           {meta && <span className="ck-option-meta">{meta}</span>}
           {delta}
-        </FieldLabel>
-        <FieldDescription>{description}</FieldDescription>
+        </ItemTitle>
+        <ItemDescription as="span">{description}</ItemDescription>
         {disabled && reason && <span className="ck-option-reason">{reason}</span>}
-      </FieldContent>
-    </Field>
+      </ItemContent>
+    </Item>
   )
 }
 

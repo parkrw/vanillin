@@ -17,8 +17,18 @@
 }
 
 a.item:hover,
-button.item:hover {
+button.item:hover,
+label.item:where(:not(:has(.item-control :disabled))):hover {
   background-color: var(--accent);
+}
+
+label.item {
+  cursor: pointer;
+  overflow-wrap: break-word;
+}
+
+label.item:has(.item-control :disabled) {
+  cursor: not-allowed;
 }
 
 /* Variants */
@@ -81,6 +91,14 @@ button.item:hover {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+/* Control */
+
+.item-control {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
 }
 
 /* Content */

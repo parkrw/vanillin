@@ -3,7 +3,7 @@ import { cn } from "../../lib/cn.js"
 /**
  * variant: default | outline | muted
  * size: default | sm | xs
- * as: render a different element (e.g. as="a" for links)
+ * as: render a different element (e.g. as="a" for links, as="label" for a row that operates its ItemControl)
  */
 export function Item({ variant = "default", size = "default", as: Comp = "div", className, ...props }) {
   return (
@@ -35,9 +35,18 @@ export function ItemMedia({ variant = "default", className, ...props }) {
   )
 }
 
-export function ItemContent({ className, ...props }) {
+export function ItemControl({ className, ...props }) {
   return (
-    <div
+    <span
+      className={cn("item-control", className)}
+      {...props}
+    />
+  )
+}
+
+export function ItemContent({ as: Comp = "div", className, ...props }) {
+  return (
+    <Comp
       className={cn("item-content", className)}
       {...props}
     />
@@ -53,9 +62,9 @@ export function ItemTitle({ as: Comp = "div", className, ...props }) {
   )
 }
 
-export function ItemDescription({ className, ...props }) {
+export function ItemDescription({ as: Comp = "div", className, ...props }) {
   return (
-    <div
+    <Comp
       className={cn("item-description", className)}
       {...props}
     />
