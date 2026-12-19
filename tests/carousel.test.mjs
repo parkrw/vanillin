@@ -766,6 +766,93 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     await page.mouse.move(0, 0)
   })
 
+  await test("loop: a swipe wraps past either end", async () => {
+    const content = el("c-loop", ".carousel-content")
+    for (const [from, by, want] of [[4, -60, 0], [0, 60, 4]]) {
+      await startOnReal("c-loop", from)
+      await content.scrollIntoViewIfNeeded()
+      const box = await content.boundingBox()
+      const [cx, cy] = [box.x + box.width / 2, box.y + box.height / 2]
+      await page.mouse.move(cx, cy)
+      await page.mouse.down()
+      await page.mouse.move(cx + by, cy, { steps: 5 })
+      await page.mouse.up()
+      await page.mouse.move(0, 0)
+      await waitForRealAtEdge("c-loop", want)
+      eq(await realAtEdge("c-loop"), want, `from slide ${from + 1}`)
+    }
+  })
+
+  /**
+   * Plays a mouse swipe on `pg` without leaving the page, so each step falls in a
+   * known frame: "frame" waits for one, a number drags to that distance, "up"
+   * releases, any other string is a key. Returns how far the track stood from
+   * `onto`, or from its start, at the last key.
+   */
+  const playSwipe = (pg, steps, onto = null) =>
+    page.evaluate(async ({ pg, steps, onto }) => {
+      const root = document.querySelector(`[data-pg="${pg}"]`)
+      const track = root.querySelector(".carousel-content")
+      const items = track.querySelectorAll(":scope > .carousel-item")
+      if (onto !== null) track.scrollLeft += items[onto].getBoundingClientRect().left - track.getBoundingClientRect().left
+      const from = track.scrollLeft
+      let at = from
+      let x = 300
+      const send = (type, buttons) =>
+        track.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType: "mouse", button: 0, buttons, clientX: x, clientY: 0 }))
+      // A synthetic pointer has nothing to capture.
+      track.setPointerCapture = () => {}
+      send("pointerdown", 1)
+      for (const step of steps) {
+        if (step === "frame") await new Promise(requestAnimationFrame)
+        else if (step === "up") send("pointerup", 0)
+        else if (typeof step === "number") { x = 300 + step; send("pointermove", 1) }
+        else {
+          at = track.scrollLeft
+          root.dispatchEvent(new KeyboardEvent("keydown", { key: step, bubbles: true, cancelable: true }))
+        }
+      }
+      delete track.setPointerCapture
+      return at - from
+    }, { pg, steps, onto })
+
+  await test("loop: a press just after a moving swipe is released adds to it", async () => {
+    const half = (await slideOffset("c-loop", 1)) / 2
+    // Released as the drag moves, then after a pause: the scrollend still to come
+    // is that of the drag's last move, then that of the snap that release brings back.
+    for (const pause of [1, 4]) {
+      await startOnReal("c-loop", 0)
+      const at = await playSwipe("c-loop", [-60, ...times(3, "frame"), -62, ...times(pause, "frame"), "up", "frame", "frame", "ArrowRight"])
+      eq(at < half, true, `the press came mid-swipe (moved ${at})`)
+      await waitForRealAtEdge("c-loop", 2)
+      eq(await realAtEdge("c-loop"), 2, `${pause} frames: the swipe and the press each moved one slide`)
+    }
+  })
+
+  await test("loop: a swipe still advances when a key was pressed during the drag", async () => {
+    await startOnReal("c-loop", 0)
+    // The drag's move in the last frame cancels the key's scroll.
+    await playSwipe("c-loop", [-60, ...times(3, "frame"), "ArrowRight", -62, "frame", "up"])
+    await waitForRealAtEdge("c-loop", 1)
+    eq(await realAtEdge("c-loop"), 1, "one slide on")
+  })
+
+  await test("loop: a swipe begun over a clone moves one slide from the slide it shows", async () => {
+    const { lead, reals } = await page.evaluate(() => {
+      const items = [...document.querySelectorAll('[data-pg="c-loop"] .carousel-item')]
+      return {
+        lead: items.findIndex((item) => !item.hasAttribute("data-carousel-clone")),
+        reals: items.filter((item) => !item.hasAttribute("data-carousel-clone")).length,
+      }
+    })
+    for (const [onto, by, want] of [[lead + reals, -60, 1], [lead - 1, 60, 3]]) {
+      await startOnReal("c-loop", 2)
+      await playSwipe("c-loop", [by, "frame", "frame", "up"], onto)
+      await waitForRealAtEdge("c-loop", want)
+      eq(await realAtEdge("c-loop"), want, by < 0 ? "forward from the first trailing clone" : "back from the last leading clone")
+    }
+  })
+
   await test("loop: a held key stops adding steps once some are owed", async () => {
     await startOnReal("c-loop", 0)
     await page.evaluate(() => {

@@ -379,6 +379,15 @@ export function CarouselContent({ className, children, ...props }) {
   const lastSnapRef = useRef(0)
   const childCount = Children.count(children)
 
+  /** Runs `move`; when it scrolled the track, the next scrollend is its own and ends no step goal. */
+  const jump = useCallback((move) => {
+    const el = contentRef.current
+    const at = () => (vertical ? el.scrollTop : el.scrollLeft)
+    const from = at()
+    move()
+    if (at() !== from) ownJumpRef.current = true
+  }, [contentRef, vertical])
+
   /* scroll + resize sync */
   useLayoutEffect(() => {
     const el = contentRef.current
@@ -459,17 +468,16 @@ export function CarouselContent({ className, children, ...props }) {
 
     stepGoalRef.current = null
     el.style.scrollSnapType = "none"
-    if (vertical) {
-      el.scrollTop = target.offsetTop
-    } else {
-      el.scrollLeft = target.offsetLeft
-    }
+    jump(() => {
+      if (vertical) el.scrollTop = target.offsetTop
+      else el.scrollLeft = target.offsetLeft
+    })
     requestAnimationFrame(() => {
       el.style.scrollSnapType = ""
       initializedRef.current = true
       syncState()
     })
-  }, [contentRef, loop, stepGoalRef, vertical, cloneCounts, syncState])
+  }, [contentRef, jump, loop, stepGoalRef, vertical, cloneCounts, syncState])
 
   /* ---- loop: recentre when scroll settles on a clone ---- */
   useLayoutEffect(() => {
@@ -498,13 +506,11 @@ export function CarouselContent({ className, children, ...props }) {
       }
       const cir = closest.getBoundingClientRect()
       const rir = realItem.getBoundingClientRect()
-      ownJumpRef.current = true
       el.style.scrollSnapType = "none"
-      if (vertical) {
-        el.scrollTop += rir.top - cir.top
-      } else {
-        el.scrollLeft += rir.left - cir.left
-      }
+      jump(() => {
+        if (vertical) el.scrollTop += rir.top - cir.top
+        else el.scrollLeft += rir.left - cir.left
+      })
       requestAnimationFrame(() => {
         el.style.scrollSnapType = ""
         recentringRef.current = false
@@ -535,7 +541,7 @@ export function CarouselContent({ className, children, ...props }) {
       if (supportsScrollEnd) el.removeEventListener("scrollend", onScrollSettle)
       el.removeEventListener("scroll", onScrollFallback)
     }
-  }, [contentRef, getItems, liveStepGoal, loop, nearestItem, step, stepGoalRef, syncState, vertical])
+  }, [contentRef, getItems, jump, liveStepGoal, loop, nearestItem, step, stepGoalRef, syncState, vertical])
 
   /* ---- pointer swipe (mouse only; touch uses native scroll) ---- */
   /* Capture is deferred to pointermove so clicks on interactive children
@@ -570,7 +576,7 @@ export function CarouselContent({ className, children, ...props }) {
         dragRef.current = null
         if (d.active && el) {
           delete el.dataset.dragging
-          el.style.scrollSnapType = ""
+          jump(() => { el.style.scrollSnapType = "" })
           if (el.hasPointerCapture(d.pointerId)) el.releasePointerCapture(d.pointerId)
           scrollToItem(d.startIndex)
         }
@@ -596,12 +602,15 @@ export function CarouselContent({ className, children, ...props }) {
       if (!d.frame) {
         d.frame = requestAnimationFrame(() => {
           d.frame = 0
-          if (vertical) el.scrollTop = d.to
-          else el.scrollLeft = d.to
+          stepGoalRef.current = null
+          jump(() => {
+            if (vertical) el.scrollTop = d.to
+            else el.scrollLeft = d.to
+          })
         })
       }
     },
-    [contentRef, scrollToItem, stepGoalRef, vertical]
+    [contentRef, jump, scrollToItem, stepGoalRef, vertical]
   )
 
   const onPointerUp = useCallback(
@@ -616,7 +625,7 @@ export function CarouselContent({ className, children, ...props }) {
       if (!drag.active) return // plain click — let it through
 
       delete el.dataset.dragging
-      el.style.scrollSnapType = ""
+      jump(() => { el.style.scrollSnapType = "" })
       if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId)
 
       const delta = vertical ? e.clientY - drag.y : e.clientX - drag.x
@@ -628,7 +637,7 @@ export function CarouselContent({ className, children, ...props }) {
         scrollToItem(drag.startIndex)
       }
     },
-    [contentRef, direction, scrollToItem, vertical]
+    [contentRef, direction, jump, scrollToItem, vertical]
   )
 
   /* ---- render clones for loop ---- */
