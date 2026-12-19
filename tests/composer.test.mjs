@@ -1773,7 +1773,7 @@ export default async function run({ page, baseUrl, repoRoot, engine, test, eq, n
       await withComposer({ draftKey: "k", draft: { key: "k", value: { owner: null, text: "x", format: "md" } } }, async () => {
         await box.click()
         await transfer("paste", { html: "<ol><li>run <b>now</b></li><li><code>ls</code></li></ol>" })
-        eq(await box.evaluate((el) => /[\u{200b}\u{2060}]/u.test(el.textContent)), true, "precondition: the box holds some")
+        eq(await box.evaluate((el) => /\u{feff}/u.test(el.textContent)), true, "precondition: the box holds some")
         await press("ControlOrMeta+a")
         const read = await box.evaluate(
           async (el, [url, type]) => {
@@ -1784,7 +1784,7 @@ export default async function run({ page, baseUrl, repoRoot, engine, test, eq, n
               type === "dragstart" ? new DragEvent(type, { ...init, dataTransfer: data }) : new ClipboardEvent(type, { ...init, clipboardData: data }),
             )
             const [html, text] = [data.getData("text/html"), data.getData("text/plain")]
-            return [/[\u{200b}\u{2060}]/u.test(html + text), writeLines(readHtml(html)), text.includes("ls"), el.textContent !== ""]
+            return [/\u{feff}/u.test(html + text), writeLines(readHtml(html)), text.includes("ls"), el.textContent !== ""]
           },
           [at("ui/composer/composer-dom.js"), type],
         )
@@ -1961,6 +1961,32 @@ export default async function run({ page, baseUrl, repoRoot, engine, test, eq, n
       ],
     )
     eq(read, "- [x] done\n- [ ] next")
+  })
+
+  await test("zero-width spaces the user wrote stay in the message", async () => {
+    for (const formatting of [false, true]) {
+      await withComposer({ formatting, answer: "refuse" }, async () => {
+        await box.click()
+        await keys.insertText("ភាសា\u{200b}ខ្មែរ")
+        eq(await body(), "ភាសា\u{200b}ខ្មែរ", formatting ? "formatted" : "plain")
+      })
+    }
+  })
+
+  await test("a pasted reversed list keeps the numbers it showed", async () => {
+    const read = await page.evaluate(async (url) => {
+      const { readHtml, writeLines } = await import(url)
+      return ["", ' start="9"'].map((start) => writeLines(readHtml(`<ol reversed${start}><li>c</li><li>b</li><li>a</li></ol>`)))
+    }, at("ui/composer/composer-dom.js"))
+    same(read, ["3. c\n2. b\n1. a", "9. c\n8. b\n7. a"])
+  })
+
+  await test("a pasted mark its own style turns off is not written", async () => {
+    const read = await page.evaluate(async (url) => {
+      const { readHtml, writeLines } = await import(url)
+      return writeLines(readHtml('<p><u style="text-decoration:none">x</u> <s style="text-decoration:none">y</s> <u><span style="text-decoration:none">z</span></u> <b style="font-weight:inherit">w</b></p>'))
+    }, at("ui/composer/composer-dom.js"))
+    eq(read, "x y ++z++ w")
   })
 
   await test("the footer names the platform's send keys, and a touch screen leaves them out", async () => {

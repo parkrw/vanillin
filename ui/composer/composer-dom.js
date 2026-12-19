@@ -33,13 +33,12 @@ const SKIPPED = tags(
 )
 const TEXT = { block: "text" }
 const QUOTE = { block: "quote" }
-const CARET_HOLD = "\u{200b}"
-const CODE_HOLD = "\u{2060}"
-const HOLDS = /[\u{200b}\u{2060}]/gu
+const HOLD = "\u{feff}"
 const NEWLINE = /\r\n?|\n/
-const KEEPS_PARENT = /^(inherit|unset|revert|var\(|$)/
+const INHERITS = /^(inherit|unset)$/
+const UNSET = /^(revert|var\(|$)/
 
-const withoutHolds = (text) => text.replace(HOLDS, "")
+const withoutHolds = (text) => text.replaceAll(HOLD, "")
 const isBlank = (line) => line.runs.every((run) => !run.text.trim())
 export const hasWords = (lines) => !lines.every(isBlank)
 export const isBare = (lines) => lines.length < 2 && lines.every((line) => line.block === "text" && !line.runs.length)
@@ -47,11 +46,14 @@ export const isBare = (lines) => lines.length < 2 && lines.every((line) => line.
 function marksOf(element, marks) {
   const next = { ...marks }
   const mark = MARKS_OF_TAG[element.tagName]
-  if (mark) next[mark] = true
-  if (element.tagName === "A") next.href = richTextHref(element.getAttribute("href"))
   const { fontWeight, fontStyle, textDecorationLine } = element.style
-  if (!KEEPS_PARENT.test(fontWeight)) next.bold = /^bold/.test(fontWeight) || Number(fontWeight) >= 600
-  if (!KEEPS_PARENT.test(fontStyle)) next.italic = /^(italic|oblique)/.test(fontStyle)
+  const isLine = mark === "underline" || mark === "strike"
+  if (mark && (!isLine || UNSET.test(textDecorationLine))) next[mark] = true
+  if (element.tagName === "A") next.href = richTextHref(element.getAttribute("href"))
+  if (INHERITS.test(fontWeight)) next.bold = marks.bold
+  else if (!UNSET.test(fontWeight)) next.bold = /^bold/.test(fontWeight) || Number(fontWeight) >= 600
+  if (INHERITS.test(fontStyle)) next.italic = marks.italic
+  else if (!UNSET.test(fontStyle)) next.italic = /^(italic|oblique)/.test(fontStyle)
   if (textDecorationLine.includes("underline") && !next.href) next.underline = true
   if (textDecorationLine.includes("line-through")) next.strike = true
   return next
@@ -118,14 +120,16 @@ export function readLines(root, pasted = false) {
   }
   const isHidden = ({ hidden, style }) => pasted && (hidden || style.display === "none" || style.visibility === "hidden")
   const readList = (list, context) => {
-    let number = list.tagName === "OL" ? list.start : null
+    const items = [...list.children].filter((child) => child.nodeName === "LI" && !isHidden(child))
+    const step = list.reversed ? -1 : 1
+    let number = list.tagName !== "OL" ? null : list.reversed && !list.hasAttribute("start") ? items.length : list.start
     end()
     for (const child of list.childNodes) {
       if (child.nodeName !== "LI" || isHidden(child)) read(child, context)
       else {
         if (number !== null && child.hasAttribute("value")) number = child.value
         read(child, context, number)
-        if (number !== null) number++
+        if (number !== null) number += step
       }
     }
     end()
@@ -140,7 +144,7 @@ export function readLines(root, pasted = false) {
     if (isHidden(node)) return
     const { whiteSpace } = node.style
     const context = { ...outer, marks: marksOf(node, outer.marks) }
-    if (tag === "PRE" || !KEEPS_PARENT.test(whiteSpace)) context.pre = tag === "PRE" || /^(pre|break-spaces)/.test(whiteSpace)
+    if (tag === "PRE" || !(INHERITS.test(whiteSpace) || UNSET.test(whiteSpace))) context.pre = tag === "PRE" || /^(pre|break-spaces)/.test(whiteSpace)
     if (outer.cell && (tag === "BR" || BLOCKS.has(tag))) {
       addText(" ", outer)
       readChildren(node, context)
@@ -325,7 +329,7 @@ function lineRanges(root, range) {
 }
 
 const insertMarkup = (html) =>
-  exec("insertHTML", html.replaceAll("<code>", `${CARET_HOLD}<code>`).replaceAll("</code>", `</code>${CARET_HOLD}`))
+  exec("insertHTML", html.replaceAll("<code>", `${HOLD}<code>`).replaceAll("</code>", `</code>${HOLD}`))
 
 function unwrapCode(codes) {
   const selection = document.getSelection()
@@ -339,7 +343,7 @@ function toggleCodeAtCaret(root, range) {
   const selection = document.getSelection()
   const code = closestIn(root, startNode(range), "code")
   if (!code) {
-    const started = element("code", [CODE_HOLD])
+    const started = element("code", [HOLD])
     range.insertNode(started)
     selection.collapse(started.firstChild, 1)
     return
@@ -347,7 +351,7 @@ function toggleCodeAtCaret(root, range) {
   const rest = range.cloneRange()
   rest.setEnd(code, code.childNodes.length)
   if (withoutHolds(rest.toString())) return unwrapCode([code])
-  const hold = document.createTextNode(CARET_HOLD)
+  const hold = document.createTextNode(HOLD)
   code.after(hold)
   selection.collapse(hold, 1)
 }
