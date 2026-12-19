@@ -4,6 +4,7 @@
  */
 
 import assert from "node:assert/strict"
+import { spawnSync } from "node:child_process"
 import { parseFormData, s, SchemaError, schemaResolver } from "../lib/schema.js"
 
 let passed = 0
@@ -662,6 +663,34 @@ test("resolver: names through arrays, wrappers and unions are known", async () =
   )
 })
 
+test("resolver: validates where process does not exist", async () => {
+  const held = Object.getOwnPropertyDescriptor(globalThis, "process")
+  let r
+  Object.defineProperty(globalThis, "process", { value: undefined, configurable: true })
+  try {
+    r = await schemaResolver(demoSchema)(VALID, undefined, withNames("email", "emial"))
+  } finally {
+    Object.defineProperty(globalThis, "process", held)
+  }
+  assert.equal(r.values.email, "a@b.co")
+})
+
+test("resolver: an error keeps a zero-padded or large numeric key", async () => {
+  for (const key of ["007", "9007199254740993"]) {
+    const schema = s.object({ stock: s.object({ [key]: s.string().min(1, "Required") }) })
+    const r = await schemaResolver(schema)({ stock: { [key]: "" } }, undefined, RESOLVER_OPTIONS)
+    assert.equal(r.errors.stock[key]?.message, "Required", key)
+  }
+})
+
+test("resolver: an error far down a long list stays on its row", async () => {
+  const rows = Array(20_000).fill("a")
+  rows[15_000] = ""
+  const schema = s.object({ rows: s.array(s.string().min(1, "Required")) })
+  const r = await schemaResolver(schema)({ rows }, undefined, RESOLVER_OPTIONS)
+  assert.equal(r.errors.rows[15_000].message, "Required")
+})
+
 test("resolver: no name warning in production or for a foreign schema", async () => {
   const options = withNames("emial")
   const env = process.env.NODE_ENV
@@ -815,6 +844,49 @@ test("parseFormData: in a union, the first option with a field decides whether i
   assert.deepEqual(listed, { values: { kind: "many", tags: ["a"] }, errors: {} })
   const single = await parseFormData(s.union([one, many]), picked)
   assert.equal(single.errors.root.type, "invalid_union")
+})
+
+test("parseFormData: a megabyte of nested indexes does not exhaust memory", async () => {
+  const lib = new URL("../lib/schema.js", import.meta.url).href
+  for (const schema of [
+    "s.object({ name: s.string() })",
+    '{ "~standard": { version: 1, vendor: "fake", validate: (value) => ({ value }) } }',
+  ]) {
+    const code = `
+      import { parseFormData, s } from ${JSON.stringify(lib)}
+      const data = new FormData()
+      for (let i = 0; i < 1000; i++) data.append("f" + i + ".999".repeat(250), "")
+      const r = await parseFormData(${schema}, data)
+      process.exit(Object.keys(r.errors).length ? 0 : 1)
+    `
+    const run = spawnSync(process.execPath, ["--max-old-space-size=64", "--input-type=module", "-e", code])
+    assert.equal(run.status, 0, String(run.stderr).slice(-300))
+  }
+})
+
+test("parseFormData: a toString name below a coerced field fails validation", async () => {
+  for (const type of ["number", "string"]) {
+    const schema = s.object({ age: s.coerce[type]() })
+    const r = await parseFormData(schema, formData([["age.toString", "1"]]))
+    assert.deepEqual(r.values, {}, type)
+    assert.equal(r.errors.age.type, "invalid_type", type)
+  }
+})
+
+test("parseFormData: a file sent for a coerced field fails", async () => {
+  for (const type of ["string", "number", "boolean", "date"]) {
+    const schema = s.object({ n: s.coerce[type]() })
+    const r = await parseFormData(schema, formData([["n", new File(["x"], "a.txt")]]))
+    assert.equal(r.errors.n?.type, "invalid_type", type)
+  }
+})
+
+test("parseFormData: rows sent last index first are whole", async () => {
+  const schema = s.object({ rows: s.array(s.object({ n: s.string() })) })
+  const entries = Array.from({ length: 5000 }, (_, i) => [`rows.${4999 - i}.n`, String(4999 - i)])
+  const r = await parseFormData(schema, formData(entries))
+  assert.equal(r.values.rows?.length, 5000)
+  assert.equal(r.values.rows[4999].n, "4999")
 })
 
 test("parseFormData: a field named like an inherited member keeps its value and its error", async () => {

@@ -205,8 +205,9 @@ s.coerce.number().int().min(18).safeParse("25")
         <code>s.coerce.boolean()</code> matches
         zod (<code>Boolean(v)</code>): the
         string <code>"false"</code> is truthy; checkboxes give real
-        booleans. Unlike zod, no coercion takes an array, so a form field
-        sent twice never passes as one value.
+        booleans. Unlike zod, no coercion takes an array or a file, so a
+        form field sent twice, or a file sent for text, never passes as a
+        value.
       </p>
 
       <h3>Server actions</h3>

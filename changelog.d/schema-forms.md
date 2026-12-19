@@ -8,4 +8,4 @@ In development, `schemaResolver` warns about a registered name the schema lacks,
 
 `s.array` validates a hole in a sparse array as `undefined`; it used to pass unvalidated.
 
-`s.coerce.string`, `s.coerce.number` and `s.coerce.boolean` reject an array; they used to convert it, so a field sent twice could pass as one value.
+`s.coerce.string`, `s.coerce.number` and `s.coerce.boolean` reject an array or a file; they used to convert both, so a field sent twice, or a file sent for text, could pass as a value.
