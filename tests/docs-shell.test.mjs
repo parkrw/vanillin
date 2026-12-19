@@ -457,6 +457,17 @@ export default async function run({ page, baseUrl, test, eq }) {
     eq(await page.locator(".pg-main .card-description").first().textContent(), `${Object.keys(components).length} components, zero deps`)
   })
 
+  await test("the Components menu's counts add up to the components registry.json ships", async () => {
+    const { components } = JSON.parse(readFileSync(new URL("../registry.json", import.meta.url), "utf8"))
+    await page.locator(".pg-topnav .navigation-menu-trigger", { hasText: "Components" }).focus()
+    await page.keyboard.press("ArrowDown")
+    const links = page.locator('.pg-topnav .navigation-menu-content[data-state="open"] .pg-menu-link')
+    await links.first().waitFor()
+    const counts = await links.evaluateAll((els) => els.map((el) => Number(el.querySelector(".pg-menu-link-count").textContent)))
+    eq(counts.reduce((sum, count) => sum + count, 0), Object.keys(components).length, "components counted")
+    await page.keyboard.press("Escape")
+  })
+
   await test("the Agents page shows the rules block the README carries", async () => {
     await page.goto(`${baseUrl}/#agents`)
     await page.waitForSelector('.pg-main > h2:text-is("Agents")')

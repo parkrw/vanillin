@@ -153,6 +153,19 @@ export default async function run({ page, baseUrl, test, eq }) {
     eq(narrow.misplaced.join(", "), "", "labels not above their first link")
   })
 
+  await test("the board's table shows one No results row for a search that matches nothing, and its rows return", async () => {
+    await openHome()
+    const search = page.locator(".pg-sb-stage input").first()
+    const rowCount = () => page.locator(".pg-sb-stage tbody tr").count()
+    const before = await rowCount()
+    eq(before > 1, true, "precondition: rows shown")
+    await search.fill("zzzz")
+    await page.locator(".pg-sb-stage tbody tr", { hasText: "No results." }).waitFor()
+    eq(await rowCount(), 1, "rows for no match")
+    await search.fill("")
+    await page.waitForFunction((count) => document.querySelectorAll(".pg-sb-stage tbody tr").length === count, before)
+  })
+
   await test("board chips: arrows move the selection, focus and stage, and the narrow row scrolls to the chip", async () => {
     await openHome()
     const left = page.locator('.pg-sb-chips[data-side="left"]')

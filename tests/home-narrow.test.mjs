@@ -55,6 +55,20 @@ export default async function run({ page, baseUrl, test, eq }) {
     }
   })
 
+  await test("at 1025, the narrowest four columns, each command in the agents grid stays inside its card", async () => {
+    await page.setViewportSize({ width: 1025, height: 900 })
+    await page.waitForFunction(() => getComputedStyle(document.querySelector(".pg-ha-grid")).gridTemplateColumns.split(" ").length === 4)
+    const spills = await page.evaluate(() =>
+      [...document.querySelectorAll(".pg-ha-grid code")]
+        .filter((code) => {
+          const card = code.closest("li")
+          return code.getBoundingClientRect().right > card.getBoundingClientRect().right - parseFloat(getComputedStyle(card).paddingRight) + 1
+        })
+        .map((code) => code.textContent),
+    )
+    eq(spills.join(" | "), "", "commands past their card")
+  })
+
   await test("hero buttons stay above the install command where the circuit shows", async () => {
     await page.goto(`${baseUrl}/#home`)
     // The circuit drops out at 64rem and below, and the install command moves under the buttons.
