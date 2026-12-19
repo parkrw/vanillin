@@ -811,17 +811,25 @@ export default async function run({ page, baseUrl, test, eq }) {
   await test("a table demo fills its preview", async () => {
     await openRoute(page, baseUrl, "data-table")
     const widths = await page.evaluate(() => {
+      const measure = (content) => {
+        const cs = getComputedStyle(content)
+        return {
+          justify: cs.justifyContent,
+          inner: Math.round(content.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)),
+          table: Math.round(content.querySelector(".table-container").getBoundingClientRect().width),
+        }
+      }
       const section = [...document.querySelectorAll(".pg-section")].find((s) => s.querySelector("h3")?.textContent === "Column visibility")
-      const content = section.querySelector(".pg-preview-content")
-      const cs = getComputedStyle(content)
       return {
-        justify: cs.justifyContent,
-        inner: Math.round(content.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)),
-        table: Math.round(content.querySelector(".table-container").getBoundingClientRect().width),
+        ltr: measure(section.querySelector(".pg-preview-content")),
+        // DirectionProvider puts a display: contents box between the preview and the demo.
+        rtl: measure(document.querySelector('[data-pg="dt-row-actions-rtl"]').closest(".pg-preview-content")),
       }
     })
-    eq(widths.justify, "center", "the preview still centers its children")
-    eq(widths.table, widths.inner, "table container spans the preview")
+    for (const [dir, { justify, inner, table }] of Object.entries(widths)) {
+      eq(justify, "center", `${dir}: the preview still centers its children`)
+      eq(table, inner, `${dir}: table container spans the preview`)
+    }
   })
 
   await test("a docs heading sits closer to what it introduces than to what precedes it", async () => {

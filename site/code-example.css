@@ -101,7 +101,8 @@
 }
 
 .pg-preview-content > .table-container,
-.pg-preview-content > :has(.table-container) {
+.pg-preview-content > :has(.table-container),
+.pg-preview-content > [dir] > :has(.table-container) {
   inline-size: 100%;
 }
 
