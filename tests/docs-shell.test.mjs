@@ -786,4 +786,114 @@ export default async function run({ page, baseUrl, test, eq }) {
       eq(icon.headers()["content-type"]?.startsWith("image/svg+xml"), true, `${entry} icon is an SVG`)
     }
   })
+
+  const inFreshContext = async (fn) => {
+    const context = await page.context().browser().newContext()
+    try {
+      await fn(await context.newPage())
+    } finally {
+      await context.close()
+    }
+  }
+
+  await test("a page that fails to load leaves a retry panel inside the working shell", async () => {
+    await inFreshContext(async (fresh) => {
+      const failed = /\/pages\/kbd\.jsx/
+      await fresh.route(failed, (route) => route.abort())
+      await openRoute(fresh, baseUrl, "button")
+      const panel = fresh.locator(".pg-main .error-boundary")
+      eq(await panel.count(), 0, "no panel while pages load")
+
+      await fresh.evaluate(() => { location.hash = "kbd" })
+      await panel.waitFor()
+      eq(await panel.getAttribute("role"), "alert")
+      eq(await fresh.locator('[data-pg="logo"]').isVisible(), true, "the top bar still renders")
+      eq(await fresh.locator('.pg-nav-link[data-active="true"]').textContent(), "Kbd")
+
+      await fresh.click('.pg-nav a[href="#installation"]')
+      await fresh.waitForSelector('.pg-main > h2:text-is("Installation")')
+      eq(await panel.count(), 0, "leaving the failed page clears the panel")
+
+      // React.lazy keeps the rejected import, so only a new document can load the page.
+      await fresh.unroute(failed)
+      await fresh.evaluate(() => { location.hash = "kbd" })
+      await panel.waitFor()
+      await panel.locator(".error-boundary-retry").click()
+      await fresh.waitForSelector('.pg-main > h2:text-is("Kbd")')
+      eq(await panel.count(), 0, "Try again reloads the page")
+    })
+  })
+
+  await test("a fault in the shell itself leaves a retry panel, never an empty root", async () => {
+    await inFreshContext(async (fresh) => {
+      await openRoute(fresh, baseUrl, "button")
+      eq(await fresh.locator(".error-boundary").count(), 0, "the shell renders while storage works")
+
+      await fresh.addInitScript(() => {
+        Object.defineProperty(window, "localStorage", {
+          get() {
+            throw new DOMException("denied", "SecurityError")
+          },
+        })
+      })
+      await fresh.reload()
+      await fresh.locator("#root > .error-boundary").waitFor()
+      eq(await fresh.locator(".pg-topnav").count(), 0, "the shell is what failed")
+      eq(await fresh.locator("#root .error-boundary-retry").isVisible(), true)
+    })
+  })
+
+  await test("a stale chunk reloads the page once per build, then leaves recovery to the retry panel", async () => {
+    await inFreshContext(async (fresh) => {
+      await openRoute(fresh, baseUrl, "button")
+      const failChunk = () =>
+        fresh.evaluate(() => {
+          window.__staleDocument = true
+          setTimeout(() => window.dispatchEvent(new Event("vite:preloadError")))
+        })
+
+      const reloaded = fresh.waitForEvent("load")
+      await failChunk()
+      await reloaded
+      eq(await fresh.evaluate(() => window.__staleDocument), undefined, "the first failure loads a new document")
+
+      await failChunk()
+      await fresh.waitForTimeout(500)
+      eq(await fresh.evaluate(() => window.__staleDocument), true, "a second failure on the same build reloads nothing")
+
+      await fresh.evaluate(() => sessionStorage.setItem("pg-chunk-reload", "an-older-build"))
+      const reloadedAgain = fresh.waitForEvent("load")
+      await failChunk()
+      await reloadedAgain
+      eq(await fresh.evaluate(() => window.__staleDocument), undefined, "a failure on a newer build reloads again")
+    })
+  })
+
+  await test("a chunk that fails slowly on every load still reloads the page only once", async () => {
+    await inFreshContext(async (fresh) => {
+      await fresh.addInitScript(() => {
+        addEventListener("load", () =>
+          setTimeout(() => window.dispatchEvent(new Event("vite:preloadError")), 11_000))
+      })
+      let loads = 0
+      fresh.on("load", () => loads++)
+      await openRoute(fresh, baseUrl, "button")
+      await fresh.waitForTimeout(30_000)
+      eq(loads, 2, "the first load plus one reload")
+    })
+  })
+
+  await test("a chunk that fails while offline keeps the shell on screen", async () => {
+    await inFreshContext(async (fresh) => {
+      await openRoute(fresh, baseUrl, "button")
+      const logo = fresh.locator('[data-pg="logo"]')
+      eq(await logo.isVisible(), true, "the shell renders while online")
+      await fresh.context().setOffline(true)
+      await fresh.evaluate(() => {
+        setTimeout(() => window.dispatchEvent(new Event("vite:preloadError")))
+      })
+      await fresh.waitForTimeout(1000)
+      eq(await logo.isVisible(), true, "the shell survives an offline chunk failure")
+    })
+  })
 }
