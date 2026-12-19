@@ -82,6 +82,28 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     eq(await state("Accept the terms"), before)
   })
 
+  await test("item: with another button first, htmlFor sends the press to the control", async () => {
+    const before = await state("Encrypt backups")
+    await row("Encrypt backups").evaluate((el) => {
+      const help = document.createElement("button")
+      help.textContent = "Help"
+      el.prepend(help)
+      el.querySelector(".switch").id = "item-encrypt-switch"
+    })
+    try {
+      eq(await presses("Encrypt backups", () => row("Encrypt backups").click(PADDING)), 0, "counter: without it the first button takes the press")
+      await row("Encrypt backups").evaluate((el) => (el.htmlFor = "item-encrypt-switch"))
+      eq(await presses("Encrypt backups", () => row("Encrypt backups").click(PADDING)), 1)
+      eq(await state("Encrypt backups"), before === "checked" ? "unchecked" : "checked")
+    } finally {
+      await row("Encrypt backups").evaluate((el) => {
+        el.querySelector("button").remove()
+        el.removeAttribute("for")
+        el.querySelector(".switch").removeAttribute("id")
+      })
+    }
+  })
+
   await test("item: a press on an indeterminate checkbox row checks it", async () => {
     eq(await state("All volumes"), "indeterminate")
     await row("All volumes").click(PADDING)
