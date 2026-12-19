@@ -190,6 +190,39 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     }
   })
 
+  await test("underline: the line and labels keep their contrast in light and dark", async () => {
+    const ratios = () =>
+      list.evaluate((el) => {
+        const ctx = document.createElement("canvas").getContext("2d")
+        const luminance = (css) => {
+          ctx.fillStyle = css
+          ctx.fillRect(0, 0, 1, 1)
+          const [r, g, b] = [...ctx.getImageData(0, 0, 1, 1).data].map((v) => {
+            const s = v / 255
+            return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
+          })
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b
+        }
+        const page = luminance(getComputedStyle(document.body).backgroundColor)
+        const ratio = (css) => {
+          const l = luminance(css)
+          return (Math.max(l, page) + 0.05) / (Math.min(l, page) + 0.05)
+        }
+        const [active, rest] = [...el.children].map((tab) => getComputedStyle(tab))
+        return { dark: page < 0.5, line: ratio(active.borderBlockEndColor), active: ratio(active.color), rest: ratio(rest.color) }
+      })
+    const root = page.locator("html")
+    for (const dark of [false, true]) {
+      await root.evaluate((el, on) => el.classList.toggle("dark", on), dark)
+      await settled()
+      const r = await ratios()
+      eq(r.dark, dark, "precondition: the scheme applies")
+      eq(r.line >= 3 && r.active >= 4.5 && r.rest >= 4.5, true, JSON.stringify(r))
+    }
+    await root.evaluate((el) => el.classList.remove("dark"))
+    await settled()
+  })
+
   await test("underline: a tab is never under 24px tall", async () => {
     const root = (name, value) =>
       page.evaluate(([n, v]) => document.documentElement.style.setProperty(n, v), [name, value])
