@@ -59,7 +59,8 @@ function marksOf(element, marks) {
 
 function checkedState(item) {
   if (item.hasAttribute("data-checked")) return item.getAttribute("data-checked") === "true"
-  const box = item.querySelector('input[type="checkbox"], [role="checkbox"]')
+  const boxes = 'input[type="checkbox"], [role="checkbox"]'
+  const box = item.matches(boxes) ? item : item.querySelector(boxes)
   if (box?.closest("li") !== item) return null
   return box.hasAttribute("checked") || box.getAttribute("aria-checked") === "true"
 }

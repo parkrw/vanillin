@@ -1949,6 +1949,20 @@ export default async function run({ page, baseUrl, repoRoot, engine, test, eq, n
     })
   })
 
+  await test("a pasted checklist keeps its checks when the role is on the item itself", async () => {
+    const read = await page.evaluate(
+      async ([url, html]) => {
+        const { readHtml, writeLines } = await import(url)
+        return writeLines(readHtml(html))
+      },
+      [
+        at("ui/composer/composer-dom.js"),
+        '<ul><li role="checkbox" aria-checked="true">done</li><li role="checkbox" aria-checked="false">next</li></ul>',
+      ],
+    )
+    eq(read, "- [x] done\n- [ ] next")
+  })
+
   await test("the footer names the platform's send keys, and a touch screen leaves them out", async () => {
     const hint = probe.locator(".composer-keys")
     for (const [platform, names] of [
