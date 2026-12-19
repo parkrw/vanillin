@@ -84,7 +84,7 @@ const neverChanges = () => () => {}
 const openBoxes = new Set()
 const records = new Map()
 let turn = 0
-const draftId = (key, owner) => JSON.stringify([key, owner ?? null])
+const draftId = (key, owner) => JSON.stringify([key, owner])
 const flights = new Set()
 const flightWatchers = new Set()
 
@@ -120,7 +120,7 @@ function readDraft(key, owner) {
   if (unstored && stored !== null && stored === over) return unstored.words ? unstored : null
   try {
     const held = JSON.parse(stored)
-    return typeof held?.text === "string" && held.owner === (owner ?? null) ? held : null
+    return typeof held?.text === "string" && held.owner === (owner) ? held : null
   } catch {
     return null
   }
@@ -132,7 +132,7 @@ function holdDraft(key, owner, draft) {
   record.heldAt = turn
   record.unstored = null
   try {
-    if (draft.words) sessionStorage.setItem(key, JSON.stringify({ owner: owner ?? null, text: draft.text, format: draft.format }))
+    if (draft.words) sessionStorage.setItem(key, JSON.stringify({ owner: owner, text: draft.text, format: draft.format }))
     else sessionStorage.removeItem(key)
   } catch {
     record.unstored = draft
@@ -188,8 +188,8 @@ export function Composer({
   placeholder,
   onSend,
   formatting = true,
-  draftKey,
-  draftOwner,
+  draftKey: draftKeyProp,
+  draftOwner: draftOwnerProp,
   maxLength = Infinity,
   minLines = 6,
   files,
@@ -205,12 +205,15 @@ export function Composer({
   ...props
 }) {
   const labels = { ...LABELS, ...labelsProp }
+  const draftKey = draftKeyProp ?? null
+  const draftOwner = draftOwnerProp ?? null
   const id = useId()
   const boxRef = useRef(null)
   const [message, setMessage] = useState(EMPTY)
   const latest = useRef(message)
   const opened = useRef(null)
   const writtenAt = useRef(0)
+  const wasHidden = useRef(false)
   const emptyOnce = useRef(null)
   const loads = useRef(0)
   const savedRange = useRef(null)
@@ -294,7 +297,10 @@ export function Composer({
   useEffect(() => {
     const box = (...sent) => emptyOnce.current(...sent)
     openBoxes.add(box)
-    return () => openBoxes.delete(box)
+    return () => {
+      openBoxes.delete(box)
+      wasHidden.current = true
+    }
   }, [])
 
   useLayoutEffect(() => {
@@ -302,7 +308,9 @@ export function Composer({
     const sameDraft = was && was.key === draftKey && was.owner === draftOwner
     const draft = readDraft(draftKey, draftOwner)
     const { heldAt, sentAt } = recordOf(draftKey, draftOwner)
-    const isBehind = (draft && writtenAt.current < heldAt) || writtenAt.current < sentAt.get(wordsOf(latest.current))
+    const missed = (draft && writtenAt.current < heldAt) || writtenAt.current < sentAt.get(wordsOf(latest.current))
+    const isBehind = wasHidden.current && missed
+    wasHidden.current = false
     const keepsWords = sameDraft && !isBehind
     if (keepsWords && was.formatting === formatting) return
     opened.current = { key: draftKey, owner: draftOwner, formatting }

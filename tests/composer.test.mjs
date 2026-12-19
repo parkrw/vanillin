@@ -2036,6 +2036,54 @@ export default async function run({ page, baseUrl, repoRoot, engine, test, eq, n
     }
   })
 
+  await test("a visible box keeps its own words when its formatting changes", async () => {
+    await mount({ draftKey: "k" })
+    await page.evaluate(() => {
+      window.__first = window.__cp
+      window.__first.host.id = "cp-first"
+    })
+    const first = page.locator("#cp-first .composer-box")
+    try {
+      await withComposer({ draftKey: "k" }, async () => {
+        await page.evaluate(() => window.__first.ref.current.focus())
+        await type("mine")
+        await page.evaluate(() => window.__cp.ref.current.focus())
+        await type("theirs")
+        eq(await first.textContent(), "mine", "precondition: the boxes do not follow each other")
+        await page.evaluate(() => window.__first.render({ formatting: false }))
+        await settle()
+        eq(await first.inputValue(), "mine")
+      })
+    } finally {
+      await page.evaluate(() => {
+        window.__first.root.unmount()
+        window.__first.host.remove()
+        removeEventListener("unhandledrejection", window.__first.onEscape)
+        delete window.__first
+      })
+    }
+  })
+
+  await test("an owner that goes from undefined to null is the same owner", async () => {
+    await withComposer({ upload: true, draftKey: "k" }, async () => {
+      await transfer("drop", { files: ["one.png"] })
+      await page.evaluate(() => window.__cp.uploads["one.png"].resolve({ id: "f1" }))
+      await settle()
+      same(await probe.locator(".attachment-title").allTextContents(), ["one.png"], "precondition: it is staged")
+      await rerender({ draftOwner: null })
+      same(await probe.locator(".attachment-title").allTextContents(), ["one.png"])
+    })
+  })
+
+  await test("a key that goes from undefined to null keeps the text", async () => {
+    await withComposer({}, async () => {
+      await box.click()
+      await type("kept")
+      await rerender({ draftKey: null })
+      eq(await box.textContent(), "kept")
+    })
+  })
+
   await test("the footer names the platform's send keys, and a touch screen leaves them out", async () => {
     const hint = probe.locator(".composer-keys")
     for (const [platform, names] of [
