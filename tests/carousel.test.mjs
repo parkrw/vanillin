@@ -837,6 +837,24 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     eq(await realAtEdge("c-loop"), 1, "one slide on")
   })
 
+  await test("loop: quick prevs all count on a track with a border", async () => {
+    const track = el("c-loop", ".carousel-content")
+    const resting = () => track.evaluate((c) =>
+      [...c.querySelectorAll(".carousel-item:not([data-carousel-clone])")].findIndex((r) =>
+        Math.abs(r.getBoundingClientRect().left - c.getBoundingClientRect().left - c.clientLeft) < 1))
+    await startOnReal("c-loop", 0)
+    await track.evaluate((c) => { c.style.borderInlineStart = "4px solid" })
+    try {
+      await page.waitForTimeout(500)
+      eq(await resting(), 0, "starts on slide 1")
+      await pressAll("c-loop", times(4, "ArrowLeft"))
+      await page.waitForTimeout(3000)
+      eq(await resting(), 1, "4 prevs from slide 1: on slide 2")
+    } finally {
+      await track.evaluate((c) => { c.style.borderInlineStart = "" })
+    }
+  })
+
   await test("loop: a swipe begun over a clone moves one slide from the slide it shows", async () => {
     const { lead, reals } = await page.evaluate(() => {
       const items = [...document.querySelectorAll('[data-pg="c-loop"] .carousel-item')]
@@ -884,6 +902,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       }
       return sum / pitch
     })
+    eq(slides > 1, true, `the presses moved the track (moved ${slides.toFixed(1)})`)
     eq(slides <= 8.1, true, `stops within eight slides of the release (moved ${slides.toFixed(1)})`)
   })
 

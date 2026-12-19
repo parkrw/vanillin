@@ -412,7 +412,8 @@ export function CarouselContent({ className, children, ...props }) {
     }
     const onScrollEnd = () => {
       const goal = stepGoalRef.current
-      if (goal && !ownJumpRef.current && !(goal.past && isAt(goal))) stepGoalRef.current = null
+      const landedOwing = goal?.past && nearestItem() === goal.item
+      if (!ownJumpRef.current && !landedOwing) stepGoalRef.current = null
       ownJumpRef.current = false
     }
     const drop = () => { stepGoalRef.current = null }
@@ -426,7 +427,7 @@ export function CarouselContent({ className, children, ...props }) {
       el.removeEventListener("wheel", drop)
       el.removeEventListener("touchstart", drop)
     }
-  }, [contentRef, stepGoalRef, vertical])
+  }, [contentRef, nearestItem, stepGoalRef, vertical])
 
   /* ---- loop: measure clone counts, recompute on resize / item change ---- */
   useLayoutEffect(() => {
