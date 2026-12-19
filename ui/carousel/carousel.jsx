@@ -565,7 +565,6 @@ export function CarouselContent({ className, children, ...props }) {
         cancelAnimationFrame(d.frame)
         dragRef.current = null
         if (d.active && el) {
-          ownJumpRef.current = true
           delete el.dataset.dragging
           el.style.scrollSnapType = ""
           if (el.hasPointerCapture(d.pointerId)) el.releasePointerCapture(d.pointerId)
@@ -612,7 +611,6 @@ export function CarouselContent({ className, children, ...props }) {
 
       if (!drag.active) return // plain click — let it through
 
-      ownJumpRef.current = true
       delete el.dataset.dragging
       el.style.scrollSnapType = ""
       if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId)
