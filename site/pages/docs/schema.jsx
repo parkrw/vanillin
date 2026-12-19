@@ -205,7 +205,8 @@ s.coerce.number().int().min(18).safeParse("25")
         <code>s.coerce.boolean()</code> matches
         zod (<code>Boolean(v)</code>): the
         string <code>"false"</code> is truthy; checkboxes give real
-        booleans.
+        booleans. Unlike zod, no coercion takes an array, so a form field
+        sent twice never passes as one value.
       </p>
 
       <h3>Server actions</h3>
@@ -238,7 +239,8 @@ async function contactAction(prevState, formData) {
         Text arrives as strings, so numbers, booleans and dates
         need <code>s.coerce</code>. A field an <code>s</code> schema
         declares as an array always arrives as one, also with a single
-        value. Any other name sent twice arrives as an array too, and
+        value; where the options of a union disagree on a field, the first
+        option that has it decides. Any other name sent twice arrives as an array too, and
         fails unless its schema accepts an array,
         where <code>FormData.get</code> would pick one. With another
         library's schema, a name sent once arrives as a single value even

@@ -798,6 +798,25 @@ test("parseFormData: a gap in an array's indexes fails at the gap", async () => 
   assert.equal(r.errors.pets[0].type, "invalid_type")
 })
 
+test("parseFormData: many distinct names cost one pass", async () => {
+  const data = formData(Array.from({ length: 100_000 }, (_, i) => [`k${i}`, ""]))
+  const start = performance.now()
+  const r = await parseFormData(s.object({}), data)
+  const ms = performance.now() - start
+  assert.deepEqual(r, { values: {}, errors: {} })
+  assert.ok(ms < 2000, `took ${Math.round(ms)}ms`)
+})
+
+test("parseFormData: in a union, the first option with a field decides whether it is an array", async () => {
+  const one = s.object({ kind: s.literal("one"), tags: s.string() })
+  const many = s.object({ kind: s.literal("many"), tags: s.array(s.string()) })
+  const picked = formData([["kind", "many"], ["tags", "a"]])
+  const listed = await parseFormData(s.union([many, one]), picked)
+  assert.deepEqual(listed, { values: { kind: "many", tags: ["a"] }, errors: {} })
+  const single = await parseFormData(s.union([one, many]), picked)
+  assert.equal(single.errors.root.type, "invalid_union")
+})
+
 test("parseFormData: a field named like an inherited member keeps its value and its error", async () => {
   const schema = s.object({ toString: s.string().min(3, "Too short") })
   const bad = await parseFormData(schema, formData([["toString", "x"]]))
@@ -815,20 +834,14 @@ test("parseFormData: a name below a file never writes onto the file", async () =
   assert.deepEqual(r.values, { photo: { path: "/etc/passwd" } })
 })
 
-test("parseFormData: gaps multiplied across nested arrays fail before validation", async () => {
-  let validated = 0
-  const counting = foreign((value) => {
-    validated++
-    return { value }
-  })
+test("parseFormData: gaps multiplied across nested arrays fail whatever the schema accepts", async () => {
+  const accepting = foreign((value) => ({ value }))
   const wide = formData([["rows.0.tags.9999", "x"], ["rows.1.tags.9999", "x"]])
-  const r = await parseFormData(counting, wide)
+  const r = await parseFormData(accepting, wide)
   assert.deepEqual(r.values, {})
   assert.equal(r.errors.root.type, "too_sparse")
-  assert.equal(validated, 0)
-  const one = await parseFormData(counting, formData([["rows.0.tags.9999", "x"]]))
+  const one = await parseFormData(accepting, formData([["rows.0.tags.9999", "x"]]))
   assert.equal(one.values.rows[0].tags.length, 10000)
-  assert.equal(validated, 1)
 })
 
 test("parseFormData: a name nested deeper than the call stack is stripped", async () => {

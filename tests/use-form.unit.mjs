@@ -1321,6 +1321,22 @@ await test("an invalid submit warns once about an error no registered field show
   ok(seen[0].includes('"email"') && seen[0].includes("Email required"), "names the path and message")
 })
 
+await test("the unshown-error warning names a nested path, and a registered child stands for its parent", async () => {
+  const control = createFormControl({
+    resolver: async () => ({
+      values: {},
+      errors: {
+        address: { city: { type: "too_small", message: "City required" } },
+        range: { type: "custom", message: "End before start" },
+      },
+    }),
+  })
+  control.register("range.start")
+  const seen = await submitWarnings(control)
+  eq(seen.length, 1)
+  ok(seen[0].includes('"address.city"'), "names the dotted path")
+})
+
 await test("the unshown-error warning is silent in production", async () => {
   const env = process.env.NODE_ENV
   process.env.NODE_ENV = "production"
