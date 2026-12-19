@@ -2509,6 +2509,14 @@ test("a linked dependency whose sidecar does not parse stops update and add befo
   assert.equal(r.code, 0, r.all)
 })
 
+test("a plain file named lib does not stop a command that never reads lib/", (dir) => {
+  writeFileSync(join(dir, "lib"), "../shared/lib")
+  for (const cmd of ["list", "init"]) {
+    const r = van(dir, cmd)
+    assert.equal(r.code, 0, `${cmd}: ${r.all}`)
+  }
+})
+
 test("a schemaVersion that is not a positive integer is refused like a newer one", (dir) => {
   pendingUpdate(dir)
   for (const v of ["1", 0, -1, 1.5]) {

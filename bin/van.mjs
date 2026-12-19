@@ -181,7 +181,7 @@ export function unreadableSidecar(project) {
     try {
       manifest = JSON.parse(readFileSync(path, "utf8"))
     } catch (err) {
-      if (err.code === "ENOENT") continue
+      if (err.code === "ENOENT" || err.code === "ENOTDIR") continue
       return `${relative(project.root, path)} cannot be read: ${err.message}`
     }
     const err = schemaVersionError(manifest?.schemaVersion, MANIFEST_SCHEMA_VERSION)
