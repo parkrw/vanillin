@@ -103,9 +103,8 @@ export function parseArgs(argv) {
       out.flags.cwd = arg.slice("--cwd=".length)
     } else if (arg.startsWith("-")) {
       const name = arg.replace(/^--?/, "")
-      const key = BOOLEAN_FLAGS[name]
-      if (!key) throw new Error(`unknown flag "${arg}"`)
-      out.flags[key] = true
+      if (!Object.hasOwn(BOOLEAN_FLAGS, name)) throw new Error(`unknown flag "${arg}"`)
+      out.flags[BOOLEAN_FLAGS[name]] = true
     } else if (out.command === null) {
       out.command = arg
     } else {
