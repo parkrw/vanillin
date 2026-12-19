@@ -146,6 +146,7 @@ export default async function run({ page, baseUrl, test, eq }) {
       .locator(".pg-topnav .navigation-menu-trigger", { hasText: "Get started" })
       .click({ modifiers: ["ControlOrMeta"] })
     const tab = await popup
+    await tab.waitForURL(/#introduction$/)
     eq(new URL(tab.url()).hash, "#introduction")
     await tab.close()
     await page.waitForTimeout(500)
