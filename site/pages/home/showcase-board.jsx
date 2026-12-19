@@ -95,7 +95,7 @@ function DataTableDemo() {
           {table.getHeaderGroups().map((hg) => (
             <TableRow key={hg.id}>
               {hg.headers.map((header) => {
-                const sorted = header.column.getIsSorted()
+                const sorted = header.column.getSortIndex() === 0 && header.column.getIsSorted()
                 return (
                   <TableHead key={header.id} aria-sort={sorted ? (sorted === "asc" ? "ascending" : "descending") : undefined}>
                     {flexRender(header.column.columnDef.header, header.getContext())}

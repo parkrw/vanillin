@@ -166,6 +166,18 @@ export default async function run({ page, baseUrl, test, eq }) {
     await page.waitForFunction((count) => document.querySelectorAll(".pg-sb-stage tbody tr").length === count, before)
   })
 
+  await test("the board's table puts aria-sort on its primary sort column only", async () => {
+    await openHome()
+    const sort = page.locator(".pg-sb-stage .data-table-sort-btn")
+    await sort.nth(0).click()
+    await sort.nth(1).click({ modifiers: ["Shift"] })
+    await page.locator('.pg-sb-stage .data-table-sort-btn[aria-label*="sort 2"]').waitFor()
+    const marks = await page
+      .locator(".pg-sb-stage .table-head")
+      .evaluateAll((els) => els.map((el) => el.getAttribute("aria-sort")))
+    eq(JSON.stringify(marks), JSON.stringify(["ascending", null, null]))
+  })
+
   await test("board chips: arrows move the selection, focus and stage, and the narrow row scrolls to the chip", async () => {
     await openHome()
     const left = page.locator('.pg-sb-chips[data-side="left"]')
