@@ -1,15 +1,46 @@
+import { useId, useRef, useState, useSyncExternalStore } from "react"
 import { Button } from "../ui/button/button.jsx"
+import { writeClipboard } from "../ui/copy-field/copy-field.jsx"
+import { Input } from "../ui/input/input.jsx"
+import { Label } from "../ui/label/label.jsx"
 import { ThemeControls } from "./theme-controls.jsx"
-import { isDefaultTheme, resetSiteTheme, setSiteTheme, useSiteTheme } from "./theme.js"
+import { isDefaultTheme, resetSiteTheme, setSiteTheme, themeShareUrl, useSiteTheme } from "./theme.js"
 
+import "../ui/input/input.css"
 import "./code-example.css"
+
+function subscribeToRoute(listener) {
+  window.addEventListener("hashchange", listener)
+  return () => window.removeEventListener("hashchange", listener)
+}
 
 export default function ThemePanel() {
   const theme = useSiteTheme()
+  const href = useSyncExternalStore(subscribeToRoute, () => window.location.href)
+  const link = themeShareUrl(theme, href)
+  const field = useRef(null)
+  const fieldId = useId()
+  const [copied, setCopied] = useState(null)
+
+  const copyLink = () =>
+    writeClipboard(link).then(
+      () => setCopied(link),
+      () => {
+        field.current.focus()
+        field.current.select()
+      },
+    )
 
   return (
     <>
       <ThemeControls theme={theme} onThemeChange={setSiteTheme} />
+      <div className="pg-ss-control">
+        <Label htmlFor={fieldId}>Share</Label>
+        <Input ref={field} id={fieldId} readOnly value={link} onFocus={(event) => event.target.select()} data-pg="theme-share" />
+        <Button variant="outline" size="sm" onClick={copyLink} data-pg="theme-copy">
+          {copied === link ? "Copied" : "Copy link"}
+        </Button>
+      </div>
       <Button
         variant="outline"
         size="sm"
