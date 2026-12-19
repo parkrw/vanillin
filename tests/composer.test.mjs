@@ -2004,6 +2004,38 @@ export default async function run({ page, baseUrl, repoRoot, engine, test, eq, n
     })
   })
 
+  await test("a hidden box lets go of a sent draft after another box sends a second one", async () => {
+    await mount({ draftKey: "k", draft: { key: "k", value: { owner: null, text: "sent", format: "md" } } })
+    await page.evaluate(() => {
+      window.__first = window.__cp
+      window.__first.host.id = "cp-first"
+      window.__first.show("hidden")
+    })
+    await settle()
+    try {
+      await withComposer({ draftKey: "k" }, async () => {
+        eq(await box.textContent(), "sent", "precondition: both hold the draft")
+        await box.press(`${chord}+Enter`)
+        await settle()
+        await type("next")
+        await press(`${chord}+Enter`)
+        await settle()
+        same((await sent()).map((message) => message.body), ["sent", "next"], "precondition: both were sent")
+        same(await held(), null, "precondition: no draft is held")
+        await page.evaluate(() => window.__first.show("visible"))
+        await settle()
+        eq(await page.locator("#cp-first .composer-box").textContent(), "")
+      })
+    } finally {
+      await page.evaluate(() => {
+        window.__first.root.unmount()
+        window.__first.host.remove()
+        removeEventListener("unhandledrejection", window.__first.onEscape)
+        delete window.__first
+      })
+    }
+  })
+
   await test("the footer names the platform's send keys, and a touch screen leaves them out", async () => {
     const hint = probe.locator(".composer-keys")
     for (const [platform, names] of [

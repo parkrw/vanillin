@@ -101,7 +101,7 @@ function setFlight(flight, isOut) {
 
 function recordOf(key, owner) {
   const id = draftId(key, owner)
-  if (!records.has(id)) records.set(id, { heldAt: 0, sentAt: 0 })
+  if (!records.has(id)) records.set(id, { heldAt: 0, sentAt: new Map() })
   return records.get(id)
 }
 
@@ -301,8 +301,8 @@ export function Composer({
     const was = opened.current
     const sameDraft = was && was.key === draftKey && was.owner === draftOwner
     const draft = readDraft(draftKey, draftOwner)
-    const { heldAt, sentAt, sent } = recordOf(draftKey, draftOwner)
-    const isBehind = (draft && writtenAt.current < heldAt) || (sent === wordsOf(latest.current) && writtenAt.current < sentAt)
+    const { heldAt, sentAt } = recordOf(draftKey, draftOwner)
+    const isBehind = (draft && writtenAt.current < heldAt) || writtenAt.current < sentAt.get(wordsOf(latest.current))
     const keepsWords = sameDraft && !isBehind
     if (keepsWords && was.formatting === formatting) return
     opened.current = { key: draftKey, owner: draftOwner, formatting }
@@ -413,7 +413,7 @@ export function Composer({
     if (draft && wordsOf(draft) === words) holdDraft(draftKey, draftOwner, EMPTY)
     emptyOnce.current(draftKey, draftOwner, words)
     if (draftKey == null) return
-    Object.assign(recordOf(draftKey, draftOwner), { sent: words, sentAt: ++turn })
+    recordOf(draftKey, draftOwner).sentAt.set(words, ++turn)
     for (const box of openBoxes) box(draftKey, draftOwner, words)
   }
 
