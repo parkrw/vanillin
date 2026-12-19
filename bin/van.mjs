@@ -1138,13 +1138,7 @@ export function diffComponent(project, registry, slug) {
   return { slug, kitVersion: manifest?.kitVersion || null, source: manifest?.source ?? null, tracked: manifest !== null, requires, missing, files }
 }
 
-/**
- * The lib/ files these components pull in, transitively.
- *
- * Starts from each named component's own `lib` list rather than its component
- * closure: `van update badge` is about badge, not about the primitives its
- * dependencies happen to need.
- */
+/** The lib/ files these components pull in, transitively. */
 export function libClosureFor(registry, slugs) {
   const out = new Set()
   const queue = slugs.flatMap((s) => registry.components[s].lib)
@@ -1156,6 +1150,14 @@ export function libClosureFor(registry, slugs) {
     queue.push(...registry.lib[file])
   }
   return out
+}
+
+/** The lib/ files a run over `targets` answers for: their own, and those of the dependencies van installed. */
+function libFilesFor(project, registry, targets, installs = new Map()) {
+  const deps = resolveClosure(registry, targets).components.filter(
+    (slug) => installs.get(slug) || readManifest(join(project.root, project.paths.ui, slug)),
+  )
+  return libClosureFor(registry, [...targets, ...deps])
 }
 
 /**
@@ -1382,7 +1384,7 @@ function cmdDiff(project, slugs) {
 
   // Substrate drift, same vocabulary. Reported here because a stale lib/ file
   // breaks a component that `van diff` otherwise calls a match.
-  const libClosure = libClosureFor(registry, targets)
+  const libClosure = libFilesFor(project, registry, targets)
   for (const { rel, files, contentsFor } of substrateDirs(project)) {
     const dir = join(project.root, rel)
     const recorded = readManifest(dir)?.files || {}
@@ -1660,8 +1662,7 @@ async function cmdUpdate(project, slugs) {
     }
   }
 
-  const added = [...installs.keys()].filter((slug) => installs.get(slug))
-  const libClosure = libClosureFor(registry, [...targets, ...added])
+  const libClosure = libFilesFor(project, registry, targets, installs)
   // lib/ and styles/ are substrate: not components, but shipped from the kit
   // and hash-tracked the same way, so an update reaches them too.
   for (const { rel, files, contentsFor } of substrateDirs(project)) {

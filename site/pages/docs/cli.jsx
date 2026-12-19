@@ -130,9 +130,11 @@ van diff --all        # include unchanged files in output`} />
 
       <p>
         A component that an installed one newly requires is installed
-        first, with its own dependencies and their <code>lib/</code> files.
-        If that fails, the component that needs it is left as it was and
-        the next run tries again. A dependency you deleted stays deleted,
+        first, with its own dependencies. If that fails, the component that
+        needs it is left as it was and the next run tries again. Their{" "}
+        <code>lib/</code> files follow: naming a component covers the{" "}
+        <code>lib/</code> files its installed dependencies need, here and
+        in <code>diff</code>. A dependency you deleted stays deleted,
         and a folder of the same name with no <code>.van.json</code> is
         yours, so it is left alone.
       </p>

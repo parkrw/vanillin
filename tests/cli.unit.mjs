@@ -1705,6 +1705,37 @@ test("update installs a newly required component with its own dependencies and l
   assert.match(kit.van(dir, "update").out, /up to date/)
 })
 
+test("a named rerun still reaches a new dependency's conflicting lib file", (dir) => {
+  const { kit } = newDependency(dir)
+  mkdirSync(join(dir, "lib"), { recursive: true })
+  writeFileSync(join(dir, "lib/cn.js"), "mine\n")
+
+  const first = kit.van(dir, "update", "button")
+  assert.equal(first.code, 1, first.all)
+  assert.match(first.all, /lib\/cn\.js .*use --overwrite/)
+
+  const again = kit.van(dir, "update", "button", "--overwrite")
+  assert.equal(readFileSync(join(dir, "lib/cn.js"), "utf8"), 'export { x } from "./x.js"\n', again.all)
+})
+
+test("a named rerun writes a new dependency's lib file that failed the first time", (dir) => {
+  const kit = makeKit("0.1.0", { button: { "button.jsx": "a\n" } })
+  project(dir)
+  kit.van(dir, "add", "button")
+  kit.publish(
+    "0.2.0",
+    { badge: { "badge.jsx": `import { x } from "../../lib/cn.js"\n` }, button: { "button.jsx": imports("badge") } },
+    { lib: { "cn.js": "x".repeat(1 << 20) } },
+  )
+  assert.equal(vanCutOff(kit, dir, "update", "button").code, 1)
+
+  const diff = kit.van(dir, "diff", "button")
+  assert.equal(diff.code, 1, diff.all)
+  assert.match(diff.out, /lib\/cn\.js — missing/)
+  const rerun = kit.van(dir, "update", "button")
+  assert.ok(existsSync(join(dir, "lib/cn.js")), rerun.all)
+})
+
 test("a dependency two components newly require is installed once", (dir) => {
   const kit = makeKit("0.1.0", { alert: { "alert.jsx": "a\n" }, button: { "button.jsx": "a\n" } })
   project(dir)
