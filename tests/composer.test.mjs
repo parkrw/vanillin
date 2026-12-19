@@ -1939,6 +1939,16 @@ export default async function run({ page, baseUrl, repoRoot, engine, test, eq, n
     })
   })
 
+  await test("words pasted as markup beside an image are kept", async () => {
+    await withComposer({ upload: true, answer: "refuse" }, async () => {
+      await box.click()
+      await transfer("paste", { html: "<p>quarterly <b>totals</b></p>", files: ["chart.png"] })
+      await settle()
+      eq(await probe.locator(".attachment").count(), 0)
+      eq(await body(), "quarterly **totals**")
+    })
+  })
+
   await test("the footer names the platform's send keys, and a touch screen leaves them out", async () => {
     const hint = probe.locator(".composer-keys")
     for (const [platform, names] of [

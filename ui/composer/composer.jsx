@@ -458,7 +458,7 @@ export function Composer({
 
   const onBoxPaste = (event) => {
     const { clipboardData } = event
-    const hasText = clipboardData.getData("text/plain") !== ""
+    const hasText = clipboardData.getData("text/plain") !== "" || hasWords(readHtml(clipboardData.getData("text/html")))
     if (!hasText && clipboardData.files.length && files?.room) return
     event.preventDefault()
     place(clipboardData)
