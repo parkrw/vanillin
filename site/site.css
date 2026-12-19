@@ -752,6 +752,33 @@ button.pg-nav-link {
   color: var(--pg-accent);
 }
 
+.pg-theme-trigger {
+  flex-shrink: 0;
+}
+
+.pg-theme-panel {
+  max-block-size: calc(100dvh - var(--pg-topnav-h) - 1rem);
+}
+
+.pg-theme-panel:popover-open {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.pg-theme-panel .radio-group {
+  inline-size: 100%;
+}
+
+.pg-theme-panel .radio-group > .radio-group-item {
+  flex: 1 1 auto;
+  padding-inline: var(--space-2);
+}
+
+.pg-theme-reset {
+  align-self: flex-start;
+}
+
 /* ------------------------------------------------------------------ */
 /*  View Transitions — theme toggle circular wipe                      */
 /* ------------------------------------------------------------------ */

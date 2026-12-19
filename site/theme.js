@@ -1,0 +1,133 @@
+import { useSyncExternalStore } from "react"
+
+/* `brand` is what van.config.json takes; light/dark are the --primary pair it
+   would generate, close enough for a preview. */
+export const BRANDS = [
+  { id: "ink", name: "Ink", brand: null, light: "oklch(0.205 0 0)", dark: "oklch(0.922 0 0)", fgLight: "oklch(0.985 0 0)", fgDark: "oklch(0.205 0 0)" },
+  { id: "teal", name: "Teal", brand: "oklch(0.52 0.13 175)", light: "oklch(0.52 0.13 175)", dark: "oklch(0.8 0.15 172)", fgLight: "oklch(0.99 0 0)", fgDark: "oklch(0.2 0.03 175)" },
+  { id: "orange", name: "Orange", brand: "oklch(0.64 0.17 45)", light: "oklch(0.6 0.17 45)", dark: "oklch(0.76 0.16 50)", fgLight: "oklch(0.99 0 0)", fgDark: "oklch(0.2 0.03 45)" },
+  { id: "violet", name: "Violet", brand: "oklch(0.55 0.2 295)", light: "oklch(0.55 0.2 295)", dark: "oklch(0.76 0.15 295)", fgLight: "oklch(0.99 0 0)", fgDark: "oklch(0.2 0.04 295)" },
+  { id: "blue", name: "Blue", brand: "oklch(0.55 0.2 265)", light: "oklch(0.55 0.2 265)", dark: "oklch(0.74 0.14 262)", fgLight: "oklch(0.99 0 0)", fgDark: "oklch(0.2 0.04 265)" },
+  { id: "rose", name: "Rose", brand: "oklch(0.6 0.2 10)", light: "oklch(0.58 0.2 10)", dark: "oklch(0.76 0.15 10)", fgLight: "oklch(0.99 0 0)", fgDark: "oklch(0.2 0.04 10)" },
+]
+
+export const DENSITIES = ["compact", "comfortable", "spacious"]
+export const RADIUS_MAX = 20
+export const DEFAULT_THEME = { brand: "ink", radius: 10, density: "comfortable" }
+
+const STORAGE_KEY = "pg-theme"
+
+export function sanitizeTheme(input) {
+  const { brand, radius, density } = input ?? {}
+  return {
+    brand: BRANDS.some((b) => b.id === brand) ? brand : DEFAULT_THEME.brand,
+    radius: Number.isFinite(radius) ? Math.min(RADIUS_MAX, Math.max(0, Math.round(radius))) : DEFAULT_THEME.radius,
+    density: DENSITIES.includes(density) ? density : DEFAULT_THEME.density,
+  }
+}
+
+export function isDefaultTheme(theme) {
+  return Object.keys(DEFAULT_THEME).every((key) => theme[key] === DEFAULT_THEME[key])
+}
+
+function brandVars(id) {
+  const brand = BRANDS.find((b) => b.id === id)
+  return {
+    "--primary": `light-dark(${brand.light}, ${brand.dark})`,
+    "--primary-foreground": `light-dark(${brand.fgLight}, ${brand.fgDark})`,
+    "--primary-hover": "oklch(from var(--primary) calc(l - 0.05) c h)",
+    "--ring": `light-dark(${brand.light}, ${brand.dark})`,
+  }
+}
+
+function radiusVars(r) {
+  return {
+    "--radius": `${r}px`,
+    "--radius-sm": `${Math.round(r * 0.6)}px`,
+    "--radius-md": `${Math.round(r * 0.8)}px`,
+    "--radius-lg": `${r}px`,
+    "--radius-xl": `${Math.round(r * 1.4)}px`,
+    "--radius-control": `${Math.round(r * 0.8)}px`,
+    "--radius-item": `${Math.round(r * 0.6)}px`,
+    "--radius-overlay": `${Math.round(r * 0.8)}px`,
+    "--radius-dialog": `${r}px`,
+    "--radius-surface": `${Math.round(r * 1.4)}px`,
+    "--radius-panel": `${r}px`,
+    "--radius-badge": `${Math.round(r * 0.8)}px`,
+    "--radius-indicator": `${Math.round(r * 0.6)}px`,
+  }
+}
+
+export function themeVars(theme) {
+  return { ...brandVars(theme.brand), ...radiusVars(theme.radius) }
+}
+
+export function themeConfig({ brand, radius, density }) {
+  const picked = BRANDS.find((b) => b.id === brand)
+  const theme = {
+    ...(picked.brand ? { brand: picked.brand } : {}),
+    radius: `${radius / 16}rem`,
+    density,
+  }
+  return JSON.stringify({ theme }, null, 2)
+}
+
+const ROOT_VARS = Object.keys(themeVars(DEFAULT_THEME))
+
+function load() {
+  try {
+    return sanitizeTheme(JSON.parse(localStorage.getItem(STORAGE_KEY)))
+  } catch {
+    return DEFAULT_THEME
+  }
+}
+
+let theme = load()
+const listeners = new Set()
+
+function save() {
+  try {
+    if (isDefaultTheme(theme)) localStorage.removeItem(STORAGE_KEY)
+    else localStorage.setItem(STORAGE_KEY, JSON.stringify(theme))
+  } catch {
+    return
+  }
+}
+
+function apply() {
+  const root = document.documentElement
+  const vars = {
+    ...(theme.brand === DEFAULT_THEME.brand ? {} : brandVars(theme.brand)),
+    ...(theme.radius === DEFAULT_THEME.radius ? {} : radiusVars(theme.radius)),
+  }
+  for (const name of ROOT_VARS) {
+    if (name in vars) root.style.setProperty(name, vars[name])
+    else root.style.removeProperty(name)
+  }
+  if (theme.density === DEFAULT_THEME.density) root.removeAttribute("data-density")
+  else root.setAttribute("data-density", theme.density)
+}
+
+if (typeof document !== "undefined") apply()
+
+export function setSiteTheme(patch) {
+  theme = sanitizeTheme({ ...theme, ...patch })
+  save()
+  apply()
+  for (const listener of listeners) listener()
+}
+
+export function resetSiteTheme() {
+  setSiteTheme(DEFAULT_THEME)
+}
+
+export function useSiteTheme() {
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
+    () => theme,
+    () => theme,
+  )
+}
