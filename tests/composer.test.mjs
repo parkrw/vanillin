@@ -1664,6 +1664,106 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     )
   })
 
+  await test("a hidden box lets go of a sent draft when the next one is already held", async () => {
+    await mount({ draftKey: "k", draft: { key: "k", value: { owner: null, text: "sent", format: "md" } } })
+    await page.evaluate(() => {
+      window.__first = window.__cp
+      window.__first.host.id = "cp-first"
+      window.__first.show("hidden")
+    })
+    await settle()
+    try {
+      await withComposer({ draftKey: "k" }, async () => {
+        eq(await box.textContent(), "sent", "precondition: both hold the draft")
+        await box.press(`${chord}+Enter`)
+        await settle()
+        same(await held(), null, "precondition: the send was accepted")
+        await type("next")
+        eq((await held()).text, "next", "precondition: a newer draft is held")
+        await page.evaluate(() => window.__first.show("visible"))
+        await settle()
+        eq(await page.locator("#cp-first .composer-box").textContent(), "next")
+      })
+    } finally {
+      await page.evaluate(() => {
+        window.__first.root.unmount()
+        window.__first.host.remove()
+        removeEventListener("unhandledrejection", window.__first.onEscape)
+        delete window.__first
+      })
+    }
+  })
+
+  await test("line breaks at either end of pasted text are kept", async () => {
+    for (const text of ["\nb\nc", "\n\nb", "x\n", "x\r\ny\r\n\r\n", "\n\n\nx\n\n\n"]) {
+      await withComposer({ answer: "refuse" }, async () => {
+        await box.click()
+        await type("as")
+        await press("ArrowLeft")
+        await transfer("paste", { text })
+        await type("^")
+        eq(await body(), `a${text.replaceAll("\r\n", "\n")}^s`)
+      })
+    }
+  })
+
+  await test("a space copied at the end of marked-up words is kept", async () => {
+    await withComposer({ answer: "refuse" }, async () => {
+      await box.click()
+      await type("two")
+      await select("", 0)
+      await transfer("paste", { html: "<span>one<span>&nbsp;</span></span>", text: "one " })
+      eq(await body(), "one two")
+    })
+  })
+
+  await test("code copied out of the box carries no invisible characters", async () => {
+    await withComposer({}, async () => {
+      await box.click()
+      await tool("Code").click()
+      await type("ls")
+      await page.evaluate(() => {
+        const out = document.createElement("textarea")
+        out.id = "cp-out"
+        out.style.cssText = "position: fixed; z-index: 100; top: 0; left: 0"
+        document.body.append(out)
+      })
+      try {
+        await press("ControlOrMeta+a", "ControlOrMeta+c")
+        await page.locator("#cp-out").focus()
+        await press("ControlOrMeta+v")
+        eq(await page.locator("#cp-out").inputValue(), "ls")
+      } finally {
+        await page.evaluate(() => document.querySelector("#cp-out").remove())
+      }
+    })
+  })
+
+  for (const type of ["copy", "cut", "dragstart"]) {
+    await test(`a ${type} beside code keeps its formatting and carries no invisible characters`, async () => {
+      await withComposer({ draftKey: "k", draft: { key: "k", value: { owner: null, text: "x", format: "md" } } }, async () => {
+        await box.click()
+        await transfer("paste", { html: "<ol><li>run <b>now</b></li><li><code>ls</code></li></ol>" })
+        eq(await box.evaluate((el) => /[\u{200b}\u{2060}]/u.test(el.textContent)), true, "precondition: the box holds some")
+        await press("ControlOrMeta+a")
+        const read = await box.evaluate(
+          async (el, [url, type]) => {
+            const { readHtml, writeLines } = await import(url)
+            const data = new DataTransfer()
+            const init = { bubbles: true, cancelable: true }
+            el.querySelector("li").dispatchEvent(
+              type === "dragstart" ? new DragEvent(type, { ...init, dataTransfer: data }) : new ClipboardEvent(type, { ...init, clipboardData: data }),
+            )
+            const [html, text] = [data.getData("text/html"), data.getData("text/plain")]
+            return [/[\u{200b}\u{2060}]/u.test(html + text), writeLines(readHtml(html)), text.includes("ls"), el.textContent !== ""]
+          },
+          [at("ui/composer/composer-dom.js"), type],
+        )
+        same([read[0], read[1].split("\n").slice(-2), read[2], read[3]], [false, ["1. run **now**", "2. `ls`"], true, type !== "cut"])
+      })
+    })
+  }
+
   await test("the footer names the platform's send keys, and a touch screen leaves them out", async () => {
     const hint = probe.locator(".composer-keys")
     for (const [platform, names] of [
@@ -1964,7 +2064,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       await type("ab")
       await press("ArrowLeft")
       await transfer("paste", { text: "1  2\n\n  3\t4\n" })
-      eq(await body(), "a1  2\n\n  3\t4b")
+      eq(await body(), "a1  2\n\n  3\t4\nb")
     })
   })
 

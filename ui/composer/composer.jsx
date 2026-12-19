@@ -15,6 +15,7 @@ import {
   caretToEnd,
   checkItemAt,
   checkItemAtCaret,
+  copyWithoutHolds,
   dropTrailingGaps,
   formatsAt,
   hasWords,
@@ -82,6 +83,7 @@ const carriesFiles = (transfer) => Array.from(transfer?.types ?? []).includes("F
 const neverChanges = () => () => {}
 const openBoxes = new Set()
 const lastSent = new Map()
+let turn = 0
 const missedWrites = new Map()
 const draftId = (key, owner) => JSON.stringify([key, owner ?? null])
 const flights = new Set()
@@ -117,7 +119,6 @@ function holdDraft(key, owner, { text, format, words }) {
     missedWrites.delete(id)
     return words
   } catch {
-    lastSent.delete(id)
     if (!missedWrites.has(id)) missedWrites.set(id, {})
     return false
   }
@@ -194,6 +195,7 @@ export function Composer({
   const latest = useRef(message)
   const opened = useRef(null)
   const isHeld = useRef(false)
+  const writtenAt = useRef(0)
   const emptyOnce = useRef(null)
   const loads = useRef(0)
   const savedRange = useRef(null)
@@ -228,6 +230,12 @@ export function Composer({
     setMessage(next)
   }
 
+  const write = (next) => {
+    show(next)
+    writtenAt.current = ++turn
+    isHeld.current = holdDraft(draftKey, draftOwner, next)
+  }
+
   const describeItems = () => {
     for (const item of boxRef.current.querySelectorAll("li")) {
       const checked = item.getAttribute("data-checked")
@@ -243,8 +251,7 @@ export function Composer({
 
   const changed = () => {
     if (formatting) describeItems()
-    show(formatting ? readBox() : plainMessage(boxRef.current.value))
-    isHeld.current = holdDraft(draftKey, draftOwner, latest.current)
+    write(formatting ? readBox() : plainMessage(boxRef.current.value))
   }
 
   const load = ({ text, format }) => {
@@ -279,13 +286,17 @@ export function Composer({
     const was = opened.current
     const sameDraft = was && was.key === draftKey && was.owner === draftOwner
     const draft = readDraft(draftKey, draftOwner)
-    const isSentElsewhere = !draft && lastSent.get(draftId(draftKey, draftOwner)) === wordsOf(latest.current)
+    const sent = lastSent.get(draftId(draftKey, draftOwner))
+    const isSentElsewhere = sent?.words === wordsOf(latest.current) && writtenAt.current < sent.at
     const keepsWords = sameDraft && !isSentElsewhere
     if (keepsWords && was.formatting === formatting) return
     opened.current = { key: draftKey, owner: draftOwner, formatting }
     if (was && !sameDraft) filesRef.current?.clear()
     load(keepsWords ? latest.current : (draft ?? EMPTY))
-    if (!keepsWords) isHeld.current = draft !== null
+    if (!keepsWords) {
+      writtenAt.current = ++turn
+      isHeld.current = draft !== null
+    }
     measureLine()
   }, [draftKey, draftOwner, formatting])
 
@@ -329,8 +340,7 @@ export function Composer({
         return
       }
       const held = latest.current.text.trimEnd()
-      show(plainMessage(held ? `${held}\n\n${text}` : text))
-      isHeld.current = holdDraft(draftKey, draftOwner, latest.current)
+      write(plainMessage(held ? `${held}\n\n${text}` : text))
     },
   }))
 
@@ -396,7 +406,7 @@ export function Composer({
     if (isOutdated || stored === words) holdDraft(draftKey, draftOwner, EMPTY)
     emptyOnce.current(draftKey, draftOwner, words)
     if (draftKey == null) return
-    lastSent.set(draftId(draftKey, draftOwner), words)
+    lastSent.set(flight, { words, at: ++turn })
     for (const box of openBoxes) {
       box(draftKey, draftOwner, words)
       if (isOutdated && stored) box(draftKey, draftOwner, stored)
@@ -434,6 +444,12 @@ export function Composer({
     placing.current = false
     tidy(boxRef.current)
     changed()
+  }
+
+  const onBoxCopy = (event) => {
+    if (!copyWithoutHolds(boxRef.current, event.clipboardData)) return
+    event.preventDefault()
+    if (event.type === "cut") document.execCommand("delete")
   }
 
   const onBoxPaste = (event) => {
@@ -530,10 +546,13 @@ export function Composer({
               changed()
               refreshFormats()
             }}
+            onCopy={onBoxCopy}
+            onCut={onBoxCopy}
             onPaste={onBoxPaste}
             onDragStart={(event) => {
               const range = rangeIn(boxRef.current)
               dragged.current = Boolean(range && !range.collapsed && range.intersectsNode(event.target))
+              if (dragged.current) copyWithoutHolds(boxRef.current, event.dataTransfer)
             }}
             onDragEnd={() => {
               dragged.current = false

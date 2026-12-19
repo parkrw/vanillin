@@ -38,6 +38,7 @@ const CODE_HOLD = "\u{2060}"
 const HOLDS = /[\u{200b}\u{2060}]/gu
 const NEWLINE = /\r\n?|\n/
 
+const withoutHolds = (text) => text.replace(HOLDS, "")
 const isBlank = (line) => line.runs.every((run) => !run.text.trim())
 export const hasWords = (lines) => !lines.every(isBlank)
 export const isBare = (lines) => lines.length < 2 && lines.every((line) => line.block === "text" && !line.runs.length)
@@ -94,16 +95,16 @@ export function readLines(root, pasted = false) {
     end()
   }
   const addText = (raw, context) => {
-    const text = raw.replace(HOLDS, "")
+    const text = withoutHolds(raw)
     if (pasted && !context.pre) {
       const ended = !line || /(^|[ \t])$/.test(line.runs.at(-1)?.text ?? "")
       const shown = text.replace(/[ \t\r\n\f]+/g, " ").replace(ended ? /^ / : /(?!)/, "")
-      if (shown) start(context).runs.push({ ...context.marks, text: shown.replaceAll("\u{a0}", " ") })
+      if (shown) start(context).runs.push({ ...context.marks, text: shown })
       return
     }
     text.split(NEWLINE).forEach((part, index) => {
       if (index) breakLine(context)
-      if (part) start(context).runs.push({ ...context.marks, text: part.replaceAll("\u{a0}", " ") })
+      if (part) start(context).runs.push({ ...context.marks, text: part })
     })
   }
   const readItem = (element, context, number) => {
@@ -158,6 +159,7 @@ export function readLines(root, pasted = false) {
 
   readChildren(root, { block: TEXT, marks: {}, pre: false, cell: false })
   end()
+  for (const { runs } of lines) for (const run of runs) run.text = run.text.replaceAll("\u{a0}", " ")
   return lines
 }
 
@@ -307,7 +309,7 @@ function lineRanges(root, range) {
     }
     const from = node === range.startContainer ? range.startOffset : 0
     const to = node === range.endContainer ? range.endOffset : node.length
-    if (!range.intersectsNode(node) || !node.data.slice(from, to).replace(HOLDS, "")) continue
+    if (!range.intersectsNode(node) || !withoutHolds(node.data.slice(from, to))) continue
     const block = closestIn(root, node, "div, li, blockquote, p")
     if (!open || block !== home) {
       open = document.createRange()
@@ -342,7 +344,7 @@ function toggleCodeAtCaret(root, range) {
   }
   const rest = range.cloneRange()
   rest.setEnd(code, code.childNodes.length)
-  if (rest.toString().replace(HOLDS, "")) return unwrapCode([code])
+  if (withoutHolds(rest.toString())) return unwrapCode([code])
   const hold = document.createTextNode(CARET_HOLD)
   code.after(hold)
   selection.collapse(hold, 1)
@@ -350,7 +352,7 @@ function toggleCodeAtCaret(root, range) {
 
 function toggleCode(root, range) {
   if (range.collapsed) return toggleCodeAtCaret(root, range)
-  const lines = lineRanges(root, range).filter((line) => line.toString().replace(HOLDS, "").trim())
+  const lines = lineRanges(root, range).filter((line) => withoutHolds(line.toString()).trim())
   const codes = lines.map((line) => {
     const code = closestIn(root, startNode(line), "code")
     return code?.contains(line.endContainer) ? code : null
@@ -358,7 +360,7 @@ function toggleCode(root, range) {
   if (codes.every(Boolean)) return unwrapCode(new Set(codes))
   const before = new Set(root.querySelectorAll("code"))
   for (const line of lines.reverse()) {
-    const words = line.toString().replace(HOLDS, "")
+    const words = withoutHolds(line.toString())
     if (words.includes("`")) continue
     selectRange(line)
     insertMarkup(element("code", [words]).outerHTML)
@@ -417,8 +419,13 @@ export function insertText(root, text) {
   if (!text) return
   const range = rangeIn(root)
   const isProse = range && blockAt(root, range) === "text" && !closestIn(root, startNode(range), "code")
-  const lines = text.split(NEWLINE).map((words) => ({ ...TEXT, runs: words ? [{ text: words }] : [] }))
-  if (isProse && lines.length > 1 && insertLines(lines)) return
+  if (isProse && text.trim() && NEWLINE.test(text)) {
+    const [before, after] = [/^(\r\n?|\n)?/, /[\r\n]*$/].map((edge) => edge.exec(text)[0])
+    if (before) exec("insertParagraph")
+    insertBuilt(literalText(text.slice(before.length, text.length - after.length)))
+    for (const _ of after.split(NEWLINE).slice(1)) exec("insertParagraph")
+    return
+  }
   const before = new Set(root.querySelectorAll("li"))
   exec("insertText", text)
   for (const item of root.querySelectorAll("li")) {
@@ -428,12 +435,31 @@ export function insertText(root, text) {
   }
 }
 
-export function insertLines(lines) {
-  const text = writeLines(lines)
-  if (!text) return false
+function insertBuilt(text) {
   const holder = element("div", [buildLines(text)])
   const inline = holder.children.length === 1 && holder.firstElementChild.localName === "div"
   insertMarkup((inline ? holder.firstElementChild : holder).innerHTML)
+}
+
+export function insertLines(lines) {
+  const text = writeLines(lines)
+  if (text) insertBuilt(text)
+  return Boolean(text)
+}
+
+export function copyWithoutHolds(root, transfer) {
+  const range = rangeIn(root)
+  const words = range?.toString() ?? ""
+  if (withoutHolds(words) === words) return false
+  const { commonAncestorContainer: common } = range
+  let copied = range.cloneContents()
+  for (let at = common.nodeType === Node.TEXT_NODE ? common.parentElement : common; at !== root && !at.matches("li, div, blockquote, p"); at = at.parentElement) {
+    const shell = at.cloneNode()
+    shell.append(copied)
+    copied = shell
+  }
+  transfer.setData("text/html", withoutHolds(element("div", [copied]).innerHTML))
+  transfer.setData("text/plain", withoutHolds(document.getSelection().toString()).replaceAll("\u{a0}", " "))
   return true
 }
 
@@ -471,10 +497,10 @@ export function tidy(root, inputType) {
   const range = rangeIn(root)
   for (const item of root.querySelectorAll("ol > li[data-checked]")) item.removeAttribute("data-checked")
   for (const code of root.querySelectorAll("code"))
-    if (!code.textContent.replace(HOLDS, "") && !(range && code.contains(range.startContainer))) code.remove()
+    if (!withoutHolds(code.textContent) && !(range && code.contains(range.startContainer))) code.remove()
   if (inputType !== "insertParagraph" || !range) return
   const code = closestIn(root, startNode(range), "code")
-  if (code && !code.textContent.replace(HOLDS, "")) unwrapCode([code])
+  if (code && !withoutHolds(code.textContent)) unwrapCode([code])
   const item = closestIn(root, startNode(range), "li")
   const previous = item?.previousElementSibling
   if (item?.hasAttribute("value") && item.value === previous?.value) item.removeAttribute("value")
