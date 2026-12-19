@@ -779,6 +779,27 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     eq(await realAtEdge("c-loop"), 3, "eight slides on")
   })
 
+  await test("loop: Enter held on Next stops adding steps once some are owed", async () => {
+    await startOnReal("c-loop", 0)
+    await el("c-loop", ".carousel-next").focus()
+    for (let i = 0; i < 41; i++) await page.keyboard.down("Enter")
+    await page.keyboard.up("Enter")
+    const slides = await page.evaluate(async () => {
+      const content = document.querySelector('[data-pg="c-loop"] .carousel-content')
+      const pitch = content.querySelector(".carousel-item").offsetWidth
+      let last = content.scrollLeft
+      let sum = 0
+      // The recentre jumps left, so only rightward travel is counted.
+      for (const end = performance.now() + 8000; performance.now() < end; ) {
+        await new Promise(requestAnimationFrame)
+        if (content.scrollLeft > last) sum += content.scrollLeft - last
+        last = content.scrollLeft
+      }
+      return sum / pitch
+    })
+    eq(slides <= 8.1, true, `stops within eight slides of the release (moved ${slides.toFixed(1)})`)
+  })
+
   await test("loop: clones are aria-hidden and inert", async () => {
     const clones = el("c-loop", "[data-carousel-clone]")
     const count = await clones.count()

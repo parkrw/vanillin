@@ -254,9 +254,13 @@ export function Carousel({
         if (e.key === "ArrowLeft") action = direction === "rtl" ? "next" : "prev"
         else if (e.key === "ArrowRight") action = direction === "rtl" ? "prev" : "next"
       }
+      const pressesNav = e.key === "Enter" && e.target.closest(".carousel-nav")
+      if (e.repeat && liveStepGoal()?.past && (action || pressesNav)) {
+        e.preventDefault()
+        return
+      }
       if (action) {
         e.preventDefault()
-        if (e.repeat && liveStepGoal()?.past) return
         action === "prev" ? scrollPrev() : scrollNext()
       }
     },
