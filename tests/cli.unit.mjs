@@ -1853,6 +1853,26 @@ test("a folder of the consumer's own is never replaced by a newly required compo
   }
 })
 
+test("a plain file where a dependency belongs does not crash diff or update", (dir) => {
+  const badge = { "badge.jsx": "a\n" }
+  const kit = makeKit("0.1.0", { badge, button: { "button.jsx": imports("badge") } })
+  project(dir)
+  assert.equal(kit.van(dir, "add", "button").code, 0)
+  rmSync(join(dir, "ui/badge"), { recursive: true })
+  // Git checks out a linked folder as this under core.symlinks=false.
+  writeFileSync(join(dir, "ui/badge"), "../shared-badge")
+
+  const diff = kit.van(dir, "diff")
+  assert.doesNotMatch(diff.all, /ENOTDIR/)
+  assert.equal(diff.code, 0, diff.all)
+
+  kit.publish("0.2.0", { badge, button: { "button.jsx": imports("badge") + "b\n" } })
+  const r = kit.van(dir, "update")
+  assert.doesNotMatch(r.all, /ENOTDIR/)
+  assert.equal(r.code, 0, r.all)
+  assert.match(readFileSync(join(dir, "ui/button/button.jsx"), "utf8"), /b\n$/)
+})
+
 test("a component with no sidecar triggers no installs", (dir) => {
   const { kit } = newDependency(dir)
   rmSync(join(dir, "ui/button/.van.json"))
