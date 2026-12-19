@@ -572,6 +572,26 @@ test("unknown flags and commands are errors", (dir) => {
   assert.match(van(dir, "frobnicate").all, /unknown command/)
 })
 
+test("a flag named after an inherited object member is unknown, and nothing is written", (dir) => {
+  project(dir)
+  for (const flag of ["--constructor", "--toString", "--__proto__", "-constructor", "-", "--"]) {
+    const r = van(dir, "add", "badge", flag)
+    assert.equal(r.code, 1, `${flag}: ${r.all}`)
+    assert.ok(r.err.includes(`unknown flag "${flag}"`), r.all)
+  }
+  assert.ok(!existsSync(join(dir, "ui")), "a rejected flag still installed the component")
+})
+
+test("-s, -h and -v are short for --silent, --help and --version", (dir) => {
+  project(dir)
+  for (const [short, long] of [["-s", "--silent"], ["-h", "--help"], ["-v", "--version"]]) {
+    const r = van(dir, "list", short)
+    assert.equal(r.code, 0, r.all)
+    assert.equal(r.out, van(dir, "list", long).out)
+    assert.notEqual(r.out, van(dir, "list").out, `${short} was ignored`)
+  }
+})
+
 test("--silent suppresses output but not errors", (dir) => {
   project(dir)
   const ok = van(dir, "add", "badge", "--silent")
