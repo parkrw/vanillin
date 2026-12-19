@@ -307,7 +307,7 @@ export function detectLayout(root, detected = { styles: "styles" }) {
   layout.styles = css && css.includes("/") ? css.slice(0, css.lastIndexOf("/")) : detected.styles
 
   const kept = []
-  while (isForeignGlobals(join(root, layout.styles, "globals.css"))) {
+  while (!pathError(layout.styles) && isForeignGlobals(join(root, layout.styles, "globals.css"))) {
     kept.push(`${layout.styles}/globals.css`)
     layout.styles += "/van"
   }
@@ -318,7 +318,9 @@ export function detectLayout(root, detected = { styles: "styles" }) {
 }
 
 function isForeignGlobals(path) {
-  return existsSync(path) && !/@import\s+["']\.\/defaults\.css["']/.test(readFileSync(path, "utf8"))
+  if (!existsSync(path)) return false
+  const css = readFileSync(path, "utf8")
+  return !(/@import\s+["']\.\/defaults\.css["']/.test(css) && /@property\s+--background\b/.test(css))
 }
 
 // ── framework awareness ─────────────────────────────────────────────

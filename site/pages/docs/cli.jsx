@@ -32,9 +32,8 @@ export default function CliPage() {
         existing <code>components.json</code> from shadcn is honored: its{" "}
         <code>ui</code> alias, or <code>components</code> without one,
         places the components, and <code>lib/</code> always goes beside
-        them. An alias that does not resolve is named
-        in the output and the default layout applies. A path outside the
-        project, as in a monorepo app whose components live in another
+        them. An alias that does not resolve is named in the output and
+        skipped. A path outside the project, as in a monorepo app whose components live in another
         package, stops <code>init</code> before it writes anything.
       </p>
 

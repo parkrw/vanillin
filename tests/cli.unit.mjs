@@ -273,6 +273,31 @@ test("init keeps a project's own globals.css and puts the kit's stylesheets in v
   inPlace()
 })
 
+test("init --overwrite keeps a user's globals.css that imports the kit's sheets", (dir) => {
+  const mine = '@import "tailwindcss";\n@import "./defaults.css";\n@import "./forced-colors.css";\n:root { --mine: 1; }\n'
+  writeFileSync(join(dir, "package.json"), '{"dependencies":{"next":"16.0.0"}}\n')
+  mkdirSync(join(dir, "app"))
+  writeFileSync(join(dir, "app/globals.css"), mine)
+  const r = van(dir, "init", "--overwrite")
+  assert.equal(r.code, 0, r.all)
+  assert.equal(readFileSync(join(dir, "app/globals.css"), "utf8"), mine)
+  assert.ok(existsSync(join(dir, "app/van/globals.css")))
+})
+
+test("init names the stylesheet directory components.json gives when it refuses it", (dir) => {
+  const app = join(dir, "apps/web")
+  mkdirSync(app, { recursive: true })
+  mkdirSync(join(dir, "packages/ui/src/styles"), { recursive: true })
+  writeFileSync(join(dir, "packages/ui/src/styles/globals.css"), '@import "tailwindcss";\n')
+  writeFileSync(
+    join(app, "components.json"),
+    '{"aliases":{"ui":"components/ui"},"tailwind":{"css":"../../packages/ui/src/styles/globals.css"}}\n',
+  )
+  const r = van(app, "init")
+  assert.equal(r.code, 1, r.all)
+  assert.ok(r.err.includes('puts styles at "../../packages/ui/src/styles",'), r.err)
+})
+
 test("init --overwrite never replaces a globals.css of the user's own inside van/", (dir) => {
   mkdirSync(join(dir, "styles/van"), { recursive: true })
   writeFileSync(join(dir, "styles/globals.css"), "a {}\n")
@@ -284,10 +309,12 @@ test("init --overwrite never replaces a globals.css of the user's own inside van
   assert.equal(van(dir, "build").code, 0)
 })
 
-test("init leaves an edited or requoted kit globals.css where it is", (dir) => {
+test("init leaves an edited, requoted or older kit globals.css where it is", (dir) => {
   const kit = readFileSync(join(repoRoot, "styles/globals.css"), "utf8")
   mkdirSync(join(dir, "styles"))
-  for (const copy of [kit, `${kit}\n/* mine */\n`, kit.replace('"./defaults.css"', "'./defaults.css'")]) {
+  const older = readFileSync(join(repoRoot, "tests/fixtures/compat/v1/project/styles/globals.css"), "utf8")
+  assert.notEqual(older, kit, "fixture: the older copy equals today's")
+  for (const copy of [kit, older, `${kit}\n/* mine */\n`, kit.replace('"./defaults.css"', "'./defaults.css'")]) {
     rmSync(join(dir, "van.config.json"), { force: true })
     writeFileSync(join(dir, "styles/globals.css"), copy)
     const r = van(dir, "init")
