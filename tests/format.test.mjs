@@ -24,6 +24,48 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
     eq(text.includes("GiB"), true, `got "${text}"`)
   })
 
+  // ---- Compact: short numbers by locale ----
+
+  const pickLocale = async (locale) => {
+    await page.locator('[data-pg="locale-select"]').selectOption(locale)
+    await page.waitForTimeout(100)
+  }
+  const compactText = (id) => page.locator(`[data-pg="n-${id}"]`).textContent()
+
+  await test("Compact: en-US shortens thousands and millions, keeping one decimal", async () => {
+    await pickLocale("en-US")
+    const expected = {
+      0: "0",
+      999: "999",
+      1000: "1K",
+      1500: "1.5K",
+      10500: "10.5K",
+      999950: "1M",
+      1000000: "1M",
+      "-10500": "-10.5K",
+    }
+    for (const [value, text] of Object.entries(expected)) eq(await compactText(value), text, value)
+  })
+
+  await test("Compact: decimals sets the most fraction digits shown", async () => {
+    await pickLocale("en-US")
+    eq(await compactText("10500-d0"), "11K")
+    eq(await compactText("1024-d2"), "1.02K")
+  })
+
+  await test("Compact: the provider's locale picks the suffix, or none", async () => {
+    await pickLocale("de-DE")
+    eq(await compactText(10500), "10.500", "German has no short form for thousands")
+    await pickLocale("ja")
+    eq(await compactText(10500), "1.1万")
+    await pickLocale("")
+  })
+
+  await test("Compact: digits are tabular", async () => {
+    const numeric = await page.locator('[data-pg="n-10500"]').evaluate((el) => getComputedStyle(el).fontVariantNumeric)
+    eq(numeric, "tabular-nums")
+  })
+
   // ---- formatDuration: zero and negative ----
 
   await test("Duration: zero renders a duration string", async () => {
@@ -196,6 +238,17 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
     } else {
       eq(probe.auto, probe.portable, 'engine "auto" falls back where Intl.DurationFormat is absent')
     }
+  })
+
+  await test("formatCompact reads missing values as formatCost does", async () => {
+    const probe = await page.evaluate(async (url) => {
+      const { formatCompact, formatCost } = await import(url)
+      return [NaN, null, undefined].map((v) => [
+        formatCompact(v, { locale: "en-US" }),
+        formatCost(v, { locale: "en-US" }),
+      ])
+    }, fsUrl("lib/format.js"))
+    eq(JSON.stringify(probe), JSON.stringify([["NaN", "$NaN"], ["0", "$0.00"], ["NaN", "$NaN"]]))
   })
 
   await test("RelativeTime reads the injected now instead of the clock", async () => {

@@ -3,6 +3,7 @@ import { useLocale } from "../../lib/direction.jsx"
 import {
   formatRelativeTime,
   formatBytes as fmtBytes,
+  formatCompact as fmtCompact,
   formatDuration as fmtDuration,
   formatCost as fmtCost,
 } from "../../lib/format.js"
@@ -141,6 +142,20 @@ export function Bytes({
   const text = fmtBytes(value, { locale, base, decimals })
   return (
     <span className={cn("format-bytes", className)} {...rest}>
+      {text}
+    </span>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Compact
+// ---------------------------------------------------------------------------
+
+export function Compact({ value, decimals, className, ...rest }) {
+  const locale = useLocale()
+  const text = fmtCompact(value, { locale, decimals })
+  return (
+    <span className={cn("format-compact", className)} {...rest}>
       {text}
     </span>
   )
