@@ -951,6 +951,7 @@
   "format": {
     "classes": [
       "format-bytes",
+      "format-compact",
       "format-cost",
       "format-duration",
       "format-relative"

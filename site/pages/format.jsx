@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { RelativeTime, Bytes, Duration, Cost } from "../../ui/format/format.jsx"
+import { RelativeTime, Bytes, Compact, Duration, Cost } from "../../ui/format/format.jsx"
 import { DirectionProvider } from "../../lib/direction.jsx"
 import "../../ui/format/format.css"
 import { ComponentPreview } from "../code-example.jsx"
@@ -30,8 +30,8 @@ export default function FormatPage() {
     <>
       <h2>Format</h2>
       <p>
-        Four display components for the values every console renders:
-        relative timestamps, byte counts, durations, and costs. Each is a
+        Five display components for the values every console renders:
+        relative timestamps, byte counts, compact numbers, durations, and costs. Each is a
         thin wrapper over a pure function in <code>lib/format.js</code>,
         which you can also call directly from a table-cell formatter or a{" "}
         <code>title</code> attribute.
@@ -43,11 +43,13 @@ export default function FormatPage() {
         <h3>Default</h3>
         <ComponentPreview code={`<RelativeTime date={Date.now() - 300_000} />
 <Bytes value={1024} />
+<Compact value={10500} />
 <Duration value={90_000} />
 <Cost value={12.40} />`}>
           <div className="pg-row" style={{ gap: "1.5rem" }}>
             <span><RelativeTime date={now - FIVE_MIN} /></span>
             <span><Bytes value={1024} /></span>
+            <span><Compact value={10500} /></span>
             <span><Duration value={90_000} /></span>
             <span><Cost value={12.40} /></span>
           </div>
@@ -56,16 +58,18 @@ export default function FormatPage() {
 
       <section className="pg-section">
         <h3>Usage</h3>
-        <ComponentPreview defaultTab="code" code={`import { RelativeTime, Bytes, Duration, Cost } from "./ui/format/format"
+        <ComponentPreview defaultTab="code" code={`import { RelativeTime, Bytes, Compact, Duration, Cost } from "./ui/format/format"
 import "./ui/format/format.css"
 
 <RelativeTime date={Date.now() - 300_000} />
 <Bytes value={1024} />
+<Compact value={10500} />
 <Duration value={90_000} />
 <Cost value={12.40} />`}>
           <div className="pg-row" style={{ gap: "1.5rem" }}>
             <span><RelativeTime date={now - FIVE_MIN} /></span>
             <span><Bytes value={1024} /></span>
+            <span><Compact value={10500} /></span>
             <span><Duration value={90_000} /></span>
             <span><Cost value={12.40} /></span>
           </div>
@@ -154,6 +158,30 @@ import "./ui/format/format.css"
             </ComponentPreview>
           </section>
 
+          <section className="pg-section" data-pg="compact">
+            <h3>Compact</h3>
+            <ComponentPreview code={`<Compact value={1500} />
+<Compact value={10500} />
+<Compact value={10500} decimals={0} />
+<Compact value={1024} decimals={2} />`}>
+              <div>
+                <p>
+                  Shortens a number for an axis, a tick or a badge, with the
+                  suffix the locale uses. A locale with no short form for a
+                  magnitude writes the number out: German shows 10500 as{" "}
+                  <code>10.500</code>.
+                </p>
+                <div className="pg-row" style={{ flexDirection: "column", alignItems: "flex-start", gap: "0.25rem" }}>
+                  {[0, 999, 1000, 1500, 10500, 999950, 1000000, -10500].map((n) => (
+                    <span key={n}>{n}: <Compact value={n} data-pg={`n-${n}`} /></span>
+                  ))}
+                  <span>10500 (decimals 0): <Compact value={10500} decimals={0} data-pg="n-10500-d0" /></span>
+                  <span>1024 (decimals 2): <Compact value={1024} decimals={2} data-pg="n-1024-d2" /></span>
+                </div>
+              </div>
+            </ComponentPreview>
+          </section>
+
           <section className="pg-section" data-pg="dur">
             <h3>Duration</h3>
             <ComponentPreview code={`<Duration value={0} />
@@ -232,6 +260,8 @@ import "./ui/format/format.css"
         { name: "RelativeTime: now", type: "number | Date", description: "Basis for the comparison — pass one server timestamp so hydration matches" },
         { name: "Bytes: value", type: "number", description: "Byte count to format" },
         { name: "Bytes: base", type: '"iec" | "si"', default: '"iec"', description: "Binary (1024, KiB) or decimal (1000, kB) units" },
+        { name: "Compact: value", type: "number", description: "Number to shorten" },
+        { name: "Compact: decimals", type: "number", default: "1", description: "Most fraction digits to show; trailing zeros are dropped" },
         { name: "Duration: value", type: "number", description: "Duration in milliseconds" },
         { name: "Duration: style", type: '"narrow" | "short" | "long"', default: '"narrow"', description: "Label width: 1m vs 1 min vs 1 minute" },
         { name: "Duration: engine", type: '"portable" | "auto"', default: '"portable"', description: 'Composition path; "auto" uses Intl.DurationFormat where present' },
