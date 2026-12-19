@@ -3,7 +3,7 @@ import "../../code-example.css"
 
 const RULES = `## UI components (vanillin)
 
-- UI components are source files in this repo, under the \`paths.ui\` directory in \`van.config.json\`: \`<slug>/<slug>.jsx\` and \`<slug>/<slug>.css\`. Import both; a few components have only one of the two.
+- UI components are source files in this repo, under the \`paths.ui\` directory in \`van.config.json\` (\`ui\` when unset): \`<slug>/<slug>.jsx\` and \`<slug>/<slug>.css\`. Import both; a few components have only one of the two.
 - Read a component's \`.jsx\` for its exports and props before using it.
 - For a component the project lacks, run \`npx --no van list\`, then \`npx --no van add <slug>\`. Never write one from memory or add a UI package.
 - Style with plain CSS: the tokens in \`globals.css\` (\`var(--primary)\`, \`var(--radius)\`), each part's class (\`.accordion-trigger\`) and its state attributes (\`data-state\`, \`data-disabled\`). A Tailwind utility on a kit component loses to the component's class.

@@ -473,6 +473,8 @@ export default async function run({ page, baseUrl, test, eq }) {
     await page.waitForSelector('.pg-main > h2:text-is("Agents")')
     const rules = await page.locator('.pg-main code[data-language="markdown"]').textContent()
     eq(rules.startsWith("## UI components (vanillin)"), true, "precondition: the block is the rules")
+    const block = page.locator(".pg-main .pg-code-pre", { has: page.locator('code[data-language="markdown"]') })
+    eq(await block.evaluate((el) => el.scrollWidth <= el.clientWidth), true, "the rules wrap inside their block")
     const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8")
     eq(readme.includes(`\n${rules}\n`), true, "README holds the same block")
   })
