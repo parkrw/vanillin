@@ -314,17 +314,17 @@ function ReplacesDemo() {
           marginBlockStart: "1rem",
         }}
       >
-        <div>
+        <div style={{ minWidth: 0 }}>
           <p className="pg-description" style={{ margin: "0 0 0.5rem" }}>
             <strong>Bound</strong>: 8 lines
           </p>
-          <pre data-pg="ff-source-bound">{BOUND_SOURCE}</pre>
+          <pre className="pg-code-block pg-code-pre" data-pg="ff-source-bound">{BOUND_SOURCE}</pre>
         </div>
-        <div>
+        <div style={{ minWidth: 0 }}>
           <p className="pg-description" style={{ margin: "0 0 0.5rem" }}>
             <strong>Hand-wired</strong>: 30 lines
           </p>
-          <pre data-pg="ff-source-hand">{HAND_SOURCE}</pre>
+          <pre className="pg-code-block pg-code-pre" data-pg="ff-source-hand">{HAND_SOURCE}</pre>
         </div>
       </div>
     </section>
