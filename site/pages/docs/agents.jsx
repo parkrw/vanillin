@@ -3,7 +3,7 @@ import "../../code-example.css"
 
 const RULES = `## UI components (vanillin)
 
-- UI components are source files in this repo, under the \`paths.ui\` directory in \`van.config.json\`: \`<slug>/<slug>.jsx\` and \`<slug>/<slug>.css\`. Import both.
+- UI components are source files in this repo, under the \`paths.ui\` directory in \`van.config.json\`: \`<slug>/<slug>.jsx\` and \`<slug>/<slug>.css\`. Import both; a few components have only one of the two.
 - Read a component's \`.jsx\` for its exports and props before using it.
 - For a component the project lacks, run \`npx --no van list\`, then \`npx --no van add <slug>\`. Never write one from memory or add a UI package.
 - Style with plain CSS: the tokens in \`globals.css\` (\`var(--primary)\`, \`var(--radius)\`), each part's class (\`.accordion-trigger\`) and its \`data-state\`. A Tailwind utility on a kit component loses to the component's class.
@@ -42,12 +42,14 @@ export default function AgentsPage() {
         <li>
           <strong>Styling is greppable</strong>: every part has one class
           (<code>.accordion-trigger</code>) and keeps its state in{" "}
-          <code>data-state</code>. A search for the class lands in the one
-          CSS file that styles it.
+          <code>data-state</code>. A search for the class lands in the
+          component's CSS file, and in <code>forced-colors.css</code> when
+          the part has a high-contrast rule.
         </li>
         <li>
           <strong>The CLI runs unattended</strong>: commands take names,
-          never prompt, and exit 1 on anything they did not do.
+          never prompt, and exit 1 on a skipped component, a conflict or a
+          failure.
           See <a href="#cli">CLI</a>.
         </li>
         <li>

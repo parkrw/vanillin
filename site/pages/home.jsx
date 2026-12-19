@@ -25,7 +25,7 @@ const INDEX = categories
   .filter(({ links }) => links.length)
 
 const AGENT_POINTS = [
-  { title: "Source in the repo", body: <>Each component is a <code>.jsx</code> and a <code>.css</code> file in your tree. The agent reads the implementation it is about to change.</> },
+  { title: "Source in the repo", body: <>Components are <code>.jsx</code> and <code>.css</code> files in your tree. The agent reads the implementation it is about to change.</> },
   { title: "Names it already knows", body: <>Subcomponents are named as in shadcn/ui: <code>DialogTrigger</code>, <code>TabsContent</code>. Every part has one class and a <code>data-state</code> to style.</> },
   { title: "A CLI with no prompts", body: <><code>van add button dialog</code> takes names, writes files and exits 0 or 1. <code>--dry-run</code> prints the plan and writes nothing.</> },
   { title: "Edits survive updates", body: <>A hash of every copied file sits beside it. <code>van add</code> skips a component the agent edited, and <code>van update</code> merges kit changes into it.</> },

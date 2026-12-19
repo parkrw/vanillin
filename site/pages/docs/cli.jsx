@@ -223,20 +223,23 @@ van update --overwrite  # take the kit's copy where both sides changed`} />
 
       <ul>
         <li>
-          Exit code 0 means the command did everything it was asked. It
-          exits 1 on an unknown command, flag or component, an invalid{" "}
-          <code>van.config.json</code>, an <code>add</code> that skipped a
-          component you edited, an <code>update</code> that left a conflict
-          or a failure, and a <code>diff</code> that found a difference.
+          A command exits 1 on an unknown command, flag or component, an
+          invalid <code>van.config.json</code>, an <code>add</code> that
+          skipped a component you edited, an <code>update</code> that left a
+          conflict or a failure, and a <code>diff</code> that found a
+          difference. <code>update</code> exits 0 past a file it leaves
+          alone, one you deleted or one its <code>.van.json</code> does not
+          record, and names each on stdout.
         </li>
         <li>
           <code>--dry-run</code> prints the files <code>add</code> or{" "}
           <code>update</code> would write and writes none.
         </li>
         <li>
-          Errors go to stderr. Colour is off when stdout is not a terminal
-          or <code>NO_COLOR</code> is set, and <code>--silent</code> leaves
-          only the errors.
+          A command that fails says why on stderr. Color is off when
+          stdout is not a terminal or <code>NO_COLOR</code> is set.{" "}
+          <code>--silent</code> drops stdout, where <code>update</code> lists
+          each file it skipped or failed on, and keeps stderr.
         </li>
       </ul>
 
