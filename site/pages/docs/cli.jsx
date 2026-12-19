@@ -227,9 +227,11 @@ van update --overwrite  # take the kit's copy where both sides changed`} />
           invalid <code>van.config.json</code>, an <code>add</code> that
           skipped a component you edited, an <code>update</code> that left a
           conflict or a failure, and a <code>diff</code> that found a
-          difference. <code>update</code> exits 0 past a file it leaves
-          alone, one you deleted or one its <code>.van.json</code> does not
-          record, and names each on stdout.
+          difference. <code>update</code> still exits 0 past a component
+          file it leaves alone, one you deleted or one its{" "}
+          <code>.van.json</code> does not record, and names each on stdout.
+          A <code>lib/</code> or <code>styles/</code> file that differs with
+          no record counts as a conflict.
         </li>
         <li>
           <code>--dry-run</code> prints the files <code>add</code> or{" "}

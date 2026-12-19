@@ -59,7 +59,7 @@ The components are files in your project, so an AI agent reads and edits them li
 - UI components are source files in this repo, under the `paths.ui` directory in `van.config.json`: `<slug>/<slug>.jsx` and `<slug>/<slug>.css`. Import both; a few components have only one of the two.
 - Read a component's `.jsx` for its exports and props before using it.
 - For a component the project lacks, run `npx --no van list`, then `npx --no van add <slug>`. Never write one from memory or add a UI package.
-- Style with plain CSS: the tokens in `globals.css` (`var(--primary)`, `var(--radius)`), each part's class (`.accordion-trigger`) and its `data-state`. A Tailwind utility on a kit component loses to the component's class.
+- Style with plain CSS: the tokens in `globals.css` (`var(--primary)`, `var(--radius)`), each part's class (`.accordion-trigger`) and its state attributes (`data-state`, `data-disabled`). A Tailwind utility on a kit component loses to the component's class.
 - `as` replaces `asChild`: `<CollapsibleTrigger as={Button}>`.
 - Editing a copied component is fine; `npx --no van diff` lists the edits.
 - Theme changes go in `van.config.json`, then `npx --no van build`. Never edit `van.css` or any `.van.json`.
