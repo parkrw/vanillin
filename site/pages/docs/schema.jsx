@@ -261,7 +261,8 @@ async function contactAction(prevState, formData) {
         index 9999: they are lost, with no error. A gap in an array's
         indexes is validated as <code>undefined</code>, and a request
         with more than 10,000 missing indexes in total fails with an
-        error at <code>root</code>.
+        error at <code>root</code>. So does one whose names cannot nest
+        together, such as <code>a</code> beside <code>a.b</code>.
       </p>
 
       <h3>Development warnings</h3>
@@ -274,7 +275,8 @@ async function contactAction(prevState, formData) {
         as <code>register("emial")</code>: its value never
         reaches <code>onValid</code>. <code>handleSubmit</code> warns
         when a submit is blocked by an error at a name with no
-        registered field, which no field can show.
+        registered field, which no field can show. It says nothing about
+        an error on a whole array or object, which a form renders by hand.
       </p>
 
       <h3>Runtime only</h3>

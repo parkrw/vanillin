@@ -991,13 +991,30 @@ test("parseFormData: a field named like an inherited member keeps its value and 
   assert.deepEqual(good, { values: { toString: "long" }, errors: {} })
 })
 
-test("parseFormData: a name below a file never writes onto the file", async () => {
+test("parseFormData: names that cannot nest together fail, and no field is lost silently", async () => {
+  const any = foreign((value) => ({ value }))
+  const tags = s.object({ tags: s.array(s.string()) })
   const file = new File(["x"], "a.txt")
+  for (const [schema, entries] of [
+    [any, [["qty.1", "a"], ["qty.note", "b"]]],
+    [any, [["a.b", "x"], ["a", "y"]]],
+    [any, [["photo", file], ["photo.path", "/etc/passwd"]]],
+    [tags, [["tags", "a"], ["tags.0", "b"]]],
+  ]) {
+    const r = await parseFormData(schema, formData(entries))
+    assert.deepEqual(r.values, {}, entries[0][0])
+    assert.equal(r.errors.root?.type, "invalid_name", entries[0][0])
+  }
+  assert.equal(file.path, undefined)
+})
+
+test("parseFormData: another library's schema never sees an unsafe name", async () => {
   const r = await parseFormData(
     foreign((value) => ({ value })),
-    formData([["photo", file], ["photo.path", "/etc/passwd"]])
+    formData([["name", "a"], ["__proto__.polluted", "1"], ["a.constructor", "1"]])
   )
-  assert.deepEqual(r.values, { photo: { path: "/etc/passwd" } })
+  assert.deepEqual(r, { values: { name: "a" }, errors: {} })
+  assert.equal({}.polluted, undefined)
 })
 
 test("parseFormData: gaps multiplied across nested arrays fail whatever the schema accepts", async () => {

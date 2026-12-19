@@ -1337,6 +1337,23 @@ await test("the unshown-error warning names a nested path, and a registered chil
   ok(seen[0].includes('"address.city"'), "names the dotted path")
 })
 
+await test("an array-level error under root is left alone, a field named root is not", async () => {
+  const control = createFormControl({
+    defaultValues: { pets: [{ tag: "rex" }], tree: {} },
+    resolver: async () => ({
+      values: {},
+      errors: {
+        pets: { root: { type: "too_small", message: "Add a second pet" } },
+        tree: { root: { type: "too_small", message: "Root required" } },
+      },
+    }),
+  })
+  control.register("pets.0.tag")
+  const seen = await submitWarnings(control)
+  eq(seen.length, 1)
+  ok(seen[0].includes('"tree.root"'))
+})
+
 await test("the unshown-error warning is silent in production", async () => {
   const env = process.env.NODE_ENV
   process.env.NODE_ENV = "production"
