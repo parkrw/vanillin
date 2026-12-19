@@ -247,6 +247,82 @@ export default async function run({ page, baseUrl, test, eq }) {
     eq(errors.join(" | "), "", "page errors")
   })
 
+  const stage = page.locator(".pg-sb-stage")
+  const chips = page.locator('.pg-sb-chips [role="tab"]')
+  const pick = (tag) => chips.filter({ hasText: tag }).click()
+
+  await test("every board chip mounts its demo on the stage", async () => {
+    await openHome()
+    const count = await chips.count()
+    eq(count > 1, true, "precondition: chips shown")
+    for (const i of [...Array(count).keys(), 0]) {
+      await chips.nth(i).click()
+      await page.waitForFunction(
+        (i) =>
+          document.querySelectorAll('.pg-sb-chips [role="tab"]')[i].getAttribute("aria-selected") === "true" &&
+          document.querySelector(".pg-sb-stage-body")?.firstElementChild?.getBoundingClientRect().height > 0,
+        i,
+      )
+    }
+  })
+
+  await test("the board's wizard cancels, holds an unnamed server, and creates a named one", async () => {
+    await pick("<Wizard />")
+    await stage.getByRole("button", { name: "Cancel" }).click()
+    await stage.getByText("Canceled.").waitFor()
+    const name = stage.locator("#pg-sb-wizard-name")
+    await name.fill("")
+    await stage.locator('button[aria-disabled="true"]', { hasText: "Continue" }).waitFor()
+    await stage.locator(".wizard-reason", { hasText: "Name the server first." }).waitFor()
+    await name.fill("db-9")
+    const next = stage.locator("button:not([aria-disabled])", { hasText: "Continue" })
+    await next.click()
+    await stage.locator("#pg-sb-wizard-cpus").waitFor()
+    await next.click()
+    await stage.getByText("db-9 with 2 vCPUs.").waitFor()
+    await stage.getByRole("button", { name: "Create" }).click()
+    await stage.getByText("Created db-9.").waitFor()
+  })
+
+  await test("the board's tour steps to its last callout, closes, and starts again", async () => {
+    await pick("<TourCallout />")
+    const callout = (title) => page.locator('[role="dialog"]', { hasText: title })
+    const start = stage.getByRole("button", { name: "Start tour" })
+    await callout("Create a project").waitFor()
+    eq(await start.isDisabled(), true, "precondition: Start tour is off while the tour runs")
+    await callout("Create a project").getByRole("button", { name: "Next" }).click()
+    await callout("Narrow the list").getByRole("button", { name: "Next" }).click()
+    await callout("Take it with you").getByRole("button", { name: "Done" }).click()
+    await callout("Take it with you").waitFor({ state: "detached" })
+    await start.click()
+    await callout("Create a project").waitFor()
+  })
+
+  await test("the board's field list grows to four rows, refuses a fifth, and shrinks", async () => {
+    await pick("<FieldList />")
+    const rows = stage.locator('input[aria-label^="DNS server"]')
+    const add = stage.locator("button", { hasText: "Add DNS server" })
+    await add.waitFor()
+    eq(await rows.count(), 2, "precondition: two rows")
+    await add.click()
+    await add.click()
+    await stage.locator('button[aria-disabled="true"]', { hasText: "Add DNS server" }).waitFor()
+    eq(await rows.count(), 4, "rows at max")
+    await stage.getByRole("button", { name: "Remove DNS server 4" }).click()
+    await stage.locator("button:not([aria-disabled])", { hasText: "Add DNS server" }).waitFor()
+    eq(await rows.count(), 3, "rows after a removal")
+  })
+
+  await test("the board's composer sends its text to a bubble", async () => {
+    await pick("<Composer />")
+    await stage.locator('[role="textbox"]').click()
+    await page.keyboard.type("Ship it")
+    await stage.getByRole("button", { name: "Send" }).click()
+    await stage.locator(".pg-sb-col > :not(.composer)", { hasText: "Ship it" }).waitFor()
+    await pick("<DataTable />")
+    await stage.locator("input").first().waitFor()
+  })
+
   await test("light: the accent's small text reaches 4.5:1 on its background", async () => {
     await openHome()
     eq(await page.evaluate(() => document.documentElement.classList.contains("dark")), false, "precondition: light scheme")
