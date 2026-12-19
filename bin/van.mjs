@@ -151,7 +151,7 @@ export function loadRegistry() {
   const registry = JSON.parse(readFileSync(path, "utf8"))
   const versionError = schemaVersionError(registry.schemaVersion, REGISTRY_SCHEMA_VERSION)
   if (versionError) throw new Error(`the kit's ${REGISTRY_FILE} ${versionError}`)
-  return registry
+  return { ...registry, components: { __proto__: null, ...registry.components } }
 }
 
 /**

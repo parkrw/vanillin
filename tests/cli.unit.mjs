@@ -460,6 +460,18 @@ test("add rejects a slug that is not in the registry", (dir) => {
   assert.ok(!existsSync(join(dir, "..", "evil")), "wrote outside the project root")
 })
 
+test("a name every object inherits is an unknown component", (dir) => {
+  project(dir)
+  for (const command of ["add", "diff", "update"]) {
+    for (const slug of ["constructor", "toString", "__proto__"]) {
+      const r = van(dir, command, slug)
+      assert.equal(r.code, 1, `${command} accepted ${slug}`)
+      assert.ok(r.err.includes(`unknown component "${slug}"`), r.all)
+    }
+  }
+  assert.ok(!existsSync(join(dir, "ui")), "an unknown component wrote files")
+})
+
 test("add --dry-run writes nothing", (dir) => {
   project(dir)
   const r = van(dir, "add", "badge", "--dry-run")
