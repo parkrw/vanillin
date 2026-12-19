@@ -7,6 +7,7 @@ function useCarousel() { return useContext(CarouselContext) }
 
 /** Minimum pointer-drag distance (px) to count as a swipe. */
 const DRAG_THRESHOLD = 50
+const STEP_GOAL_IDLE_MS = 1000
 
 /* -------------------------------------------------------------------------- */
 /*  Carousel (root)                                                           */
@@ -39,6 +40,7 @@ export function Carousel({
   const [canScrollNext, setCanScrollNext] = useState(false)
   const [selectedIndex, setSelectedIndex] = useState(0)
   const listenersRef = useRef(new Map())
+  const stepGoalRef = useRef(null)
   const vertical = orientation === "vertical"
   const align = opts.align || "start"
   const loop = !!opts.loop
@@ -74,33 +76,26 @@ export function Carousel({
     [align, direction, vertical]
   )
 
-  /** Index of the real item whose snap edge is closest to the container's snap edge. */
-  const snapIndex = useCallback(() => {
-    const el = contentRef.current
-    if (!el) return 0
-    const items = getItems()
-    if (!items.length) return 0
-    const cr = el.getBoundingClientRect()
-
-    // Under loop, also check clone elements to map back to real indices
-    const allSnappable = loop
-      ? Array.from(el.querySelectorAll(":scope > .carousel-item"))
-      : items
-
-    let best = 0
+  /** Item, clones included, whose snap edge is closest to the container's snap edge. */
+  const nearestItem = useCallback(() => {
+    const cr = contentRef.current?.getBoundingClientRect()
+    let best = null
     let bestDist = Infinity
-    for (let i = 0; i < allSnappable.length; i++) {
-      const dist = alignDist(cr, allSnappable[i].getBoundingClientRect())
-      if (dist < bestDist) {
-        bestDist = dist
-        const node = allSnappable[i]
-        best = node.hasAttribute("data-carousel-clone")
-          ? Number(node.dataset.cloneIndex)
-          : items.indexOf(node)
-      }
+    for (const item of getItems()) {
+      const dist = alignDist(cr, item.getBoundingClientRect())
+      if (dist < bestDist) { bestDist = dist; best = item }
     }
     return best
-  }, [alignDist, getItems, loop])
+  }, [alignDist, getItems])
+
+  /** Index of the item closest to the snap edge; a clone gives the index of its source. */
+  const snapIndex = useCallback(() => {
+    const item = nearestItem()
+    if (!item) return 0
+    return item.hasAttribute("data-carousel-clone")
+      ? Number(item.dataset.cloneIndex)
+      : getItems().indexOf(item)
+  }, [getItems, nearestItem])
 
   /** Update boundary flags + selected index from the current scroll position. */
   const syncState = useCallback(() => {
@@ -158,66 +153,62 @@ export function Carousel({
     [align, direction, vertical]
   )
 
-  /** Scroll a DOM element into the container's snap-aligned position. */
-  const scrollToElement = useCallback(
-    (item, behavior = "smooth") => {
-      const el = contentRef.current
-      if (!el || !item) return
-      const delta = alignOffset(el, item)
-      if (vertical) {
-        el.scrollTo({ top: el.scrollTop + delta, behavior })
-      } else {
-        el.scrollTo({ left: el.scrollLeft + delta, behavior })
-      }
-    },
-    [alignOffset, vertical]
-  )
+  const liveStepGoal = useCallback(() => {
+    const goal = stepGoalRef.current
+    if (!goal || performance.now() - goal.seen > STEP_GOAL_IDLE_MS) return null
+    return getItems().includes(goal.item) ? goal : null
+  }, [getItems])
 
   /** Programmatic scroll to align `index` with the container's snap edge. */
   const scrollToItem = useCallback(
     (index) => {
-      const item = getItems()[index]
-      if (item) scrollToElement(item)
+      const el = contentRef.current
+      const items = getItems()
+      if (!el || !items.length) return
+      const from = vertical ? el.scrollTop : el.scrollLeft
+      const max = vertical ? el.scrollHeight - el.clientHeight : el.scrollWidth - el.clientWidth
+      const [lo, hi] = !vertical && direction === "rtl" ? [-max, 0] : [0, max]
+      let item = items[Math.min(items.length - 1, Math.max(0, index))]
+      const wanted = from + alignOffset(el, item)
+      const to = Math.min(hi, Math.max(lo, wanted))
+      if (to !== wanted) {
+        let nearest = Infinity
+        for (const other of items) {
+          const dist = Math.abs(from + alignOffset(el, other) - to)
+          if (dist < nearest) { nearest = dist; item = other }
+        }
+      }
+      const past = item.hasAttribute("data-carousel-clone") ? index - items.indexOf(item) : 0
+      const goal = liveStepGoal()
+      const underway = goal && Math.abs(goal.to - to) < 1
+      stepGoalRef.current = past || Math.abs(to - from) >= 1
+        ? { item, past, to, left: Math.abs(to - from), seen: performance.now() }
+        : null
+      if (!underway) el.scrollTo({ [vertical ? "top" : "left"]: to, behavior: "smooth" })
     },
-    [getItems, scrollToElement]
+    [alignOffset, direction, getItems, liveStepGoal, vertical]
   )
 
-  const scrollPrev = useCallback(() => {
-    const i = snapIndex()
-    const items = getItems()
-    if (loop && i === 0) {
-      // Scroll to the leading clone of the last item, recentre will follow
-      const el = contentRef.current
-      if (!el) return
-      const clones = el.querySelectorAll(`:scope > [data-carousel-clone][data-clone-index="${items.length - 1}"]`)
-      // Leading clone is the first match
-      if (clones[0]) scrollToElement(clones[0])
-    } else if (i > 0) {
-      scrollToItem(i - 1)
-    }
-  }, [getItems, loop, snapIndex, scrollToElement, scrollToItem])
+  /** Step `by` slides from where an unfinished step is heading, else from the nearest slide. */
+  const step = useCallback(
+    (by) => {
+      const items = getItems()
+      const goal = liveStepGoal()
+      const index = goal ? items.indexOf(goal.item) + goal.past : items.indexOf(nearestItem())
+      scrollToItem(index + by)
+    },
+    [getItems, liveStepGoal, nearestItem, scrollToItem]
+  )
 
-  const scrollNext = useCallback(() => {
-    const i = snapIndex()
-    const items = getItems()
-    if (loop && i === items.length - 1) {
-      // Scroll to the trailing clone of the first item, recentre will follow
-      const el = contentRef.current
-      if (!el) return
-      const clones = el.querySelectorAll(`:scope > [data-carousel-clone][data-clone-index="0"]`)
-      // Trailing clone is the last match
-      if (clones.length) scrollToElement(clones[clones.length - 1])
-    } else if (i < items.length - 1) {
-      scrollToItem(i + 1)
-    }
-  }, [getItems, loop, snapIndex, scrollToElement, scrollToItem])
+  const scrollPrev = useCallback(() => step(-1), [step])
+  const scrollNext = useCallback(() => step(1), [step])
 
   /* ---- stable embla-compatible API ---- */
 
   const stateRef = useRef({})
   stateRef.current = { canScrollPrev, canScrollNext, selectedIndex }
   const fnRef = useRef({})
-  fnRef.current = { scrollPrev, scrollNext, getItems, scrollToElement }
+  fnRef.current = { scrollPrev, scrollNext, getItems }
 
   const apiRef = useRef(null)
   if (!apiRef.current) {
@@ -265,10 +256,11 @@ export function Carousel({
       }
       if (action) {
         e.preventDefault()
+        if (e.repeat && liveStepGoal()?.past) return
         action === "prev" ? scrollPrev() : scrollNext()
       }
     },
-    [direction, scrollPrev, scrollNext, vertical]
+    [direction, liveStepGoal, scrollPrev, scrollNext, vertical]
   )
 
   /* ---- context ---- */
@@ -277,12 +269,12 @@ export function Carousel({
     () => ({
       orientation, vertical, direction, contentRef,
       canScrollPrev, canScrollNext, scrollPrev, scrollNext,
-      syncState, getItems, snapIndex, scrollToItem, scrollToElement,
-      align, loop,
+      syncState, getItems, nearestItem, snapIndex, scrollToItem, step,
+      stepGoalRef, liveStepGoal, loop,
     }),
     [orientation, vertical, direction, canScrollPrev, canScrollNext,
-     scrollPrev, scrollNext, syncState, getItems, snapIndex, scrollToItem,
-     scrollToElement, align, loop]
+     scrollPrev, scrollNext, syncState, getItems, nearestItem, snapIndex,
+     scrollToItem, step, liveStepGoal, loop]
   )
 
   return (
@@ -366,8 +358,8 @@ function computeCloneCounts(el, vertical) {
 
 export function CarouselContent({ className, children, ...props }) {
   const {
-    vertical, direction, contentRef, syncState, snapIndex, scrollToItem,
-    scrollToElement, getItems, loop, align,
+    vertical, direction, contentRef, syncState, nearestItem, snapIndex,
+    scrollToItem, step, stepGoalRef, liveStepGoal, getItems, loop,
   } = useCarousel()
   const dragRef = useRef(null)
   const recentringRef = useRef(false)
@@ -392,6 +384,31 @@ export function CarouselContent({ className, children, ...props }) {
     syncState()
     return () => { el.removeEventListener("scroll", syncState); ro.disconnect() }
   }, [contentRef, syncState, childCount])
+
+  /* a step goal ends where its scroll lands, or when another scroll takes over */
+  useLayoutEffect(() => {
+    const el = contentRef.current
+    if (!el) return
+    const onScroll = () => {
+      const goal = stepGoalRef.current
+      if (!goal) return
+      goal.seen = performance.now()
+      const left = Math.abs((vertical ? el.scrollTop : el.scrollLeft) - goal.to)
+      const landed = left < 1 && !goal.past
+      const taken = left - goal.left > (vertical ? el.clientHeight : el.clientWidth) / 2
+      if (landed || taken) stepGoalRef.current = null
+      else goal.left = left
+    }
+    const drop = () => { stepGoalRef.current = null }
+    el.addEventListener("scroll", onScroll, { passive: true })
+    el.addEventListener("wheel", drop, { passive: true })
+    el.addEventListener("touchstart", drop, { passive: true })
+    return () => {
+      el.removeEventListener("scroll", onScroll)
+      el.removeEventListener("wheel", drop)
+      el.removeEventListener("touchstart", drop)
+    }
+  }, [contentRef, stepGoalRef, vertical])
 
   /* ---- loop: measure clone counts, recompute on resize / item change ---- */
   useLayoutEffect(() => {
@@ -431,6 +448,7 @@ export function CarouselContent({ className, children, ...props }) {
     const idx = initializedRef.current ? lastSnapRef.current : 0
     const target = reals[idx] || reals[0]
 
+    stepGoalRef.current = null
     el.style.scrollSnapType = "none"
     if (vertical) {
       el.scrollTop = target.offsetTop
@@ -442,7 +460,7 @@ export function CarouselContent({ className, children, ...props }) {
       initializedRef.current = true
       syncState()
     })
-  }, [contentRef, loop, vertical, cloneCounts, syncState])
+  }, [contentRef, loop, stepGoalRef, vertical, cloneCounts, syncState])
 
   /* ---- loop: recentre when scroll settles on a clone ---- */
   useLayoutEffect(() => {
@@ -452,22 +470,7 @@ export function CarouselContent({ className, children, ...props }) {
 
     const recentre = () => {
       if (recentringRef.current) return
-      const allItems = el.querySelectorAll(":scope > .carousel-item")
-      const cr = el.getBoundingClientRect()
-      let closest = null
-      let closestDist = Infinity
-      for (const item of allItems) {
-        const ir = item.getBoundingClientRect()
-        let dist
-        if (vertical) {
-          dist = Math.abs(ir.top - cr.top)
-        } else if (direction === "rtl") {
-          dist = Math.abs(ir.right - cr.right)
-        } else {
-          dist = Math.abs(ir.left - cr.left)
-        }
-        if (dist < closestDist) { closestDist = dist; closest = item }
-      }
+      const closest = nearestItem()
       if (!closest || !closest.hasAttribute("data-carousel-clone")) return
 
       const idx = Number(closest.dataset.cloneIndex)
@@ -478,6 +481,12 @@ export function CarouselContent({ className, children, ...props }) {
       if (!realItem) return
 
       recentringRef.current = true
+      const goal = liveStepGoal()
+      if (goal) {
+        const items = getItems()
+        const owed = items.indexOf(goal.item) + goal.past - items.indexOf(closest)
+        stepGoalRef.current = { ...goal, item: realItem, past: owed, to: NaN }
+      }
       const cir = closest.getBoundingClientRect()
       const rir = realItem.getBoundingClientRect()
       el.style.scrollSnapType = "none"
@@ -490,6 +499,11 @@ export function CarouselContent({ className, children, ...props }) {
         el.style.scrollSnapType = ""
         recentringRef.current = false
         syncState()
+        const owing = liveStepGoal()
+        if (owing) {
+          owing.to = NaN
+          step(0)
+        }
       })
     }
 
@@ -511,7 +525,7 @@ export function CarouselContent({ className, children, ...props }) {
       if (supportsScrollEnd) el.removeEventListener("scrollend", onScrollSettle)
       el.removeEventListener("scroll", onScrollFallback)
     }
-  }, [contentRef, direction, loop, syncState, vertical])
+  }, [contentRef, getItems, liveStepGoal, loop, nearestItem, step, stepGoalRef, syncState, vertical])
 
   /* ---- pointer swipe (mouse only; touch uses native scroll) ---- */
   /* Capture is deferred to pointermove so clicks on interactive children
@@ -526,12 +540,12 @@ export function CarouselContent({ className, children, ...props }) {
       dragRef.current = {
         x: e.clientX, y: e.clientY,
         scroll: vertical ? el.scrollTop : el.scrollLeft,
-        startIndex: snapIndex(),
+        startIndex: getItems().indexOf(nearestItem()),
         pointerId: e.pointerId,
         active: false,
       }
     },
-    [contentRef, snapIndex, vertical]
+    [contentRef, getItems, nearestItem, vertical]
   )
 
   const onPointerMove = useCallback(
@@ -559,6 +573,7 @@ export function CarouselContent({ className, children, ...props }) {
       if (!d.active) {
         if (Math.abs(delta) < 5) return
         d.active = true
+        stepGoalRef.current = null
         el.setPointerCapture(d.pointerId)
         el.style.scrollSnapType = "none"
         el.dataset.dragging = ""
@@ -576,7 +591,7 @@ export function CarouselContent({ className, children, ...props }) {
         })
       }
     },
-    [contentRef, scrollToItem, vertical]
+    [contentRef, scrollToItem, stepGoalRef, vertical]
   )
 
   const onPointerUp = useCallback(
@@ -598,21 +613,12 @@ export function CarouselContent({ className, children, ...props }) {
 
       if (Math.abs(delta) > DRAG_THRESHOLD) {
         const goNext = vertical ? delta < 0 : direction === "rtl" ? delta > 0 : delta < 0
-        const target = goNext ? drag.startIndex + 1 : drag.startIndex - 1
-        const items = getItems()
-        if (loop) {
-          const wrapped = ((target % items.length) + items.length) % items.length
-          scrollToItem(wrapped)
-        } else if (target >= 0 && target < items.length) {
-          scrollToItem(target)
-        } else {
-          scrollToItem(drag.startIndex)
-        }
+        scrollToItem(goNext ? drag.startIndex + 1 : drag.startIndex - 1)
       } else {
         scrollToItem(drag.startIndex)
       }
     },
-    [contentRef, direction, getItems, loop, scrollToItem, vertical]
+    [contentRef, direction, scrollToItem, vertical]
   )
 
   /* ---- render clones for loop ---- */
