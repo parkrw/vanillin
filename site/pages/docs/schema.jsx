@@ -241,23 +241,27 @@ async function contactAction(prevState, formData) {
         need <code>s.coerce</code>. A field an <code>s</code> schema
         declares as an array always arrives as one, also with a single
         value; where the options of a union disagree on a field, the first
-        option that has it decides. Any other name sent twice arrives as an array too, and
-        fails unless its schema accepts an array,
-        where <code>FormData.get</code> would pick one. With another
-        library's schema, a name sent once arrives as a single value even
-        where that schema expects an array. A field absent from the
-        request (an unchecked checkbox, an empty multi-select)
+        option that has it decides. Any other name sent twice arrives as
+        an array too, and fails unless its schema accepts an array,
+        where <code>FormData.get</code> would pick one. A field absent
+        from the request (an unchecked checkbox, an empty multi-select)
         is <code>undefined</code>.
       </p>
 
       <p>
+        Another library's schema cannot be asked what it declares. A name
+        sent once arrives there as a single value even where it expects
+        an array, and a number after a dot is an array index even where
+        it expects an object.
+      </p>
+
+      <p>
         Names through <code>__proto__</code>, <code>constructor</code>{" "}
-        or <code>prototype</code> are dropped. So is a name with a number
-        of five digits or more between its dots: array rows past index
-        9999 are lost, with no error. A gap in an array's indexes is
-        validated as <code>undefined</code>, and a request with more than
-        10,000 missing indexes in total fails with an error
-        at <code>root</code>.
+        or <code>prototype</code> are dropped. So are array rows past
+        index 9999: they are lost, with no error. A gap in an array's
+        indexes is validated as <code>undefined</code>, and a request
+        with more than 10,000 missing indexes in total fails with an
+        error at <code>root</code>.
       </p>
 
       <h3>Development warnings</h3>
@@ -266,7 +270,7 @@ async function contactAction(prevState, formData) {
         Outside a production build, two mistakes that otherwise fail
         silently are named in the console, once each.{" "}
         <code>schemaResolver</code> warns when a registered field name
-        is missing from the schema, such
+        is missing from an <code>s</code> schema, such
         as <code>register("emial")</code>: its value never
         reaches <code>onValid</code>. <code>handleSubmit</code> warns
         when a submit is blocked by an error at a name with no

@@ -4,7 +4,7 @@ feat(lib): schemas guard server actions
 
 Every schema carries `~standard`, and `schemaResolver` takes any Standard Schema, so a zod or valibot schema needs no adapter package. It throws at creation on anything else.
 
-In development, `schemaResolver` warns about a registered name the schema lacks, and `handleSubmit` about an error no registered field shows.
+In development, `schemaResolver` warns about a registered name an `s` schema lacks, and `handleSubmit` about an error no registered field shows.
 
 `s.array` validates a hole in a sparse array as `undefined`; it used to pass unvalidated.
 

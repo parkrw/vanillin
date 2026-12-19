@@ -889,6 +889,36 @@ test("parseFormData: rows sent last index first are whole", async () => {
   assert.equal(r.values.rows[4999].n, "4999")
 })
 
+test("parseFormData: an object declared with numeric keys takes its fields", async () => {
+  const schema = s.object({ stock: s.object({ 42: s.coerce.number(), 10432: s.coerce.number() }) })
+  const browser = await schemaResolver(schema)({ stock: { 42: "3", 10432: "5" } }, undefined, RESOLVER_OPTIONS)
+  assert.deepEqual(browser.values, { stock: { 42: 3, 10432: 5 } })
+  const r = await parseFormData(schema, formData([["stock.42", "3"], ["stock.10432", "5"]]))
+  assert.deepEqual(r, { values: { stock: { 42: 3, 10432: 5 } }, errors: {} })
+})
+
+test("parseFormData: another library's schema gets numbers as array indexes below five digits", async () => {
+  const r = await parseFormData(
+    foreign((value) => ({ value })),
+    formData([["qty.1", "a"], ["qty.10432", "b"], ["10432", "c"]])
+  )
+  assert.equal(r.values.qty.length, 2)
+  assert.equal(r.values.qty[1], "a")
+  assert.equal(r.values["10432"], "c")
+})
+
+test("parseFormData: parallel arrays sent last row first are whole", async () => {
+  const columns = Array.from({ length: 11 }, (_, i) => `c${i}`)
+  const schema = s.object(Object.fromEntries(columns.map((c) => [c, s.array(s.string())])))
+  const entries = []
+  for (let row = 999; row >= 0; row--) {
+    for (const c of columns) entries.push([`${c}.${row}`, "x"])
+  }
+  const r = await parseFormData(schema, formData(entries))
+  assert.deepEqual(r.errors, {})
+  assert.equal(r.values.c10.length, 1000)
+})
+
 test("parseFormData: a field named like an inherited member keeps its value and its error", async () => {
   const schema = s.object({ toString: s.string().min(3, "Too short") })
   const bad = await parseFormData(schema, formData([["toString", "x"]]))
