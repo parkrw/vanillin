@@ -2435,6 +2435,33 @@ test("a sidecar that does not parse stops diff, update and add before anything i
   }
 })
 
+test("a linked dependency whose sidecar does not parse stops update and add before anything is written", (dir) => {
+  const badge = { "badge.jsx": "a\n" }
+  const kit = makeKit("0.1.0", { badge, button: { "button.jsx": imports("badge") } })
+  project(dir)
+  assert.equal(kit.van(dir, "add", "button").code, 0)
+  const shared = join(dir, "shared-badge")
+  renameSync(join(dir, "ui/badge"), shared)
+  symlinkSync(shared, join(dir, "ui/badge"))
+  writeFileSync(join(shared, ".van.json"), "<<<<<<< HEAD\n")
+  // Neither is a component: a file, and a link whose target is gone.
+  writeFileSync(join(dir, "ui/index.js"), "")
+  symlinkSync(join(dir, "gone"), join(dir, "ui/gone"))
+  kit.publish("0.2.0", { badge, button: { "button.jsx": imports("badge") + "b\n" } })
+
+  for (const args of [["diff"], ["update"], ["add", "button"]]) {
+    const r = kit.van(dir, ...args)
+    assert.equal(r.code, 1, r.all)
+    assert.match(r.err, /error ui\/badge\/\.van\.json cannot be read/)
+    assert.doesNotMatch(r.all, /\n\s+at /, "stack trace leaked")
+  }
+  assert.equal(readFileSync(join(dir, "ui/button/button.jsx"), "utf8"), imports("badge"), "button was written before the refusal")
+
+  writeFileSync(join(shared, ".van.json"), JSON.stringify({ name: "badge", files: {} }) + "\n")
+  const r = kit.van(dir, "update")
+  assert.equal(r.code, 0, r.all)
+})
+
 test("a schemaVersion that is not a positive integer is refused like a newer one", (dir) => {
   pendingUpdate(dir)
   for (const v of ["1", 0, -1, 1.5]) {

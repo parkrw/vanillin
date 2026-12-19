@@ -17,7 +17,7 @@
  */
 
 import { spawnSync } from "node:child_process"
-import { readFileSync, readSync, realpathSync, existsSync, readdirSync, mkdirSync, mkdtempSync, writeFileSync, rmSync, renameSync } from "node:fs"
+import { readFileSync, readSync, realpathSync, existsSync, readdirSync, mkdirSync, mkdtempSync, writeFileSync, rmSync, renameSync, statSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { resolve, dirname, join, isAbsolute, relative, basename } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -168,8 +168,9 @@ export function loadRegistry() {
  */
 export function unreadableSidecar(project) {
   const ui = join(project.root, project.paths.ui)
+  const entries = existsSync(ui) ? readdirSync(ui).filter((name) => !name.startsWith(".")) : []
   const dirs = [
-    ...[...installedSlugs(project)].map((slug) => join(ui, slug)),
+    ...entries.map((name) => join(ui, name)).filter((dir) => statSync(dir, { throwIfNoEntry: false })?.isDirectory()),
     join(project.root, project.paths.lib),
     join(project.root, project.paths.styles),
   ]
