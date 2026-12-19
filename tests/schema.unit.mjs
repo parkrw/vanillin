@@ -4,7 +4,7 @@
  */
 
 import assert from "node:assert/strict"
-import { s, SchemaError, schemaResolver } from "../lib/schema.js"
+import { parseFormData, s, SchemaError, schemaResolver } from "../lib/schema.js"
 
 let passed = 0
 let failed = 0
@@ -540,6 +540,291 @@ test("resolver: object-level refine without path lands under root", async () => 
     .refine((v) => v.a + v.b <= 10, "Sum too large")
   const r = await schemaResolver(schema)({ a: 6, b: 7 }, undefined, RESOLVER_OPTIONS)
   assert.deepEqual(r.errors.root, { type: "custom", message: "Sum too large" })
+})
+
+// ---------------------------------------------------------------------------
+// Standard Schema
+// ---------------------------------------------------------------------------
+
+test("~standard: validate answers { value } or issues with array paths", () => {
+  const schema = s.object({ pets: s.array(s.object({ tag: s.string().min(1) })) })
+  const standard = schema["~standard"]
+  assert.equal(standard.version, 1)
+  assert.equal(standard.vendor, "vanillin")
+  assert.deepEqual(standard.validate({ pets: [{ tag: "rex" }] }), {
+    value: { pets: [{ tag: "rex" }] },
+  })
+  const failed = standard.validate({ pets: [{ tag: "" }] })
+  assert.equal(failed.value, undefined)
+  assert.deepEqual(failed.issues.map((i) => i.path), [["pets", 0, "tag"]])
+  assert.equal(failed.issues[0].message, "Must be at least 1 character")
+  assert.deepEqual(s.string()["~standard"].validate(1).issues[0].path, [])
+})
+
+const foreign = (validate) => ({ "~standard": { version: 1, vendor: "fake", validate } })
+
+test("resolver: takes a foreign Standard Schema, async, with { key } segments", async () => {
+  const resolve = schemaResolver(
+    foreign(async (v) =>
+      v.email
+        ? { value: { email: v.email.trim() } }
+        : {
+            issues: [
+              { message: "Required", path: ["user", { key: "email" }] },
+              { message: "Fix the form" },
+            ],
+          }
+    )
+  )
+  assert.deepEqual(await resolve({ email: " a@b.co " }, undefined, RESOLVER_OPTIONS), {
+    values: { email: "a@b.co" },
+    errors: {},
+  })
+  const r = await resolve({}, undefined, RESOLVER_OPTIONS)
+  assert.deepEqual(r.values, {})
+  assert.deepEqual(r.errors.user.email, { type: "custom", message: "Required" })
+  assert.equal(r.errors.root.message, "Fix the form")
+})
+
+test("resolver: refuses what is not a schema", () => {
+  assert.throws(() => schemaResolver({}), /Standard Schema/)
+  assert.throws(() => schemaResolver(undefined), /Standard Schema/)
+})
+
+test("resolver: a failure that names no issue still reports an error", async () => {
+  const resolve = schemaResolver(foreign(() => ({ issues: [] })))
+  const r = await resolve({}, undefined, RESOLVER_OPTIONS)
+  assert.deepEqual(r.values, {})
+  assert.equal(typeof r.errors.root.message, "string")
+})
+
+test("resolver: an issue path through __proto__ lands under root", async () => {
+  const resolve = schemaResolver(
+    foreign(() => ({ issues: [{ message: "Bad key", path: ["__proto__", "polluted"] }] }))
+  )
+  try {
+    const r = await resolve({}, undefined, RESOLVER_OPTIONS)
+    assert.equal(r.errors.root.message, "Bad key")
+    assert.equal({}.polluted, undefined)
+  } finally {
+    delete Object.prototype.polluted
+  }
+})
+
+// ---------------------------------------------------------------------------
+// schemaResolver — development warnings
+// ---------------------------------------------------------------------------
+
+async function warningsFrom(fn) {
+  const warn = console.warn
+  const seen = []
+  console.warn = (message) => seen.push(message)
+  try {
+    await fn()
+  } finally {
+    console.warn = warn
+  }
+  return seen
+}
+
+const VALID = { email: "a@b.co", age: "30", address: { city: "Portland" } }
+const withNames = (...names) => ({ ...RESOLVER_OPTIONS, names })
+
+test("resolver: warns once for a registered name the schema lacks", async () => {
+  const resolve = schemaResolver(demoSchema)
+  const options = withNames("email", "address.city", "emial")
+  const seen = await warningsFrom(async () => {
+    await resolve(VALID, undefined, options)
+    await resolve(VALID, undefined, options)
+  })
+  assert.equal(seen.length, 1)
+  assert.match(seen[0], /"emial"/)
+})
+
+test("resolver: names through arrays, wrappers and unions are known", async () => {
+  const schema = s
+    .object({
+      pets: s.array(s.object({ tag: s.string() })).optional(),
+      contact: s.union([s.object({ phone: s.string() }), s.object({ email: s.string() })]),
+      size: s.coerce.number().transform((n) => n * 2),
+    })
+    .refine(() => true)
+  const seen = await warningsFrom(() =>
+    schemaResolver(schema)(
+      {},
+      undefined,
+      withNames("pets.0.tag", "contact.email", "size", "pets.first.tag", "size.unit")
+    )
+  )
+  assert.deepEqual(
+    seen.map((m) => /"([^"]+)"/.exec(m)[1]),
+    ["pets.first.tag", "size.unit"]
+  )
+})
+
+test("resolver: no name warning in production or for a foreign schema", async () => {
+  const options = withNames("emial")
+  const env = process.env.NODE_ENV
+  process.env.NODE_ENV = "production"
+  let seen
+  try {
+    seen = await warningsFrom(() => schemaResolver(demoSchema)(VALID, undefined, options))
+  } finally {
+    if (env === undefined) delete process.env.NODE_ENV
+    else process.env.NODE_ENV = env
+  }
+  assert.equal(seen.length, 0)
+  const other = await warningsFrom(() =>
+    schemaResolver(foreign(() => ({ value: {} })))({}, undefined, options)
+  )
+  assert.equal(other.length, 0)
+})
+
+// ---------------------------------------------------------------------------
+// parseFormData
+// ---------------------------------------------------------------------------
+
+function formData(entries) {
+  const data = new FormData()
+  for (const [name, value] of entries) data.append(name, value)
+  return data
+}
+
+test("parseFormData: nested names and coercion give the resolver's answer", async () => {
+  const schema = s.object({
+    email: s.string().email(),
+    age: s.coerce.number().int(),
+    subscribe: s.coerce.boolean(),
+    address: s.object({ city: s.string().min(1) }),
+    pets: s.array(s.object({ tag: s.string() })),
+  })
+  const r = await parseFormData(
+    schema,
+    formData([
+      ["email", "a@b.co"],
+      ["age", "30"],
+      ["address.city", "Portland"],
+      ["pets.0.tag", "rex"],
+      ["pets.1.tag", "tom"],
+    ])
+  )
+  assert.deepEqual(r, {
+    values: {
+      email: "a@b.co",
+      age: 30,
+      subscribe: false,
+      address: { city: "Portland" },
+      pets: [{ tag: "rex" }, { tag: "tom" }],
+    },
+    errors: {},
+  })
+})
+
+test("parseFormData: failures come back at dotted paths, values withheld", async () => {
+  const schema = s.object({
+    email: s.string().email("Invalid email"),
+    address: s.object({ city: s.string().min(1, "City required") }),
+  })
+  const r = await parseFormData(schema, formData([["email", "nope"], ["address.city", ""]]))
+  assert.deepEqual(r.values, {})
+  assert.equal(r.errors.email.message, "Invalid email")
+  assert.equal(r.errors.address.city.message, "City required")
+})
+
+test("parseFormData: a declared array keeps a single value as an array", async () => {
+  const schema = s.object({ tags: s.array(s.string()).optional(), name: s.string() })
+  const one = await parseFormData(schema, formData([["tags", "a"], ["name", "x"]]))
+  assert.deepEqual(one.values, { tags: ["a"], name: "x" })
+  const many = await parseFormData(schema, formData([["tags", "a"], ["tags", "b"], ["name", "x"]]))
+  assert.deepEqual(many.values.tags, ["a", "b"])
+})
+
+test("parseFormData: a scalar sent twice fails where FormData.get would pick one", async () => {
+  const schema = s.object({ role: s.enum(["user", "admin"]) })
+  const r = await parseFormData(schema, formData([["role", "user"], ["role", "admin"]]))
+  assert.deepEqual(r.values, {})
+  assert.equal(r.errors.role.type, "invalid_enum_value")
+})
+
+test("parseFormData: a coerced scalar sent twice fails too", async () => {
+  for (const type of ["string", "number", "boolean", "date"]) {
+    const schema = s.object({ n: s.coerce[type]() })
+    const r = await parseFormData(schema, formData([["n", "1"], ["n", "2"]]))
+    assert.deepEqual(r.values, {}, type)
+    assert.equal(r.errors.n.type, "invalid_type", type)
+  }
+})
+
+test("coerce leaves an array un-coerced", () => {
+  assert.equal(s.coerce.string().safeParse(["a"]).success, false)
+  assert.equal(s.coerce.number().safeParse([]).success, false)
+  assert.equal(s.coerce.boolean().safeParse([]).success, false)
+})
+
+test("parseFormData: hostile names are dropped and nothing is polluted", async () => {
+  const schema = s.object({ name: s.string(), pets: s.array(s.object({ tag: s.string() })) })
+  try {
+    const r = await parseFormData(
+      schema,
+      formData([
+        ["name", "a"],
+        ["pets.0.tag", "rex"],
+        ["__proto__.polluted", "1"],
+        ["constructor.prototype.polluted", "1"],
+        ["pets.99999999.tag", "x"],
+        ["pets.length.tag", "x"],
+      ])
+    )
+    assert.deepEqual(r, { values: { name: "a", pets: [{ tag: "rex" }] }, errors: {} })
+    assert.equal({}.polluted, undefined)
+  } finally {
+    delete Object.prototype.polluted
+  }
+})
+
+test("array validates a hole as undefined", () => {
+  const sparse = []
+  sparse[1] = "a"
+  const r = s.array(s.string()).safeParse(sparse)
+  assert.equal(r.success, false)
+  assert.equal(r.error.issues[0].path, "0")
+})
+
+test("parseFormData: a gap in an array's indexes fails at the gap", async () => {
+  const schema = s.object({ pets: s.array(s.object({ tag: s.string() })) })
+  const r = await parseFormData(schema, formData([["pets.1.tag", "tom"]]))
+  assert.deepEqual(r.values, {})
+  assert.equal(r.errors.pets[0].type, "invalid_type")
+})
+
+test("parseFormData: gaps multiplied across nested arrays fail before validation", async () => {
+  let validated = 0
+  const counting = foreign((value) => {
+    validated++
+    return { value }
+  })
+  const wide = formData([["rows.0.tags.9999", "x"], ["rows.1.tags.9999", "x"]])
+  const r = await parseFormData(counting, wide)
+  assert.deepEqual(r.values, {})
+  assert.equal(r.errors.root.type, "too_sparse")
+  assert.equal(validated, 0)
+  const one = await parseFormData(counting, formData([["rows.0.tags.9999", "x"]]))
+  assert.equal(one.values.rows[0].tags.length, 10000)
+  assert.equal(validated, 1)
+})
+
+test("parseFormData: a name nested deeper than the call stack is stripped", async () => {
+  const deep = Array(100_000).fill("a").join(".")
+  const r = await parseFormData(s.object({ name: s.string() }), formData([["name", "x"], [deep, "y"]]))
+  assert.deepEqual(r, { values: { name: "x" }, errors: {} })
+})
+
+test("parseFormData: takes a foreign Standard Schema", async () => {
+  const r = await parseFormData(
+    foreign((value) => ({ value })),
+    formData([["tags", "a"], ["tags", "b"], ["name", "x"]])
+  )
+  assert.deepEqual(r, { values: { tags: ["a", "b"], name: "x" }, errors: {} })
 })
 
 // ---------------------------------------------------------------------------
