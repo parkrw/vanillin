@@ -54,7 +54,7 @@ Both generated files derive `requires` from the same `deriveRequires()` in `scri
 
 Theming is likewise generated, never hand-edited: `scripts/build-theme.mjs` + `scripts/config-schema.mjs` turn `van.config.json` → `styles/van.css` (a consumer's overrides) and `van.defaults.json` → `styles/defaults.css` (the kit's own theme).
 
-`bin/van.mjs` is Node stdlib only — `init`/`add`/`diff`/`build`/`list`. Path safety is an allowlist: slugs are looked up in `registry.json`, so `../evil` fails as "unknown component".
+`bin/van.mjs` is Node stdlib only — `init`/`add`/`update`/`diff`/`build`/`list`. Path safety is an allowlist: slugs are looked up in `registry.json`, so `../evil` fails as "unknown component".
 
 ## Tests
 

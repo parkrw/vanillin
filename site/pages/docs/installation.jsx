@@ -16,9 +16,9 @@ export default function InstallationPage() {
       <h3>Prerequisites</h3>
 
       <ul>
-        <li>React 18 or 19</li>
+        <li>React 19 or newer</li>
         <li>A bundler that handles JSX and CSS imports (Vite, Next.js, Remix, Astro)</li>
-        <li>Node 18+</li>
+        <li>Node 18.17 or newer</li>
       </ul>
 
       <h3>1. Install the CLI</h3>
@@ -137,6 +137,14 @@ function App() {
         would straddle two kit versions); the others in the
         same <code>add</code> still land. Use <code>--overwrite</code>{" "}
         to force, or <code>van diff</code> to see what changed.
+      </p>
+
+      <h3>With an agent</h3>
+
+      <p>
+        An agent runs the same steps: no command prompts
+        once <code>add</code> is given names.{" "}
+        <a href="#agents">Agents</a> has the rules to give it.
       </p>
 
       <h3>By hand</h3>

@@ -1,61 +1,224 @@
 import { useEffect, useId, useRef, useState } from "react"
+import { useDataTable, flexRender } from "../../../lib/use-data-table.js"
 import { useRovingFocus } from "../../../lib/use-roving-focus.js"
-import { Calendar } from "../../../ui/calendar/calendar.jsx"
-import { Carousel, CarouselContent, CarouselItem, CarouselPrevious, CarouselNext } from "../../../ui/carousel/carousel.jsx"
-import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from "../../../ui/resizable/resizable.jsx"
-import { TimePicker } from "../../../ui/time-picker/time-picker.jsx"
-import { Slider } from "../../../ui/slider/slider.jsx"
-import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "../../../ui/accordion/accordion.jsx"
 import { Bubble, BubbleContent } from "../../../ui/bubble/bubble.jsx"
-import {
-  ChartContainer,
-  ChartTooltip,
-  ChartTooltipContent,
-  CandlestickChart,
-  SankeyChart,
-  TreemapChart,
-  GaugeChart,
-} from "../../../ui/chart/chart.jsx"
-import { InputOTP, InputOTPGroup, InputOTPSlot, InputOTPSeparator } from "../../../ui/input-otp/input-otp.jsx"
+import { Button } from "../../../ui/button/button.jsx"
+import { ChartContainer, ChartTooltip, ChartTooltipContent, CandlestickChart } from "../../../ui/chart/chart.jsx"
+import { Combobox, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxList } from "../../../ui/combobox/combobox.jsx"
+import { Composer } from "../../../ui/composer/composer.jsx"
+import { DataTableColumnHeader } from "../../../ui/data-table/data-table.jsx"
+import { Field, FieldLabel } from "../../../ui/field/field.jsx"
+import { FieldList } from "../../../ui/field-list/field-list.jsx"
+import { Input } from "../../../ui/input/input.jsx"
+import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from "../../../ui/resizable/resizable.jsx"
+import { RichText } from "../../../ui/rich-text/rich-text.jsx"
+import { Slider } from "../../../ui/slider/slider.jsx"
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "../../../ui/table/table.jsx"
+import { Timeline } from "../../../ui/timeline/timeline.jsx"
+import { TopologyChart } from "../../../ui/topology-chart/topology-chart.jsx"
+import { TourCallout } from "../../../ui/tour-callout/tour-callout.jsx"
+import { Wizard, WizardPanel } from "../../../ui/wizard/wizard.jsx"
 
-import "../../../ui/calendar/calendar.css"
-import "../../../ui/carousel/carousel.css"
-import "../../../ui/resizable/resizable.css"
-import "../../../ui/time-picker/time-picker.css"
-import "../../../ui/slider/slider.css"
-import "../../../ui/accordion/accordion.css"
+import "../../../ui/alert-dialog/alert-dialog.css"
+import "../../../ui/attachment/attachment.css"
+import "../../../ui/attachment-input/attachment-input.css"
+import "../../../ui/badge/badge.css"
 import "../../../ui/bubble/bubble.css"
+import "../../../ui/button/button.css"
 import "../../../ui/chart/chart.css"
-import "../../../ui/input-otp/input-otp.css"
+import "../../../ui/checkbox/checkbox.css"
+import "../../../ui/combobox/combobox.css"
+import "../../../ui/command/command.css"
+import "../../../ui/composer/composer.css"
+import "../../../ui/confirm/confirm.css"
+import "../../../ui/data-table/data-table.css"
+import "../../../ui/dialog/dialog.css"
+import "../../../ui/dropdown-menu/dropdown-menu.css"
+import "../../../ui/field/field.css"
+import "../../../ui/field-list/field-list.css"
+import "../../../ui/hover-card/hover-card.css"
+import "../../../ui/input/input.css"
+import "../../../ui/input-group/input-group.css"
+import "../../../ui/kbd/kbd.css"
+import "../../../ui/label/label.css"
+import "../../../ui/native-select/native-select.css"
+import "../../../ui/popover/popover.css"
+import "../../../ui/resizable/resizable.css"
+import "../../../ui/rich-text/rich-text.css"
+import "../../../ui/scroll-area/scroll-area.css"
+import "../../../ui/separator/separator.css"
+import "../../../ui/shortcuts/shortcuts.css"
+import "../../../ui/slider/slider.css"
+import "../../../ui/spinner/spinner.css"
+import "../../../ui/status-dot/status-dot.css"
+import "../../../ui/stepper/stepper.css"
+import "../../../ui/table/table.css"
+import "../../../ui/timeline/timeline.css"
+import "../../../ui/toggle/toggle.css"
+import "../../../ui/toggle-group/toggle-group.css"
+import "../../../ui/topology-chart/topology-chart.css"
+import "../../../ui/tour-callout/tour-callout.css"
+import "../../../ui/wizard/wizard.css"
 
-function CalendarDemo() {
-  const [date, setDate] = useState(new Date(2026, 11, 3))
-  return <Calendar mode="single" selected={date} onSelect={setDate} defaultMonth={new Date(2026, 11, 1)} locale="en-US" />
-}
-
-const SLIDES = [
-  ["Ship faster", "Copy a component, change a token, move on."],
-  ["Own the code", "Every file lives in your repo."],
-  ["Stay light", "Plain CSS. React is the only peer."],
-  ["Work everywhere", "Keyboard, touch, RTL and reduced motion."],
+const SERVICES = [
+  { service: "api", status: "Healthy", p95: 82 },
+  { service: "web", status: "Healthy", p95: 121 },
+  { service: "worker", status: "Degraded", p95: 310 },
+  { service: "search", status: "Healthy", p95: 96 },
+  { service: "billing", status: "Degraded", p95: 244 },
+]
+const sortable = (title) => ({ column }) => <DataTableColumnHeader column={column} title={title} />
+const SERVICE_COLUMNS = [
+  { accessorKey: "service", header: sortable("Service") },
+  { accessorKey: "status", header: "Status" },
+  { accessorKey: "p95", header: sortable("p95 ms") },
 ]
 
-function CarouselDemo() {
+function DataTableDemo() {
+  const table = useDataTable({ data: SERVICES, columns: SERVICE_COLUMNS })
+  const rows = table.getRowModel().rows
   return (
-    <Carousel className="pg-sb-carousel">
-      <CarouselContent>
-        {SLIDES.map(([t, d], i) => (
-          <CarouselItem key={t}>
-            <div className="pg-sb-slide" data-tone={i % 2 ? "a2" : "a1"}>
-              <strong>{t}</strong>
-              <span>{d}</span>
-            </div>
-          </CarouselItem>
-        ))}
-      </CarouselContent>
-      <CarouselPrevious />
-      <CarouselNext />
-    </Carousel>
+    <div className="pg-sb-fill">
+      <div className="data-table-toolbar">
+        <div className="data-table-toolbar-filters">
+          <Input
+            className="data-table-filter"
+            placeholder="Search services..."
+            aria-label="Search services"
+            value={table.getState().globalFilter}
+            onChange={(e) => table.setGlobalFilter(e.target.value)}
+          />
+        </div>
+      </div>
+      <Table>
+        <TableHeader>
+          {table.getHeaderGroups().map((hg) => (
+            <TableRow key={hg.id}>
+              {hg.headers.map((header) => {
+                const sorted = header.column.getSortIndex() === 0 && header.column.getIsSorted()
+                return (
+                  <TableHead key={header.id} aria-sort={sorted ? (sorted === "asc" ? "ascending" : "descending") : undefined}>
+                    {flexRender(header.column.columnDef.header, header.getContext())}
+                  </TableHead>
+                )
+              })}
+            </TableRow>
+          ))}
+        </TableHeader>
+        <TableBody>
+          {rows.map((row) => (
+            <TableRow key={row.id}>
+              {row.getVisibleCells().map((cell) => (
+                <TableCell key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</TableCell>
+              ))}
+            </TableRow>
+          ))}
+          {rows.length === 0 && (
+            <TableRow>
+              <TableCell colSpan={SERVICE_COLUMNS.length}>No results.</TableCell>
+            </TableRow>
+          )}
+        </TableBody>
+      </Table>
+    </div>
+  )
+}
+
+function ComposerDemo() {
+  const [sent, setSent] = useState(null)
+  return (
+    <div className="pg-sb-col">
+      <Composer
+        label="Reply"
+        placeholder="Write a reply, then send it"
+        minLines={3}
+        maxLength={280}
+        draftKey="home:reply"
+        onSend={(message) => {
+          setSent(message)
+          return true
+        }}
+      />
+      {sent && (
+        <Bubble align="end">
+          <BubbleContent><RichText text={sent.body} format={sent.format} /></BubbleContent>
+        </Bubble>
+      )}
+    </div>
+  )
+}
+
+const NETWORK = {
+  lanes: [
+    { id: "outside", title: "Outside", nodes: [
+      { id: "internet", title: "Internet", lines: ["anyone, anywhere"] },
+      { id: "office", title: "Office VPN", lines: ["not connected"], tone: "destructive" },
+    ] },
+    { id: "edge", title: "Edge", nodes: [
+      { id: "gateway", title: "Gateway", tone: "primary", ports: [
+        { id: "ip-9", label: "192.0.2.9", detail: "NAT" },
+        { id: "ip-17", label: "192.0.2.17", detail: "1 rule" },
+      ] },
+    ] },
+    { id: "inside", title: "Inside", nodes: [
+      { id: "default", title: "default", tags: ["Routed", "DHCP"], chips: [
+        { id: "web-1", label: "web-1", detail: ".14", tone: "info" },
+        { id: "db-1", label: "db-1", detail: ".15" },
+      ] },
+      { id: "backup", title: "backup", lines: ["no machines"], tone: "muted" },
+    ] },
+  ],
+  edges: [
+    { from: "internet", to: "gateway" },
+    { from: "office", to: "gateway", label: "down", tone: "destructive", dashed: true },
+    { from: "ip-17", to: "web-1", label: ":8080", tone: "info" },
+    { from: "ip-9", to: "backup" },
+  ],
+}
+
+function TopologyDemo() {
+  return <TopologyChart className="pg-sb-fill" label="How traffic reaches the network" graph={NETWORK} />
+}
+
+const WIZARD_STEPS = [
+  { id: "name", label: "Name" },
+  { id: "size", label: "Size" },
+  { id: "review", label: "Review" },
+]
+
+function WizardDemo() {
+  const [name, setName] = useState("web-1")
+  const [cpus, setCpus] = useState("2")
+  const [said, setSaid] = useState("")
+  const named = name.trim() !== ""
+  return (
+    <div className="pg-sb-col">
+      <Wizard
+        steps={WIZARD_STEPS}
+        canPass={(id) => id !== "name" || named}
+        reasonOf={(id) => (id === "name" && !named ? "Name the server first." : null)}
+        onSubmit={() => setSaid(`Created ${name.trim()}.`)}
+        onCancel={() => setSaid("Canceled.")}
+        submitLabel="Create"
+      >
+        <WizardPanel step="name" keepMounted>
+          <Field>
+            <FieldLabel htmlFor="pg-sb-wizard-name">Name</FieldLabel>
+            <Input id="pg-sb-wizard-name" value={name} onChange={(event) => setName(event.target.value)} placeholder="web-1" />
+          </Field>
+        </WizardPanel>
+        <WizardPanel step="size" keepMounted>
+          <Field>
+            <FieldLabel htmlFor="pg-sb-wizard-cpus">vCPUs</FieldLabel>
+            <Input id="pg-sb-wizard-cpus" type="number" min="1" value={cpus} onChange={(event) => setCpus(event.target.value)} />
+          </Field>
+        </WizardPanel>
+        <WizardPanel step="review">
+          <p className="pg-hd-caption">{named ? name.trim() : "An unnamed server"} with {cpus} vCPUs.</p>
+        </WizardPanel>
+      </Wizard>
+      <p className="pg-hd-caption" aria-live="polite">{said}</p>
+    </div>
   )
 }
 
@@ -77,67 +240,6 @@ function CandleDemo() {
   )
 }
 
-const flowNodes = [
-  { id: "search", name: "Search" }, { id: "social", name: "Social" }, { id: "direct", name: "Direct" },
-  { id: "landing", name: "Landing" }, { id: "docs", name: "Docs" },
-  { id: "signup", name: "Sign-up" }, { id: "bounce", name: "Bounce" },
-]
-const flowLinks = [
-  { source: "search", target: "landing", value: 40 }, { source: "search", target: "docs", value: 25 },
-  { source: "social", target: "landing", value: 22 }, { source: "direct", target: "docs", value: 18 },
-  { source: "landing", target: "signup", value: 30 }, { source: "landing", target: "bounce", value: 32 },
-  { source: "docs", target: "signup", value: 28 }, { source: "docs", target: "bounce", value: 15 },
-]
-const flowConfig = {
-  search: { label: "Search", color: "var(--pg-hd-a1)" }, social: { label: "Social", color: "var(--pg-hd-a2)" },
-  direct: { label: "Direct" }, landing: { label: "Landing" }, docs: { label: "Docs" },
-  signup: { label: "Sign-up", color: "var(--pg-hd-a1)" }, bounce: { label: "Bounce" },
-}
-
-function SankeyDemo() {
-  return (
-    <ChartContainer config={flowConfig} style={{ aspectRatio: "auto", height: 280, width: "100%" }}>
-      <SankeyChart nodes={flowNodes} links={flowLinks} accessibilityLayer aria-label="Where visitors go">
-        <ChartTooltip content={<ChartTooltipContent />} />
-      </SankeyChart>
-    </ChartContainer>
-  )
-}
-
-const bundle = {
-  name: "Bundle",
-  children: [
-    { name: "App", children: [{ name: "Routes", value: 42 }, { name: "State", value: 18 }, { name: "Forms", value: 24 }] },
-    { name: "UI", children: [{ name: "Chart", value: 30 }, { name: "Data Table", value: 14 }, { name: "Overlays", value: 11 }, { name: "Inputs", value: 9 }] },
-    { name: "Vendor", children: [{ name: "React", value: 45 }] },
-  ],
-}
-const kb = (v) => `${v} kB`
-
-function TreemapDemo() {
-  return (
-    <ChartContainer config={{ value: { label: "Size" } }} style={{ aspectRatio: "auto", height: 280, width: "100%" }}>
-      <TreemapChart data={bundle} formatter={kb} accessibilityLayer aria-label="Bundle size by module">
-        <ChartTooltip content={<ChartTooltipContent />} />
-      </TreemapChart>
-    </ChartContainer>
-  )
-}
-
-const bands = [{ to: 50, label: "Poor" }, { to: 80, label: "Fair" }, { to: 100, label: "Good" }]
-
-function GaugeDemo() {
-  const [v, setV] = useState([86])
-  return (
-    <div className="pg-sb-gauge">
-      <ChartContainer style={{ aspectRatio: "2 / 1", width: "min(100%, 22rem)" }}>
-        <GaugeChart value={v[0]} bands={bands} label="Lighthouse" accessibilityLayer aria-label="Lighthouse score" />
-      </ChartContainer>
-      <Slider value={v} onValueChange={setV} aria-label="Score" style={{ width: "min(100%, 18rem)" }} />
-    </div>
-  )
-}
-
 function ResizableDemo() {
   return (
     <div className="pg-sb-resizable">
@@ -156,9 +258,79 @@ function ResizableDemo() {
   )
 }
 
-function TimeDemo() {
-  const [time, setTime] = useState({ hour: 14, minute: 30, second: 0 })
-  return <TimePicker value={time} onChange={setTime} />
+const DEPLOY = [
+  { key: "build", title: "Build the image", detail: "142 MB, layers cached", state: "done", at: "2026-12-03T09:12:00" },
+  { key: "push", title: "Push to the registry", state: "done", at: "2026-12-03T09:14:00" },
+  { key: "roll", title: "Roll out to eu-west", detail: "3 of 8 instances replaced", state: "running", at: "2026-12-03T09:15:00" },
+  { key: "verify", title: "Run health checks", state: "waiting" },
+]
+
+function TimelineDemo() {
+  return <Timeline aria-label="Deploy" items={DEPLOY} />
+}
+
+const TOUR = [
+  ["New", "Create a project", "Start here: a project holds your boards and their members."],
+  ["Filter", "Narrow the list", "Filters keep their place in the address bar, so a filtered view can be shared."],
+  ["Export", "Take it with you", "Export writes the current view, filters included, as CSV."],
+]
+
+function TourDemo() {
+  const anchors = [useRef(null), useRef(null), useRef(null)]
+  const [step, setStep] = useState(1)
+  return (
+    <div className="pg-sb-tour">
+      <Button onClick={() => setStep(1)} disabled={step > 0}>Start tour</Button>
+      <div className="pg-sb-row">
+        {TOUR.map(([label], i) => <Button key={label} ref={anchors[i]} variant="outline">{label}</Button>)}
+      </div>
+      {step > 0 && (
+        <TourCallout
+          key={step}
+          anchorRef={anchors[step - 1]}
+          step={step}
+          of={TOUR.length}
+          title={TOUR[step - 1][1]}
+          onNext={() => setStep((s) => (s < TOUR.length ? s + 1 : 0))}
+          onSkip={() => setStep(0)}
+        >
+          {TOUR[step - 1][2]}
+        </TourCallout>
+      )}
+    </div>
+  )
+}
+
+const REGIONS = [["us-east", "US East"], ["us-west", "US West"], ["eu-west", "EU West"], ["eu-central", "EU Central"], ["ap-south", "Asia Pacific South"]]
+
+function ComboboxDemo() {
+  return (
+    <Combobox multiple defaultValue={["us-east", "eu-west"]} showClear>
+      <ComboboxInput placeholder="Add a region" aria-label="Regions" />
+      <ComboboxContent>
+        <ComboboxEmpty>No region found.</ComboboxEmpty>
+        <ComboboxList>
+          {REGIONS.map(([value, label]) => <ComboboxItem key={value} value={value}>{label}</ComboboxItem>)}
+        </ComboboxList>
+      </ComboboxContent>
+    </Combobox>
+  )
+}
+
+function FieldListDemo() {
+  const [items, setItems] = useState([{ key: "a", value: "1.1.1.1" }, { key: "b", value: "9.9.9.9" }])
+  const added = useRef(0)
+  return (
+    <FieldList
+      className="pg-sb-col"
+      label="DNS server"
+      items={items}
+      max={4}
+      onAdd={() => setItems((held) => [...held, { key: `added-${added.current++}`, value: "" }])}
+      onRemove={(gone) => setItems((held) => held.filter((item) => item.key !== gone.key))}
+      renderItem={(item, index) => <Input aria-label={`DNS server ${index + 1}`} defaultValue={item.value} placeholder="192.0.2.1" />}
+    />
+  )
 }
 
 function RangeDemo() {
@@ -167,34 +339,6 @@ function RangeDemo() {
     <div className="pg-sb-range">
       <div className="pg-sb-range-read"><span>Price</span><strong>${v[0]} – ${v[1]}</strong></div>
       <Slider value={v} onValueChange={setV} min={0} max={600} step={10} aria-label="Price range" />
-    </div>
-  )
-}
-
-function AccordionDemo() {
-  return (
-    <Accordion type="single" collapsible defaultValue="a" className="pg-sb-accordion">
-      <AccordionItem value="a"><AccordionTrigger>Is it accessible?</AccordionTrigger><AccordionContent>Keyboard, focus management and ARIA are built in and tested in a real browser.</AccordionContent></AccordionItem>
-      <AccordionItem value="b"><AccordionTrigger>Do I need Tailwind?</AccordionTrigger><AccordionContent>No. Each component is a .jsx and a plain .css file.</AccordionContent></AccordionItem>
-      <AccordionItem value="c"><AccordionTrigger>How do upgrades work?</AccordionTrigger><AccordionContent>van diff shows what changed upstream next to what you changed. You choose.</AccordionContent></AccordionItem>
-    </Accordion>
-  )
-}
-
-function VerifyCode() {
-  const [v, setV] = useState("")
-  return (
-    <div className="pg-hd-otp">
-      <InputOTP maxLength={6} value={v} onChange={setV} aria-label="Verification code">
-        <InputOTPGroup>
-          {[0, 1, 2].map((i) => <InputOTPSlot key={i} index={i} />)}
-        </InputOTPGroup>
-        <InputOTPSeparator />
-        <InputOTPGroup>
-          {[3, 4, 5].map((i) => <InputOTPSlot key={i} index={i} />)}
-        </InputOTPGroup>
-      </InputOTP>
-      <p className="pg-hd-caption" aria-live="polite">{v.length === 6 ? "Verified ✓" : "Paste or type any 6 digits."}</p>
     </div>
   )
 }
@@ -211,17 +355,17 @@ function BubbleDemo() {
 }
 
 const PARTS = [
-  { slug: "calendar", tag: "<Calendar />", title: "Calendar", blurb: "Single, multiple and range selection with full keyboard navigation.", Demo: CalendarDemo },
+  { slug: "data-table", tag: "<DataTable />", title: "Data Table", blurb: "Sort a column or search every row. Filters, pinning and paging come with it.", Demo: DataTableDemo },
+  { slug: "composer", tag: "<Composer />", title: "Composer", blurb: "A message editor with formatting, a length limit and drafts.", Demo: ComposerDemo },
+  { slug: "topology-chart", tag: "<TopologyChart />", title: "Topology Chart", blurb: "Nodes in lanes with routed edges, laid out to the width it is given.", Demo: TopologyDemo },
+  { slug: "wizard", tag: "<Wizard />", title: "Wizard", blurb: "A multi-step form that holds you at a step until it passes.", Demo: WizardDemo },
   { slug: "chart-candlestick", tag: "<CandlestickChart />", title: "Candlestick", blurb: "Open, high, low and close per session, with an optional volume lane.", Demo: CandleDemo },
-  { slug: "chart-sankey", tag: "<SankeyChart />", title: "Sankey", blurb: "Flows between stages, laid out without a charting library.", Demo: SankeyDemo },
-  { slug: "chart-treemap", tag: "<TreemapChart />", title: "Treemap", blurb: "Nested sizes at a glance, grouped and labelled.", Demo: TreemapDemo },
-  { slug: "chart-gauge", tag: "<GaugeChart />", title: "Gauge", blurb: "A reading against named bands. Drag the slider.", Demo: GaugeDemo },
-  { slug: "carousel", tag: "<Carousel />", title: "Carousel", blurb: "Swipe, drag or arrow through slides.", Demo: CarouselDemo },
   { slug: "resizable", tag: "<Resizable />", title: "Resizable", blurb: "Nested split panes. Drag a divider or use the arrow keys.", Demo: ResizableDemo },
-  { slug: "time-picker", tag: "<TimePicker />", title: "Time Picker", blurb: "Hours, minutes and seconds in one field.", Demo: TimeDemo },
-  { slug: "input-otp", tag: "<InputOTP />", title: "Input OTP", blurb: "One-time codes with paste, autofill and per-slot focus.", Demo: VerifyCode },
+  { slug: "timeline", tag: "<Timeline />", title: "Timeline", blurb: "Ordered steps, each with a state mark, a detail and a time.", Demo: TimelineDemo },
+  { slug: "tour-callout", tag: "<TourCallout />", title: "Tour Callout", blurb: "A product tour step pinned to the control it explains.", Demo: TourDemo },
+  { slug: "combobox", tag: "<Combobox />", title: "Combobox", blurb: "A select you can type into. Pick one value or several, shown as chips.", Demo: ComboboxDemo },
+  { slug: "field-list", tag: "<FieldList />", title: "Field List", blurb: "Repeated rows the user grows with Add and shrinks with Remove.", Demo: FieldListDemo },
   { slug: "slider", tag: "<Slider />", title: "Slider", blurb: "One thumb or a range, with touch and keyboard steps.", Demo: RangeDemo },
-  { slug: "accordion", tag: "<Accordion />", title: "Accordion", blurb: "Measured-height disclosure that animates open and shut.", Demo: AccordionDemo },
   { slug: "bubble", tag: "<Bubble />", title: "Bubble", blurb: "Chat bubbles, part of a full messaging set.", Demo: BubbleDemo },
 ]
 

@@ -14,6 +14,11 @@ export const docsGroups = [
         desc: "Add components to your project with the CLI or by hand.",
         page: lazy(() => import("./pages/docs/installation.jsx")),
       },
+      agents: {
+        title: "Agents",
+        desc: "What an AI agent can rely on, and the rules to give it.",
+        page: lazy(() => import("./pages/docs/agents.jsx")),
+      },
       configuration: {
         title: "Configuration",
         desc: "van.config.json — theme, components, paths, and validation.",

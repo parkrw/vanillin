@@ -1,8 +1,12 @@
+import { readFileSync } from "node:fs"
+
 const SECTIONS = [".pg-sb", ".pg-ss", ".pg-sd", ".pg-sl"]
 
 export default async function run({ page, baseUrl, test, eq }) {
   const { categories } = await import(new URL("../site/registry.js", import.meta.url))
-  const total = categories.reduce((n, c) => n + Object.keys(c.entries).length, 0)
+  const { components } = JSON.parse(readFileSync(new URL("../registry.json", import.meta.url), "utf8"))
+  const total = Object.keys(components).length
+  const indexed = categories.filter((c) => Object.keys(c.entries).some((slug) => slug in components))
 
   const openHome = async (width = 1440) => {
     await page.setViewportSize({ width, height: 900 })
@@ -11,17 +15,17 @@ export default async function run({ page, baseUrl, test, eq }) {
   }
   const settleFrames = () => page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
 
-  await test("the hero, the four sections and the index run down the page in that order", async () => {
+  await test("the hero, the agents section, the four showcases and the index run down the page in that order", async () => {
     await openHome()
     const headings = await page.evaluate(() =>
-      [".pg-hd-circuit-hero h1", ".pg-sb h2", ".pg-ss h2", ".pg-sd h2", ".pg-sl h2", ".pg-hd-all h2"].map((selector) => {
+      [".pg-hd-circuit-hero h1", ".pg-ha h2", ".pg-sb h2", ".pg-ss h2", ".pg-sd h2", ".pg-sl h2", ".pg-hd-all h2"].map((selector) => {
         const el = document.querySelector(selector)
         return { text: el.innerText.replace(/\n/g, " "), top: el.getBoundingClientRect().top }
       }),
     )
     eq(
       headings.map((h) => h.text).join(" | "),
-      `Components, wired into your repo. | Plug in a part | Make it yours before you install it | One dataset. Every way to look at it. | Press a key | All ${total} components`,
+      `Components, wired into your repo. | Your agent can read every line | Plug in a part | Make it yours before you install it | One dataset. Every way to look at it. | Press a key | All ${total} components`,
     )
     for (let i = 1; i < headings.length; i++) {
       eq(headings[i].top > headings[i - 1].top, true, `"${headings[i].text}" at ${headings[i].top} sits below "${headings[i - 1].text}" at ${headings[i - 1].top}`)
@@ -133,7 +137,7 @@ export default async function run({ page, baseUrl, test, eq }) {
     const tree = (await page.locator(".pg-hd-all-grid").ariaSnapshot()).split("\n").filter((line) => line.startsWith("- "))
     eq(
       tree.join("\n"),
-      categories.flatMap((c) => [`- heading "${c.label}" [level=3]`, "- list:"]).join("\n"),
+      indexed.flatMap((c) => [`- heading "${c.label}" [level=3]`, "- list:"]).join("\n"),
     )
 
     await page.setViewportSize({ width: 390, height: 900 })
@@ -149,6 +153,31 @@ export default async function run({ page, baseUrl, test, eq }) {
     eq(narrow.misplaced.join(", "), "", "labels not above their first link")
   })
 
+  await test("the board's table shows one No results row for a search that matches nothing, and its rows return", async () => {
+    await openHome()
+    const search = page.locator(".pg-sb-stage input").first()
+    const rowCount = () => page.locator(".pg-sb-stage tbody tr").count()
+    const before = await rowCount()
+    eq(before > 1, true, "precondition: rows shown")
+    await search.fill("zzzz")
+    await page.locator(".pg-sb-stage tbody tr", { hasText: "No results." }).waitFor()
+    eq(await rowCount(), 1, "rows for no match")
+    await search.fill("")
+    await page.waitForFunction((count) => document.querySelectorAll(".pg-sb-stage tbody tr").length === count, before)
+  })
+
+  await test("the board's table puts aria-sort on its primary sort column only", async () => {
+    await openHome()
+    const sort = page.locator(".pg-sb-stage .data-table-sort-btn")
+    await sort.nth(0).click()
+    await sort.nth(1).click({ modifiers: ["Shift"] })
+    await page.locator('.pg-sb-stage .data-table-sort-btn[aria-label*="sort 2"]').waitFor()
+    const marks = await page
+      .locator(".pg-sb-stage .table-head")
+      .evaluateAll((els) => els.map((el) => el.getAttribute("aria-sort")))
+    eq(JSON.stringify(marks), JSON.stringify(["ascending", null, null]))
+  })
+
   await test("board chips: arrows move the selection, focus and stage, and the narrow row scrolls to the chip", async () => {
     await openHome()
     const left = page.locator('.pg-sb-chips[data-side="left"]')
@@ -157,13 +186,13 @@ export default async function run({ page, baseUrl, test, eq }) {
       eq(await page.locator(`.pg-sb-chips[data-side="${side}"] [role="tab"][tabindex="0"]`).count(), 1, `${side} tab stops`)
     }
     eq(await left.getAttribute("aria-orientation"), "vertical", "1440 orientation")
-    eq(await selected.textContent(), "<Calendar />", "precondition: first chip selected")
+    eq(await selected.textContent(), "<DataTable />", "precondition: first chip selected")
 
     await selected.focus()
     await page.keyboard.press("ArrowDown")
-    await page.waitForFunction(() => document.querySelector(".pg-sb-stage h3")?.textContent === "Candlestick")
-    eq(await selected.textContent(), "<CandlestickChart />", "selected after ArrowDown")
-    eq(await page.evaluate(() => document.activeElement.textContent), "<CandlestickChart />", "focused after ArrowDown")
+    await page.waitForFunction(() => document.querySelector(".pg-sb-stage h3")?.textContent === "Composer")
+    eq(await selected.textContent(), "<Composer />", "selected after ArrowDown")
+    eq(await page.evaluate(() => document.activeElement.textContent), "<Composer />", "focused after ArrowDown")
 
     await page.setViewportSize({ width: 390, height: 900 })
     await page.waitForFunction(() => document.querySelector('.pg-sb-chips[data-side="left"]').getAttribute("aria-orientation") === "horizontal")
@@ -189,7 +218,7 @@ export default async function run({ page, baseUrl, test, eq }) {
     eq(before.inside, false, "precondition: the last chip starts out of view")
     await selected.focus()
     for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowRight")
-    await page.waitForFunction(() => document.querySelector(".pg-sb-stage h3")?.textContent === "Carousel")
+    await page.waitForFunction(() => document.querySelector(".pg-sb-stage h3")?.textContent === "Resizable")
     eq(await lastChip.getAttribute("aria-selected"), "true", "last chip selected")
     eq((await inRow(30)).inside, true, "last chip scrolled into the row")
   })
@@ -201,7 +230,7 @@ export default async function run({ page, baseUrl, test, eq }) {
     const stops = await page.evaluate(() =>
       [...document.querySelectorAll(".pg-sb-chips")].map((list) => `${list.dataset.side} ${list.querySelector('[tabindex="0"]').textContent}`).join(" | "),
     )
-    eq(stops, "left <Calendar /> | right <Slider />")
+    eq(stops, "left <DataTable /> | right <Slider />")
     await page.locator('.pg-sb-stage [role="slider"]').last().focus()
     await page.keyboard.press("Tab")
     eq(await page.evaluate(() => document.activeElement.textContent), "<Slider />", "focus after Tab out of the stage")
@@ -228,6 +257,82 @@ export default async function run({ page, baseUrl, test, eq }) {
       page.off("pageerror", onError)
     }
     eq(errors.join(" | "), "", "page errors")
+  })
+
+  const stage = page.locator(".pg-sb-stage")
+  const chips = page.locator('.pg-sb-chips [role="tab"]')
+  const pick = (tag) => chips.filter({ hasText: tag }).click()
+
+  await test("every board chip mounts its demo on the stage", async () => {
+    await openHome()
+    const count = await chips.count()
+    eq(count > 1, true, "precondition: chips shown")
+    for (const i of [...Array(count).keys(), 0]) {
+      await chips.nth(i).click()
+      await page.waitForFunction(
+        (i) =>
+          document.querySelectorAll('.pg-sb-chips [role="tab"]')[i].getAttribute("aria-selected") === "true" &&
+          document.querySelector(".pg-sb-stage-body")?.firstElementChild?.getBoundingClientRect().height > 0,
+        i,
+      )
+    }
+  })
+
+  await test("the board's wizard cancels, holds an unnamed server, and creates a named one", async () => {
+    await pick("<Wizard />")
+    await stage.getByRole("button", { name: "Cancel" }).click()
+    await stage.getByText("Canceled.").waitFor()
+    const name = stage.locator("#pg-sb-wizard-name")
+    await name.fill("")
+    await stage.locator('button[aria-disabled="true"]', { hasText: "Continue" }).waitFor()
+    await stage.locator(".wizard-reason", { hasText: "Name the server first." }).waitFor()
+    await name.fill("db-9")
+    const next = stage.locator("button:not([aria-disabled])", { hasText: "Continue" })
+    await next.click()
+    await stage.locator("#pg-sb-wizard-cpus").waitFor()
+    await next.click()
+    await stage.getByText("db-9 with 2 vCPUs.").waitFor()
+    await stage.getByRole("button", { name: "Create" }).click()
+    await stage.getByText("Created db-9.").waitFor()
+  })
+
+  await test("the board's tour steps to its last callout, closes, and starts again", async () => {
+    await pick("<TourCallout />")
+    const callout = (title) => page.locator('[role="dialog"]', { hasText: title })
+    const start = stage.getByRole("button", { name: "Start tour" })
+    await callout("Create a project").waitFor()
+    eq(await start.isDisabled(), true, "precondition: Start tour is off while the tour runs")
+    await callout("Create a project").getByRole("button", { name: "Next" }).click()
+    await callout("Narrow the list").getByRole("button", { name: "Next" }).click()
+    await callout("Take it with you").getByRole("button", { name: "Done" }).click()
+    await callout("Take it with you").waitFor({ state: "detached" })
+    await start.click()
+    await callout("Create a project").waitFor()
+  })
+
+  await test("the board's field list grows to four rows, refuses a fifth, and shrinks", async () => {
+    await pick("<FieldList />")
+    const rows = stage.locator('input[aria-label^="DNS server"]')
+    const add = stage.locator("button", { hasText: "Add DNS server" })
+    await add.waitFor()
+    eq(await rows.count(), 2, "precondition: two rows")
+    await add.click()
+    await add.click()
+    await stage.locator('button[aria-disabled="true"]', { hasText: "Add DNS server" }).waitFor()
+    eq(await rows.count(), 4, "rows at max")
+    await stage.getByRole("button", { name: "Remove DNS server 4" }).click()
+    await stage.locator("button:not([aria-disabled])", { hasText: "Add DNS server" }).waitFor()
+    eq(await rows.count(), 3, "rows after a removal")
+  })
+
+  await test("the board's composer sends its text to a bubble", async () => {
+    await pick("<Composer />")
+    await stage.locator('[role="textbox"]').click()
+    await page.keyboard.type("Ship it")
+    await stage.getByRole("button", { name: "Send" }).click()
+    await stage.locator(".pg-sb-col > :not(.composer)", { hasText: "Ship it" }).waitFor()
+    await pick("<DataTable />")
+    await stage.locator("input").first().waitFor()
   })
 
   await test("light: the accent's small text reaches 4.5:1 on its background", async () => {
@@ -315,6 +420,13 @@ export default async function run({ page, baseUrl, test, eq }) {
     } finally {
       await page.emulateMedia({ reducedMotion: null })
     }
+  })
+
+  await test("the agents section's button opens the Agents page", async () => {
+    await openHome()
+    eq(await page.locator(".pg-ha-grid li").count(), 4, "points")
+    await page.locator('.pg-ha a[href="#agents"]').click()
+    await page.waitForSelector('.pg-main > h2:text-is("Agents")')
   })
 
   await page.setViewportSize({ width: 1280, height: 720 })
