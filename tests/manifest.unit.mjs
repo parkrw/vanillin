@@ -4,7 +4,8 @@
  */
 
 import assert from "node:assert/strict"
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from "node:fs"
+import { spawnSync } from "node:child_process"
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, rmSync } from "node:fs"
 import { join } from "node:path"
 import { tmpdir } from "node:os"
 import {
@@ -241,6 +242,21 @@ test("writeManifest is byte-stable: two writes produce identical bytes", () => {
   writeManifest(dir, manifest)
   const bytes2 = readFileSync(join(dir, ".van.json"))
   assert.deepEqual(bytes1, bytes2)
+  rmSync(dir, { recursive: true })
+})
+
+test("writeManifest cut off partway leaves the old sidecar whole", () => {
+  const dir = makeTmpDir()
+  writeManifest(dir, { name: "card", files: { "card.jsx": "sha256-old" } })
+  const script = `
+    import { writeManifest } from ${JSON.stringify(new URL("../scripts/manifest.mjs", import.meta.url).href)}
+    writeManifest(${JSON.stringify(dir)}, { name: "card", files: { "card.jsx": "x".repeat(1 << 20) } })
+  `
+  // A file-size limit stops the write with EFBIG.
+  const r = spawnSync("sh", ["-c", 'trap "" XFSZ; ulimit -f 64 && exec "$@"', "sh", process.execPath, "--input-type=module", "--eval", script], { encoding: "utf8" })
+  assert.match(r.stderr, /EFBIG/, "the write was not cut off")
+  assert.equal(readManifest(dir).files["card.jsx"], "sha256-old")
+  assert.deepEqual(readdirSync(dir), [".van.json"], "the temp file was left behind")
   rmSync(dir, { recursive: true })
 })
 
