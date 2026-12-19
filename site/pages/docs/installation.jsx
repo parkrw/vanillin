@@ -47,14 +47,24 @@ export default function InstallationPage() {
         It reads <code>package.json</code> for framework detection
         and <code>tsconfig.json</code> / <code>jsconfig.json</code> for
         path aliases. An existing <code>components.json</code> from
-        shadcn is honoured: its aliases map directly to vanillin's{" "}
-        <code>paths</code>.
+        shadcn is honored: its <code>ui</code> alias says where components
+        go, and <code>lib/</code> goes beside them, whatever the{" "}
+        <code>lib</code> alias says, because components import it by
+        relative path.
+      </p>
+
+      <p>
+        If your styles directory already holds a <code>globals.css</code>{" "}
+        of your own, as a new Next app does, it stays untouched and the
+        kit's stylesheets go into a <code>van/</code> folder beside it.
       </p>
 
       <h3>3. Import the stylesheets</h3>
 
       <p>
-        Add these two imports to your app entry, in this order:
+        Add these two imports to your app entry, in this order.{" "}
+        <code>van init</code> prints them for your layout, as paths from
+        the project root; adjust them to the importing file:
       </p>
 
       <CodeBlock language="jsx" code={`import "./styles/globals.css"

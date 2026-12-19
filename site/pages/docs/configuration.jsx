@@ -707,7 +707,7 @@ export default function ConfigurationPage() {
 
       <ul>
         <li><code>ui</code>: component directory (default: <code>"ui"</code>)</li>
-        <li><code>lib</code>: primitives directory (default: <code>"lib"</code>)</li>
+        <li><code>lib</code>: primitives directory (default: <code>"lib"</code>). It must sit beside <code>ui</code>: components import <code>../../lib/</code></li>
         <li><code>styles</code>: stylesheet directory (default: <code>"styles"</code>)</li>
         <li><code>css</code>: generated theme output (default: <code>"styles/van.css"</code>)</li>
       </ul>

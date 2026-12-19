@@ -146,7 +146,7 @@ test("init honours components.json aliases through tsconfig paths", (dir) => {
 
   const config = JSON.parse(readFileSync(join(dir, "van.config.json"), "utf8"))
   assert.equal(config.paths.ui, "src/components/ui")
-  assert.equal(config.paths.lib, "src/lib")
+  assert.equal(config.paths.lib, "src/components/lib")
   assert.equal(config.paths.styles, "src/app")
   assert.ok(existsSync(join(dir, "src/app/globals.css")), "stylesheets ignored the detected layout")
 })
@@ -203,13 +203,142 @@ test("init keeps ,} and ,] inside tsconfig strings", (dir) => {
   assert.equal(config.paths.ui, "src/x,}/y,]")
 })
 
-test("init leaves an alias unresolved when tsconfig is broken", (dir) => {
+test("init falls back to the default layout, and names the alias, when tsconfig is broken", (dir) => {
   writeFileSync(join(dir, "tsconfig.json"), '{"compilerOptions":{"paths":{"@/*":["./src/*"],,}}}\n')
   writeFileSync(join(dir, "components.json"), '{"aliases":{"ui":"@/components/ui"}}\n')
   const r = van(dir, "init")
   assert.equal(r.code, 0, r.all)
   const config = JSON.parse(readFileSync(join(dir, "van.config.json"), "utf8"))
-  assert.equal(config.paths.ui, "@/components/ui")
+  assert.equal(config.paths.ui, "components/ui")
+  assert.match(r.out, /resolves "@\/components\/ui" from components\.json — components go to components\/ui/)
+  assert.ok(!existsSync(join(dir, "@")), "a literal @ folder was created")
+})
+
+test("init falls back for an unresolved ~, # or scoped alias, and still takes a bare path", (dir) => {
+  const init = (name, aliases) => {
+    const root = join(dir, name)
+    mkdirSync(root)
+    writeFileSync(join(root, "components.json"), JSON.stringify({ aliases }))
+    const r = van(root, "init")
+    assert.equal(r.code, 0, r.all)
+    return { out: r.out, paths: JSON.parse(readFileSync(join(root, "van.config.json"), "utf8")).paths }
+  }
+  for (const [name, ui] of [["tilde", "~/components/ui"], ["hash", "#components/ui"], ["scope", "@workspace/ui"], ["flat", "@ui"]]) {
+    const { out, paths } = init(name, { ui })
+    assert.equal(paths.ui, "components/ui", ui)
+    assert.ok(out.includes(`"${ui}"`), `${ui} not named in the output`)
+  }
+  const bare = init("bare", { ui: "src/components/ui" })
+  assert.equal(bare.paths.ui, "src/components/ui")
+  assert.equal(bare.paths.lib, "src/components/lib")
+  assert.doesNotMatch(bare.out, /from components\.json —/)
+})
+
+test("init keeps a project's own globals.css and puts the kit's stylesheets in van/ beside it", (dir) => {
+  const mine = '@import "tailwindcss";\n:root { --background: white; }\n'
+  writeFileSync(join(dir, "package.json"), '{"dependencies":{"next":"16.0.0"}}\n')
+  mkdirSync(join(dir, "app"))
+  writeFileSync(join(dir, "app/globals.css"), mine)
+
+  const r = van(dir, "init")
+  assert.equal(r.code, 0, r.all)
+  assert.match(r.out, /app\/globals\.css is yours, left alone/)
+  assert.match(r.out, /paths are from the project root/)
+  assert.match(r.out, /import "\.\/app\/van\/globals\.css"/)
+
+  const inPlace = () => {
+    assert.equal(readFileSync(join(dir, "app/globals.css"), "utf8"), mine, "the user's globals.css changed")
+    const { paths } = JSON.parse(readFileSync(join(dir, "van.config.json"), "utf8"))
+    assert.equal(paths.styles, "app/van")
+    assert.equal(paths.css, "app/van/van.css")
+    for (const name of STYLESHEETS) {
+      assert.equal(hashFile(join(dir, "app/van", name)), hashFile(join(repoRoot, "styles", name)), name)
+    }
+    assert.ok(existsSync(join(dir, "app/van/van.css")))
+    assert.deepEqual(readdirSync(join(dir, "app")).sort(), ["globals.css", "van"])
+  }
+  inPlace()
+  for (const args of [["build"], ["add", "button"], ["update"]]) {
+    const next = van(dir, ...args)
+    assert.equal(next.code, 0, `van ${args.join(" ")}: ${next.all}`)
+  }
+
+  assert.equal(van(dir, "init", "--overwrite").code, 0)
+  inPlace()
+})
+
+test("init --overwrite never replaces a globals.css of the user's own inside van/", (dir) => {
+  mkdirSync(join(dir, "styles/van"), { recursive: true })
+  writeFileSync(join(dir, "styles/globals.css"), "a {}\n")
+  writeFileSync(join(dir, "styles/van/globals.css"), "b {}\n")
+  const r = van(dir, "init", "--overwrite")
+  assert.equal(r.code, 0, r.all)
+  assert.equal(readFileSync(join(dir, "styles/globals.css"), "utf8"), "a {}\n")
+  assert.equal(readFileSync(join(dir, "styles/van/globals.css"), "utf8"), "b {}\n")
+  assert.equal(van(dir, "build").code, 0)
+})
+
+test("init leaves an edited or requoted kit globals.css where it is", (dir) => {
+  const kit = readFileSync(join(repoRoot, "styles/globals.css"), "utf8")
+  mkdirSync(join(dir, "styles"))
+  for (const copy of [kit, `${kit}\n/* mine */\n`, kit.replace('"./defaults.css"', "'./defaults.css'")]) {
+    rmSync(join(dir, "van.config.json"), { force: true })
+    writeFileSync(join(dir, "styles/globals.css"), copy)
+    const r = van(dir, "init")
+    assert.equal(r.code, 0, r.all)
+    assert.equal(readFileSync(join(dir, "styles/globals.css"), "utf8"), copy)
+    assert.ok(!existsSync(join(dir, "styles/van")), "a kit copy was taken for the user's")
+  }
+})
+
+test("a button added under shadcn's default aliases resolves every relative import", (dir) => {
+  writeFileSync(join(dir, "tsconfig.json"), '{"compilerOptions":{"paths":{"@/*":["./src/*"]}}}\n')
+  writeFileSync(
+    join(dir, "components.json"),
+    '{"aliases":{"components":"@/components","utils":"@/lib/utils","ui":"@/components/ui","lib":"@/lib","hooks":"@/hooks"},"tailwind":{"css":"src/index.css"}}\n',
+  )
+  assert.equal(van(dir, "init").code, 0)
+  const r = van(dir, "add", "button")
+  assert.equal(r.code, 0, r.all)
+
+  const folder = join(dir, "src/components/ui/button")
+  const imports = [...readFileSync(join(folder, "button.jsx"), "utf8").matchAll(/from\s+["'](\.[^"']+)["']/g)]
+  assert.ok(imports.some(([, path]) => path.includes("/lib/")), "button.jsx no longer imports lib/ — update this test")
+  for (const [, path] of imports) assert.ok(existsSync(join(folder, path)), `${path} does not resolve`)
+})
+
+test("init puts lib beside a ui directory of any name or depth", (dir) => {
+  for (const [ui, lib] of [["./components", "lib"], ["src/design/kit", "src/design/lib"]]) {
+    rmSync(join(dir, "van.config.json"), { force: true })
+    writeFileSync(join(dir, "components.json"), JSON.stringify({ aliases: { ui, lib: "src/elsewhere" } }))
+    const r = van(dir, "init")
+    assert.equal(r.code, 0, r.all)
+    assert.match(r.out, new RegExp(`components → ${ui.replace("./", "")}, primitives → ${lib},`))
+  }
+})
+
+test("init in a monorepo app whose components live in another package writes nothing", (dir) => {
+  const app = join(dir, "apps/web")
+  mkdirSync(app, { recursive: true })
+  mkdirSync(join(dir, "packages/ui/src"), { recursive: true })
+  writeFileSync(
+    join(app, "tsconfig.json"),
+    '{"compilerOptions":{"paths":{"@/*":["./*"],"@workspace/ui/*":["../../packages/ui/src/*"]}}}\n',
+  )
+  const css = "../../packages/ui/src/styles/globals.css"
+  const refused = (aliases, named) => {
+    writeFileSync(join(app, "components.json"), JSON.stringify({ aliases, tailwind: { css } }))
+    const before = readdirSync(dir, { recursive: true }).sort()
+    const r = van(app, "init")
+    assert.equal(r.code, 1, r.all)
+    assert.ok(r.err.includes(named), r.err)
+    assert.match(r.err, /components\.json/)
+    assert.match(r.err, /run `van init` there/)
+    assert.doesNotMatch(r.all, /^\s+at /m, "printed a stack trace")
+    assert.deepEqual(readdirSync(dir, { recursive: true }).sort(), before)
+  }
+  refused({ ui: "@workspace/ui/components" }, "../../packages/ui/src/components")
+  refused({ ui: "@/components/ui" }, "../../packages/ui/src/styles")
 })
 
 // ── add ─────────────────────────────────────────────────────────────
