@@ -2,8 +2,12 @@ import { openRoute } from "./route.mjs"
 
 export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
   const kitUrl = `/@fs/${repoRoot.replace(/^\//, "")}ui/panel/panel.jsx`
+  const settle = () =>
+    page.waitForFunction(() => !document.getAnimations().some((a) => a instanceof CSSTransition))
   await openRoute(page, baseUrl, "panel")
   await page.mouse.move(1, 1)
+  // The suite before can leave the pointer where a panel loads: its stripe is still closing here.
+  await settle()
 
   const pg = (id) => page.locator(`[data-pg="${id}"]`)
   const stripe = (id) =>
@@ -11,8 +15,6 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       const s = getComputedStyle(el, "::before")
       return { left: s.borderLeftWidth, right: s.borderRightWidth, leftStyle: s.borderLeftStyle, rightStyle: s.borderRightStyle, color: s.borderLeftColor }
     })
-  const settle = () =>
-    page.waitForFunction(() => !document.getAnimations().some((a) => a instanceof CSSTransition))
   const painted = async (id, side) => {
     const el = pg(id)
     await el.scrollIntoViewIfNeeded()
