@@ -154,8 +154,11 @@ export default async function run({ page, baseUrl, test, eq }) {
   await test("forced-colors: an underline tab draws its focus outline inside itself", async () => {
     const tab = underline.locator(".tabs-trigger").first()
     await tab.focus()
-    const { outlineStyle, outlineWidth, outlineOffset } = await tab.evaluate((el) => ({ ...getComputedStyle(el) }))
-    eq([outlineStyle, outlineWidth, outlineOffset].join(" "), "solid 2px -2px")
+    const outline = await tab.evaluate((el) => {
+      const s = getComputedStyle(el)
+      return [s.outlineStyle, s.outlineWidth, s.outlineOffset].join(" ")
+    })
+    eq(outline, "solid 2px -2px")
   })
 
   await page.goto(`${baseUrl}/#switch`)
@@ -282,8 +285,11 @@ export default async function run({ page, baseUrl, test, eq }) {
   await test("high-contrast: an underline tab draws its focus outline inside itself", async () => {
     const tab = page.locator('[data-pg="tabs-underline"] .tabs-trigger').first()
     await tab.focus()
-    const { outlineStyle, outlineWidth, outlineOffset } = await tab.evaluate((el) => ({ ...getComputedStyle(el) }))
-    eq([outlineStyle, outlineWidth, outlineOffset].join(" "), "solid 3px -3px")
+    const outline = await tab.evaluate((el) => {
+      const s = getComputedStyle(el)
+      return [s.outlineStyle, s.outlineWidth, s.outlineOffset].join(" ")
+    })
+    eq(outline, "solid 3px -3px")
   })
 
   // ── Reset all media emulation for downstream tests ──
