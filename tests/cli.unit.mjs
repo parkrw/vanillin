@@ -425,9 +425,6 @@ test("re-add refuses an edited file, and --overwrite replaces it", (dir) => {
   const forced = van(dir, "add", "badge", "--overwrite")
   assert.equal(forced.code, 0, forced.all)
   assert.doesNotMatch(readFileSync(target, "utf8"), /my edit/, "--overwrite did not replace the file")
-
-  // --force is kept as an alias of --overwrite.
-  assert.equal(van(dir, "add", "badge", "--force").code, 0)
 })
 
 test("re-add overwrites a file the consumer never touched", (dir) => {
@@ -542,6 +539,16 @@ test("list marks installed components", (dir) => {
   assert.match(r.out, /✓ badge/)
   assert.match(r.out, /^ {2}accordion/m, "uninstalled components should not be marked")
   assert.match(r.out, /1 installed/)
+})
+
+test("list counts only the kit's components as installed", (dir) => {
+  project(dir)
+  assert.match(van(dir, "list").out, / 0 installed/, "no ui directory")
+  van(dir, "add", "badge")
+  mkdirSync(join(dir, "ui/my-own"))
+  const r = van(dir, "list")
+  assert.equal(r.code, 0, r.all)
+  assert.match(r.out, / 1 installed/)
 })
 
 test("build without a config fails with a pointer to init", (dir) => {
@@ -737,6 +744,17 @@ test("update --overwrite replaces diverged files", (dir) => {
   assert.doesNotMatch(readFileSync(target, "utf8"), /my edit/, "edit survived --overwrite")
 })
 
+test("update --overwrite keeps an edit to a file the kit has not changed", (dir) => {
+  project(dir)
+  van(dir, "add", "badge")
+  const target = join(dir, "ui/badge/badge.css")
+  appendFileSync(target, "/* my edit */\n")
+
+  const r = van(dir, "update", "--overwrite")
+  assert.equal(r.code, 0, r.all)
+  assert.match(readFileSync(target, "utf8"), /my edit/)
+})
+
 test("update reports diverged files when no git base is available", (dir) => {
   project(dir)
   van(dir, "add", "badge")
@@ -882,12 +900,14 @@ test("picker: non-TTY add with no args fails", (dir) => {
   assert.match(r.all, /nothing to add/)
 })
 
-test("picker: --yes selects all not-installed", (dir) => {
+test("--yes, -y and --force are unknown flags, and nothing is written", (dir) => {
   project(dir)
-  const r = van(dir, "add", "--yes", "--dry-run")
-  assert.equal(r.code, 0, r.all)
-  assert.match(r.out, /button/, "should include button")
-  assert.match(r.out, /nothing written/)
+  for (const flag of ["--yes", "-y", "--force"]) {
+    const r = van(dir, "add", "badge", flag)
+    assert.equal(r.code, 1, r.all)
+    assert.ok(r.err.includes(`unknown flag "${flag}"`), r.all)
+  }
+  assert.ok(!existsSync(join(dir, "ui")), "a rejected flag still installed the component")
 })
 
 // ── substrate: lib/ and styles/ ─────────────────────────────────────

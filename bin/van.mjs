@@ -13,7 +13,7 @@
  *   van build                regenerate the theme CSS from the config
  *   van list                 available components, marking installed ones
  *
- * Global flags: --cwd <dir>, --yes, --silent, --no-color, --help, --version.
+ * Global flags: --cwd <dir>, --silent, --no-color, --help, --version.
  */
 
 import { spawnSync } from "node:child_process"
@@ -76,8 +76,6 @@ function fail(message) {
 // ── argv ────────────────────────────────────────────────────────────
 
 const BOOLEAN_FLAGS = {
-  yes: "yes",
-  y: "yes",
   silent: "silent",
   s: "silent",
   help: "help",
@@ -86,7 +84,6 @@ const BOOLEAN_FLAGS = {
   v: "version",
   "dry-run": "dryRun",
   overwrite: "overwrite",
-  force: "overwrite", // shadcn's older name, kept as an alias
   "no-color": "noColor",
   all: "all",
 }
@@ -727,7 +724,7 @@ function cmdList(project) {
     say(`${mark} ${slug}${deps}`)
   }
   say("")
-  say(dim(`${slugs.length} components, ${installed.size} installed · kit v${registry.kitVersion}`))
+  say(dim(`${slugs.length} components, ${slugs.filter((s) => installed.has(s)).length} installed · kit v${registry.kitVersion}`))
 }
 
 /** The scaffolded config: a brand colour to change, and the detected layout. */
@@ -1042,7 +1039,7 @@ function cmdAdd(project, slugs) {
   if (!slugs.length) {
     const installed = installedSlugs(project)
     const allSlugs = Object.keys(registry.components).sort()
-    if (flags.all || flags.yes) {
+    if (flags.all) {
       // Asking for everything you are missing is the useful default; wanting
       // the ones you already have back is what --overwrite already means.
       slugs = flags.overwrite ? allSlugs : allSlugs.filter((s) => !installed.has(s))
@@ -1773,8 +1770,12 @@ Flags
   --cwd <dir>               run against another directory
   --all                     (add) every component; (diff) include unchanged files
   --dry-run                 (add, update) print what would be written, write nothing
-  --overwrite               (add, update) replace files you have edited
-  --yes                     assume yes for prompts
+  --overwrite               (add) replace files you have edited
+                            (update) replace files that both you and the kit changed,
+                            and lib/ and styles/ files that differ with no recorded
+                            hash; a file only you edited is kept
+                            (van add <slug> --overwrite resets a component)
+                            (init) replace ${CONFIG_FILE} and the kit's stylesheets
   --silent                  suppress non-error output
   --no-color                disable ANSI colour
   --help, --version

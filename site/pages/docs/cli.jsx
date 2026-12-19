@@ -85,8 +85,7 @@ van add --dry-run      # print what would be written, write nothing`} />
         also works in a script or a CI job with no terminal to draw one. It
         takes no slugs, and covers only what you are missing unless you add{" "}
         <code>--overwrite</code>, which brings installed components down
-        again as well. <code>--yes</code> is the older spelling and behaves
-        identically.
+        again as well.
       </p>
 
       <p>
@@ -177,7 +176,17 @@ van diff --all        # include unchanged files in output`} />
 
       <CodeBlock language="bash" code={`van update            # all installed components
 van update button     # one component
-van update --overwrite  # replace even your edited files`} />
+van update --overwrite  # take the kit's copy where both sides changed`} />
+
+      <p>
+        <code>--overwrite</code> replaces a file that both you and the kit
+        changed instead of merging it, and your side is not saved. It also
+        replaces a <code>lib/</code> or <code>styles/</code> file that
+        differs from the kit's with no recorded hash. A file only you edited
+        is kept. To reset a component you edited, run{" "}
+        <code>van add &lt;slug&gt; --overwrite</code>, which also resets the
+        components and <code>lib/</code> files it depends on.
+      </p>
 
       <h3>build</h3>
 
@@ -209,8 +218,13 @@ van update --overwrite  # replace even your edited files`} />
         <li><code>--cwd &lt;dir&gt;</code>: run against a different directory</li>
         <li><code>--all</code>: every component (add); include unchanged files (diff)</li>
         <li><code>--dry-run</code>: print what would be written, write nothing (add, update)</li>
-        <li><code>--overwrite</code>: replace files you have edited (add, update)</li>
-        <li><code>--yes</code>: assume yes for prompts</li>
+        <li>
+          <code>--overwrite</code>: replace files you have edited (add);
+          replace files that both you and the kit changed, and{" "}
+          <code>lib/</code> and <code>styles/</code> files that differ with no
+          recorded hash (update); replace <code>van.config.json</code> and the
+          kit's stylesheets (init)
+        </li>
         <li><code>--silent</code>: suppress non-error output</li>
         <li><code>--no-color</code>: disable ANSI colour</li>
         <li><code>--help</code>, <code>--version</code></li>
