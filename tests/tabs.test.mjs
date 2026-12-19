@@ -180,6 +180,22 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     }
   })
 
+  await test("underline: the list keeps its height in a Tabs shorter than its panel", async () => {
+    const panel = underline.locator(".tabs-content")
+    const full = (await rect(list)).height
+    await underline.evaluate((el) => (el.style.height = "120px"))
+    await panel.evaluate((el) => (el.firstElementChild.style.height = "400px"))
+    try {
+      eq(full >= 24, true, "precondition: the list starts at full height")
+      eq((await rect(underline)).height, 120, "precondition: the Tabs is height-limited")
+      eq((await rect(panel)).height >= 400, true, "precondition: the panel does not fit")
+      near((await rect(list)).height, full, 0.5, "the list is not squeezed")
+    } finally {
+      await panel.evaluate((el) => (el.firstElementChild.style.height = ""))
+      await underline.evaluate((el) => (el.style.height = ""))
+    }
+  })
+
   await test("underline: the first tab starts at the right in RTL", async () => {
     await underline.evaluate((el) => (el.dir = "rtl"))
     try {

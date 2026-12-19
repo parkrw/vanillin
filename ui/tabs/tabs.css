@@ -60,6 +60,7 @@
 }
 
 .tabs-list--underline {
+  flex-shrink: 0;
   justify-content: flex-start;
   max-width: 100%;
   padding: 0;
