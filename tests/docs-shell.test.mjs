@@ -842,7 +842,7 @@ export default async function run({ page, baseUrl, test, eq }) {
     })
   })
 
-  await test("a stale chunk reloads the page once, then leaves recovery to the retry panel", async () => {
+  await test("a stale chunk reloads the page once per build, then leaves recovery to the retry panel", async () => {
     await inFreshContext(async (fresh) => {
       await openRoute(fresh, baseUrl, "button")
       const failChunk = () =>
@@ -858,13 +858,41 @@ export default async function run({ page, baseUrl, test, eq }) {
 
       await failChunk()
       await fresh.waitForTimeout(500)
-      eq(await fresh.evaluate(() => window.__staleDocument), true, "a second failure seconds later reloads nothing")
+      eq(await fresh.evaluate(() => window.__staleDocument), true, "a second failure on the same build reloads nothing")
 
-      await fresh.evaluate(() => sessionStorage.setItem("pg-chunk-reload", String(Date.now() - 11_000)))
+      await fresh.evaluate(() => sessionStorage.setItem("pg-chunk-reload", "an-older-build"))
       const reloadedAgain = fresh.waitForEvent("load")
       await failChunk()
       await reloadedAgain
-      eq(await fresh.evaluate(() => window.__staleDocument), undefined, "a failure past the ten-second window reloads again")
+      eq(await fresh.evaluate(() => window.__staleDocument), undefined, "a failure on a newer build reloads again")
+    })
+  })
+
+  await test("a chunk that fails slowly on every load still reloads the page only once", async () => {
+    await inFreshContext(async (fresh) => {
+      await fresh.addInitScript(() => {
+        addEventListener("load", () =>
+          setTimeout(() => window.dispatchEvent(new Event("vite:preloadError")), 11_000))
+      })
+      let loads = 0
+      fresh.on("load", () => loads++)
+      await openRoute(fresh, baseUrl, "button")
+      await fresh.waitForTimeout(30_000)
+      eq(loads, 2, "the first load plus one reload")
+    })
+  })
+
+  await test("a chunk that fails while offline keeps the shell on screen", async () => {
+    await inFreshContext(async (fresh) => {
+      await openRoute(fresh, baseUrl, "button")
+      const logo = fresh.locator('[data-pg="logo"]')
+      eq(await logo.isVisible(), true, "the shell renders while online")
+      await fresh.context().setOffline(true)
+      await fresh.evaluate(() => {
+        setTimeout(() => window.dispatchEvent(new Event("vite:preloadError")))
+      })
+      await fresh.waitForTimeout(1000)
+      eq(await logo.isVisible(), true, "the shell survives an offline chunk failure")
     })
   })
 }

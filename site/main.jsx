@@ -11,12 +11,11 @@ import "./site.css"
 import { ErrorBoundary } from "../ui/error-boundary/error-boundary.jsx"
 import { App, reloadPage } from "./app.jsx"
 
-const RELOADED_AT = "pg-chunk-reload"
-const RELOAD_EVERY_MS = 10_000
+const RELOADED_BUILD = "pg-chunk-reload"
 
 window.addEventListener("vite:preloadError", () => {
-  if (Date.now() - Number(sessionStorage.getItem(RELOADED_AT)) < RELOAD_EVERY_MS) return
-  sessionStorage.setItem(RELOADED_AT, String(Date.now()))
+  if (!navigator.onLine || sessionStorage.getItem(RELOADED_BUILD) === import.meta.url) return
+  sessionStorage.setItem(RELOADED_BUILD, import.meta.url)
   window.location.reload()
 })
 
