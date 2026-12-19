@@ -1575,10 +1575,12 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     await settle()
     eq((await sent())[0]?.body, "old new", "precondition: it was sent")
   }
-  const OLD = { draftKey: "k", draft: { key: "k", value: { owner: null, text: "old", format: "md" } } }
+  // An owner of its own for each test: words that did not fit are kept in memory for the owner, past sessionStorage.clear().
+  let owners = 0
+  const old = () => ({ draftKey: "k", draftOwner: ++owners, draft: { key: "k", value: { owner: owners, text: "old", format: "md" } } })
 
   await test("an accepted send lets go of a draft whose last write did not fit", async () => {
-    await withComposer(OLD, () =>
+    await withComposer(old(), () =>
       withFullStorage(async () => {
         await sendUnheld()
         eq(await box.textContent(), "", "precondition: the box was emptied")
@@ -1593,7 +1595,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     ["on another draft", () => rerender({ draftKey: "k2" })],
   ]) {
     await test(`a box ${way} before its answer lets go of a draft whose last write did not fit`, async () => {
-      await withComposer({ ...OLD, answer: "wait" }, () =>
+      await withComposer({ ...old(), answer: "wait" }, () =>
         withFullStorage(async () => {
           await sendUnheld()
           await leave()
@@ -1606,14 +1608,14 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     })
   }
 
-  await test("a box opened again on an older draft empties once the send that replaced it is accepted", async () => {
-    await withComposer({ ...OLD, answer: "wait" }, () =>
+  await test("a box opened again shows the words that did not fit, and empties once their send is accepted", async () => {
+    await withComposer({ ...old(), answer: "wait" }, () =>
       withFullStorage(async () => {
         await sendUnheld()
         await page.evaluate(() => window.__cp.root.render(null))
         await settle()
         await rerender()
-        eq(await box.textContent(), "old", "precondition: the older draft came back")
+        eq(await box.textContent(), "old new")
         await answer("resolve", true)
         same(await held(), null)
         eq(await box.textContent(), "")
@@ -1621,8 +1623,27 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     )
   })
 
+  await test("storage the app clears takes words that did not fit with it", async () => {
+    await withComposer(old(), () =>
+      withFullStorage(async () => {
+        await page.evaluate(() => window.__cp.ref.current.focus())
+        await type(" new")
+        await page.evaluate(() => window.__cp.root.render(null))
+        await rerender()
+        eq(await box.textContent(), "old new", "precondition: they came back")
+        await page.evaluate(() => {
+          window.__cp.root.render(null)
+          sessionStorage.clear()
+        })
+        await settle()
+        await rerender()
+        eq(await box.textContent(), "")
+      }),
+    )
+  })
+
   await test("a draft written again after a send whose words did not fit is kept", async () => {
-    await withComposer({ ...OLD, answer: "wait" }, async () => {
+    await withComposer({ ...old(), answer: "wait" }, async () => {
       await withFullStorage(sendUnheld)
       for (const _ of " new") await press("Backspace")
       eq(await box.textContent(), "old", "precondition: the older words were typed back")
@@ -1648,7 +1669,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
   })
 
   await test("an accepted send lets go of an older draft after a switch between formatted and plain", async () => {
-    await withComposer(OLD, () =>
+    await withComposer(old(), () =>
       withFullStorage(async () => {
         await page.evaluate(() => window.__cp.ref.current.focus())
         await type(" new")
@@ -1841,6 +1862,39 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       eq(await box.locator("li").count(), 1)
       await shows(["Bulleted list"])
     })
+  })
+
+  await test("a box shown again takes up the newer draft another box left", async () => {
+    await mount({ draftKey: "k", draft: { key: "k", value: { owner: null, text: "hello", format: "md" } } })
+    await page.evaluate(() => {
+      window.__first = window.__cp
+      window.__first.host.id = "cp-first"
+      window.__first.show("hidden")
+    })
+    await settle()
+    try {
+      await withComposer({ draftKey: "k" }, async () => {
+        await page.evaluate(() => window.__cp.ref.current.focus())
+        await type(" more")
+        eq((await held()).text, "hello more", "precondition: the newer draft is held")
+        await page.evaluate(() => window.__cp.root.render(null))
+        await settle()
+        eq(await box.count(), 0, "precondition: the second box is gone")
+        await page.evaluate(() => window.__first.show("visible"))
+        await settle()
+        eq(await page.locator("#cp-first .composer-box").textContent(), "hello more")
+        await page.evaluate(() => window.__first.ref.current.focus())
+        await type("!")
+        eq((await held()).text, "hello more!")
+      })
+    } finally {
+      await page.evaluate(() => {
+        window.__first.root.unmount()
+        window.__first.host.remove()
+        removeEventListener("unhandledrejection", window.__first.onEscape)
+        delete window.__first
+      })
+    }
   })
 
   await test("the footer names the platform's send keys, and a touch screen leaves them out", async () => {

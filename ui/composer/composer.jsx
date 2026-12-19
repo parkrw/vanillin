@@ -82,9 +82,8 @@ const KEY_NAMES = { Meta: "⌘", Control: "Ctrl" }
 const carriesFiles = (transfer) => Array.from(transfer?.types ?? []).includes("Files")
 const neverChanges = () => () => {}
 const openBoxes = new Set()
-const lastSent = new Map()
+const records = new Map()
 let turn = 0
-const missedWrites = new Map()
 const draftId = (key, owner) => JSON.stringify([key, owner ?? null])
 const flights = new Set()
 const flightWatchers = new Set()
@@ -100,27 +99,44 @@ function setFlight(flight, isOut) {
   for (const watcher of flightWatchers) watcher()
 }
 
+function recordOf(key, owner) {
+  const id = draftId(key, owner)
+  if (!records.has(id)) records.set(id, { heldAt: 0, sentAt: 0 })
+  return records.get(id)
+}
+
+function storedText(key) {
+  try {
+    return sessionStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+
 function readDraft(key, owner) {
   if (key == null) return null
+  const { unstored, over } = recordOf(key, owner)
+  const stored = storedText(key)
+  if (unstored && stored !== null && stored === over) return unstored.words ? unstored : null
   try {
-    const held = JSON.parse(sessionStorage.getItem(key))
+    const held = JSON.parse(stored)
     return typeof held?.text === "string" && held.owner === (owner ?? null) ? held : null
   } catch {
     return null
   }
 }
 
-function holdDraft(key, owner, { text, format, words }) {
-  if (key == null) return false
-  const id = draftId(key, owner)
+function holdDraft(key, owner, draft) {
+  if (key == null || (!draft.words && !readDraft(key, owner))) return
+  const record = recordOf(key, owner)
+  record.heldAt = turn
+  record.unstored = null
   try {
-    if (words) sessionStorage.setItem(key, JSON.stringify({ owner: owner ?? null, text, format }))
-    else if (readDraft(key, owner)) sessionStorage.removeItem(key)
-    missedWrites.delete(id)
-    return words
+    if (draft.words) sessionStorage.setItem(key, JSON.stringify({ owner: owner ?? null, text: draft.text, format: draft.format }))
+    else sessionStorage.removeItem(key)
   } catch {
-    if (!missedWrites.has(id)) missedWrites.set(id, {})
-    return false
+    record.unstored = draft
+    record.over = storedText(key)
   }
 }
 
@@ -194,7 +210,6 @@ export function Composer({
   const [message, setMessage] = useState(EMPTY)
   const latest = useRef(message)
   const opened = useRef(null)
-  const isHeld = useRef(false)
   const writtenAt = useRef(0)
   const emptyOnce = useRef(null)
   const loads = useRef(0)
@@ -234,7 +249,7 @@ export function Composer({
   const write = (next) => {
     show(next)
     writtenAt.current = ++turn
-    isHeld.current = holdDraft(draftKey, draftOwner, next)
+    holdDraft(draftKey, draftOwner, next)
   }
 
   const describeItems = () => {
@@ -271,7 +286,6 @@ export function Composer({
   emptyOnce.current = (key, owner, words) => {
     const now = opened.current
     if (!now || now.key !== key || now.owner !== owner || wordsOf(latest.current) !== words) return
-    isHeld.current = false
     if (boxRef.current) return load(EMPTY)
     latest.current = EMPTY
     opened.current = { key, owner }
@@ -287,17 +301,14 @@ export function Composer({
     const was = opened.current
     const sameDraft = was && was.key === draftKey && was.owner === draftOwner
     const draft = readDraft(draftKey, draftOwner)
-    const sent = lastSent.get(draftId(draftKey, draftOwner))
-    const isSentElsewhere = sent?.words === wordsOf(latest.current) && writtenAt.current < sent.at
-    const keepsWords = sameDraft && !isSentElsewhere
+    const { heldAt, sentAt, sent } = recordOf(draftKey, draftOwner)
+    const isBehind = (draft && writtenAt.current < heldAt) || (sent === wordsOf(latest.current) && writtenAt.current < sentAt)
+    const keepsWords = sameDraft && !isBehind
     if (keepsWords && was.formatting === formatting) return
     opened.current = { key: draftKey, owner: draftOwner, formatting }
     if (was && !sameDraft) filesRef.current?.clear()
     load(keepsWords ? latest.current : (draft ?? EMPTY))
-    if (!keepsWords) {
-      writtenAt.current = ++turn
-      isHeld.current = draft !== null
-    }
+    if (!keepsWords) writtenAt.current = ++turn
     measureLine()
   }, [draftKey, draftOwner, formatting])
 
@@ -388,7 +399,6 @@ export function Composer({
     if (!ready || flights.has(flight)) return
     const words = wordsOf(message)
     const attachmentIds = [...(files?.ids ?? [])]
-    const missedAtSend = isHeld.current ? undefined : missedWrites.get(flight)
     setFlight(flight, true)
     let accepted = false
     try {
@@ -399,19 +409,12 @@ export function Composer({
     setFlight(flight, false)
     if (!accepted) return
     for (const item of filesRef.current?.staged ?? []) if (attachmentIds.includes(item.id)) filesRef.current.remove(item.key)
-    const { key, owner } = opened.current
-    const isSame = boxRef.current && key === draftKey && owner === draftOwner && wordsOf(latest.current) === words
-    const missed = missedWrites.get(flight)
-    const isOutdated = missed && (missed === missedAtSend || (isSame && !isHeld.current))
-    const stored = wordsOf(readDraft(draftKey, draftOwner) ?? EMPTY)
-    if (isOutdated || stored === words) holdDraft(draftKey, draftOwner, EMPTY)
+    const draft = readDraft(draftKey, draftOwner)
+    if (draft && wordsOf(draft) === words) holdDraft(draftKey, draftOwner, EMPTY)
     emptyOnce.current(draftKey, draftOwner, words)
     if (draftKey == null) return
-    lastSent.set(flight, { words, at: ++turn })
-    for (const box of openBoxes) {
-      box(draftKey, draftOwner, words)
-      if (isOutdated && stored) box(draftKey, draftOwner, stored)
-    }
+    Object.assign(recordOf(draftKey, draftOwner), { sent: words, sentAt: ++turn })
+    for (const box of openBoxes) box(draftKey, draftOwner, words)
   }
 
   const checkItem = (item) => {
