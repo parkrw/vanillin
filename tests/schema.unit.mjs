@@ -759,6 +759,7 @@ test("coerce leaves an array un-coerced", () => {
   assert.equal(s.coerce.string().safeParse(["a"]).success, false)
   assert.equal(s.coerce.number().safeParse([]).success, false)
   assert.equal(s.coerce.boolean().safeParse([]).success, false)
+  assert.equal(s.coerce.date().safeParse(["2020-01-01"]).success, false)
 })
 
 test("parseFormData: hostile names are dropped and nothing is polluted", async () => {
@@ -795,6 +796,23 @@ test("parseFormData: a gap in an array's indexes fails at the gap", async () => 
   const r = await parseFormData(schema, formData([["pets.1.tag", "tom"]]))
   assert.deepEqual(r.values, {})
   assert.equal(r.errors.pets[0].type, "invalid_type")
+})
+
+test("parseFormData: a field named like an inherited member keeps its value and its error", async () => {
+  const schema = s.object({ toString: s.string().min(3, "Too short") })
+  const bad = await parseFormData(schema, formData([["toString", "x"]]))
+  assert.equal(bad.errors.toString.message, "Too short")
+  const good = await parseFormData(schema, formData([["toString", "long"]]))
+  assert.deepEqual(good, { values: { toString: "long" }, errors: {} })
+})
+
+test("parseFormData: a name below a file never writes onto the file", async () => {
+  const file = new File(["x"], "a.txt")
+  const r = await parseFormData(
+    foreign((value) => ({ value })),
+    formData([["photo", file], ["photo.path", "/etc/passwd"]])
+  )
+  assert.deepEqual(r.values, { photo: { path: "/etc/passwd" } })
 })
 
 test("parseFormData: gaps multiplied across nested arrays fail before validation", async () => {

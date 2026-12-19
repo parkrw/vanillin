@@ -2,7 +2,7 @@ feat(lib): schemas guard server actions
 
 `parseFormData(schema, formData)` in `lib/schema.js` validates a server action's `FormData` and returns the resolver's `{ values, errors }` for `<Form action>`.
 
-Every schema carries `~standard`, and `schemaResolver` takes any Standard Schema, so a zod or valibot schema needs no adapter package.
+Every schema carries `~standard`, and `schemaResolver` takes any Standard Schema, so a zod or valibot schema needs no adapter package. It throws at creation on anything else.
 
 In development, `schemaResolver` warns about a registered name the schema lacks, and `handleSubmit` about an error no registered field shows.
 
