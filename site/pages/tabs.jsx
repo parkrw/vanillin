@@ -246,6 +246,42 @@ import "./ui/tabs/tabs.css"
       </section>
 
       <section className="pg-section">
+        <h3>Underline</h3>
+        <p>
+          <code>variant="underline"</code> on <code>TabsList</code> drops the
+          filled track and marks the active tab with a line beneath it. A list
+          wider than its container scrolls sideways.
+        </p>
+        <ComponentPreview code={`<Tabs defaultValue="overview">
+  <TabsList variant="underline">
+    <TabsTrigger value="overview">Overview</TabsTrigger>
+    <TabsTrigger value="deployments">Deployments</TabsTrigger>
+    <TabsTrigger value="usage" disabled>Usage</TabsTrigger>
+    <TabsTrigger value="settings">Settings</TabsTrigger>
+  </TabsList>
+  <TabsContent value="overview">Project overview.</TabsContent>
+</Tabs>`}>
+          <Tabs data-pg="tabs-underline" defaultValue="overview" style={{ maxWidth: "100%" }}>
+            <TabsList variant="underline">
+              <TabsTrigger value="overview">Overview</TabsTrigger>
+              <TabsTrigger value="deployments">Deployments</TabsTrigger>
+              <TabsTrigger value="usage" disabled>Usage</TabsTrigger>
+              <TabsTrigger value="settings">Settings</TabsTrigger>
+            </TabsList>
+            <TabsContent value="overview">
+              <p style={{ fontSize: "0.875rem", padding: "0.5rem 0" }}>Project overview.</p>
+            </TabsContent>
+            <TabsContent value="deployments">
+              <p style={{ fontSize: "0.875rem", padding: "0.5rem 0" }}>Recent deployments.</p>
+            </TabsContent>
+            <TabsContent value="settings">
+              <p style={{ fontSize: "0.875rem", padding: "0.5rem 0" }}>Project settings.</p>
+            </TabsContent>
+          </Tabs>
+        </ComponentPreview>
+      </section>
+
+      <section className="pg-section">
         <h3>Density</h3>
         <ComponentPreview code={`{/* Trigger padding scales with --density-scale */}
 <div style={{ "--density-scale": "0.75" }}>
@@ -309,6 +345,11 @@ import "./ui/tabs/tabs.css"
         { name: "value", type: "string", description: "Controlled active tab value" },
         { name: "defaultValue", type: "string", description: "Initial active tab (uncontrolled)" },
         { name: "onValueChange", type: "(value: string) => void", description: "Called when the active tab changes" },
+        { name: "className", type: "string", description: "Additional CSS classes" },
+      ]} />
+
+      <ApiReference title="TabsList" props={[
+        { name: "variant", type: '"default" | "underline"', default: '"default"', description: "Visual style of the list and its triggers" },
         { name: "className", type: "string", description: "Additional CSS classes" },
       ]} />
 

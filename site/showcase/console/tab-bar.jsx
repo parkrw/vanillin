@@ -12,7 +12,7 @@ export function TabBar({ svc, page, onNavigate }) {
   return (
     <div className="ck-tabbar">
       <Tabs value={page} onValueChange={(p) => onNavigate(svc.id, p)} className="ck-tabs">
-        <TabsList>
+        <TabsList variant="underline">
           {svc.pages.map((p) => (
             <TabsTrigger key={p} value={p}>{p}</TabsTrigger>
           ))}

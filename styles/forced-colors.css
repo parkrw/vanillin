@@ -74,6 +74,10 @@
     outline-offset: -2px !important;
   }
 
+  .tabs-list--underline .tabs-trigger:focus-visible {
+    outline-offset: -2px !important;
+  }
+
   /* ---- Surfaces: borders on background-only containers ----
      These surfaces differ from their parent only by fill colour;
      forced-colors replaces all fills with Canvas, losing the edge. */
@@ -84,6 +88,9 @@
 
   .tabs-list {
     border: var(--border-width) solid CanvasText;
+  }
+  .tabs-list--underline {
+    border: 0;
   }
 
   .badge {
@@ -132,6 +139,13 @@
   /* Active tab */
   .tabs-trigger[data-state="active"] {
     border-color: Highlight;
+  }
+
+  .tabs-list--underline .tabs-trigger {
+    border-color: Canvas !important;
+  }
+  .tabs-list--underline .tabs-trigger[data-state="active"] {
+    border-color: Highlight !important;
   }
 
   /* Toggle on */
@@ -302,6 +316,10 @@
   .navigation-menu-link:focus-visible,
   .time-picker-segment:focus-visible {
     outline: 3px solid var(--ring) !important;
+    outline-offset: -3px !important;
+  }
+
+  .tabs-list--underline .tabs-trigger:focus-visible {
     outline-offset: -3px !important;
   }
 

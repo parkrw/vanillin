@@ -131,6 +131,33 @@ export default async function run({ page, baseUrl, test, eq }) {
     eq(border !== "none", true, `border-style is "${border}"`)
   })
 
+  const underline = page.locator('[data-pg="tabs-underline"] .tabs-list')
+
+  await test("forced-colors: an underline tabs-list is unboxed and underlines the active tab alone", async () => {
+    eq(await underline.evaluate((el) => getComputedStyle(el).borderTopWidth), "0px")
+    const [active, rest, highlight, canvas] = await underline.evaluate((el) => {
+      const probe = el.appendChild(document.createElement("span"))
+      const system = (name) => {
+        probe.style.color = name
+        return getComputedStyle(probe).color
+      }
+      const line = (tab) => getComputedStyle(tab).borderBlockEndColor
+      const read = [line(el.children[0]), line(el.children[1]), system("Highlight"), system("Canvas")]
+      probe.remove()
+      return read
+    })
+    eq(highlight !== canvas, true, "precondition: the two system colours differ")
+    eq(active, highlight)
+    eq(rest, canvas, "a transparent border would paint")
+  })
+
+  await test("forced-colors: an underline tab draws its focus outline inside itself", async () => {
+    const tab = underline.locator(".tabs-trigger").first()
+    await tab.focus()
+    const { outlineStyle, outlineWidth, outlineOffset } = await tab.evaluate((el) => ({ ...getComputedStyle(el) }))
+    eq([outlineStyle, outlineWidth, outlineOffset].join(" "), "solid 2px -2px")
+  })
+
   await page.goto(`${baseUrl}/#switch`)
   await page.waitForSelector(".switch")
 
@@ -247,6 +274,16 @@ export default async function run({ page, baseUrl, test, eq }) {
     // so a width check alone passes while nothing paints (ISSUES G11).
     eq(style, "solid", "outline actually paints")
     eq(width >= 3, true, `outline-width is ${width}px (want >= 3)`)
+  })
+
+  await page.goto(`${baseUrl}/#tabs`)
+  await page.waitForSelector('[data-pg="tabs-underline"]')
+
+  await test("high-contrast: an underline tab draws its focus outline inside itself", async () => {
+    const tab = page.locator('[data-pg="tabs-underline"] .tabs-trigger').first()
+    await tab.focus()
+    const { outlineStyle, outlineWidth, outlineOffset } = await tab.evaluate((el) => ({ ...getComputedStyle(el) }))
+    eq([outlineStyle, outlineWidth, outlineOffset].join(" "), "solid 3px -3px")
   })
 
   // ── Reset all media emulation for downstream tests ──

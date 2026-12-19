@@ -23,10 +23,20 @@ export function Tabs({ value, defaultValue, onValueChange, className, ...props }
   )
 }
 
-export function TabsList({ className, ...props }) {
+/**
+ * variant: default | underline
+ */
+export function TabsList({ variant = "default", className, ...props }) {
   const ref = useRef(null)
   useRovingFocus(ref, { orientation: "horizontal", selector: '[role="tab"]' })
-  return <div ref={ref} role="tablist" className={cn("tabs-list", className)} {...props} />
+  return (
+    <div
+      ref={ref}
+      role="tablist"
+      className={cn("tabs-list", variant !== "default" && `tabs-list--${variant}`, className)}
+      {...props}
+    />
+  )
 }
 
 export function TabsTrigger({ value, className, onClick, onFocus, ...props }) {
