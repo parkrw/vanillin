@@ -88,16 +88,18 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     page.evaluate(
       async ({ url, name, props, reader }) => {
         const react = await import("/@id/react")
-        const dom = await import("/@id/react-dom/client")
+        const dom = await import("/@id/react-dom")
+        const client = await import("/@id/react-dom/client")
         const h = react.createElement ?? react.default.createElement
-        const createRoot = dom.createRoot ?? dom.default.createRoot
+        const flushSync = dom.flushSync ?? dom.default.flushSync
+        const createRoot = client.createRoot ?? client.default.createRoot
         const kit = await import(url)
         const chart = await import(url.replace("ui/tile-chart/tile-chart.jsx", "ui/chart/chart.jsx"))
         const el = document.createElement("div")
         document.querySelector("main").append(el)
         const root = createRoot(el)
-        root.render(kit[name] ? h(kit[name], props) : new Function("h", "kit", "chart", "return (" + name + ")(h, kit, chart)")(h, kit, chart))
-        await new Promise((done) => setTimeout(done, 60))
+        const tree = kit[name] ? h(kit[name], props) : new Function("h", "kit", "chart", "return (" + name + ")(h, kit, chart)")(h, kit, chart)
+        flushSync(() => root.render(tree))
         const out = new Function("el", "return (" + reader + ")(el)")(el)
         root.unmount()
         el.remove()
