@@ -23,13 +23,24 @@ function tickValues(min, max, tickStep, tickCount) {
   const last = Math.floor((max - origin) / spacing)
   const between = Array.from({ length: Math.max(0, last - first + 1) }, (_, i) =>
     Number((origin + (first + i) * spacing).toFixed(10)) || 0,
-  ).filter((mark) => mark - min >= spacing / 2 && max - mark >= spacing / 2)
+  ).filter((mark) => Math.min(mark - min, max - mark) / spacing > 0.5 - 1e-6)
   return [min, ...between, max]
 }
 
-function formatTick(value, locale) {
-  const places = (String(value).split(".")[1] || "").length
-  return formatCompact(value, { locale, decimals: places === 2 || places === 3 ? places : 1 })
+function tickTexts(marks, locale) {
+  const write = (decimals) =>
+    marks.map((mark) => {
+      const places = (String(mark).split(".")[1] || "").length
+      return formatCompact(mark, { locale, decimals: places > 6 ? decimals : Math.max(decimals, places) })
+    })
+  const exact = write(10)
+  const short = write(2)
+  if (short.every((text, i) => text === exact[i])) return short
+  for (let decimals = 1; decimals < 10; decimals++) {
+    const texts = write(decimals)
+    if (new Set(texts).size === marks.length) return texts
+  }
+  return exact
 }
 
 /**
@@ -175,6 +186,7 @@ export function Slider({
       : { left: `${rangeStart}%`, right: `${rangeEnd}%` }
     : { bottom: `${rangeStart}%`, top: `${rangeEnd}%` }
   const ticks = tickValues(min, max, tickStep, tickCount)
+  const tickText = tickLabels ? tickTexts(ticks, locale) : []
 
   return (
     <span
@@ -193,7 +205,7 @@ export function Slider({
       </span>
       {ticks.length > 0 && (
         <span className="slider-ticks" data-orientation={orientation} aria-hidden="true">
-          {ticks.map((mark) => {
+          {ticks.map((mark, index) => {
             const percent = horizontal && dir === "rtl" ? 100 - percentOf(mark) : percentOf(mark)
             return (
               <span
@@ -202,7 +214,7 @@ export function Slider({
                 data-orientation={orientation}
                 style={horizontal ? { left: `${percent}%` } : { bottom: `${percent}%` }}
               >
-                {tickLabels && <span className="slider-tick-label">{formatTick(mark, locale)}</span>}
+                {tickLabels && <span className="slider-tick-label">{tickText[index]}</span>}
               </span>
             )
           })}

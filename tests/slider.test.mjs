@@ -299,10 +299,36 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
   await test("fractional marks carry no float noise and keep their own decimals", async () => {
     await renderProbe("tick-fraction-probe", [
       ["Tenths", [0], { max: 0.5, step: 0.1, tickStep: 0.1, tickLabels: true }],
+      ["Eighths", [0], { max: 0.5, step: 0.125, tickStep: 0.125, tickLabels: true }],
+      ["Thousands", [0], { max: 5000, step: 1250, tickStep: 1250, tickLabels: true }],
       ["Quarters", [0], { max: 1, step: 0.25, tickStep: 0.25, tickLabels: true }],
     ])
     eq(await labels("Tenths"), "0 0.1 0.2 0.3 0.4 0.5")
+    eq(await labels("Eighths"), "0 0.125 0.25 0.375 0.5")
+    eq(await labels("Thousands"), "0 1.25K 2.5K 3.75K 5K", "a short exact figure is not rounded")
     eq(await labels("Quarters"), "0 0.25 0.5 0.75 1")
+  })
+
+  await test("marks with different values never share a label", async () => {
+    await renderProbe("tick-distinct-probe", [
+      ["Years", [2023], { min: 2000, max: 2030, tickStep: 10, tickLabels: true }],
+      ["Tiny", [0], { max: 0.001, step: 0.00025, tickStep: 0.00025, tickLabels: true }],
+      ["Seventeenths", [0], { max: 1, step: 0.01, tickCount: 18, tickLabels: true }],
+    ])
+    for (const [label, count] of [["Years", 4], ["Tiny", 5], ["Seventeenths", 18]]) {
+      const texts = await root(label).locator(".slider-tick-label").allTextContents()
+      eq(texts.length, count, `${label}: marks drawn`)
+      eq(new Set(texts).size, count, `${label}: ${texts.join(" ")}`)
+    }
+  })
+
+  await test("a fractional mark exactly half a spacing from an end stays", async () => {
+    await renderProbe("tick-half-fraction-probe", [
+      ["Half a tenth", [0], { max: 0.25, step: 0.05, tickStep: 0.1, tickLabels: true }],
+      ["Half at min", [0.15], { min: 0.15, max: 0.4, step: 0.05, tickStep: 0.1, tickLabels: true }],
+    ])
+    eq(await labels("Half a tenth"), "0 0.1 0.2 0.25")
+    eq(await labels("Half at min"), "0.15 0.2 0.3 0.4")
   })
 
   await test("tickLabels writes compact values in the provider's locale; without it the marks stand alone", async () => {
@@ -369,13 +395,17 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
   })
 
   await test("vertical marks run bottom to top beside the track, and a click still lands on its value", async () => {
-    await renderProbe("tick-vertical-probe", [["Tall", [0], { tickStep: 25, tickLabels: true, orientation: "vertical" }]], { hostStyle: "display: flex; height: 200px" })
+    await renderProbe("tick-vertical-probe", [
+      ["Tall", [0], { tickStep: 25, tickLabels: true, orientation: "vertical" }],
+      ["Tall wide", [0], { max: 50000, tickStep: 12500, tickLabels: true, orientation: "vertical" }],
+    ], { hostStyle: "display: flex; height: 200px" })
     const { track, thumb: knob, ticks, labels: tall } = await geometry("Tall")
     near(ticks[0].y, track.bottom, 1, "min at the bottom")
     near(ticks[1].y, track.bottom - track.height / 4, 1, "25 a quarter up")
     near(ticks[4].y, track.top, 1, "max at the top")
     eq(tall.every((label) => label.left > knob.right), true, "labels clear the thumb")
-    const { room, far } = await root("Tall").evaluate((el) => ({
+    eq(await labels("Tall wide"), "0 12.5K 25K 37.5K 50K")
+    const { room, far } = await root("Tall wide").evaluate((el) => ({
       room: parseFloat(getComputedStyle(el).marginInlineEnd),
       far: Math.max(...[...el.querySelectorAll(".slider-tick")].map((tick) => tick.getBoundingClientRect().right)) - el.getBoundingClientRect().right,
     }))
@@ -386,13 +416,25 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     near(await now(thumb("Tall")), 10, 1, "a click near the bottom")
   })
 
-  await test("labels clear the thumb at density 0.75 and 1.25", async () => {
+  await test("labels clear the thumb at any thumb size, and density 0.75 and 1.25 leave them clear", async () => {
+    const ticked = { tickStep: 25, tickLabels: true }
+    const clear = async (label) => {
+      const { thumb, ticks, labels: marks } = await geometry(label)
+      eq(ticks[0].top >= thumb.bottom, true, `${label}: mark at ${ticks[0].top}, thumb ends ${thumb.bottom}`)
+      eq(marks[0].top - thumb.bottom >= 4, true, `${label}: label clears the 4px focus ring`)
+      return thumb.height
+    }
+    await renderProbe("tick-thumb-probe", [
+      ["Small thumb", [0], { ...ticked, style: { "--slider-thumb-size": "0.75rem" } }],
+      ["Large thumb", [0], { ...ticked, style: { "--slider-thumb-size": "1.5rem" } }],
+    ])
+    eq(await clear("Small thumb"), 12, "the size reaches the thumb")
+    eq(await clear("Large thumb"), 24, "the size reaches the thumb")
     for (const scale of [0.75, 1.25]) {
       const label = `Density ${scale}`
-      await renderProbe(`tick-density-${scale * 100}`, [[label, [0], { tickStep: 25, tickLabels: true }]], { hostStyle: `--density-scale: ${scale}` })
-      const { thumb, ticks, labels: marks } = await geometry(label)
-      eq(ticks[0].top >= thumb.bottom, true, `${scale}: mark at ${ticks[0].top}, thumb ends ${thumb.bottom}`)
-      eq(marks[0].top - thumb.bottom >= 4, true, `${scale}: label clears the 4px focus ring`)
+      await renderProbe(`tick-density-${scale * 100}`, [[label, [0], ticked]], { hostStyle: `--density-scale: ${scale}` })
+      eq(await root(label).evaluate((el) => Number(getComputedStyle(el).getPropertyValue("--density-scale"))), scale, "the scale reaches the slider")
+      await clear(label)
     }
   })
 

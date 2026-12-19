@@ -153,7 +153,7 @@
 }
 
 .slider[data-orientation="vertical"]:has(.slider-tick-label) {
-  margin-inline-end: calc(var(--slider-thumb-size) / 2 + 0.25rem + 2.5 * var(--text-2xs));
+  margin-inline-end: calc(var(--slider-thumb-size) / 2 + 0.25rem + 3 * var(--text-2xs));
 }
 
 /* forced-color-adjust: none — the filled range vs empty track colour
