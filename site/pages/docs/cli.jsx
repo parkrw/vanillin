@@ -30,8 +30,9 @@ export default function CliPage() {
         resolves path aliases from <code>tsconfig.json</code> /{" "}
         <code>jsconfig.json</code>. An
         existing <code>components.json</code> from shadcn is honored: its{" "}
-        <code>ui</code> alias places the components, and <code>lib/</code>{" "}
-        always goes beside them. An alias that does not resolve is named
+        <code>ui</code> alias, or <code>components</code> without one,
+        places the components, and <code>lib/</code> always goes beside
+        them. An alias that does not resolve is named
         in the output and the default layout applies. A path outside the
         project, as in a monorepo app whose components live in another
         package, stops <code>init</code> before it writes anything.

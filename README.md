@@ -13,7 +13,7 @@ van add button dialog
 van add --all                            # or take the whole kit at once
 ```
 
-`init` reads your `package.json` and any `components.json` to work out where components belong (the `ui` alias when there is one, `./components/ui` otherwise), writes `van.config.json`, and copies the stylesheets — into a `van/` folder beside your own `globals.css` if you already have one. `add` brings each component's dependencies with it — other components it imports, and the `lib/` primitives it needs. In a Next App Router project the copied components get a `"use client"` directive; elsewhere they don't.
+`init` reads your `package.json` and any `components.json` to work out where components belong (its `ui` or `components` alias, `./components/ui` otherwise), writes `van.config.json`, and copies the stylesheets — into a `van/` folder beside your own `globals.css` if you already have one. `add` brings each component's dependencies with it — other components it imports, and the `lib/` primitives it needs. In a Next App Router project the copied components get a `"use client"` directive; elsewhere they don't.
 
 Then import the stylesheets once, in this order, plus the components you use:
 

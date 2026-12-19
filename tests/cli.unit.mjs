@@ -232,6 +232,12 @@ test("init falls back for an unresolved ~, # or scoped alias, and still takes a 
   assert.equal(bare.paths.ui, "src/components/ui")
   assert.equal(bare.paths.lib, "src/components/lib")
   assert.doesNotMatch(bare.out, /from components\.json —/)
+
+  const both = init("both", { ui: "@/components/ui", components: "@/components" })
+  assert.ok(both.out.includes('"@/components/ui", "@/components" from components.json'), both.out)
+  const parent = init("parent", { ui: "@/components/ui", components: "src/parts" })
+  assert.equal(parent.paths.ui, "src/parts/ui")
+  assert.match(parent.out, /"@\/components\/ui" from components\.json — components go to src\/parts\/ui/)
 })
 
 test("init keeps a project's own globals.css and puts the kit's stylesheets in van/ beside it", (dir) => {
@@ -258,7 +264,7 @@ test("init keeps a project's own globals.css and puts the kit's stylesheets in v
     assert.deepEqual(readdirSync(join(dir, "app")).sort(), ["globals.css", "van"])
   }
   inPlace()
-  for (const args of [["build"], ["add", "button"], ["update"]]) {
+  for (const args of [["build"], ["add", "button"], ["update"], ["diff"]]) {
     const next = van(dir, ...args)
     assert.equal(next.code, 0, `van ${args.join(" ")}: ${next.all}`)
   }
@@ -308,12 +314,16 @@ test("a button added under shadcn's default aliases resolves every relative impo
 })
 
 test("init puts lib beside a ui directory of any name or depth", (dir) => {
-  for (const [ui, lib] of [["./components", "lib"], ["src/design/kit", "src/design/lib"]]) {
+  for (const [ui, target, lib] of [
+    ["./components", "components", "lib"],
+    ["src/design/kit", "src/design/kit", "src/design/lib"],
+    [".", "components/ui", "components/lib"],
+  ]) {
     rmSync(join(dir, "van.config.json"), { force: true })
     writeFileSync(join(dir, "components.json"), JSON.stringify({ aliases: { ui, lib: "src/elsewhere" } }))
     const r = van(dir, "init")
     assert.equal(r.code, 0, r.all)
-    assert.match(r.out, new RegExp(`components → ${ui.replace("./", "")}, primitives → ${lib},`))
+    assert.match(r.out, new RegExp(`components → ${target}, primitives → ${lib},`))
   }
 })
 

@@ -47,8 +47,9 @@ export default function InstallationPage() {
         It reads <code>package.json</code> for framework detection
         and <code>tsconfig.json</code> / <code>jsconfig.json</code> for
         path aliases. An existing <code>components.json</code> from
-        shadcn is honored: its <code>ui</code> alias says where components
-        go, and <code>lib/</code> goes beside them, whatever the{" "}
+        shadcn is honored: its <code>ui</code> alias, or{" "}
+        <code>components</code> without one, says where components go,
+        and <code>lib/</code> goes beside them, whatever the{" "}
         <code>lib</code> alias says, because components import it by
         relative path.
       </p>
@@ -62,16 +63,19 @@ export default function InstallationPage() {
       <h3>3. Import the stylesheets</h3>
 
       <p>
-        Add these two imports to your app entry, in this order.{" "}
+        Add these three imports to your app entry, in this order.{" "}
         <code>van init</code> prints them for your layout, as paths from
         the project root; adjust them to the importing file:
       </p>
 
       <CodeBlock language="jsx" code={`import "./styles/globals.css"
+import "./styles/typeset.css"
 import "./styles/van.css"`} />
 
       <p>
         <code>globals.css</code> declares every design token.{" "}
+        <code>typeset.css</code> holds the <code>.typeset</code> prose
+        classes.{" "}
         <code>van.css</code> is generated from your config and
         overrides the defaults. Order matters: <code>van.css</code>{" "}
         must come after <code>globals.css</code> so your theme wins.
