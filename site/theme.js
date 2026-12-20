@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react"
 
-import { THEME_PRESETS } from "../scripts/config-schema.mjs"
+import { CONTROL_SCALE_PRESETS, SHADOW_PRESETS, TEXT_SCALE_PRESETS, THEME_PRESETS } from "../scripts/config-schema.mjs"
 
 /* `brand` is what van.config.json takes; light/dark are the --primary pair it
    would generate, close enough for a preview. */
@@ -16,24 +16,60 @@ export const BRANDS = [
 export const DENSITIES = ["compact", "comfortable", "spacious"]
 export const PRESETS = Object.keys(THEME_PRESETS)
 export const RADIUS_MAX = 20
-export const DEFAULT_THEME = { brand: "ink", radius: 10, density: "comfortable", preset: "default" }
+
+const scales = (presets, name, config) =>
+  Object.fromEntries(Object.entries(presets).map(([id, value]) => [id, { vars: { [name]: String(value) }, config: config(id) }]))
+const width = (name, px) => ({ vars: { [name]: px }, config: { width: px } })
+const weight = (normal, medium, semibold) => ({
+  vars: { "--weight-normal": String(normal), "--weight-medium": String(medium), "--weight-semibold": String(semibold) },
+  config: { normal, medium, semibold },
+})
+const opacity = (value) => ({ vars: { "--disabled-opacity": String(value) }, config: { opacity: value } })
+
+export const SETTINGS = {
+  shadow: { label: "Shadow", initial: "default", options: scales(SHADOW_PRESETS, "--shadow-strength", (id) => id) },
+  text: { label: "Text size", initial: "comfortable", options: scales(TEXT_SCALE_PRESETS, "--text-scale", (id) => ({ scale: id })) },
+  control: { label: "Control size", initial: "comfortable", options: scales(CONTROL_SCALE_PRESETS, "--control-scale", (id) => ({ scale: id })) },
+  border: { label: "Border width", initial: "thin", options: { thin: width("--border-width", "1px"), medium: width("--border-width", "2px"), thick: width("--border-width", "3px") } },
+  ring: { label: "Focus ring", initial: "default", options: { thin: width("--ring-width", "2px"), default: width("--ring-width", "3px"), thick: width("--ring-width", "4px") } },
+  weight: { label: "Font weight", initial: "regular", options: { light: weight(300, 400, 500), regular: weight(400, 500, 600), heavy: weight(500, 600, 700) } },
+  disabled: { label: "Disabled opacity", initial: "default", options: { faint: opacity(0.3), default: opacity(0.5), strong: opacity(0.7) } },
+}
+
+const SETTING_DEFAULTS = Object.fromEntries(Object.entries(SETTINGS).map(([key, setting]) => [key, setting.initial]))
+
+export const DEFAULT_THEME = { brand: "ink", radius: 10, density: "comfortable", preset: "default", ...SETTING_DEFAULTS }
 
 const STORAGE_KEY = "pg-theme"
 const SHARE_PARAM = "theme"
 
 export function sanitizeTheme(input) {
-  const { brand, radius, density, preset } = input ?? {}
+  const { brand, radius, density, preset, ...rest } = input ?? {}
   return {
     brand: BRANDS.some((b) => b.id === brand) ? brand : DEFAULT_THEME.brand,
     radius: Number.isFinite(radius) ? Math.min(RADIUS_MAX, Math.max(0, Math.round(radius))) : DEFAULT_THEME.radius,
     density: DENSITIES.includes(density) ? density : DEFAULT_THEME.density,
     preset: PRESETS.includes(preset) ? preset : DEFAULT_THEME.preset,
+    ...Object.fromEntries(
+      Object.entries(SETTINGS).map(([key, setting]) => [key, Object.hasOwn(setting.options, rest[key]) ? rest[key] : setting.initial]),
+    ),
   }
 }
 
 export function presetSets(preset) {
   const keys = THEME_PRESETS[preset] ?? THEME_PRESETS.default
-  return { radius: keys.radius?.base !== undefined, density: keys.density !== undefined }
+  return {
+    radius: keys.radius?.base !== undefined,
+    density: keys.density !== undefined,
+    ...Object.fromEntries(Object.keys(SETTINGS).map((key) => [key, keys[key] !== undefined])),
+  }
+}
+
+function chosenSettings(theme) {
+  const sets = presetSets(theme.preset)
+  return Object.entries(SETTINGS)
+    .filter(([key, setting]) => !sets[key] && theme[key] !== setting.initial && Object.hasOwn(setting.options, theme[key]))
+    .map(([key, setting]) => [key, setting.options[theme[key]]])
 }
 
 export function isDefaultTheme(theme) {
@@ -71,7 +107,8 @@ export function themeVars(theme) {
   return { ...rootVars(theme), ...RADIUS_RAMP }
 }
 
-export function themeConfig({ brand, radius, density, preset }) {
+export function themeConfig(chosen) {
+  const { brand, radius, density, preset } = chosen
   const picked = BRANDS.find((b) => b.id === brand)
   const sets = presetSets(preset)
   const theme = {
@@ -79,11 +116,15 @@ export function themeConfig({ brand, radius, density, preset }) {
     ...(picked.brand ? { brand: picked.brand } : {}),
     ...(sets.radius ? {} : { radius: `${radius / 16}rem` }),
     ...(sets.density ? {} : { density }),
+    ...Object.fromEntries(chosenSettings(chosen).map(([key, option]) => [key, option.config])),
   }
   return JSON.stringify({ theme }, null, 2)
 }
 
-const ROOT_VARS = Object.keys(rootVars(DEFAULT_THEME))
+const ROOT_VARS = [
+  ...Object.keys(rootVars(DEFAULT_THEME)),
+  ...new Set(Object.values(SETTINGS).flatMap((setting) => Object.values(setting.options).flatMap((option) => Object.keys(option.vars)))),
+]
 
 function load() {
   try {
@@ -101,14 +142,23 @@ function takeSharedTheme() {
   url.searchParams.delete(SHARE_PARAM)
   window.history.replaceState(window.history.state, "", url)
   if (shared === "") return null
-  const [brand, radius, density, preset] = shared.split("-")
-  return sanitizeTheme({ brand, radius: Number.parseInt(radius, 10), density, preset })
+  const [brand, radius, density, ...rest] = shared.split("-")
+  const parsed = { brand, radius: Number.parseInt(radius, 10), density, preset: rest[0]?.includes(".") ? undefined : rest[0] }
+  for (const part of rest) {
+    const [key, id, extra] = part.split(".")
+    if (extra === undefined && Object.hasOwn(SETTINGS, key) && Object.hasOwn(SETTINGS[key].options, id)) parsed[key] = id
+  }
+  return sanitizeTheme(parsed)
 }
 
 export function themeShareUrl(theme, href) {
   const url = new URL(href)
   if (isDefaultTheme(theme)) url.searchParams.delete(SHARE_PARAM)
-  else url.searchParams.set(SHARE_PARAM, [theme.brand, theme.radius, theme.density, ...(theme.preset !== DEFAULT_THEME.preset ? [theme.preset] : [])].join("-"))
+  else {
+    const settings = Object.keys(SETTINGS).filter((key) => theme[key] !== SETTINGS[key].initial).map((key) => `${key}.${theme[key]}`)
+    const preset = theme.preset !== DEFAULT_THEME.preset ? [theme.preset] : []
+    url.searchParams.set(SHARE_PARAM, [theme.brand, theme.radius, theme.density, ...preset, ...settings].join("-"))
+  }
   return url.href
 }
 
@@ -131,6 +181,7 @@ function apply() {
   const vars = {
     ...(theme.brand === DEFAULT_THEME.brand ? {} : brandVars(theme.brand)),
     ...(sets.radius || theme.radius === DEFAULT_THEME.radius ? {} : { "--radius": `${theme.radius}px` }),
+    ...Object.assign({}, ...chosenSettings(theme).map(([, option]) => option.vars)),
   }
   for (const name of ROOT_VARS) {
     if (name in vars) root.style.setProperty(name, vars[name])

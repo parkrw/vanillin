@@ -11,3 +11,5 @@
 .pg-ss-readout { margin: 0; color: var(--muted-foreground); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
 .pg-theme-presets { display: flex; flex-wrap: wrap; gap: 0.375rem; }
 .pg-theme-presets .btn { text-transform: capitalize; }
+.pg-theme-settings { display: flex; flex-direction: column; gap: 1.25rem; padding-block-start: 1.25rem; }
+.pg-theme-settings .radio-group-item { text-transform: capitalize; }
