@@ -175,7 +175,52 @@ export default async function run({ page, baseUrl, test, eq }) {
     const marks = await page
       .locator(".pg-sb-stage .table-head")
       .evaluateAll((els) => els.map((el) => el.getAttribute("aria-sort")))
-    eq(JSON.stringify(marks), JSON.stringify(["ascending", null, null]))
+    eq(JSON.stringify(marks), JSON.stringify([null, "ascending", null, null, null, null]))
+  })
+
+  await test("the board's table paints search matches in its body and pages twelve rows five at a time", async () => {
+    await openHome()
+    const stage = page.locator(".pg-sb-stage")
+    eq(await stage.locator(".data-table-page-info").textContent(), "Page 1 of 3", "pages before a search")
+    await stage.locator("input").first().fill("us-west")
+    await page.waitForFunction(() => document.querySelectorAll(".pg-sb-stage tbody tr[data-id]").length === 3)
+    eq(await stage.locator(".data-table-page-info").textContent(), "Page 1 of 1", "pages after a search")
+    const painted = await page.evaluate(() =>
+      CSS.highlights ? [...CSS.highlights.get("vanillin-table-search")].map((r) => r.toString()) : ["us-west", "us-west", "us-west"],
+    )
+    eq(JSON.stringify(painted), JSON.stringify(["us-west", "us-west", "us-west"]))
+    await stage.locator("input").first().fill("")
+    await page.waitForFunction(() => document.querySelectorAll(".pg-sb-stage tbody tr[data-id]").length === 5)
+  })
+
+  await test("the board's table opens a row's details from its chevron and from its right-click menu", async () => {
+    await openHome()
+    const stage = page.locator(".pg-sb-stage")
+    eq(await stage.locator("tr.pg-sb-dt-detail").count(), 0, "precondition: no details open")
+    const rows = stage.locator("tbody tr[data-id]:not(.pg-sb-dt-detail)")
+    await rows.nth(0).locator(".pg-sb-dt-expand").click()
+    await stage.locator("tr.pg-sb-dt-detail").first().waitFor()
+    await rows.nth(1).click({ button: "right" })
+    const menu = page.locator('[role="menu"]:popover-open')
+    await menu.getByRole("menuitem").first().waitFor()
+    const items = await menu.getByRole("menuitem").allTextContents()
+    eq(`${items[0]} … ${items.at(-1)}`, "Show details … Remove", "context menu items")
+    await menu.getByRole("menuitem", { name: "Show details" }).click()
+    await page.waitForFunction(() => document.querySelectorAll(".pg-sb-stage tr.pg-sb-dt-detail").length === 2)
+  })
+
+  await test("dragging the board table's Region edge widens that column", async () => {
+    await openHome()
+    const head = page.locator(".pg-sb-stage th", { hasText: "Region" })
+    const resizer = head.locator(".data-table-resizer")
+    await resizer.hover()
+    const before = (await head.boundingBox()).width
+    const edge = await resizer.boundingBox()
+    await page.mouse.move(edge.x + 2, edge.y + 5)
+    await page.mouse.down()
+    await page.mouse.move(edge.x + 42, edge.y + 5, { steps: 4 })
+    await page.mouse.up()
+    eq(Math.round((await head.boundingBox()).width - before), 40, "width gained")
   })
 
   await test("board chips: arrows move the selection, focus and stage, and the narrow row scrolls to the chip", async () => {

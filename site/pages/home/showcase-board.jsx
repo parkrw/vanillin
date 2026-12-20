@@ -1,12 +1,15 @@
-import { useEffect, useId, useRef, useState } from "react"
+import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { useDataTable, flexRender } from "../../../lib/use-data-table.js"
 import { useRovingFocus } from "../../../lib/use-roving-focus.js"
+import { Badge } from "../../../ui/badge/badge.jsx"
 import { Bubble, BubbleContent } from "../../../ui/bubble/bubble.jsx"
 import { Button } from "../../../ui/button/button.jsx"
 import { ChartContainer, ChartTooltip, ChartTooltipContent, CandlestickChart } from "../../../ui/chart/chart.jsx"
 import { Combobox, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxList } from "../../../ui/combobox/combobox.jsx"
 import { Composer } from "../../../ui/composer/composer.jsx"
-import { DataTableColumnHeader } from "../../../ui/data-table/data-table.jsx"
+import { ContextMenu, ContextMenuContent, ContextMenuLabel, ContextMenuSeparator, ContextMenuTrigger } from "../../../ui/context-menu/context-menu.jsx"
+import { DataTableColumnHeader, DataTableColumnResizer, DataTableFacetedFilter, DataTablePagination, DataTableRowActions, DataTableScroller, useDataTableHighlight } from "../../../ui/data-table/data-table.jsx"
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "../../../ui/dropdown-menu/dropdown-menu.jsx"
 import { Field, FieldLabel } from "../../../ui/field/field.jsx"
 import { FieldList } from "../../../ui/field-list/field-list.jsx"
 import { Input } from "../../../ui/input/input.jsx"
@@ -18,6 +21,7 @@ import { Timeline } from "../../../ui/timeline/timeline.jsx"
 import { TopologyChart } from "../../../ui/topology-chart/topology-chart.jsx"
 import { TourCallout } from "../../../ui/tour-callout/tour-callout.jsx"
 import { Wizard, WizardPanel } from "../../../ui/wizard/wizard.jsx"
+import { ChevronRightIcon, ColumnsIcon, RowsExpandIcon } from "../../showcase/icons.jsx"
 
 import "../../../ui/alert-dialog/alert-dialog.css"
 import "../../../ui/attachment/attachment.css"
@@ -30,6 +34,7 @@ import "../../../ui/checkbox/checkbox.css"
 import "../../../ui/combobox/combobox.css"
 import "../../../ui/command/command.css"
 import "../../../ui/composer/composer.css"
+import "../../../ui/context-menu/context-menu.css"
 import "../../../ui/confirm/confirm.css"
 import "../../../ui/data-table/data-table.css"
 import "../../../ui/dialog/dialog.css"
@@ -61,65 +66,213 @@ import "../../../ui/tour-callout/tour-callout.css"
 import "../../../ui/wizard/wizard.css"
 
 const SERVICES = [
-  { service: "api", status: "Healthy", p95: 82 },
-  { service: "web", status: "Healthy", p95: 121 },
-  { service: "worker", status: "Degraded", p95: 310 },
-  { service: "search", status: "Healthy", p95: 96 },
-  { service: "billing", status: "Degraded", p95: 244 },
+  { service: "api", region: "us-east", status: "Healthy", p95: 82, version: "4.12.0", instances: 6, owner: "Platform" },
+  { service: "web", region: "us-east", status: "Healthy", p95: 121, version: "2.8.3", instances: 8, owner: "Frontend" },
+  { service: "worker", region: "eu-west", status: "Degraded", p95: 310, version: "1.19.2", instances: 4, owner: "Platform" },
+  { service: "search", region: "us-west", status: "Healthy", p95: 96, version: "3.4.1", instances: 3, owner: "Discovery" },
+  { service: "billing", region: "eu-west", status: "Degraded", p95: 244, version: "5.0.0", instances: 2, owner: "Payments" },
+  { service: "auth", region: "us-east", status: "Healthy", p95: 64, version: "6.2.7", instances: 5, owner: "Identity" },
+  { service: "ledger", region: "ap-south", status: "Healthy", p95: 140, version: "2.1.0", instances: 3, owner: "Payments" },
+  { service: "notify", region: "us-west", status: "Down", p95: 0, version: "0.9.4", instances: 0, owner: "Messaging" },
+  { service: "media", region: "ap-south", status: "Healthy", p95: 188, version: "1.7.5", instances: 4, owner: "Frontend" },
+  { service: "gateway", region: "eu-west", status: "Healthy", p95: 41, version: "8.0.2", instances: 10, owner: "Platform" },
+  { service: "reports", region: "us-east", status: "Degraded", p95: 402, version: "3.3.0", instances: 2, owner: "Insights" },
+  { service: "queue", region: "us-west", status: "Healthy", p95: 23, version: "2.6.1", instances: 6, owner: "Platform" },
 ]
+const STATUS_BADGE = { Healthy: "success", Degraded: "warning", Down: "destructive-soft" }
 const sortable = (title) => ({ column }) => <DataTableColumnHeader column={column} title={title} />
-const SERVICE_COLUMNS = [
-  { accessorKey: "service", header: sortable("Service") },
-  { accessorKey: "status", header: "Status" },
-  { accessorKey: "p95", header: sortable("p95 ms") },
-]
+
+function serviceColumns({ open, toggleOpen, actions }) {
+  return [
+    {
+      id: "expand",
+      header: () => <span className="sr-only">Details</span>,
+      size: 40,
+      enableSorting: false,
+      enableHiding: false,
+      enableResizing: false,
+      cell: ({ row }) => (
+        <button
+          type="button"
+          className="data-table-group-toggle pg-sb-dt-expand"
+          aria-expanded={open.has(row.id)}
+          aria-label={`Details for ${row.original.service}`}
+          onClick={() => toggleOpen(row.id)}
+        >
+          <ChevronRightIcon />
+        </button>
+      ),
+    },
+    { accessorKey: "service", header: sortable("Service"), size: 140, enableHiding: false },
+    { accessorKey: "region", header: "Region", size: 100 },
+    {
+      accessorKey: "status",
+      header: "Status",
+      size: 110,
+      cell: ({ row }) => <Badge variant={STATUS_BADGE[row.original.status]}>{row.original.status}</Badge>,
+    },
+    { accessorKey: "p95", header: sortable("p95 ms"), size: 110 },
+    {
+      id: "actions",
+      header: () => <span className="sr-only">Actions</span>,
+      size: 56,
+      enableSorting: false,
+      enableHiding: false,
+      enableResizing: false,
+      cell: ({ row }) => (
+        <DataTableRowActions label={`Actions for ${row.original.service}`}>
+          <ServiceActions items={actions(row)} />
+        </DataTableRowActions>
+      ),
+    },
+  ]
+}
+
+function ServiceActions({ items }) {
+  return items.map((item) => (
+    <DropdownMenuItem key={item.label} variant={item.variant} onSelect={item.onSelect}>
+      {item.label}
+    </DropdownMenuItem>
+  ))
+}
 
 function DataTableDemo() {
-  const table = useDataTable({ data: SERVICES, columns: SERVICE_COLUMNS })
+  const [data, setData] = useState(SERVICES)
+  const [open, setOpen] = useState(() => new Set())
+  const [contextId, setContextId] = useState(null)
+  const tableRef = useRef(null)
+  const bodyRef = useMemo(() => ({ get current() { return tableRef.current?.tBodies[0] ?? null } }), [])
+
+  const toggleOpen = useCallback((id) => setOpen((prev) => {
+    const next = new Set(prev)
+    if (!next.delete(id)) next.add(id)
+    return next
+  }), [])
+  const actions = useCallback((row) => [
+    { label: open.has(row.id) ? "Hide details" : "Show details", onSelect: () => toggleOpen(row.id) },
+    {
+      label: row.original.status === "Healthy" ? "Mark degraded" : "Mark healthy",
+      onSelect: () => setData((rows) => rows.map((s) => s.service === row.id ? { ...s, status: s.status === "Healthy" ? "Degraded" : "Healthy" } : s)),
+    },
+    { label: "Remove", variant: "destructive", onSelect: () => setData((rows) => rows.filter((s) => s.service !== row.id)) },
+  ], [open, toggleOpen])
+  const columns = useMemo(() => serviceColumns({ open, toggleOpen, actions }), [open, toggleOpen, actions])
+  const table = useDataTable({ data, columns, initialPageSize: 5, getRowId: (s) => s.service })
+  const query = table.getState().globalFilter
+  useDataTableHighlight(bodyRef, query)
+
   const rows = table.getRowModel().rows
+  const visible = table.getAllColumns().filter((c) => c.getIsVisible())
+  const allOpen = rows.length > 0 && rows.every((r) => open.has(r.id))
+  const sizeVars = Object.fromEntries(visible.map((c) => [`--dt-size-${c.id}`, `${c.getSize()}px`]))
+  const width = visible.reduce((sum, c) => sum + c.getSize(), 0)
+  const contextRow = rows.find((r) => r.id === contextId)
+
   return (
-    <div className="pg-sb-fill">
+    <div className="pg-sb-fill pg-sb-dt">
       <div className="data-table-toolbar">
         <div className="data-table-toolbar-filters">
           <Input
             className="data-table-filter"
             placeholder="Search services..."
             aria-label="Search services"
-            value={table.getState().globalFilter}
+            value={query}
             onChange={(e) => table.setGlobalFilter(e.target.value)}
           />
+          <DataTableFacetedFilter column={table.getColumn("status")} title="Status" />
+        </div>
+        <div className="data-table-toolbar-actions pg-sb-dt-tools">
+          <DropdownMenu>
+            <DropdownMenuTrigger as={Button} variant="outline" size="sm">
+              <ColumnsIcon />
+              Columns
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuLabel>Show</DropdownMenuLabel>
+              {table.getAllColumns().filter((c) => c.getCanHide()).map((c) => (
+                <DropdownMenuCheckboxItem key={c.id} checked={c.getIsVisible()} onCheckedChange={(on) => c.toggleVisibility(!!on)}>
+                  {typeof c.columnDef.header === "string" ? c.columnDef.header : c.id}
+                </DropdownMenuCheckboxItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <Button
+            variant="outline"
+            size="sm"
+            aria-pressed={allOpen}
+            onClick={() => setOpen(allOpen ? new Set() : new Set(rows.map((r) => r.id)))}
+          >
+            <RowsExpandIcon />
+            {allOpen ? "Collapse" : "Expand"}
+          </Button>
         </div>
       </div>
-      <Table>
-        <TableHeader>
-          {table.getHeaderGroups().map((hg) => (
-            <TableRow key={hg.id}>
-              {hg.headers.map((header) => {
-                const sorted = header.column.getSortIndex() === 0 && header.column.getIsSorted()
-                return (
-                  <TableHead key={header.id} aria-sort={sorted ? (sorted === "asc" ? "ascending" : "descending") : undefined}>
-                    {flexRender(header.column.columnDef.header, header.getContext())}
-                  </TableHead>
-                )
-              })}
-            </TableRow>
-          ))}
-        </TableHeader>
-        <TableBody>
-          {rows.map((row) => (
-            <TableRow key={row.id}>
-              {row.getVisibleCells().map((cell) => (
-                <TableCell key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</TableCell>
+      <ContextMenu>
+        <DataTableScroller>
+          <Table ref={tableRef} className="data-table-sized" style={{ ...sizeVars, inlineSize: width, minInlineSize: "100%" }}>
+            <TableHeader>
+              {table.getHeaderGroups().map((hg) => (
+                <TableRow key={hg.id}>
+                  {hg.headers.map((header) => {
+                    const sorted = header.column.getSortIndex() === 0 && header.column.getIsSorted()
+                    return (
+                      <TableHead
+                        key={header.id}
+                        style={{ inlineSize: `var(--dt-size-${header.id})` }}
+                        aria-sort={sorted ? (sorted === "asc" ? "ascending" : "descending") : undefined}
+                      >
+                        {flexRender(header.column.columnDef.header, header.getContext())}
+                        {header.column.getCanResize() && (
+                          <DataTableColumnResizer column={header.column} aria-label={`Resize ${header.id}`} />
+                        )}
+                      </TableHead>
+                    )
+                  })}
+                </TableRow>
               ))}
-            </TableRow>
-          ))}
-          {rows.length === 0 && (
-            <TableRow>
-              <TableCell colSpan={SERVICE_COLUMNS.length}>No results.</TableCell>
-            </TableRow>
+            </TableHeader>
+            <ContextMenuTrigger as={TableBody} onContextMenu={(e) => setContextId(e.target.closest("tr[data-id]")?.dataset.id ?? null)}>
+              {rows.map((row) => (
+                <Fragment key={row.id}>
+                  <TableRow data-id={row.id} data-state={open.has(row.id) ? "open" : undefined}>
+                    {row.getVisibleCells().map((cell) => (
+                      <TableCell key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</TableCell>
+                    ))}
+                  </TableRow>
+                  {open.has(row.id) && (
+                    <TableRow className="pg-sb-dt-detail" data-id={row.id}>
+                      <TableCell colSpan={visible.length}>
+                        <dl>
+                          <div><dt>Version</dt><dd>{row.original.version}</dd></div>
+                          <div><dt>Instances</dt><dd>{row.original.instances}</dd></div>
+                          <div><dt>Owner</dt><dd>{row.original.owner}</dd></div>
+                        </dl>
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </Fragment>
+              ))}
+              {rows.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={visible.length}>No results.</TableCell>
+                </TableRow>
+              )}
+            </ContextMenuTrigger>
+          </Table>
+        </DataTableScroller>
+        <ContextMenuContent>
+          {contextRow && (
+            <>
+              <ContextMenuLabel>{contextRow.original.service}</ContextMenuLabel>
+              <ContextMenuSeparator />
+              <ServiceActions items={actions(contextRow)} />
+            </>
           )}
-        </TableBody>
-      </Table>
+        </ContextMenuContent>
+      </ContextMenu>
+      <DataTablePagination table={table} pageSizeOptions={[5, 10]}>
+        Right-click a row for its actions.
+      </DataTablePagination>
     </div>
   )
 }
@@ -355,7 +508,7 @@ function BubbleDemo() {
 }
 
 const PARTS = [
-  { slug: "data-table", tag: "<DataTable />", title: "Data Table", blurb: "Sort a column or search every row. Filters, pinning and paging come with it.", Demo: DataTableDemo },
+  { slug: "data-table", tag: "<DataTable />", title: "Data Table", blurb: "Search, filter, sort, resize and page. Expand a row or right-click it for actions.", Demo: DataTableDemo },
   { slug: "composer", tag: "<Composer />", title: "Composer", blurb: "A message editor with formatting, a length limit and drafts.", Demo: ComposerDemo },
   { slug: "topology-chart", tag: "<TopologyChart />", title: "Topology Chart", blurb: "Nodes in lanes with routed edges, laid out to the width it is given.", Demo: TopologyDemo },
   { slug: "wizard", tag: "<Wizard />", title: "Wizard", blurb: "A multi-step form that holds you at a step until it passes.", Demo: WizardDemo },

@@ -8,6 +8,24 @@ export default async function run({ page, baseUrl, test, eq }) {
     page.locator(`[data-pg="${picker}"] [data-segment="${segment}"]`)
   const state = (picker) => page.locator(`[data-pg="${picker}-state"]`)
 
+  await test("time-picker: every segment shows its whole value", async () => {
+    // WebKit's input scrollWidth runs 2px past a value that fits, and clientWidth rounds, so a span set in the segment's font measures the text against the content box.
+    const clipped = await page.locator(".time-picker-segment").evaluateAll((els) =>
+      els
+        .filter((el) => {
+          const cs = getComputedStyle(el)
+          const span = document.body.appendChild(document.createElement("span"))
+          Object.assign(span.style, { font: cs.font, fontVariantNumeric: cs.fontVariantNumeric, letterSpacing: cs.letterSpacing })
+          span.textContent = el.value
+          const text = span.getBoundingClientRect().width
+          span.remove()
+          return text > el.getBoundingClientRect().width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) + 0.5
+        })
+        .map((el) => `${el.closest("[data-pg]").dataset.pg} ${el.dataset.segment}`),
+    )
+    eq(clipped.join(", "), "", "clipped segments")
+  })
+
   await test("time-picker 12h: displays initial value with AM/PM", async () => {
     // Initial: 14:30 -> 02:30 PM in 12h
     const hour = await seg("dp-time-12h", "hour").inputValue()

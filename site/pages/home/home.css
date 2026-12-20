@@ -122,6 +122,13 @@
 .pg-sb-stage-foot { padding: 0.75rem 1.5rem; border-block-start: 1px solid var(--pg-hd-hairline); font: 0.8125rem var(--font-mono); color: var(--muted-foreground); }
 
 .pg-sb-fill { inline-size: 100%; }
+.pg-sb-dt { align-self: start; }
+.pg-sb-dt-tools { display: flex; gap: 0.5rem; }
+.pg-sb-dt-expand { vertical-align: middle; }
+.pg-sb-dt-detail { background: var(--pg-hd-surface); }
+.pg-sb-dt-detail dl { display: flex; flex-wrap: wrap; gap: 0.5rem 2rem; margin: 0; padding-inline-start: 2.5rem; }
+.pg-sb-dt-detail dt { font-size: 0.75rem; color: var(--muted-foreground); }
+.pg-sb-dt-detail dd { margin: 0; font-variant-numeric: tabular-nums; }
 .pg-sb-col { display: flex; flex-direction: column; gap: 1rem; inline-size: min(100%, 28rem); }
 .pg-sb-tour { display: flex; flex-direction: column; align-items: center; gap: 1rem; }
 .pg-sb-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; }
