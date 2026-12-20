@@ -5,12 +5,12 @@ import { THEME_PRESETS } from "../scripts/config-schema.mjs"
 /* `brand` is what van.config.json takes; light/dark are the --primary pair it
    would generate, close enough for a preview. */
 export const BRANDS = [
-  { id: "ink", name: "Ink", brand: null, light: "oklch(0.205 0 0)", dark: "oklch(0.922 0 0)", fgLight: "oklch(0.985 0 0)", fgDark: "oklch(0.205 0 0)" },
-  { id: "teal", name: "Teal", brand: "oklch(0.52 0.13 175)", light: "oklch(0.52 0.13 175)", dark: "oklch(0.8 0.15 172)", fgLight: "oklch(0.99 0 0)", fgDark: "oklch(0.2 0.03 175)" },
-  { id: "orange", name: "Orange", brand: "oklch(0.64 0.17 45)", light: "oklch(0.64 0.17 45)", dark: "oklch(0.76 0.16 50)", fgLight: "oklch(0.205 0 0)", fgDark: "oklch(0.2 0.03 45)" },
-  { id: "violet", name: "Violet", brand: "oklch(0.55 0.2 295)", light: "oklch(0.55 0.2 295)", dark: "oklch(0.76 0.15 295)", fgLight: "oklch(0.99 0 0)", fgDark: "oklch(0.2 0.04 295)" },
-  { id: "blue", name: "Blue", brand: "oklch(0.55 0.2 265)", light: "oklch(0.55 0.2 265)", dark: "oklch(0.74 0.14 262)", fgLight: "oklch(0.99 0 0)", fgDark: "oklch(0.2 0.04 265)" },
-  { id: "rose", name: "Rose", brand: "oklch(0.58 0.2 10)", light: "oklch(0.58 0.2 10)", dark: "oklch(0.76 0.15 10)", fgLight: "oklch(0.99 0 0)", fgDark: "oklch(0.2 0.04 10)" },
+  { id: "ink", name: "Ink", brand: null, light: "oklch(0.205 0 0)", dark: "oklch(0.922 0 0)", fgLight: "oklch(0.985 0 0)", fgDark: "oklch(0.205 0 0)", accentLight: "oklch(0.52 0.13 175)", accentDark: "oklch(0.87 0.19 168)" },
+  { id: "teal", name: "Teal", brand: "oklch(0.52 0.13 175)", light: "oklch(0.52 0.13 175)", dark: "oklch(0.8 0.15 172)", fgLight: "oklch(0.99 0 0)", fgDark: "oklch(0.2 0.03 175)", accentLight: "oklch(0.52 0.13 175)", accentDark: "oklch(0.87 0.19 168)" },
+  { id: "orange", name: "Orange", brand: "oklch(0.64 0.17 45)", light: "oklch(0.64 0.17 45)", dark: "oklch(0.76 0.16 50)", fgLight: "oklch(0.205 0 0)", fgDark: "oklch(0.2 0.03 45)", accentLight: "oklch(0.55 0.15 45)", accentDark: "oklch(0.76 0.16 50)" },
+  { id: "violet", name: "Violet", brand: "oklch(0.55 0.2 295)", light: "oklch(0.55 0.2 295)", dark: "oklch(0.76 0.15 295)", fgLight: "oklch(0.99 0 0)", fgDark: "oklch(0.2 0.04 295)", accentLight: "oklch(0.55 0.2 295)", accentDark: "oklch(0.76 0.15 295)" },
+  { id: "blue", name: "Blue", brand: "oklch(0.55 0.2 265)", light: "oklch(0.55 0.2 265)", dark: "oklch(0.74 0.14 262)", fgLight: "oklch(0.99 0 0)", fgDark: "oklch(0.2 0.04 265)", accentLight: "oklch(0.55 0.2 265)", accentDark: "oklch(0.74 0.14 262)" },
+  { id: "rose", name: "Rose", brand: "oklch(0.58 0.2 10)", light: "oklch(0.58 0.2 10)", dark: "oklch(0.76 0.15 10)", fgLight: "oklch(0.99 0 0)", fgDark: "oklch(0.2 0.04 10)", accentLight: "oklch(0.58 0.2 10)", accentDark: "oklch(0.76 0.15 10)" },
 ]
 
 export const DENSITIES = ["compact", "comfortable", "spacious"]
@@ -50,6 +50,11 @@ function brandVars(id) {
   }
 }
 
+function accentVar(id) {
+  const brand = BRANDS.find((b) => b.id === id)
+  return `light-dark(${brand.accentLight}, ${brand.accentDark})`
+}
+
 const RADIUS_RAMP = {
   "--radius-sm": "calc(var(--radius) - 4px)",
   "--radius-md": "calc(var(--radius) - 2px)",
@@ -83,7 +88,7 @@ export function themeConfig({ brand, radius, density, preset }) {
   return JSON.stringify({ theme }, null, 2)
 }
 
-const ROOT_VARS = Object.keys(rootVars(DEFAULT_THEME))
+const ROOT_VARS = [...Object.keys(rootVars(DEFAULT_THEME)), "--pg-accent"]
 
 function load() {
   try {
@@ -129,7 +134,7 @@ function apply() {
   const root = document.documentElement
   const sets = presetSets(theme.preset)
   const vars = {
-    ...(theme.brand === DEFAULT_THEME.brand ? {} : brandVars(theme.brand)),
+    ...(theme.brand === DEFAULT_THEME.brand ? {} : { ...brandVars(theme.brand), "--pg-accent": accentVar(theme.brand) }),
     ...(sets.radius || theme.radius === DEFAULT_THEME.radius ? {} : { "--radius": `${theme.radius}px` }),
   }
   for (const name of ROOT_VARS) {
