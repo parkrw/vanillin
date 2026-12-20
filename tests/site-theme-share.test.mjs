@@ -67,7 +67,6 @@ export default async function run({ page, baseUrl, test, eq }) {
         ["<script>-999-x", { violet: false, radius: "20px", density: null }],
         ["violet", { violet: true, radius: "", density: null }],
         ["x-y-compact", { violet: false, radius: "", density: "compact" }],
-        ["", { violet: false, radius: "", density: null }],
       ]
       for (const [param, want] of cases) {
         await forget()
@@ -77,6 +76,15 @@ export default async function run({ page, baseUrl, test, eq }) {
         eq(/[<>]|script/.test(got.style), false, `?theme=${param}: root style is "${got.style}"`)
         eq(got.address, "#button", `?theme=${param}: address`)
       }
+    })
+
+    await test("an empty ?theme= keeps the visitor's stored theme", async () => {
+      await forget()
+      await page.evaluate((key) => localStorage.setItem(key, '{"brand":"violet","radius":20,"density":"spacious"}'), KEY)
+      await open("?theme=")
+      const got = await read()
+      eq(JSON.stringify([got.primary.includes("295"), got.radius, got.address]), '[true,"20px","#button"]', "stored theme and cleaned address")
+      eq(got.stored, '{"brand":"violet","radius":20,"density":"spacious"}', "storage is untouched")
     })
 
     await test("Copy link copies a link that reproduces the theme from empty storage, follows the page, and carries nothing for the default theme", async () => {

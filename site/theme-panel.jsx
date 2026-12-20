@@ -36,7 +36,7 @@ export default function ThemePanel() {
       <ThemeControls theme={theme} onThemeChange={setSiteTheme} />
       <div className="pg-ss-control">
         <Label htmlFor={fieldId}>Share</Label>
-        <Input ref={field} id={fieldId} readOnly value={link} onFocus={(event) => event.target.select()} data-pg="theme-share" />
+        <Input ref={field} id={fieldId} readOnly dir="ltr" value={link} onFocus={(event) => event.target.select()} data-pg="theme-share" />
         <Button variant="outline" size="sm" onClick={copyLink} data-pg="theme-copy">
           {copied === link ? "Copied" : "Copy link"}
         </Button>

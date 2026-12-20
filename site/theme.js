@@ -89,6 +89,7 @@ function takeSharedTheme() {
   if (shared === null) return null
   url.searchParams.delete(SHARE_PARAM)
   window.history.replaceState(window.history.state, "", url)
+  if (shared === "") return null
   const [brand, radius, density] = shared.split("-")
   return sanitizeTheme({ brand, radius: Number.parseInt(radius, 10), density })
 }
