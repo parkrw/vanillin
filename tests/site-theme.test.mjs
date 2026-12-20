@@ -191,6 +191,57 @@ export default async function run({ page, baseUrl, test, eq }) {
       await page.setViewportSize({ width: 1280, height: 720 })
     })
 
+    await test("every brand's config builds, with the light colour the site paints", async () => {
+      const { generate } = await import(new URL("../scripts/build-theme.mjs", import.meta.url))
+      await forget()
+      await load()
+      await openPanel()
+      const { BRANDS } = await import(new URL("../site/theme.js", import.meta.url))
+      const failed = []
+      for (const swatch of await panel.locator(".pg-ss-swatch").all()) {
+        await swatch.click()
+        const config = JSON.parse(await panel.locator(".pg-ss-file + .pg-code-block pre").textContent())
+        const name = await swatch.getAttribute("aria-label")
+        try {
+          const css = generate(config)
+          const { brand, light } = BRANDS.find((b) => b.name === name)
+          if (brand && !css.includes(`--primary: light-dark(${light},`)) failed.push(`${name}: the site paints ${light}`)
+        } catch (error) {
+          failed.push(`${name}: ${error.message}`)
+        }
+      }
+      eq(failed.join("; "), "", "configs van build rejects")
+    })
+
+    await test("the site paints the corners its config builds", async () => {
+      const { generate } = await import(new URL("../scripts/build-theme.mjs", import.meta.url))
+      await forget()
+      await load()
+      const sheet = await page.addStyleTag({ content: generate({ theme: { radius: "1.25rem" } }) })
+      const built = (await read()).corner
+      await sheet.evaluate((el) => el.remove())
+      await openPanel()
+      await panel.locator('[role="slider"]').focus()
+      await page.keyboard.press("End")
+      eq((await read()).corner, built, "button corner at radius 20")
+
+      await page.goto(`${baseUrl}/#home`)
+      await page.locator('.pg-ss-controls [role="slider"]').focus()
+      await page.keyboard.press("End")
+      const stage = await page.locator(".pg-ss-actions .btn").last().evaluate((el) => getComputedStyle(el).borderTopLeftRadius)
+      eq(stage, built, "the home studio's button corner at radius 20")
+    })
+
+    await test("every brand's button text reaches 4.5:1", async () => {
+      const { contrastRatio } = await import(new URL("../scripts/build-theme.mjs", import.meta.url))
+      const { BRANDS } = await import(new URL("../site/theme.js", import.meta.url))
+      const low = BRANDS.flatMap((b) => [
+        [`${b.name} light`, contrastRatio(b.fgLight, b.light)],
+        [`${b.name} dark`, contrastRatio(b.fgDark, b.dark)],
+      ]).filter(([, ratio]) => ratio < 4.5)
+      eq(low.map(([name, ratio]) => `${name} ${ratio.toFixed(2)}`).join("; "), "", "brands under 4.5:1")
+    })
+
     await test("on a page that loads no code block of its own, the panel's config keeps its frame", async () => {
       await forget()
       await page.goto("about:blank")

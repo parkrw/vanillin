@@ -5,10 +5,10 @@ import { useSyncExternalStore } from "react"
 export const BRANDS = [
   { id: "ink", name: "Ink", brand: null, light: "oklch(0.205 0 0)", dark: "oklch(0.922 0 0)", fgLight: "oklch(0.985 0 0)", fgDark: "oklch(0.205 0 0)" },
   { id: "teal", name: "Teal", brand: "oklch(0.52 0.13 175)", light: "oklch(0.52 0.13 175)", dark: "oklch(0.8 0.15 172)", fgLight: "oklch(0.99 0 0)", fgDark: "oklch(0.2 0.03 175)" },
-  { id: "orange", name: "Orange", brand: "oklch(0.64 0.17 45)", light: "oklch(0.6 0.17 45)", dark: "oklch(0.76 0.16 50)", fgLight: "oklch(0.99 0 0)", fgDark: "oklch(0.2 0.03 45)" },
+  { id: "orange", name: "Orange", brand: "oklch(0.64 0.17 45)", light: "oklch(0.64 0.17 45)", dark: "oklch(0.76 0.16 50)", fgLight: "oklch(0.205 0 0)", fgDark: "oklch(0.2 0.03 45)" },
   { id: "violet", name: "Violet", brand: "oklch(0.55 0.2 295)", light: "oklch(0.55 0.2 295)", dark: "oklch(0.76 0.15 295)", fgLight: "oklch(0.99 0 0)", fgDark: "oklch(0.2 0.04 295)" },
   { id: "blue", name: "Blue", brand: "oklch(0.55 0.2 265)", light: "oklch(0.55 0.2 265)", dark: "oklch(0.74 0.14 262)", fgLight: "oklch(0.99 0 0)", fgDark: "oklch(0.2 0.04 265)" },
-  { id: "rose", name: "Rose", brand: "oklch(0.6 0.2 10)", light: "oklch(0.58 0.2 10)", dark: "oklch(0.76 0.15 10)", fgLight: "oklch(0.99 0 0)", fgDark: "oklch(0.2 0.04 10)" },
+  { id: "rose", name: "Rose", brand: "oklch(0.58 0.2 10)", light: "oklch(0.58 0.2 10)", dark: "oklch(0.76 0.15 10)", fgLight: "oklch(0.99 0 0)", fgDark: "oklch(0.2 0.04 10)" },
 ]
 
 export const DENSITIES = ["compact", "comfortable", "spacious"]
@@ -40,26 +40,25 @@ function brandVars(id) {
   }
 }
 
-function radiusVars(r) {
-  return {
-    "--radius": `${r}px`,
-    "--radius-sm": `${Math.round(r * 0.6)}px`,
-    "--radius-md": `${Math.round(r * 0.8)}px`,
-    "--radius-lg": `${r}px`,
-    "--radius-xl": `${Math.round(r * 1.4)}px`,
-    "--radius-control": `${Math.round(r * 0.8)}px`,
-    "--radius-item": `${Math.round(r * 0.6)}px`,
-    "--radius-overlay": `${Math.round(r * 0.8)}px`,
-    "--radius-dialog": `${r}px`,
-    "--radius-surface": `${Math.round(r * 1.4)}px`,
-    "--radius-panel": `${r}px`,
-    "--radius-badge": `${Math.round(r * 0.8)}px`,
-    "--radius-indicator": `${Math.round(r * 0.6)}px`,
-  }
+const RADIUS_RAMP = {
+  "--radius-sm": "calc(var(--radius) - 4px)",
+  "--radius-md": "calc(var(--radius) - 2px)",
+  "--radius-lg": "var(--radius)",
+  "--radius-xl": "calc(var(--radius) + 4px)",
+  "--radius-control": "var(--radius-md)",
+  "--radius-item": "var(--radius-sm)",
+  "--radius-overlay": "var(--radius-md)",
+  "--radius-dialog": "var(--radius-lg)",
+  "--radius-surface": "var(--radius-xl)",
+  "--radius-panel": "var(--radius-lg)",
+  "--radius-badge": "var(--radius-md)",
+  "--radius-indicator": "var(--radius-sm)",
 }
 
+const rootVars = (theme) => ({ ...brandVars(theme.brand), "--radius": `${theme.radius}px` })
+
 export function themeVars(theme) {
-  return { ...brandVars(theme.brand), ...radiusVars(theme.radius) }
+  return { ...rootVars(theme), ...RADIUS_RAMP }
 }
 
 export function themeConfig({ brand, radius, density }) {
@@ -72,7 +71,7 @@ export function themeConfig({ brand, radius, density }) {
   return JSON.stringify({ theme }, null, 2)
 }
 
-const ROOT_VARS = Object.keys(themeVars(DEFAULT_THEME))
+const ROOT_VARS = Object.keys(rootVars(DEFAULT_THEME))
 
 function load() {
   try {
@@ -98,7 +97,7 @@ function apply() {
   const root = document.documentElement
   const vars = {
     ...(theme.brand === DEFAULT_THEME.brand ? {} : brandVars(theme.brand)),
-    ...(theme.radius === DEFAULT_THEME.radius ? {} : radiusVars(theme.radius)),
+    ...(theme.radius === DEFAULT_THEME.radius ? {} : { "--radius": `${theme.radius}px` }),
   }
   for (const name of ROOT_VARS) {
     if (name in vars) root.style.setProperty(name, vars[name])
