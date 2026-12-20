@@ -103,7 +103,7 @@ export default async function run({ page, baseUrl, test, eq }) {
       await copy.click()
       await page.waitForFunction(() => window.__copied?.includes("theme="))
       const shared = await page.evaluate(() => window.__copied)
-      eq(await copy.textContent(), "Copied", "the button confirms the copy")
+      await panel.locator('[data-pg="theme-copy"]:text-is("Copied")').waitFor()
       eq(shared, `${baseUrl}/?theme=violet-20-spacious#button`, "themed: link")
       const themed = await read()
 
