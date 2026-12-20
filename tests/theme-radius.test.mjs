@@ -11,7 +11,7 @@ const INPUT = ".input"
 const SELECT_TRIGGER = '[data-pg="sel-trigger"]'
 const TOGGLE_GROUP_START = ".toggle-group > .toggle-group-item:first-child"
 const CARD = ".card"
-const POPOVER = ".popover"
+const POPOVER = ".popover:popover-open"
 const INPUT_GROUP_BTN = ".input-group-btn"
 
 export default async function run({ page, baseUrl, test, eq }) {
