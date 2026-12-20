@@ -164,7 +164,7 @@ export default async function run({ page, baseUrl, test, eq }) {
       })
     }
 
-    await test("the home studio's stage does not take the site accent", async () => {
+    await test("the home studio's stage sets no accent of its own and inherits the site's", async () => {
       await forget()
       await page.evaluate((key) => localStorage.setItem(key, '{"brand":"violet","radius":10,"density":"comfortable"}'), KEY)
       await page.goto("about:blank")
@@ -172,7 +172,9 @@ export default async function run({ page, baseUrl, test, eq }) {
       const stage = page.locator(".pg-ss-stage")
       await stage.waitFor()
       eq(await page.evaluate(() => document.documentElement.style.getPropertyValue("--pg-accent") !== ""), true, "precondition: the root has the accent")
-      eq(await stage.evaluate((el) => el.style.getPropertyValue("--pg-accent")), "", "stage --pg-accent")
+      eq(await stage.evaluate((el) => el.style.getPropertyValue("--pg-accent")), "", "stage inline --pg-accent")
+      const [own, root] = await stage.evaluate((el) => [el, document.documentElement].map((node) => getComputedStyle(node).getPropertyValue("--pg-accent").trim()))
+      eq(own, root, "stage computed --pg-accent")
     })
   } finally {
     await page.evaluate((key) => localStorage.removeItem(key), KEY).catch(() => {})
