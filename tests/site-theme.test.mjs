@@ -323,11 +323,44 @@ export default async function run({ page, baseUrl, test, eq }) {
         await page.addStyleTag({ content: "* { letter-spacing: 0.12em !important; }" })
         const hint = page.locator(".pg-search-kbd")
         eq(await hint.isVisible(), true, "precondition: the hint shows at this width")
+        // macOS shows the shorter ⌘K.
+        await hint.evaluate((el) => { el.textContent = "Ctrl+K" })
         const inner = await hint.boundingBox()
         const pill = await page.locator(".pg-search-trigger").boundingBox()
         eq(inner.x >= pill.x && inner.x + inner.width <= pill.x + pill.width, true, `hint ${inner.x}+${inner.width}, pill ${pill.x}+${pill.width}`)
       } finally {
         await page.setViewportSize({ width: 1280, height: 720 })
+      }
+    })
+
+    await test("an edit in a stale tab keeps the brand another tab saved since", async () => {
+      const context = await page.context().browser().newContext()
+      try {
+        const open = async () => {
+          const tab = await context.newPage()
+          await tab.goto(`${baseUrl}/#button`)
+          await tab.waitForSelector('.pg-main > h2:text-is("Button")')
+          return tab
+        }
+        const openTheme = async (tab) => {
+          await tab.locator('[data-pg="theme-trigger"]').click()
+          await tab.locator(".pg-theme-panel .pg-ss-swatch").first().waitFor()
+        }
+        const stored = (tab) => tab.evaluate((key) => JSON.parse(localStorage.getItem(key)), KEY)
+
+        const first = await open()
+        const second = await open()
+        await openTheme(second)
+        await second.locator('.pg-theme-panel .pg-ss-swatch[aria-label="Violet"]').click()
+        eq((await stored(second)).brand, "violet", "precondition: the second tab saved its brand")
+
+        await first.waitForFunction(() => document.documentElement.style.getPropertyValue("--primary") !== "")
+        await openTheme(first)
+        await first.locator('.pg-theme-panel [role="radiogroup"][aria-label="Density"]').getByText("Roomy", { exact: true }).click()
+        const { brand, density } = await stored(first)
+        eq(JSON.stringify([brand, density]), '["violet","spacious"]', "stored theme")
+      } finally {
+        await context.close()
       }
     })
 

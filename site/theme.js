@@ -107,13 +107,24 @@ function apply() {
   else root.setAttribute("data-density", theme.density)
 }
 
-if (typeof document !== "undefined") apply()
+function emit() {
+  apply()
+  for (const listener of listeners) listener()
+}
+
+if (typeof document !== "undefined") {
+  apply()
+  window.addEventListener("storage", (event) => {
+    if (event.key !== STORAGE_KEY && event.key !== null) return
+    theme = load()
+    emit()
+  })
+}
 
 export function setSiteTheme(patch) {
   theme = sanitizeTheme({ ...theme, ...patch })
   save()
-  apply()
-  for (const listener of listeners) listener()
+  emit()
 }
 
 export function resetSiteTheme() {
