@@ -44,9 +44,9 @@ const [time, setTime] = useState({ hour: 14, minute: 30, second: 0 })
         <ComponentPreview defaultTab="code" code={`import { TimePicker } from "./ui/time-picker/time-picker"
 import "./ui/time-picker/time-picker.css"
 
-const [time, setTime] = useState("09:30")
+const [time, setTime] = useState({ hour: 9, minute: 30, second: 0 })
 
-<TimePicker value={time} onValueChange={setTime} />`}>
+<TimePicker value={time} onChange={setTime} />`}>
           <p style={{ fontSize: "0.875rem", color: "var(--muted-foreground)" }}>See the live demos below.</p>
         </ComponentPreview>
       </section>
