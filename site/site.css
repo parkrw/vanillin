@@ -716,6 +716,17 @@ button.pg-nav-link {
   margin-block-start: var(--pg-flow-tight);
 }
 
+.pg-page-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-block-start: var(--pg-flow);
+}
+
+.pg-page-nav > [data-pg="page-next"] {
+  margin-inline-start: auto;
+}
+
 .pg-desc {
   color: var(--muted-foreground);
 }

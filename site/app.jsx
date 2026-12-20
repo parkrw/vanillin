@@ -488,6 +488,29 @@ function PageBreadcrumb({ route }) {
   )
 }
 
+const PAGES = [docsGroups[0], ...categories, docsGroups[1]].flatMap(({ entries }) => Object.entries(entries))
+
+function PageNav({ route }) {
+  const index = PAGES.findIndex(([slug]) => slug === route)
+  const [prev, next] = [PAGES[index - 1], PAGES[index + 1]]
+  return (
+    <nav className="pg-page-nav" aria-label="Previous and next page">
+      {prev && (
+        <Button as="a" variant="outline" href={`#${prev[0]}`} aria-label={`Previous: ${prev[1].title}`} data-pg="page-prev">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
+          {prev[1].title}
+        </Button>
+      )}
+      {next && (
+        <Button as="a" variant="outline" href={`#${next[0]}`} aria-label={`Next: ${next[1].title}`} data-pg="page-next">
+          {next[1].title}
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
+        </Button>
+      )}
+    </nav>
+  )
+}
+
 export function App() {
   const route = useHashRoute()
   const dark = useSiteDark()
@@ -556,6 +579,7 @@ export function App() {
             ) : entry?.page ? (
               <Suspense fallback={null}>
                 <entry.page />
+                <PageNav route={route} />
               </Suspense>
             ) : (
               <p>Not built yet.</p>
