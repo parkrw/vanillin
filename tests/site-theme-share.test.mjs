@@ -56,7 +56,7 @@ export default async function run({ page, baseUrl, test, eq }) {
       const themed = await read()
       eq(themed.fill !== base.fill, true, `button fill ${base.fill} -> ${themed.fill}`)
       eq(JSON.stringify([themed.radius, themed.density, themed.address]), '["20px","spacious","#button"]', "radius, density and the cleaned address")
-      eq(themed.stored, '{"brand":"violet","radius":20,"density":"spacious"}', "the shared theme is stored")
+      eq(themed.stored, '{"brand":"violet","radius":20,"density":"spacious","preset":"default"}', "the shared theme is stored")
 
       await open()
       eq((await read()).fill, themed.fill, "a reload without the parameter keeps the theme")
@@ -97,7 +97,7 @@ export default async function run({ page, baseUrl, test, eq }) {
       await open("?theme=violet-20-spacious")
       const got = await read()
       eq(JSON.stringify([got.primary.includes("295"), got.radius, got.density]), '[true,"20px","spacious"]', "the link's theme paints")
-      eq(got.stored, '{"brand":"violet","radius":20,"density":"spacious"}', "the link's theme is stored")
+      eq(got.stored, '{"brand":"violet","radius":20,"density":"spacious","preset":"default"}', "the link's theme is stored")
     })
 
     await test("Copy link copies a link that reproduces the theme from empty storage, follows the page, and carries nothing for the default theme", async () => {
@@ -110,6 +110,7 @@ export default async function run({ page, baseUrl, test, eq }) {
       eq(await page.evaluate(() => window.__copied), `${baseUrl}/#button`, "default theme: copied link")
 
       await panel.locator('.pg-ss-swatch[aria-label="Violet"]').click()
+      await page.waitForFunction(() => document.documentElement.style.getPropertyValue("--primary") !== "")
       await panel.locator('[role="slider"]').focus()
       await page.keyboard.press("End")
       await panel.locator('[role="radiogroup"][aria-label="Density"]').getByText("Roomy", { exact: true }).click()

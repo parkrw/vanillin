@@ -8,4 +8,6 @@
 .pg-theme-panel .pg-code-pre > code { white-space: pre-wrap; overflow-wrap: anywhere; }
 .pg-ss-row { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
 .pg-ss-row--start { justify-content: flex-start; }
-.pg-ss-readout { color: var(--muted-foreground); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
+.pg-ss-readout { margin: 0; color: var(--muted-foreground); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
+.pg-theme-presets { display: flex; flex-wrap: wrap; gap: 0.375rem; }
+.pg-theme-presets .btn { text-transform: capitalize; }

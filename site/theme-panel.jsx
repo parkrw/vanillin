@@ -3,8 +3,9 @@ import { Button } from "../ui/button/button.jsx"
 import { writeClipboard } from "../ui/copy-field/copy-field.jsx"
 import { Input } from "../ui/input/input.jsx"
 import { Label } from "../ui/label/label.jsx"
+import { withViewTransition } from "../lib/view-transition.js"
 import { ThemeControls } from "./theme-controls.jsx"
-import { isDefaultTheme, resetSiteTheme, setSiteTheme, themeShareUrl, useSiteTheme } from "./theme.js"
+import { PRESETS, isDefaultTheme, presetSets, resetSiteTheme, setSiteTheme, themeShareUrl, useSiteTheme } from "./theme.js"
 
 import "../ui/input/input.css"
 import "./code-example.css"
@@ -21,6 +22,8 @@ export default function ThemePanel() {
   const field = useRef(null)
   const fieldId = useId()
   const [copied, setCopied] = useState(null)
+  const sets = presetSets(theme.preset)
+  const governed = [sets.radius && "radius", sets.density && "density"].filter(Boolean)
 
   const copyLink = () =>
     writeClipboard(link).then(
@@ -33,7 +36,28 @@ export default function ThemePanel() {
 
   return (
     <>
-      <ThemeControls theme={theme} onThemeChange={setSiteTheme} />
+      <fieldset className="pg-ss-control">
+        <legend>Preset</legend>
+        <div className="pg-theme-presets">
+          {PRESETS.map((name) => (
+            <Button
+              key={name}
+              size="sm"
+              variant={name === theme.preset ? "default" : "outline"}
+              aria-pressed={name === theme.preset}
+              onClick={() => withViewTransition(() => setSiteTheme({ preset: name }))}
+              data-pg={`theme-preset-${name}`}
+            >
+              {name}
+            </Button>
+          ))}
+        </div>
+        {governed.length > 0 && <p className="pg-ss-readout" data-pg="theme-preset-note">This preset sets {governed.join(" and ")}.</p>}
+      </fieldset>
+      <ThemeControls
+        theme={theme}
+        onThemeChange={(patch) => ("brand" in patch ? withViewTransition(() => setSiteTheme(patch)) : setSiteTheme(patch))}
+      />
       <div className="pg-ss-control">
         <Label htmlFor={fieldId}>Share</Label>
         <Input ref={field} id={fieldId} readOnly dir="ltr" value={link} onFocus={(event) => event.target.select()} data-pg="theme-share" />

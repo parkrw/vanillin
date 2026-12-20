@@ -120,6 +120,7 @@ export default async function run({ page, baseUrl, test, eq }) {
       })
       await openPanel()
       await panel.locator('.pg-ss-swatch[aria-label="Violet"]').click()
+      await page.waitForFunction(() => document.documentElement.style.getPropertyValue("--primary") !== "")
       const themed = await read()
       eq(themed.stored, null, "precondition: nothing was stored")
       eq(themed.fill !== base.fill, true, `button fill ${base.fill} -> ${themed.fill}`)
@@ -150,6 +151,7 @@ export default async function run({ page, baseUrl, test, eq }) {
       await load()
       await openPanel()
       await panel.locator('.pg-ss-swatch[aria-label="Violet"]').press("Enter")
+      await page.waitForFunction(() => document.documentElement.style.getPropertyValue("--primary") !== "")
       eq((await read()).density === null && (await read()).primary !== "", true, "precondition: the brand is set")
       await reset.press("Enter")
       eq((await read()).primary, "", "reset ran")
@@ -200,6 +202,7 @@ export default async function run({ page, baseUrl, test, eq }) {
       const failed = []
       for (const swatch of await panel.locator(".pg-ss-swatch").all()) {
         await swatch.click()
+        await page.waitForFunction((el) => el.getAttribute("aria-pressed") === "true", await swatch.elementHandle())
         const config = JSON.parse(await panel.locator(".pg-ss-file + .pg-code-block pre").textContent())
         const name = await swatch.getAttribute("aria-label")
         try {
@@ -341,6 +344,7 @@ export default async function run({ page, baseUrl, test, eq }) {
         const second = await open()
         await openTheme(second)
         await second.locator('.pg-theme-panel .pg-ss-swatch[aria-label="Violet"]').click()
+        await second.waitForFunction(() => document.documentElement.style.getPropertyValue("--primary") !== "")
         eq((await stored(second)).brand, "violet", "precondition: the second tab saved its brand")
 
         await first.waitForFunction(() => document.documentElement.style.getPropertyValue("--primary") !== "")

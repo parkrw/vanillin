@@ -2,7 +2,7 @@ import { Label } from "../ui/label/label.jsx"
 import { Slider } from "../ui/slider/slider.jsx"
 import { RadioGroup, RadioGroupItem } from "../ui/radio-group/radio-group.jsx"
 import { CodeBlock } from "./code-example.jsx"
-import { BRANDS, RADIUS_MAX, themeConfig } from "./theme.js"
+import { BRANDS, RADIUS_MAX, presetSets, themeConfig } from "./theme.js"
 
 import "../ui/label/label.css"
 import "../ui/slider/slider.css"
@@ -10,6 +10,8 @@ import "../ui/radio-group/radio-group.css"
 import "./theme-controls.css"
 
 export function ThemeControls({ theme, onThemeChange }) {
+  const sets = presetSets(theme.preset)
+
   return (
     <>
       <fieldset className="pg-ss-control">
@@ -31,14 +33,14 @@ export function ThemeControls({ theme, onThemeChange }) {
       </fieldset>
       <div className="pg-ss-control">
         <div className="pg-ss-row"><Label>Radius</Label><span className="pg-ss-readout pg-hd-num">{theme.radius}px</span></div>
-        <Slider value={[theme.radius]} onValueChange={([radius]) => onThemeChange({ radius })} min={0} max={RADIUS_MAX} aria-label="Corner radius" />
+        <Slider value={[theme.radius]} onValueChange={([radius]) => onThemeChange({ radius })} min={0} max={RADIUS_MAX} disabled={sets.radius} aria-label="Corner radius" />
       </div>
       <div className="pg-ss-control">
         <Label>Density</Label>
         <RadioGroup variant="segmented" value={theme.density} onValueChange={(density) => onThemeChange({ density })} aria-label="Density">
-          <RadioGroupItem value="compact">Compact</RadioGroupItem>
-          <RadioGroupItem value="comfortable">Comfy</RadioGroupItem>
-          <RadioGroupItem value="spacious">Roomy</RadioGroupItem>
+          <RadioGroupItem value="compact" disabled={sets.density}>Compact</RadioGroupItem>
+          <RadioGroupItem value="comfortable" disabled={sets.density}>Comfy</RadioGroupItem>
+          <RadioGroupItem value="spacious" disabled={sets.density}>Roomy</RadioGroupItem>
         </RadioGroup>
       </div>
       <div className="pg-ss-control">

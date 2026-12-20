@@ -30,6 +30,7 @@
     "changelog:guard": "node scripts/changelog.mjs --guard",
     "theme": "node scripts/build-theme.mjs",
     "theme:defaults": "node scripts/build-theme.mjs --defaults",
+    "theme:presets": "node scripts/build-theme-presets.mjs",
     "schema": "node scripts/gen-schema.mjs"
   },
   "engines": { "node": ">=18.17" },
