@@ -315,6 +315,22 @@ export default async function run({ page, baseUrl, test, eq }) {
       await page.setViewportSize({ width: 1280, height: 720 })
     })
 
+    await test("at 769px the shortcut hint stays inside the search pill when text runs much wider", async () => {
+      await forget()
+      await page.setViewportSize({ width: 769, height: 900 })
+      try {
+        await load()
+        await page.addStyleTag({ content: "* { letter-spacing: 0.12em !important; }" })
+        const hint = page.locator(".pg-search-kbd")
+        eq(await hint.isVisible(), true, "precondition: the hint shows at this width")
+        const inner = await hint.boundingBox()
+        const pill = await page.locator(".pg-search-trigger").boundingBox()
+        eq(inner.x >= pill.x && inner.x + inner.width <= pill.x + pill.width, true, `hint ${inner.x}+${inner.width}, pill ${pill.x}+${pill.width}`)
+      } finally {
+        await page.setViewportSize({ width: 1280, height: 720 })
+      }
+    })
+
     await test("on a page that loads no code block of its own, the panel's config keeps its frame", async () => {
       await forget()
       await page.goto("about:blank")

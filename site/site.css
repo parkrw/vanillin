@@ -219,10 +219,10 @@
   pointer-events: none;
 }
 
-/* The bar never wraps, so narrow screens shed width instead: first the search
-   pill's floor and shortcut hint (touch screens have no ⌘K), then the menu
-   triggers. Search and the navigation sheet still reach every page. */
-@media (max-width: 48rem) {
+/* The bar never wraps, so narrow screens shed width instead: first the gaps,
+   then the search pill's floor and shortcut hint (touch screens have no ⌘K),
+   then the menu triggers. Search and the navigation sheet still reach every page. */
+@media (max-width: 56rem) {
   .pg-topnav {
     gap: 0.5rem;
   }
@@ -231,12 +231,15 @@
     gap: 0.25rem;
   }
 
+  .pg-topnav .pg-search-trigger {
+    gap: 0.5rem;
+    padding-inline: 0.75rem;
+  }
+}
+
+@media (max-width: 48rem) {
   .pg-search-trigger {
     width: auto;
-  }
-
-  .pg-topnav .pg-search-trigger {
-    padding-inline: 0.75rem;
   }
 
   .pg-search-kbd {
