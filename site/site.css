@@ -207,6 +207,18 @@
   font-size: 0.8125rem;
 }
 
+@media (min-width: 48.0625rem) {
+  .pg-search-trigger {
+    container: vanillin-search / inline-size;
+  }
+}
+
+@container vanillin-search (max-width: 4rem) {
+  .pg-search-kbd {
+    display: none;
+  }
+}
+
 .pg-search-kbd {
   flex-shrink: 0;
   font-size: 0.6875rem;
@@ -219,9 +231,24 @@
   pointer-events: none;
 }
 
-/* The bar never wraps, so narrow screens shed width instead: first the search
-   pill's floor and shortcut hint (touch screens have no ⌘K), then the menu
-   triggers. Search and the navigation sheet still reach every page. */
+/* The bar never wraps, so narrow screens shed width instead: first the gaps,
+   then the search pill's floor and shortcut hint (touch screens have no ⌘K),
+   then the menu triggers. Search and the navigation sheet still reach every page. */
+@media (max-width: 56rem) {
+  .pg-topnav {
+    gap: 0.5rem;
+  }
+
+  .pg-topnav-actions {
+    gap: 0.25rem;
+  }
+
+  .pg-topnav .pg-search-trigger {
+    gap: 0.5rem;
+    padding-inline: 0.75rem;
+  }
+}
+
 @media (max-width: 48rem) {
   .pg-search-trigger {
     width: auto;
@@ -761,6 +788,37 @@ button.pg-nav-link {
 
 .pg-theme-toggle:hover {
   color: var(--pg-accent);
+}
+
+.pg-theme-trigger {
+  flex-shrink: 0;
+}
+
+.pg-theme-panel {
+  flex-direction: column;
+  gap: 1.25rem;
+  max-block-size: calc(100dvh - var(--pg-topnav-h) - 1rem);
+}
+
+.pg-theme-panel:popover-open {
+  display: flex;
+}
+
+.pg-theme-panel > * {
+  flex-shrink: 0;
+}
+
+.pg-theme-panel .radio-group {
+  inline-size: 100%;
+}
+
+.pg-theme-panel .radio-group > .radio-group-item {
+  flex: 1 1 auto;
+  padding-inline: var(--space-2);
+}
+
+.pg-theme-reset {
+  align-self: flex-start;
 }
 
 /* ------------------------------------------------------------------ */
