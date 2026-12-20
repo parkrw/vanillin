@@ -26,8 +26,8 @@ export default function ThemePanel() {
     writeClipboard(link).then(
       () => setCopied(link),
       () => {
-        field.current.focus()
-        field.current.select()
+        field.current?.focus()
+        field.current?.select()
       },
     )
 

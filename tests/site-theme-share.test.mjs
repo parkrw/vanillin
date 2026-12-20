@@ -87,6 +87,19 @@ export default async function run({ page, baseUrl, test, eq }) {
       eq(got.stored, '{"brand":"violet","radius":20,"density":"spacious"}', "storage is untouched")
     })
 
+    await test("a link replaces a different stored theme", async () => {
+      await forget()
+      await page.evaluate((key) => localStorage.setItem(key, '{"brand":"teal","radius":0,"density":"compact"}'), KEY)
+      await open()
+      const before = await read()
+      eq(JSON.stringify([before.primary.includes("175"), before.radius, before.density]), '[true,"0px","compact"]', "precondition: the stored teal theme paints")
+
+      await open("?theme=violet-20-spacious")
+      const got = await read()
+      eq(JSON.stringify([got.primary.includes("295"), got.radius, got.density]), '[true,"20px","spacious"]', "the link's theme paints")
+      eq(got.stored, '{"brand":"violet","radius":20,"density":"spacious"}', "the link's theme is stored")
+    })
+
     await test("Copy link copies a link that reproduces the theme from empty storage, follows the page, and carries nothing for the default theme", async () => {
       await forget()
       await open()
@@ -110,6 +123,7 @@ export default async function run({ page, baseUrl, test, eq }) {
       await page.evaluate(() => { location.hash = "badge" })
       await page.waitForSelector('.pg-main > h2:text-is("Badge")')
       eq(await field.inputValue(), `${baseUrl}/?theme=violet-20-spacious#badge`, "the link follows the route")
+      eq(await copy.textContent(), "Copy link", "the button claims no copy of the new link")
 
       await forget()
       await page.goto("about:blank")
