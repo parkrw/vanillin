@@ -577,6 +577,7 @@ export function CarouselContent({ className, children, ...props }) {
         dragRef.current = null
         if (d.active && el) {
           delete el.dataset.dragging
+          stepGoalRef.current = null
           jump(() => { el.style.scrollSnapType = "" })
           if (el.hasPointerCapture(d.pointerId)) el.releasePointerCapture(d.pointerId)
           scrollToItem(d.startIndex)
@@ -626,6 +627,7 @@ export function CarouselContent({ className, children, ...props }) {
       if (!drag.active) return // plain click — let it through
 
       delete el.dataset.dragging
+      stepGoalRef.current = null
       jump(() => { el.style.scrollSnapType = "" })
       if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId)
 
@@ -638,7 +640,7 @@ export function CarouselContent({ className, children, ...props }) {
         scrollToItem(drag.startIndex)
       }
     },
-    [contentRef, direction, jump, scrollToItem, vertical]
+    [contentRef, direction, jump, scrollToItem, stepGoalRef, vertical]
   )
 
   /* ---- render clones for loop ---- */

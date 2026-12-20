@@ -6,7 +6,7 @@
   "requires": [],
   "files": {
     "carousel.css": "sha256-3wS7yQFEtI14OQCkLt/XNOEwoyM2iz5HoTtVm6T75tY=",
-    "carousel.jsx": "sha256-+pZN2M5+lAl/ZMTuqsQMDjmUZi/m75EOxrC69HHV95U=",
+    "carousel.jsx": "sha256-vG7AsZGgzOjBuqN85Bf3e6NHCGsuRwJmoh0s6S37m0g=",
     "plugins/autoplay.js": "sha256-pcZUpMvFedj/iu1VnqZHGUjvHSZOE589w5QK04LetVU="
   }
 }
