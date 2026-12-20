@@ -220,7 +220,7 @@ import "./ui/slider/slider.css"
         { name: "min", type: "number", default: "0", description: "Minimum value" },
         { name: "max", type: "number", default: "100", description: "Maximum value" },
         { name: "step", type: "number", default: "1", description: "Step increment" },
-        { name: "tickStep", type: "number", description: "Draws a mark at each multiple of this value, and at min and max. Wins over tickCount. 0 or less draws none" },
+        { name: "tickStep", type: "number", description: "Draws a mark at each multiple of this value, and at min and max; a multiple closer than half a spacing to either is left out. Wins over tickCount. 0 or less draws none" },
         { name: "tickCount", type: "number", description: "Draws this many evenly spaced marks, min and max included. Below 2 draws none" },
         { name: "tickLabels", type: "boolean", default: "false", description: "Writes each mark's value beside it, shortened (2.5K) in the DirectionProvider's locale" },
         { name: "orientation", type: '"horizontal" | "vertical"', default: '"horizontal"', description: "Axis of the slider" },

@@ -459,18 +459,23 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
   })
 
   await test("marks stay visible in forced colors", async () => {
+    eq(await page.evaluate(() => matchMedia("(forced-colors: active)").matches), false, "precondition: forced colours start off")
     await page.emulateMedia({ forcedColors: "active" })
-    const { line, canvas } = await root("By 25").evaluate((el) => {
-      const probe = document.createElement("span")
-      probe.style.color = "Canvas"
-      el.append(probe)
-      const canvas = getComputedStyle(probe).color
-      probe.remove()
-      return { line: getComputedStyle(el.querySelector(".slider-tick"), "::before").backgroundColor, canvas }
-    })
-    await page.emulateMedia({ forcedColors: null })
-    eq(line !== canvas, true, `line ${line} on ${canvas}`)
-  })
+    try {
+      eq(await page.evaluate(() => matchMedia("(forced-colors: active)").matches), true, "precondition: forced colours are on")
+      const { line, canvas } = await root("By 25").evaluate((el) => {
+        const probe = document.createElement("span")
+        probe.style.color = "Canvas"
+        el.append(probe)
+        const canvas = getComputedStyle(probe).color
+        probe.remove()
+        return { line: getComputedStyle(el.querySelector(".slider-tick"), "::before").backgroundColor, canvas }
+      })
+      eq(line !== canvas, true, `line ${line} on ${canvas}`)
+    } finally {
+      await page.emulateMedia({ forcedColors: null })
+    }
+  }, { unsupported: { webkit: "no forced-colors mode" } })
 
   await test("controlled demo updates output", async () => {
     await thumb("Volume").focus()
