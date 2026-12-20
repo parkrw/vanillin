@@ -2,6 +2,8 @@ import { Button } from "../ui/button/button.jsx"
 import { ThemeControls } from "./theme-controls.jsx"
 import { isDefaultTheme, resetSiteTheme, setSiteTheme, useSiteTheme } from "./theme.js"
 
+import "./code-example.css"
+
 export default function ThemePanel() {
   const theme = useSiteTheme()
 

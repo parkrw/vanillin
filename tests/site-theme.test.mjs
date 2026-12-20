@@ -353,6 +353,19 @@ export default async function run({ page, baseUrl, test, eq }) {
       }
     })
 
+    await test("the studio's van.config.json wraps instead of scrolling sideways", async () => {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      try {
+        await page.goto("about:blank")
+        await page.goto(`${baseUrl}/#home`)
+        const pre = page.locator(".pg-ss-controls .pg-ss-file + .pg-code-block pre")
+        await pre.waitFor()
+        eq(await pre.evaluate((el) => el.scrollWidth - el.clientWidth), 0, "studio config sideways scroll")
+      } finally {
+        await page.setViewportSize({ width: 1280, height: 720 })
+      }
+    })
+
     await test("on a page that loads no code block of its own, the panel's config keeps its frame", async () => {
       await forget()
       await page.goto("about:blank")

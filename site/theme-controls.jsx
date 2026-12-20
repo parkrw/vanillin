@@ -7,7 +7,6 @@ import { BRANDS, RADIUS_MAX, themeConfig } from "./theme.js"
 import "../ui/label/label.css"
 import "../ui/slider/slider.css"
 import "../ui/radio-group/radio-group.css"
-import "./code-example.css"
 import "./theme-controls.css"
 
 export function ThemeControls({ theme, onThemeChange }) {
