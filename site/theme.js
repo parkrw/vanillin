@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from "react"
 
+import { THEME_PRESETS } from "../scripts/config-schema.mjs"
+
 /* `brand` is what van.config.json takes; light/dark are the --primary pair it
    would generate, close enough for a preview. */
 export const BRANDS = [
@@ -12,7 +14,7 @@ export const BRANDS = [
 ]
 
 export const DENSITIES = ["compact", "comfortable", "spacious"]
-export const PRESETS = ["default", "compact", "rounded", "sharp", "dense", "soft"]
+export const PRESETS = Object.keys(THEME_PRESETS)
 export const RADIUS_MAX = 20
 export const DEFAULT_THEME = { brand: "ink", radius: 10, density: "comfortable", preset: "default" }
 
@@ -29,8 +31,9 @@ export function sanitizeTheme(input) {
   }
 }
 
-export function presetGoverns(theme) {
-  return theme.preset !== DEFAULT_THEME.preset
+export function presetSets(preset) {
+  const keys = THEME_PRESETS[preset] ?? THEME_PRESETS.default
+  return { radius: keys.radius?.base !== undefined, density: keys.density !== undefined }
 }
 
 export function isDefaultTheme(theme) {
@@ -70,10 +73,12 @@ export function themeVars(theme) {
 
 export function themeConfig({ brand, radius, density, preset }) {
   const picked = BRANDS.find((b) => b.id === brand)
+  const sets = presetSets(preset)
   const theme = {
-    ...(presetGoverns({ preset }) ? { preset } : {}),
+    ...(preset !== DEFAULT_THEME.preset ? { preset } : {}),
     ...(picked.brand ? { brand: picked.brand } : {}),
-    ...(presetGoverns({ preset }) ? {} : { radius: `${radius / 16}rem`, density }),
+    ...(sets.radius ? {} : { radius: `${radius / 16}rem` }),
+    ...(sets.density ? {} : { density }),
   }
   return JSON.stringify({ theme }, null, 2)
 }
@@ -103,7 +108,7 @@ function takeSharedTheme() {
 export function themeShareUrl(theme, href) {
   const url = new URL(href)
   if (isDefaultTheme(theme)) url.searchParams.delete(SHARE_PARAM)
-  else url.searchParams.set(SHARE_PARAM, [theme.brand, theme.radius, theme.density, ...(presetGoverns(theme) ? [theme.preset] : [])].join("-"))
+  else url.searchParams.set(SHARE_PARAM, [theme.brand, theme.radius, theme.density, ...(theme.preset !== DEFAULT_THEME.preset ? [theme.preset] : [])].join("-"))
   return url.href
 }
 
@@ -122,17 +127,18 @@ function save() {
 
 function apply() {
   const root = document.documentElement
+  const sets = presetSets(theme.preset)
   const vars = {
     ...(theme.brand === DEFAULT_THEME.brand ? {} : brandVars(theme.brand)),
-    ...(presetGoverns(theme) || theme.radius === DEFAULT_THEME.radius ? {} : { "--radius": `${theme.radius}px` }),
+    ...(sets.radius || theme.radius === DEFAULT_THEME.radius ? {} : { "--radius": `${theme.radius}px` }),
   }
   for (const name of ROOT_VARS) {
     if (name in vars) root.style.setProperty(name, vars[name])
     else root.style.removeProperty(name)
   }
-  if (presetGoverns(theme) || theme.density === DEFAULT_THEME.density) root.removeAttribute("data-density")
+  if (sets.density || theme.density === DEFAULT_THEME.density) root.removeAttribute("data-density")
   else root.setAttribute("data-density", theme.density)
-  if (presetGoverns(theme)) root.setAttribute("data-preset", theme.preset)
+  if (theme.preset !== DEFAULT_THEME.preset) root.setAttribute("data-preset", theme.preset)
   else root.removeAttribute("data-preset")
 }
 

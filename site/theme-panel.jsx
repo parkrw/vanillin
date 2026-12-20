@@ -5,7 +5,7 @@ import { Input } from "../ui/input/input.jsx"
 import { Label } from "../ui/label/label.jsx"
 import { withViewTransition } from "../lib/view-transition.js"
 import { ThemeControls } from "./theme-controls.jsx"
-import { PRESETS, isDefaultTheme, presetGoverns, resetSiteTheme, setSiteTheme, themeShareUrl, useSiteTheme } from "./theme.js"
+import { PRESETS, isDefaultTheme, presetSets, resetSiteTheme, setSiteTheme, themeShareUrl, useSiteTheme } from "./theme.js"
 
 import "../ui/input/input.css"
 import "./code-example.css"
@@ -22,6 +22,8 @@ export default function ThemePanel() {
   const field = useRef(null)
   const fieldId = useId()
   const [copied, setCopied] = useState(null)
+  const sets = presetSets(theme.preset)
+  const governed = [sets.radius && "radius", sets.density && "density"].filter(Boolean)
 
   const copyLink = () =>
     writeClipboard(link).then(
@@ -50,7 +52,7 @@ export default function ThemePanel() {
             </Button>
           ))}
         </div>
-        {presetGoverns(theme) && <p className="pg-ss-readout">This preset sets radius and density.</p>}
+        {governed.length > 0 && <p className="pg-ss-readout" data-pg="theme-preset-note">This preset sets {governed.join(" and ")}.</p>}
       </fieldset>
       <ThemeControls
         theme={theme}

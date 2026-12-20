@@ -41,7 +41,7 @@ export default async function run({ page, baseUrl, test, eq }) {
   const shown = () =>
     panel.evaluate((el) => [
       [...el.querySelectorAll('[data-pg^="theme-preset-"][aria-pressed="true"]')].map((chip) => chip.dataset.pg.replace("theme-preset-", "")).join(),
-      el.textContent.includes("This preset sets radius and density."),
+      el.querySelector('[data-pg="theme-preset-note"]')?.textContent ?? null,
     ])
   const locked = () =>
     panel.evaluate((el) => [
@@ -66,14 +66,14 @@ export default async function run({ page, baseUrl, test, eq }) {
         const set = await read()
         eq(JSON.stringify([set.radius, set.density, set.scale]), '["20px","spacious","1.25"]', "precondition: radius and density are set")
         eq(JSON.stringify(await locked()), "[false,false]", "precondition: the controls are live")
-        eq(JSON.stringify(await shown()), '["default",false]', "precondition: default is the pressed chip and no note shows")
+        eq(JSON.stringify(await shown()), '["default",null]', "precondition: default is the pressed chip and no note shows")
 
         await choose("sharp")
         const sharp = await read()
         eq(sharp.corner, "0px", "button corner under sharp")
         eq(JSON.stringify([sharp.preset, sharp.radius, sharp.density, sharp.scale]), '["sharp","",null,"0.75"]', "the preset governs radius and density")
         eq(JSON.stringify(await locked()), "[true,true]", "radius and density are disabled")
-        eq(JSON.stringify(await shown()), '["sharp",true]', "sharp is the only pressed chip and the note shows")
+        eq(JSON.stringify(await shown()), '["sharp","This preset sets radius and density."]', "sharp is the only pressed chip and the note shows")
 
         const config = JSON.parse(await panel.locator(".pg-ss-file + .pg-code-block pre").textContent())
         eq(validate(config).errors.join("; "), "", "van.config.json errors")
@@ -81,7 +81,7 @@ export default async function run({ page, baseUrl, test, eq }) {
 
         await choose("default")
         eq(JSON.stringify(await read()), JSON.stringify(set), "default hands radius and density back")
-        eq(JSON.stringify(await shown()), '["default",false]', "default is pressed again and the note is gone")
+        eq(JSON.stringify(await shown()), '["default",null]', "default is pressed again and the note is gone")
       })
     }
 
@@ -112,6 +112,27 @@ export default async function run({ page, baseUrl, test, eq }) {
       await page.evaluate((key) => localStorage.setItem(key, '{"brand":"ink","radius":10,"density":"comfortable","preset":"<b>"}'), KEY)
       await open()
       eq(JSON.stringify(await read()), JSON.stringify(base), "an unlisted preset in storage")
+    })
+
+    await test("rounded and soft keep radius and density live beside the preset, and compact governs density alone", async () => {
+      await forget()
+      await open()
+      await openPanel()
+      await panel.locator('[role="slider"]').focus()
+      await page.keyboard.press("End")
+      await panel.locator('[role="radiogroup"][aria-label="Density"]').getByText("Roomy", { exact: true }).click()
+      const config = async () => JSON.parse(await panel.locator(".pg-ss-file + .pg-code-block pre").textContent())
+      const got = {}
+      for (const name of ["rounded", "soft", "compact"]) {
+        await choose(name)
+        const { corner, radius, density, scale } = await read()
+        const theme = await config()
+        eq(validate(theme).errors.join("; "), "", `${name}: van.config.json errors`)
+        got[name] = { corner, radius, density, scale, locked: await locked(), note: (await shown())[1], config: theme.theme }
+      }
+      eq(JSON.stringify(got.rounded), '{"corner":"52px","radius":"20px","density":"spacious","scale":"1.25","locked":[false,false],"note":null,"config":{"preset":"rounded","radius":"1.25rem","density":"spacious"}}', "rounded scales its corners off the set radius and keeps Roomy")
+      eq(JSON.stringify(got.soft), '{"corner":"52px","radius":"20px","density":"spacious","scale":"1.25","locked":[false,false],"note":null,"config":{"preset":"soft","radius":"1.25rem","density":"spacious"}}', "soft keeps radius and density")
+      eq(JSON.stringify(got.compact), '{"corner":"20px","radius":"20px","density":null,"scale":"0.75","locked":[false,true],"note":"This preset sets density.","config":{"preset":"compact","radius":"1.25rem"}}', "compact governs density and leaves the radius live")
     })
 
     await test("Reset is live under a preset alone, and clears it", async () => {
