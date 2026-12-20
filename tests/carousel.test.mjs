@@ -822,7 +822,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     // is that of the drag's last move, then that of the snap that release brings back.
     for (const pause of [1, 4]) {
       await startOnReal("c-loop", 0)
-      const at = await playSwipe("c-loop", [-60, ...times(3, "frame"), -62, ...times(pause, "frame"), "up", "frame", "frame", "ArrowRight"])
+      const at = await playSwipe("c-loop", [-60, ...times(3, "frame"), -62, ...times(pause, "frame"), "up", "frame", "ArrowRight"])
       eq(at < half, true, `the press came mid-swipe (moved ${at})`)
       await waitForRealAtEdge("c-loop", 2)
       eq(await realAtEdge("c-loop"), 2, `${pause} frames: the swipe and the press each moved one slide`)
