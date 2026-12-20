@@ -50,7 +50,7 @@ export default async function run({ page, baseUrl, test, eq }) {
         eq(base.scale, "1", "precondition: density scale")
 
         await openPanel()
-        eq(await reset.isDisabled(), true, "reset is disabled on the default theme")
+        eq(await reset.getAttribute("aria-disabled"), "true", "reset reads as disabled on the default theme")
         await panel.locator('.pg-ss-swatch[aria-label="Violet"]').click()
         await panel.locator('[role="slider"]').focus()
         await page.keyboard.press("End")
@@ -143,6 +143,52 @@ export default async function run({ page, baseUrl, test, eq }) {
       await reloaded
       await openPanel()
       eq(await panel.locator(".error-boundary").count(), 0, "Try again loads the panel")
+    })
+
+    await test("the keyboard resets without losing its place, and Escape returns to the trigger", async () => {
+      await forget()
+      await load()
+      await openPanel()
+      await panel.locator('.pg-ss-swatch[aria-label="Violet"]').press("Enter")
+      eq((await read()).density === null && (await read()).primary !== "", true, "precondition: the brand is set")
+      await reset.press("Enter")
+      eq((await read()).primary, "", "reset ran")
+      eq(await reset.evaluate((el) => el === document.activeElement), true, "focus stays on Reset")
+      await page.keyboard.press("Escape")
+      await panel.waitFor({ state: "hidden" })
+      eq(await page.locator('[data-pg="theme-trigger"]').evaluate((el) => el === document.activeElement), true, "focus returns to the trigger")
+    })
+
+    await test("the home studio's stage keeps its own theme under a site theme", async () => {
+      const stage = async () => {
+        await page.goto("about:blank")
+        await page.goto(`${baseUrl}/#home`)
+        const create = page.locator(".pg-ss-actions .btn").last()
+        await create.waitFor()
+        return create.evaluate((el) => {
+          const style = getComputedStyle(el)
+          return [style.backgroundColor, style.borderTopLeftRadius, style.height, style.paddingInlineStart].join(" ")
+        })
+      }
+      await forget()
+      const before = await stage()
+      await page.evaluate((key) => localStorage.setItem(key, '{"brand":"violet","radius":20,"density":"spacious"}'), KEY)
+      const after = await stage()
+      eq(await page.evaluate(() => document.documentElement.getAttribute("data-density")), "spacious", "precondition: the site is themed")
+      eq(after, before, "Create button")
+    })
+
+    await test("in a short window the open panel scrolls inside the viewport", async () => {
+      await forget()
+      await page.setViewportSize({ width: 1280, height: 400 })
+      await load()
+      await openPanel()
+      const box = await panel.boundingBox()
+      eq(box.y >= 0 && box.y + box.height <= 400, true, `panel at ${box.y}, ${box.height} tall`)
+      await reset.scrollIntoViewIfNeeded()
+      const last = await reset.boundingBox()
+      eq(last.y + last.height <= box.y + box.height, true, "Reset can be scrolled to")
+      await page.setViewportSize({ width: 1280, height: 720 })
     })
 
     await test("on a page that loads no code block of its own, the panel's config keeps its frame", async () => {

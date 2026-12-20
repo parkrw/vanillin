@@ -12,7 +12,7 @@ export default function ThemePanel() {
         variant="outline"
         size="sm"
         className="pg-theme-reset"
-        disabled={isDefaultTheme(theme)}
+        aria-disabled={isDefaultTheme(theme) || undefined}
         onClick={resetSiteTheme}
         data-pg="theme-reset"
       >
