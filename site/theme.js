@@ -1,7 +1,5 @@
 import { useSyncExternalStore } from "react"
 
-import "./theme-presets.css"
-
 /* `brand` is what van.config.json takes; light/dark are the --primary pair it
    would generate, close enough for a preview. */
 export const BRANDS = [
