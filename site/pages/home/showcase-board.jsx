@@ -167,6 +167,11 @@ function DataTableDemo() {
   const sizeVars = Object.fromEntries(visible.map((c) => [`--dt-size-${c.id}`, `${c.getSize()}px`]))
   const width = visible.reduce((sum, c) => sum + c.getSize(), 0)
   const contextRow = rows.find((r) => r.id === contextId)
+  const pickRow = (e) => {
+    const id = e.target.closest("tr[data-id]")?.dataset.id
+    if (id) setContextId(id)
+    else e.preventDefault()
+  }
 
   return (
     <div className="pg-sb-fill pg-sb-dt">
@@ -231,11 +236,7 @@ function DataTableDemo() {
                 </TableRow>
               ))}
             </TableHeader>
-            <ContextMenuTrigger as={TableBody} onContextMenu={(e) => {
-              const id = e.target.closest("tr[data-id]")?.dataset.id
-              if (id) setContextId(id)
-              else e.preventDefault()
-            }}>
+            <ContextMenuTrigger as={TableBody} onContextMenu={pickRow} onPointerDown={(e) => e.pointerType !== "mouse" && pickRow(e)}>
               {rows.map((row) => (
                 <Fragment key={row.id}>
                   <TableRow data-id={row.id} data-state={open.has(row.id) ? "open" : undefined}>

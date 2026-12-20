@@ -215,6 +215,12 @@ export default async function run({ page, baseUrl, test, eq }) {
     await empty.waitFor()
     await stage.locator("tbody tr[data-id]").first().waitFor({ state: "detached" })
     await stage.locator("tbody tr").first().evaluate((tr) => tr.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 10, clientY: 10 })))
+    await stage.locator("tbody tr").first().evaluate(async (tr) => {
+      const init = { bubbles: true, cancelable: true, pointerId: 8, pointerType: "touch", isPrimary: true, clientX: 10, clientY: 10 }
+      tr.dispatchEvent(new PointerEvent("pointerdown", init))
+      await new Promise((resolve) => setTimeout(resolve, 800))
+      window.dispatchEvent(new PointerEvent("pointerup", init))
+    })
     await settleFrames()
     eq(await page.locator('[role="menu"]:popover-open').count(), 0, "open menus")
     await stage.locator("input").first().fill("")
@@ -278,6 +284,29 @@ export default async function run({ page, baseUrl, test, eq }) {
     await page.getByRole("option", { name: /Degraded/ }).click()
     await page.keyboard.press("Escape")
     await page.waitForFunction(() => [...document.querySelectorAll(".pg-sb-stage tbody .badge")].some((b) => b.textContent !== "Degraded"))
+  })
+
+  await test("a touch long-press on a board table row opens that row's menu", async () => {
+    await openHome()
+    const stage = page.locator(".pg-sb-stage")
+    const rows = stage.locator("tbody tr[data-id]:not(.pg-sb-dt-detail)")
+    await rows.nth(1).waitFor()
+    const menu = page.locator('[role="menu"]:popover-open')
+    await rows.nth(0).click({ button: "right" })
+    await menu.getByRole("menuitem").first().waitFor()
+    await page.keyboard.press("Escape")
+    await page.waitForFunction(() => !document.querySelector('[role="menu"]:popover-open'))
+    const id = await rows.nth(1).getAttribute("data-id")
+    await rows.nth(1).locator("td").nth(1).evaluate(async (td) => {
+      const r = td.getBoundingClientRect()
+      const init = { bubbles: true, cancelable: true, pointerId: 7, pointerType: "touch", isPrimary: true, clientX: r.x + 5, clientY: r.y + 5 }
+      td.dispatchEvent(new PointerEvent("pointerdown", init))
+      await new Promise((resolve) => setTimeout(resolve, 800))
+      window.dispatchEvent(new PointerEvent("pointerup", init))
+    })
+    await page.waitForFunction(() => document.querySelector('[role="menu"]:popover-open'))
+    const label = await page.evaluate(() => document.querySelector('[role="menu"]:popover-open .dropdown-menu-label')?.textContent ?? null)
+    eq(label, id, "the menu names the long-pressed row")
   })
 
   await test("dragging the board table's Region edge widens that column", async () => {
