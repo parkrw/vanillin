@@ -416,6 +416,19 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     near(await now(thumb("Tall")), 10, 1, "a click near the bottom")
   })
 
+  await test("long vertical labels stay inside the reserved margin", async () => {
+    await renderProbe("tick-vertical-long-probe", [
+      ["Tall tiny", [0], { max: 0.001, step: 0.00025, tickStep: 0.00025, tickLabels: true, orientation: "vertical", style: { outlineOffset: "3px" } }],
+    ], { hostStyle: "display: flex; height: 200px" })
+    eq(await root("Tall tiny").evaluate((el) => getComputedStyle(el).outlineOffset), "3px", "the caller's style survives")
+    eq(await labels("Tall tiny"), "0 0.00025 0.0005 0.00075 0.001")
+    const { room, far } = await root("Tall tiny").evaluate((el) => ({
+      room: parseFloat(getComputedStyle(el).marginInlineEnd),
+      far: Math.max(...[...el.querySelectorAll(".slider-tick")].map((tick) => tick.getBoundingClientRect().right)) - el.getBoundingClientRect().right,
+    }))
+    eq(far <= room, true, `labels reach ${far}px into ${room}px`)
+  })
+
   await test("labels clear the thumb at any thumb size, and density 0.75 and 1.25 leave them clear", async () => {
     const ticked = { tickStep: 25, tickLabels: true }
     const clear = async (label) => {

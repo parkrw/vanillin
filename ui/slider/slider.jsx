@@ -199,6 +199,7 @@ export function Slider({
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       {...props}
+      style={tickText.length ? { ...props.style, "--slider-tick-chars": Math.max(...tickText.map((text) => text.length)) } : props.style}
     >
       <span className="slider-track" data-orientation={orientation} {...disabledAttrs}>
         <span className="slider-range" data-orientation={orientation} {...disabledAttrs} style={rangeStyle} />
