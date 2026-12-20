@@ -51,7 +51,7 @@ export function sanitizeTheme(input) {
     density: DENSITIES.includes(density) ? density : DEFAULT_THEME.density,
     preset: PRESETS.includes(preset) ? preset : DEFAULT_THEME.preset,
     ...Object.fromEntries(
-      Object.entries(SETTINGS).map(([key, setting]) => [key, Object.hasOwn(setting.options, rest[key]) ? rest[key] : setting.initial]),
+      Object.entries(SETTINGS).map(([key, setting]) => [key, typeof rest[key] === "string" && Object.hasOwn(setting.options, rest[key]) ? rest[key] : setting.initial]),
     ),
   }
 }

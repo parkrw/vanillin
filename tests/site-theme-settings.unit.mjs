@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { CONTROL_SCALE_PRESETS, SHADOW_PRESETS, TEXT_SCALE_PRESETS, THEME_PRESETS, validate } from "../scripts/config-schema.mjs"
-import { DEFAULT_THEME, PRESETS, SETTINGS, presetSets, themeConfig } from "../site/theme.js"
+import { DEFAULT_THEME, PRESETS, SETTINGS, presetSets, sanitizeTheme, themeConfig } from "../site/theme.js"
 
 let passed = 0
 const check = (name, fn) => {
@@ -52,4 +52,9 @@ check("the studio stage resets every setting variable to the kit default, with w
   }
 })
 
-console.log(`site-theme-settings: ${passed}/4 passed`)
+check("a stored setting that is not an option id loads as its default", () => {
+  const loaded = sanitizeTheme({ border: ["thick"], weight: { toString: () => "heavy" }, shadow: "constructor", text: "large" })
+  assert.deepEqual([loaded.border, loaded.weight, loaded.shadow, loaded.text], ["thin", "regular", "default", "large"])
+})
+
+console.log(`site-theme-settings: ${passed}/5 passed`)
