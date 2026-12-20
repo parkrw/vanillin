@@ -1282,6 +1282,102 @@ await test("minLength with required: an empty field fails as required", async ()
 })
 
 /* ------------------------------------------------------------------ */
+/*  Development warning: an error no registered field shows           */
+/* ------------------------------------------------------------------ */
+
+function unshownControl() {
+  const control = createFormControl({
+    defaultValues: { emial: "", name: "", pets: [] },
+    resolver: async () => ({
+      values: {},
+      errors: {
+        email: { type: "too_small", message: "Email required" },
+        name: { type: "too_small", message: "Name required" },
+        pets: { type: "too_small", message: "Add a pet" },
+        root: { type: "custom", message: "Fix the form" },
+      },
+    }),
+  })
+  control.register("emial")
+  control.register("name")
+  return control
+}
+
+async function submitWarnings(control, times = 1) {
+  const warn = console.warn
+  const seen = []
+  console.warn = (message) => seen.push(message)
+  try {
+    for (let i = 0; i < times; i++) await control.handleSubmit(() => {})()
+  } finally {
+    console.warn = warn
+  }
+  return seen
+}
+
+await test("an invalid submit warns once about an error no registered field shows", async () => {
+  const seen = await submitWarnings(unshownControl(), 2)
+  eq(seen.length, 1, "one warning: registered, array-valued and root errors are left alone")
+  ok(seen[0].includes('"email"') && seen[0].includes("Email required"), "names the path and message")
+})
+
+await test("the unshown-error warning names a nested path, and a registered child stands for its parent", async () => {
+  const control = createFormControl({
+    resolver: async () => ({
+      values: {},
+      errors: {
+        address: { city: { type: "too_small", message: "City required" } },
+        range: { type: "custom", message: "End before start" },
+      },
+    }),
+  })
+  control.register("range.start")
+  const seen = await submitWarnings(control)
+  eq(seen.length, 1)
+  ok(seen[0].includes('"address.city"'), "names the dotted path")
+})
+
+await test("an array-level error under root is left alone, a field named root is not", async () => {
+  const control = createFormControl({
+    defaultValues: { pets: [{ tag: "rex" }], tree: {} },
+    resolver: async () => ({
+      values: {},
+      errors: {
+        pets: { root: { type: "too_small", message: "Add a second pet" } },
+        tree: { root: { type: "too_small", message: "Root required" } },
+      },
+    }),
+  })
+  control.register("pets.0.tag")
+  const seen = await submitWarnings(control)
+  eq(seen.length, 1)
+  ok(seen[0].includes('"tree.root"'))
+})
+
+await test("the unshown-error warning is silent in production", async () => {
+  const env = process.env.NODE_ENV
+  process.env.NODE_ENV = "production"
+  try {
+    eq((await submitWarnings(unshownControl())).length, 0)
+  } finally {
+    if (env === undefined) delete process.env.NODE_ENV
+    else process.env.NODE_ENV = env
+  }
+})
+
+await test("an invalid submit reaches onInvalid where process does not exist", async () => {
+  const held = Object.getOwnPropertyDescriptor(globalThis, "process")
+  let got
+  Object.defineProperty(globalThis, "process", { value: undefined, configurable: true })
+  try {
+    await unshownControl().handleSubmit(() => {}, (errors) => (got = errors))()
+  } finally {
+    Object.defineProperty(globalThis, "process", held)
+  }
+  eq(got?.email?.message, "Email required")
+})
+
+/* ------------------------------------------------------------------ */
 /*  Summary                                                           */
 /* ------------------------------------------------------------------ */
 

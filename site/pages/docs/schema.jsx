@@ -205,7 +205,80 @@ s.coerce.number().int().min(18).safeParse("25")
         <code>s.coerce.boolean()</code> matches
         zod (<code>Boolean(v)</code>): the
         string <code>"false"</code> is truthy; checkboxes give real
-        booleans.
+        booleans. Unlike zod, no coercion takes an array or a file, so a
+        form field sent twice, or a file sent for text, never passes as a
+        value.
+      </p>
+
+      <h3>Server actions</h3>
+
+      <p>
+        <code>parseFormData(schema, formData)</code> reads
+        a <code>FormData</code> into nested values by the same dotted
+        names and returns the resolver's{" "}
+        <code>{"{ values, errors }"}</code>, so the schema that
+        validates in the browser also guards the action,
+        and <code>&lt;Form action&gt;</code> shows what it returns:
+      </p>
+
+      <CodeBlock language="jsx" code={`import { s, parseFormData } from "../lib/schema.js"
+
+const contact = s.object({
+  name: s.string().min(2, "Name is required"),
+  age: s.coerce.number().int().min(18),
+  topics: s.array(s.string()).optional(),
+})
+
+async function contactAction(prevState, formData) {
+  const { values, errors } = await parseFormData(contact, formData)
+  if (Object.keys(errors).length) return { errors }
+  await save(values)
+  return { errors: {} }
+}`} />
+
+      <p>
+        Text arrives as strings, so numbers, booleans and dates
+        need <code>s.coerce</code>. A field an <code>s</code> schema
+        declares as an array always arrives as one, also with a single
+        value; where the options of a union disagree on a field, the first
+        option that has it decides. Any other name sent twice arrives as
+        an array too, and fails unless its schema accepts an array,
+        where <code>FormData.get</code> would pick one. A field absent
+        from the request (an unchecked checkbox, an empty multi-select)
+        is <code>undefined</code>.
+      </p>
+
+      <p>
+        Another library's schema cannot be asked what it declares. A name
+        sent once arrives there as a single value even where it expects
+        an array, and a number after a dot is an array index even where
+        it expects an object.
+      </p>
+
+      <p>
+        Names through <code>__proto__</code>, <code>constructor</code>{" "}
+        or <code>prototype</code> are dropped, as is a name
+        an <code>s</code> schema does not declare, which validation would
+        strip anyway. So are array rows past index 9999: they are lost,
+        with no error. A gap in an array's
+        indexes is validated as <code>undefined</code>, and a request
+        with more than 10,000 missing indexes in total fails with an
+        error at <code>root</code>. So does one whose names cannot nest
+        together, such as <code>a</code> beside <code>a.b</code>.
+      </p>
+
+      <h3>Development warnings</h3>
+
+      <p>
+        Outside a production build, two mistakes that otherwise fail
+        silently are named in the console, once each.{" "}
+        <code>schemaResolver</code> warns when a registered field name
+        is missing from an <code>s</code> schema, such
+        as <code>register("emial")</code>: its value never
+        reaches <code>onValid</code>. <code>handleSubmit</code> warns
+        when a submit is blocked by an error at a name with no
+        registered field, which no field can show. It says nothing about
+        an error on a whole array or object, which a form renders by hand.
       </p>
 
       <h3>Runtime only</h3>
@@ -222,12 +295,26 @@ s.coerce.number().int().min(18).safeParse("25")
       <h3>Using zod instead</h3>
 
       <p>
-        The resolver contract is the boundary, and it stays open.
-        Nothing in <code>useForm</code> knows about this library: a
-        hand-written resolver or <code>@hookform/resolvers</code> +
-        zod/valibot works the same way. Use <code>lib/schema.js</code>{" "}
-        when you want validation without adding a dependency; use zod
-        when you need type inference or the full feature set.
+        Every schema here carries <code>~standard</code>, the Standard
+        Schema interface (standardschema.dev),
+        and <code>schemaResolver</code> and <code>parseFormData</code>{" "}
+        take any schema that does. A zod or valibot schema goes in as it
+        is, with no adapter package:
+      </p>
+
+      <CodeBlock language="jsx" code={`import { z } from "zod"
+import { schemaResolver } from "../lib/schema.js"
+
+const form = useForm({
+  resolver: schemaResolver(z.object({ email: z.string().email() })),
+})`} />
+
+      <p>
+        The resolver contract stays open as well: a hand-written
+        resolver or <code>@hookform/resolvers</code> works the same way.
+        Use <code>lib/schema.js</code> when you want validation without
+        adding a dependency; use zod when you need type inference or the
+        full feature set.
       </p>
 
       <h3>Out of scope</h3>
