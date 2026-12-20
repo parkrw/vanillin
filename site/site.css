@@ -766,6 +766,10 @@ button.pg-nav-link {
   gap: 1.25rem;
 }
 
+.pg-theme-panel > * {
+  flex-shrink: 0;
+}
+
 .pg-theme-panel .radio-group {
   inline-size: 100%;
 }

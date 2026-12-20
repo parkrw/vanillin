@@ -242,6 +242,23 @@ export default async function run({ page, baseUrl, test, eq }) {
       eq(low.map(([name, ratio]) => `${name} ${ratio.toFixed(2)}`).join("; "), "", "brands under 4.5:1")
     })
 
+    await test("in a short window Reset keeps the height it has in a tall one", async () => {
+      await forget()
+      const heightAt = async (windowHeight) => {
+        await page.setViewportSize({ width: 1280, height: windowHeight })
+        await load()
+        await openPanel()
+        return reset.evaluate((el) => el.offsetHeight)
+      }
+      try {
+        const tall = await heightAt(1000)
+        eq(tall, 32, "precondition: Reset is a small button in a tall window")
+        eq(await heightAt(400), tall, "Reset height in a 400px window")
+      } finally {
+        await page.setViewportSize({ width: 1280, height: 720 })
+      }
+    })
+
     await test("on a page that loads no code block of its own, the panel's config keeps its frame", async () => {
       await forget()
       await page.goto("about:blank")
