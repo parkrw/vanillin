@@ -120,6 +120,39 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     }, { pg, keys })
   const times = (n, key) => Array(n).fill(key)
 
+  /**
+   * Plays a mouse swipe on `pg` without leaving the page, so each step falls in a
+   * known frame: "frame" waits for one, a number drags to that distance, "up"
+   * releases, any other string is a key. Returns how far the track stood from
+   * `onto`, or from its start, at the last key.
+   */
+  const playSwipe = (pg, steps, onto = null) =>
+    page.evaluate(async ({ pg, steps, onto }) => {
+      const root = document.querySelector(`[data-pg="${pg}"]`)
+      const track = root.querySelector(".carousel-content")
+      const items = track.querySelectorAll(":scope > .carousel-item")
+      if (onto !== null) track.scrollLeft += items[onto].getBoundingClientRect().left - track.getBoundingClientRect().left
+      const from = track.scrollLeft
+      let at = from
+      let x = 300
+      const send = (type, buttons) =>
+        track.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType: "mouse", button: 0, buttons, clientX: x, clientY: 0 }))
+      // A synthetic pointer has nothing to capture.
+      track.setPointerCapture = () => {}
+      send("pointerdown", 1)
+      for (const step of steps) {
+        if (step === "frame") await new Promise(requestAnimationFrame)
+        else if (step === "up") send("pointerup", 0)
+        else if (typeof step === "number") { x = 300 + step; send("pointermove", 1) }
+        else {
+          at = track.scrollLeft
+          root.dispatchEvent(new KeyboardEvent("keydown", { key: step, bubbles: true, cancelable: true }))
+        }
+      }
+      delete track.setPointerCapture
+      return at - from
+    }, { pg, steps, onto })
+
   /** Reset scroll position to the start. */
   const resetScroll = async (pg) => {
     await page.evaluate(
@@ -349,16 +382,11 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     await resetScroll("c-basic")
     const second = await slideOffset("c-basic", 1)
     const content = el("c-basic", ".carousel-content")
-    await content.scrollIntoViewIfNeeded()
-    const box = await content.boundingBox()
-    const [cx, cy] = [box.x + box.width / 2, box.y + box.height / 2]
-    await page.mouse.move(cx, cy)
-    await page.mouse.down()
-    await page.mouse.move(cx + 80, cy, { steps: 5 })
-    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+    // Synthetic: a real mouse drag past the start stops Linux WebKit delivering pointer events to every later drag.
+    await playSwipe("c-basic", [80, "frame", "frame"])
     eq(await content.getAttribute("data-dragging"), "", "the drag took hold")
-    await page.mouse.up()
-    await page.mouse.move(0, 0)
+    await content.evaluate((c) =>
+      c.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerType: "mouse", button: 0, buttons: 0, clientX: 380, clientY: 0 })))
     await page.waitForTimeout(200)
     eq(await scrollLeftOf("c-basic"), 0, "the drag had nowhere to go")
     await page.evaluate(async () => {
@@ -782,39 +810,6 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       eq(await realAtEdge("c-loop"), want, `from slide ${from + 1}`)
     }
   })
-
-  /**
-   * Plays a mouse swipe on `pg` without leaving the page, so each step falls in a
-   * known frame: "frame" waits for one, a number drags to that distance, "up"
-   * releases, any other string is a key. Returns how far the track stood from
-   * `onto`, or from its start, at the last key.
-   */
-  const playSwipe = (pg, steps, onto = null) =>
-    page.evaluate(async ({ pg, steps, onto }) => {
-      const root = document.querySelector(`[data-pg="${pg}"]`)
-      const track = root.querySelector(".carousel-content")
-      const items = track.querySelectorAll(":scope > .carousel-item")
-      if (onto !== null) track.scrollLeft += items[onto].getBoundingClientRect().left - track.getBoundingClientRect().left
-      const from = track.scrollLeft
-      let at = from
-      let x = 300
-      const send = (type, buttons) =>
-        track.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType: "mouse", button: 0, buttons, clientX: x, clientY: 0 }))
-      // A synthetic pointer has nothing to capture.
-      track.setPointerCapture = () => {}
-      send("pointerdown", 1)
-      for (const step of steps) {
-        if (step === "frame") await new Promise(requestAnimationFrame)
-        else if (step === "up") send("pointerup", 0)
-        else if (typeof step === "number") { x = 300 + step; send("pointermove", 1) }
-        else {
-          at = track.scrollLeft
-          root.dispatchEvent(new KeyboardEvent("keydown", { key: step, bubbles: true, cancelable: true }))
-        }
-      }
-      delete track.setPointerCapture
-      return at - from
-    }, { pg, steps, onto })
 
   await test("loop: a press just after a moving swipe is released adds to it", async () => {
     const half = (await slideOffset("c-loop", 1)) / 2
