@@ -264,6 +264,41 @@ export default async function run({ page, baseUrl, test, eq }) {
       eq(await page.evaluate(() => document.documentElement.style.getPropertyValue("--text-scale")), "1.125", "precondition: the site runs Large text")
       eq(after, before, "Create button")
     })
+    await test("More settings leaves room for the focus ring on its outer options", async () => {
+      await forget()
+      await open()
+      const room = await inPanel(() =>
+        panel.locator(".collapsible-content:has(.pg-theme-settings)").evaluate(async (content) => {
+          await Promise.allSettled(content.getAnimations().map((animation) => animation.finished))
+          const clip = content.getBoundingClientRect()
+          const row = [...content.querySelectorAll('[role="radiogroup"]')].at(-1)
+          const first = row.firstElementChild.getBoundingClientRect()
+          const last = row.lastElementChild.getBoundingClientRect()
+          const ring = parseFloat(getComputedStyle(content).getPropertyValue("--ring-width"))
+          return [first.left - clip.left, clip.right - last.right, clip.bottom - first.bottom].map((gap) => gap >= ring - 0.5)
+        }),
+      )
+      eq(JSON.stringify(room), "[true,true,true]", "room for the ring at the left, right and bottom")
+    })
+
+    await test("the studio stage keeps the kit's inherited font weight and size under a Heavy, Large site", async () => {
+      const text = async (search = "") => {
+        await page.goto("about:blank")
+        await page.goto(`${baseUrl}/${search}#home`)
+        await page.locator(".pg-ss-stage .alert-description").first().waitFor()
+        return page.evaluate(() =>
+          [".alert-description", ".calendar-day-button"].map((selector) => {
+            const style = getComputedStyle(document.querySelector(`.pg-ss-stage ${selector}`))
+            return `${selector} ${style.fontWeight} ${style.fontSize}`
+          }).join(),
+        )
+      }
+      await forget()
+      const before = await text()
+      const after = await text("?theme=ink-10-comfortable-weight.heavy-text.large")
+      eq(await page.evaluate(() => document.documentElement.style.getPropertyValue("--weight-normal")), "500", "precondition: the site runs Heavy")
+      eq(after, before, "stage text weight and size")
+    })
   } finally {
     // Every suite shares this page and origin: a theme left in storage would restyle all that follow.
     await forget()

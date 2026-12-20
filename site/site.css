@@ -822,6 +822,8 @@ button.pg-nav-link {
 }
 
 .pg-ss-stage {
+  font-size: var(--text-md);
+  font-weight: var(--weight-normal);
   --text-scale: 1;
   --text-2xs: calc(0.6875rem * var(--text-scale));
   --text-xs: calc(0.75rem * var(--text-scale));
