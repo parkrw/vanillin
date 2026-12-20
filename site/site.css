@@ -209,11 +209,11 @@
 
 @media (min-width: 48.0625rem) {
   .pg-search-trigger {
-    container-type: inline-size;
+    container: vanillin-search / inline-size;
   }
 }
 
-@container (max-width: 4rem) {
+@container vanillin-search (max-width: 4rem) {
   .pg-search-kbd {
     display: none;
   }
