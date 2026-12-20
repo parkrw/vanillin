@@ -304,6 +304,17 @@ export default async function run({ page, baseUrl, test, eq }) {
       eq(await look(), '{"open":false,"display":"flex","stacked":true}', "still stacked mid-fade")
     }, { unsupported: { webkit: "no overlay: the panel leaves the top layer before its exit plays" } })
 
+    await test("the top bar holds the theme button at 721px when text runs much wider", async () => {
+      await forget()
+      await page.setViewportSize({ width: 721, height: 900 })
+      await load()
+      // CI's Linux fonts run wider than macOS's; extra letter-spacing reproduces that on any platform.
+      await page.addStyleTag({ content: "* { letter-spacing: 0.12em !important; }" })
+      eq(await page.locator(".pg-topnav-menu").isVisible(), true, "precondition: the menus share the bar")
+      eq(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0, "sideways scroll")
+      await page.setViewportSize({ width: 1280, height: 720 })
+    })
+
     await test("on a page that loads no code block of its own, the panel's config keeps its frame", async () => {
       await forget()
       await page.goto("about:blank")

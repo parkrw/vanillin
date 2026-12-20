@@ -223,8 +223,20 @@
    pill's floor and shortcut hint (touch screens have no ⌘K), then the menu
    triggers. Search and the navigation sheet still reach every page. */
 @media (max-width: 48rem) {
+  .pg-topnav {
+    gap: 0.5rem;
+  }
+
+  .pg-topnav-actions {
+    gap: 0.25rem;
+  }
+
   .pg-search-trigger {
     width: auto;
+  }
+
+  .pg-topnav .pg-search-trigger {
+    padding-inline: 0.75rem;
   }
 
   .pg-search-kbd {
