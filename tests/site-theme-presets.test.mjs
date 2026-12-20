@@ -85,7 +85,7 @@ export default async function run({ page, baseUrl, test, eq }) {
       await choose("soft")
       const soft = await read()
       eq(soft.corner !== base.corner, true, `button corner ${base.corner} -> ${soft.corner}`)
-      const link = await panel.locator('[data-pg="theme-share"] .copy-field-text').textContent()
+      const link = await panel.locator('[data-pg="theme-share"]').inputValue()
       eq(link, `${baseUrl}/?theme=ink-10-comfortable-soft#button`, "share link")
 
       await open()
