@@ -257,8 +257,10 @@ async function contactAction(prevState, formData) {
 
       <p>
         Names through <code>__proto__</code>, <code>constructor</code>{" "}
-        or <code>prototype</code> are dropped. So are array rows past
-        index 9999: they are lost, with no error. A gap in an array's
+        or <code>prototype</code> are dropped, as is a name
+        an <code>s</code> schema does not declare, which validation would
+        strip anyway. So are array rows past index 9999: they are lost,
+        with no error. A gap in an array's
         indexes is validated as <code>undefined</code>, and a request
         with more than 10,000 missing indexes in total fails with an
         error at <code>root</code>. So does one whose names cannot nest

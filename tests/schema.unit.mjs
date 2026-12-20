@@ -1008,6 +1008,26 @@ test("parseFormData: names that cannot nest together fail, and no field is lost 
   assert.equal(file.path, undefined)
 })
 
+test("parseFormData: a beside a.b fails at root with an s schema", async () => {
+  const r = await parseFormData(s.object({ a: s.string() }), formData([["a", "x"], ["a.b", "y"]]))
+  assert.deepEqual(r.values, {})
+  assert.equal(r.errors.root?.type, "invalid_name")
+})
+
+test("parseFormData: an undeclared name below a sent field of an s schema fails at root", async () => {
+  const schema = s.object({ tags: s.array(s.string()), note: s.string().optional() })
+  for (const entries of [
+    [["tags", "a"], ["tags.x", "b"]],
+    [["tags.0", "a"], ["tags.0.x", "b"]],
+    [["note", "a"], ["note.deep.er", "b"]],
+  ]) {
+    const r = await parseFormData(schema, formData(entries))
+    assert.equal(r.errors.root?.type, "invalid_name", entries[1][0])
+  }
+  const alone = await parseFormData(schema, formData([["tags", "a"], ["extra.x", "b"], ["note.x", "c"]]))
+  assert.deepEqual(alone, { values: { tags: ["a"] }, errors: {} })
+})
+
 test("parseFormData: another library's schema never sees an unsafe name", async () => {
   const r = await parseFormData(
     foreign((value) => ({ value })),
