@@ -284,6 +284,26 @@ export default async function run({ page, baseUrl, test, eq }) {
       }
     })
 
+    await test("the panel keeps its column while it fades out", async () => {
+      await forget()
+      await load()
+      await openPanel()
+      const look = () =>
+        panel.evaluate((el) => {
+          const [brand, radius] = [...el.querySelectorAll(".pg-ss-control")].map((c) => c.getBoundingClientRect())
+          return JSON.stringify({
+            open: el.matches(":popover-open"),
+            display: getComputedStyle(el).display,
+            stacked: radius.top >= brand.bottom,
+          })
+        })
+      eq(await look(), '{"open":true,"display":"flex","stacked":true}', "precondition: open and stacked")
+      // Holds the exit fade open long enough to measure it.
+      await page.evaluate(() => document.documentElement.style.setProperty("--motion-scale", "25"))
+      await page.keyboard.press("Escape")
+      eq(await look(), '{"open":false,"display":"flex","stacked":true}', "still stacked mid-fade")
+    })
+
     await test("on a page that loads no code block of its own, the panel's config keeps its frame", async () => {
       await forget()
       await page.goto("about:blank")

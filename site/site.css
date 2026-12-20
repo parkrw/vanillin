@@ -757,13 +757,13 @@ button.pg-nav-link {
 }
 
 .pg-theme-panel {
+  flex-direction: column;
+  gap: 1.25rem;
   max-block-size: calc(100dvh - var(--pg-topnav-h) - 1rem);
 }
 
 .pg-theme-panel:popover-open {
   display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
 }
 
 .pg-theme-panel > * {
