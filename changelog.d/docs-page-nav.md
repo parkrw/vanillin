@@ -1,3 +1,3 @@
 feat(site): previous and next links on docs pages
 
-Every docs and component page ends with links to the pages before and after it in the sidebar.
+Docs and component pages end with links to the previous and next page in sidebar order, from Introduction to Component contracts.
