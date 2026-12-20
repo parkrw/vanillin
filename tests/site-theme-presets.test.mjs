@@ -38,6 +38,11 @@ export default async function run({ page, baseUrl, test, eq }) {
     await page.locator('[data-pg="theme-trigger"]').click()
     await chip("default").waitFor()
   }
+  const shown = () =>
+    panel.evaluate((el) => [
+      [...el.querySelectorAll('[data-pg^="theme-preset-"][aria-pressed="true"]')].map((chip) => chip.dataset.pg.replace("theme-preset-", "")).join(),
+      el.textContent.includes("This preset sets radius and density."),
+    ])
   const locked = () =>
     panel.evaluate((el) => [
       el.querySelector('[role="slider"]').getAttribute("aria-disabled") === "true",
@@ -61,12 +66,14 @@ export default async function run({ page, baseUrl, test, eq }) {
         const set = await read()
         eq(JSON.stringify([set.radius, set.density, set.scale]), '["20px","spacious","1.25"]', "precondition: radius and density are set")
         eq(JSON.stringify(await locked()), "[false,false]", "precondition: the controls are live")
+        eq(JSON.stringify(await shown()), '["default",false]', "precondition: default is the pressed chip and no note shows")
 
         await choose("sharp")
         const sharp = await read()
         eq(sharp.corner, "0px", "button corner under sharp")
         eq(JSON.stringify([sharp.preset, sharp.radius, sharp.density, sharp.scale]), '["sharp","",null,"0.75"]', "the preset governs radius and density")
         eq(JSON.stringify(await locked()), "[true,true]", "radius and density are disabled")
+        eq(JSON.stringify(await shown()), '["sharp",true]', "sharp is the only pressed chip and the note shows")
 
         const config = JSON.parse(await panel.locator(".pg-ss-file + .pg-code-block pre").textContent())
         eq(validate(config).errors.join("; "), "", "van.config.json errors")
@@ -74,6 +81,7 @@ export default async function run({ page, baseUrl, test, eq }) {
 
         await choose("default")
         eq(JSON.stringify(await read()), JSON.stringify(set), "default hands radius and density back")
+        eq(JSON.stringify(await shown()), '["default",false]', "default is pressed again and the note is gone")
       })
     }
 

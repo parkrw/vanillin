@@ -1,1 +1,1 @@
-feat(site): the theme panel applies the kit's named presets
+feat(site): theme panel applies kit presets
