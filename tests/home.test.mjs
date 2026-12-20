@@ -185,9 +185,7 @@ export default async function run({ page, baseUrl, test, eq }) {
     await stage.locator("input").first().fill("us-west")
     await page.waitForFunction(() => document.querySelectorAll(".pg-sb-stage tbody tr[data-id]").length === 3)
     eq(await stage.locator(".data-table-page-info").textContent(), "Page 1 of 1", "pages after a search")
-    const painted = await page.evaluate(() =>
-      CSS.highlights ? [...CSS.highlights.get("vanillin-table-search")].map((r) => r.toString()) : ["us-west", "us-west", "us-west"],
-    )
+    const painted = await page.evaluate(() => [...CSS.highlights.get("vanillin-table-search")].map((r) => r.toString()))
     eq(JSON.stringify(painted), JSON.stringify(["us-west", "us-west", "us-west"]))
     await stage.locator("input").first().fill("")
     await page.waitForFunction(() => document.querySelectorAll(".pg-sb-stage tbody tr[data-id]").length === 5)
@@ -207,6 +205,35 @@ export default async function run({ page, baseUrl, test, eq }) {
     eq(`${items[0]} … ${items.at(-1)}`, "Show details … Remove", "context menu items")
     await menu.getByRole("menuitem", { name: "Show details" }).click()
     await page.waitForFunction(() => document.querySelectorAll(".pg-sb-stage tr.pg-sb-dt-detail").length === 2)
+  })
+
+  await test("right-clicking the board table's No results row opens no menu", async () => {
+    await openHome()
+    const stage = page.locator(".pg-sb-stage")
+    await stage.locator("input").first().fill("zzzz")
+    const empty = stage.locator("tbody tr", { hasText: "No results." })
+    await empty.waitFor()
+    await stage.locator("tbody tr[data-id]").first().waitFor({ state: "detached" })
+    await stage.locator("tbody tr").first().evaluate((tr) => tr.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 10, clientY: 10 })))
+    await settleFrames()
+    eq(await page.locator('[role="menu"]:popover-open').count(), 0, "open menus")
+    await stage.locator("input").first().fill("")
+    await page.waitForFunction(() => document.querySelectorAll(".pg-sb-stage tbody tr[data-id]:not(.pg-sb-dt-detail)").length === 5)
+  })
+
+  await test("Expand opens this page's rows and keeps rows opened on another page", async () => {
+    await openHome()
+    const stage = page.locator(".pg-sb-stage")
+    const rows = stage.locator("tbody tr[data-id]:not(.pg-sb-dt-detail)")
+    await rows.first().waitFor()
+    const first = await rows.first().getAttribute("data-id")
+    if (await stage.locator(`tr.pg-sb-dt-detail[data-id="${first}"]`).count() === 0) await rows.first().locator(".pg-sb-dt-expand").click()
+    await stage.getByRole("button", { name: "Next page" }).click()
+    await page.waitForFunction((id) => !document.querySelector(`.pg-sb-stage tbody tr[data-id="${id}"]`), first)
+    await stage.getByRole("button", { name: "Expand" }).click()
+    await page.waitForFunction(() => document.querySelectorAll(".pg-sb-stage tr.pg-sb-dt-detail").length === document.querySelectorAll(".pg-sb-stage tbody tr[data-id]:not(.pg-sb-dt-detail)").length)
+    await stage.getByRole("button", { name: "Previous page" }).click()
+    await stage.locator(`tr.pg-sb-dt-detail[data-id="${first}"]`).waitFor()
   })
 
   await test("dragging the board table's Region edge widens that column", async () => {

@@ -200,7 +200,7 @@ function DataTableDemo() {
             variant="outline"
             size="sm"
             aria-pressed={allOpen}
-            onClick={() => setOpen(allOpen ? new Set() : new Set(rows.map((r) => r.id)))}
+            onClick={() => setOpen(allOpen ? new Set() : new Set([...open, ...rows.map((r) => r.id)]))}
           >
             <RowsExpandIcon />
             {allOpen ? "Collapse" : "Expand"}
@@ -231,7 +231,11 @@ function DataTableDemo() {
                 </TableRow>
               ))}
             </TableHeader>
-            <ContextMenuTrigger as={TableBody} onContextMenu={(e) => setContextId(e.target.closest("tr[data-id]")?.dataset.id ?? null)}>
+            <ContextMenuTrigger as={TableBody} onContextMenu={(e) => {
+              const id = e.target.closest("tr[data-id]")?.dataset.id
+              if (id) setContextId(id)
+              else e.preventDefault()
+            }}>
               {rows.map((row) => (
                 <Fragment key={row.id}>
                   <TableRow data-id={row.id} data-state={open.has(row.id) ? "open" : undefined}>
