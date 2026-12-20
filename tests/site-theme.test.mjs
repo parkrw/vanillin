@@ -302,7 +302,7 @@ export default async function run({ page, baseUrl, test, eq }) {
       await page.evaluate(() => document.documentElement.style.setProperty("--motion-scale", "25"))
       await page.keyboard.press("Escape")
       eq(await look(), '{"open":false,"display":"flex","stacked":true}', "still stacked mid-fade")
-    })
+    }, { unsupported: { webkit: "no overlay: the panel leaves the top layer before its exit plays" } })
 
     await test("on a page that loads no code block of its own, the panel's config keeps its frame", async () => {
       await forget()
