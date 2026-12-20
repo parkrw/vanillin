@@ -35,9 +35,8 @@ function tickTexts(marks, locale) {
     })
   const exact = write(10)
   const short = write(2)
-  if (short.every((text, i) => text === exact[i])) return short
   for (let decimals = 1; decimals < 10; decimals++) {
-    const texts = write(decimals)
+    const texts = write(decimals).map((text, i) => (short[i] === exact[i] ? short[i] : text))
     if (new Set(texts).size === marks.length) return texts
   }
   return exact

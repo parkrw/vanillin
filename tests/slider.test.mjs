@@ -416,6 +416,15 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     near(await now(thumb("Tall")), 10, 1, "a click near the bottom")
   })
 
+  await test("a short exact figure stays exact beside a mark that needs rounding", async () => {
+    await renderProbe("tick-mixed-probe", [["Mixed", [0], { max: 5024, tickStep: 1250, tickLabels: true }]])
+    const texts = await root("Mixed").locator(".slider-tick-label").allTextContents()
+    eq(texts.length, 5, "marks drawn")
+    eq(texts[1], "1.25K", "1250 is not rounded")
+    eq(texts[3], "3.75K", "3750 is not rounded")
+  })
+
+
   await test("long vertical labels stay inside the reserved margin", async () => {
     await renderProbe("tick-vertical-long-probe", [
       ["Tall tiny", [0], { max: 0.001, step: 0.00025, tickStep: 0.00025, tickLabels: true, orientation: "vertical", style: { outlineOffset: "3px" } }],
