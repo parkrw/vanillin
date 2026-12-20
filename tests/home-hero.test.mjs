@@ -122,7 +122,7 @@ async function suite({ page, baseUrl, test, eq }) {
     eq(hits.every((hit) => hit === "chip"), true, `hits ${[...new Set(hits)].join(",")}`)
   })
 
-  await test("at 1440 the strip stays hidden behind the full board", async () => {
+  await test("above 64rem the strip stays hidden behind the full board", async () => {
     eq(await page.locator(".pg-hd-strip").evaluate((el) => getComputedStyle(el).display), "none")
     eq(await page.locator(".pg-hd-circuit").evaluate((el) => getComputedStyle(el).display), "block")
   })
@@ -155,6 +155,34 @@ async function suite({ page, baseUrl, test, eq }) {
       await beadsRunIntoTheCommand(".pg-hd-strip")
     } finally {
       await page.setViewportSize({ width: 1280, height: 720 })
+    }
+  })
+
+  await test("each wire's end node sits on the wire's last point, on the board and the strip", async () => {
+    const misses = await page.evaluate(() =>
+      [".pg-hd-circuit", ".pg-hd-strip"].flatMap((board) => {
+        const wires = [...document.querySelectorAll(`${board} path.pg-hd-circuit-trace:not(.pg-hd-circuit-trace--faint)`)]
+        const nodes = [...document.querySelectorAll(`${board} .pg-hd-circuit-node`)]
+        if (wires.length !== nodes.length) return [`${board}: ${wires.length} wires, ${nodes.length} nodes`]
+        return wires.flatMap((wire, i) => {
+          const p = wire.getPointAtLength(wire.getTotalLength())
+          const node = nodes[i]
+          return Math.hypot(p.x - node.cx.baseVal.value, p.y - node.cy.baseVal.value) < 0.5 ? [] : [`${board} wire ${i}`]
+        })
+      }),
+    )
+    eq(misses.join(" | "), "")
+  })
+
+  await test("with reduced motion the strip keeps its chips and wires and drops its beads", async () => {
+    await page.emulateMedia({ reducedMotion: "reduce" })
+    try {
+      await page.waitForFunction(() => document.querySelectorAll(".pg-hd-circuit-bead").length === 0)
+      eq(await page.locator(".pg-hd-strip .pg-hd-circuit-chip").count(), 5)
+      eq(await page.locator(".pg-hd-strip path.pg-hd-circuit-trace").count(), 5)
+    } finally {
+      await page.emulateMedia({ reducedMotion: "no-preference" })
+      await page.locator(".pg-hd-strip .pg-hd-circuit-bead").first().waitFor({ state: "attached" })
     }
   })
 
