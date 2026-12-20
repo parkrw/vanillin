@@ -1,6 +1,6 @@
 import { Button } from "../../../ui/button/button.jsx"
 import { CopyField } from "../../../ui/copy-field/copy-field.jsx"
-import { Circuit } from "./circuit.jsx"
+import { Circuit, CircuitStrip } from "./circuit.jsx"
 import { openDemoVideo } from "../../demo-video.jsx"
 
 import "../../../ui/button/button.css"
@@ -24,6 +24,7 @@ export function Hero() {
           </Button>
         </div>
       </div>
+      <CircuitStrip />
       <CopyField
         value={INSTALL}
         truncate="end"

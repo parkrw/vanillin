@@ -49,6 +49,31 @@ const TIMING = [
 ]
 const TAIL = 7
 
+const STRIP = {
+  view: { w: 360, h: 130 },
+  chip: { w: 108, h: 30 },
+  chips: [
+    { x: 6, y: 8, label: "<DataTable />" },
+    { x: 126, y: 8, label: "<Chart />" },
+    { x: 246, y: 8, label: "<ContextMenu />" },
+    { x: 66, y: 52, label: "<Command />" },
+    { x: 186, y: 52, label: "<Combobox />" },
+  ],
+  wires: ["M60 38 V90 L100 130", "M180 38 V130", "M300 38 V90 L260 130", "M120 82 V110 L140 130", "M240 82 V110 L220 130"],
+  timing: TIMING.map(({ dur, begin }) => ({ dur: dur / 2, begin: begin / 2 })),
+}
+
+function end(d) {
+  let x = 0
+  let y = 0
+  for (const [, cmd, a, b] of d.matchAll(/([MLHV])\s*(-?\d+)(?:\s+(-?\d+))?/g)) {
+    if (cmd === "H") x = Number(a)
+    else if (cmd === "V") y = Number(a)
+    else [x, y] = [Number(a), Number(b)]
+  }
+  return [x, y]
+}
+
 function usePrefersMotion() {
   const [ok, setOk] = useState(() => !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches)
   useEffect(() => {
@@ -84,24 +109,32 @@ function Bead({ d, dur, begin, tone }) {
   )
 }
 
-export function Circuit({ className = "" }) {
+function Board({ className, view, chip, chips, wires, decor = [], timing }) {
   const moving = usePrefersMotion()
   return (
-    <svg className={`pg-hd-circuit ${className}`} viewBox={`0 0 ${VIEW.w} ${VIEW.h}`} preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">
-      {DECOR.map((d) => <path key={d} d={d} className="pg-hd-circuit-trace pg-hd-circuit-trace--faint" />)}
-      {WIRES.map((d) => <path key={d} d={d} className="pg-hd-circuit-trace" />)}
-      {WIRES.map((d) => {
-        const [x, y] = d.match(/H(\d+)$/) ? [Number(d.match(/H(\d+)$/)[1]), Number(d.match(/(\d+) H\d+$/)[1])] : [0, 0]
+    <svg className={className} viewBox={`0 0 ${view.w} ${view.h}`} preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">
+      {decor.map((d) => <path key={d} d={d} className="pg-hd-circuit-trace pg-hd-circuit-trace--faint" />)}
+      {wires.map((d) => <path key={d} d={d} className="pg-hd-circuit-trace" />)}
+      {wires.map((d) => {
+        const [x, y] = end(d)
         return <circle key={`n-${d}`} cx={x} cy={y} r="3" className="pg-hd-circuit-node" />
       })}
       {/* Beads paint before the opaque chips, so a bead whose wire crosses a chip passes under it. */}
-      {moving && WIRES.map((d, i) => <Bead key={`b-${d}`} d={d} {...TIMING[i]} tone={i % 2 ? "a2" : "a1"} />)}
-      {CHIPS.map((c) => (
+      {moving && wires.map((d, i) => <Bead key={`b-${d}`} d={d} {...timing[i]} tone={i % 2 ? "a2" : "a1"} />)}
+      {chips.map((c) => (
         <g key={c.label} className="pg-hd-circuit-chip">
-          <rect x={c.x} y={c.y} width={CHIP.w} height={CHIP.h} rx="8" />
-          <text x={c.x + CHIP.w / 2} y={c.y + CHIP.h / 2} textAnchor="middle" dominantBaseline="central">{c.label}</text>
+          <rect x={c.x} y={c.y} width={chip.w} height={chip.h} rx="8" />
+          <text x={c.x + chip.w / 2} y={c.y + chip.h / 2} textAnchor="middle" dominantBaseline="central">{c.label}</text>
         </g>
       ))}
     </svg>
   )
+}
+
+export function Circuit() {
+  return <Board className="pg-hd-circuit" view={VIEW} chip={CHIP} chips={CHIPS} wires={WIRES} decor={DECOR} timing={TIMING} />
+}
+
+export function CircuitStrip() {
+  return <Board className="pg-hd-strip" {...STRIP} />
 }

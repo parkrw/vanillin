@@ -43,14 +43,14 @@ async function suite({ page, baseUrl, test, eq }) {
   // A bead counts only while its head and its fourth circle are both showing:
   // before a circle's begin it sits at the SVG origin, and once parked it is
   // hidden at the wire's end.
-  const sampleBeads = () =>
-    page.evaluate(async () => {
+  const sampleBeads = (board) =>
+    page.evaluate(async (board) => {
       const centre = (el) => {
         const r = el.getBoundingClientRect()
         return { x: r.x + r.width / 2, y: r.y + r.height / 2 }
       }
       const read = () =>
-        [...document.querySelectorAll(".pg-hd-circuit-bead")].map((bead) => {
+        [...document.querySelectorAll(`${board} .pg-hd-circuit-bead`)].map((bead) => {
           const circles = bead.querySelectorAll("circle")
           return {
             head: centre(circles[0]),
@@ -62,12 +62,12 @@ async function suite({ page, baseUrl, test, eq }) {
       await new Promise((resolve) => setTimeout(resolve, 120))
       const second = read()
       return { bus: centre(document.querySelector(".pg-hd-circuit-bus")), first, second }
-    })
+    }, board)
 
-  await test("beads run from each chip into the command, head first", async () => {
+  const beadsRunIntoTheCommand = async (board) => {
     const seen = new Map()
     for (let round = 0; round < 40 && seen.size < 3; round++) {
-      const { bus, first, second } = await sampleBeads()
+      const { bus, first, second } = await sampleBeads(board)
       first.forEach((a, i) => {
         const b = second[i]
         if (!a.shown || !b.shown) return
@@ -86,12 +86,14 @@ async function suite({ page, baseUrl, test, eq }) {
       eq(s.approaches, true, `bead ${i} moves toward the command`)
       eq(s.headLeads, true, `bead ${i} has its head in front of its tail`)
     }
-  })
+  }
+
+  await test("beads run from each chip into the command, head first", () => beadsRunIntoTheCommand(".pg-hd-circuit"))
 
   await test("beads are painted before the chips, so they pass under them", async () => {
     const order = await page.evaluate(() => {
-      const beads = [...document.querySelectorAll(".pg-hd-circuit-bead")]
-      const chips = [...document.querySelectorAll(".pg-hd-circuit-chip")]
+      const beads = [...document.querySelectorAll(".pg-hd-circuit .pg-hd-circuit-bead")]
+      const chips = [...document.querySelectorAll(".pg-hd-circuit .pg-hd-circuit-chip")]
       return {
         beads: beads.length,
         chips: chips.length,
@@ -118,6 +120,42 @@ async function suite({ page, baseUrl, test, eq }) {
       return out
     })
     eq(hits.every((hit) => hit === "chip"), true, `hits ${[...new Set(hits)].join(",")}`)
+  })
+
+  await test("at 1440 the strip stays hidden behind the full board", async () => {
+    eq(await page.locator(".pg-hd-strip").evaluate((el) => getComputedStyle(el).display), "none")
+    eq(await page.locator(".pg-hd-circuit").evaluate((el) => getComputedStyle(el).display), "block")
+  })
+
+  await test("at 390 the strip replaces the board, every wire ends on the command's top edge, and each label sits inside its chip", async () => {
+    await page.setViewportSize({ width: 390, height: 900 })
+    try {
+      await page.waitForFunction(() => getComputedStyle(document.querySelector(".pg-hd-circuit")).display === "none")
+      eq(await page.locator(".pg-hd-strip").evaluate((el) => getComputedStyle(el).display), "block", "precondition: strip shown")
+      const geometry = await page.evaluate(() => {
+        const svg = document.querySelector(".pg-hd-strip")
+        const field = document.querySelector(".pg-hd-install").getBoundingClientRect()
+        const ends = [...svg.querySelectorAll("path.pg-hd-circuit-trace")].map((path) => {
+          const p = path.getPointAtLength(path.getTotalLength()).matrixTransform(path.getScreenCTM())
+          return { x: p.x, y: p.y }
+        })
+        const labels = [...svg.querySelectorAll(".pg-hd-circuit-chip")].map((chip) => {
+          const box = chip.querySelector("rect").getBoundingClientRect()
+          const text = chip.querySelector("text").getBoundingClientRect()
+          return { label: chip.textContent, inside: text.left >= box.left && text.right <= box.right && text.top >= box.top && text.bottom <= box.bottom }
+        })
+        return { field: { left: field.left, right: field.right, top: field.top }, ends, labels }
+      })
+      eq(geometry.ends.length, 5, "wire count")
+      for (const [i, end] of geometry.ends.entries()) {
+        eq(Math.abs(end.y - geometry.field.top) <= 1, true, `wire ${i} ends at y ${end.y}, command top ${geometry.field.top}`)
+        eq(end.x > geometry.field.left && end.x < geometry.field.right, true, `wire ${i} ends at x ${end.x}`)
+      }
+      for (const { label, inside } of geometry.labels) eq(inside, true, `${label} inside its chip`)
+      await beadsRunIntoTheCommand(".pg-hd-strip")
+    } finally {
+      await page.setViewportSize({ width: 1280, height: 720 })
+    }
   })
 
   await test("the install field below the buttons copies the README's install command, says Copied, then Copy again", async () => {
