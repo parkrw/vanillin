@@ -135,6 +135,33 @@ export default async function run({ page, baseUrl, test, eq }) {
       eq(JSON.stringify(got.compact), '{"corner":"20px","radius":"20px","density":null,"scale":"0.75","locked":[false,true],"note":"This preset sets density.","config":{"preset":"compact","radius":"1.25rem"}}', "compact governs density and leaves the radius live")
     })
 
+    await test("a site preset leaves the studio stage to the studio's own config", async () => {
+      const stage = () =>
+        page.evaluate(() => {
+          const el = document.querySelector(".pg-ss-stage")
+          const create = [...el.querySelectorAll(".pg-ss-actions .btn")].at(-1)
+          return { scale: getComputedStyle(el).getPropertyValue("--control-scale").trim(), height: create.getBoundingClientRect().height }
+        })
+      const home = async () => {
+        await page.goto("about:blank")
+        await page.goto(`${baseUrl}/#home`)
+        await page.locator(".pg-ss-stage .pg-ss-actions .btn").last().waitFor()
+      }
+      await forget()
+      await home()
+      const base = await stage()
+      eq(base.scale, "1", "precondition: no preset, stage control scale")
+      await page.evaluate((key) => localStorage.setItem(key, '{"brand":"ink","radius":10,"density":"comfortable","preset":"sharp"}'), KEY)
+      await home()
+      eq(await page.evaluate(() => document.documentElement.getAttribute("data-preset")), "sharp", "precondition: the site runs sharp")
+      eq(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--control-scale").trim()), "0.889", "precondition: the root takes sharp's control scale")
+      const config = JSON.parse(await page.locator(".pg-ss-file + .pg-code-block pre").textContent())
+      eq("preset" in config.theme, false, "precondition: the studio's config carries no preset")
+      const got = await stage()
+      eq(got.scale, base.scale, "stage --control-scale")
+      eq(got.height, base.height, "stage Create button height")
+    })
+
     await test("Reset is live under a preset alone, and clears it", async () => {
       await forget()
       await open()
