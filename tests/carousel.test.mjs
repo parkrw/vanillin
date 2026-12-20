@@ -1364,4 +1364,27 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       await resetScroll("c-basic")
     }
   })
+
+  await test("a drag frame still pending at unmount throws nothing", async () => {
+    await mountProbe(5)
+    const errors = []
+    const onError = (err) => errors.push(err.message)
+    page.on("pageerror", onError)
+    try {
+      await page.evaluate(async () => {
+        const track = document.querySelector('[data-pg="c-probe"] .carousel-content')
+        track.setPointerCapture = () => {}
+        const send = (type, clientX) =>
+          track.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType: "mouse", button: 0, buttons: 1, clientX, clientY: 0 }))
+        send("pointerdown", 300)
+        send("pointermove", 240)
+        window.__probe.unmount()
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+      })
+      await page.waitForTimeout(100)
+      eq(errors.join(" | "), "", "no uncaught error from the drag's frame")
+    } finally {
+      page.off("pageerror", onError)
+    }
+  })
 }

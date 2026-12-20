@@ -382,6 +382,7 @@ export function CarouselContent({ className, children, ...props }) {
   /** Runs `move`; when it scrolled the track, the next scrollend is its own and ends no step goal. */
   const jump = useCallback((move) => {
     const el = contentRef.current
+    if (!el) return
     const at = () => (vertical ? el.scrollTop : el.scrollLeft)
     const from = at()
     move()
