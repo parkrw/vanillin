@@ -1017,6 +1017,7 @@
       "lib": [
         "cn.js",
         "direction.jsx",
+        "format.js",
         "use-controllable-state.js"
       ]
     },

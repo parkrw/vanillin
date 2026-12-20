@@ -88,6 +88,74 @@
   pointer-events: none;
 }
 
+.slider-ticks {
+  position: absolute;
+  color: var(--muted-foreground);
+  font-size: var(--text-2xs);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.slider-ticks[data-orientation="horizontal"] {
+  inset-inline: 0;
+  top: calc(50% + var(--slider-thumb-size) / 2 + 1px);
+}
+
+.slider-ticks[data-orientation="vertical"] {
+  inset-block: 0;
+  inset-inline-start: calc(50% + var(--slider-thumb-size) / 2 + 1px);
+}
+
+.slider-tick {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+}
+
+.slider-tick[data-orientation="horizontal"] {
+  flex-direction: column;
+  transform: translateX(-50%);
+}
+
+.slider-tick[data-orientation="vertical"] {
+  transform: translateY(50%);
+}
+
+.slider-tick::before {
+  content: "";
+  flex-shrink: 0;
+  background-color: currentColor;
+}
+
+.slider-tick[data-orientation="horizontal"]::before {
+  width: 1px;
+  height: 0.25rem;
+}
+
+.slider-tick[data-orientation="vertical"]::before {
+  width: 0.25rem;
+  height: 1px;
+}
+
+.slider[data-orientation="horizontal"]:has(> .slider-ticks) {
+  margin-block-end: calc(var(--slider-thumb-size) / 2 + 0.125rem);
+}
+
+.slider[data-orientation="horizontal"]:has(.slider-tick-label) {
+  margin-block-end: calc(var(--slider-thumb-size) / 2 + 0.25rem + var(--text-2xs));
+}
+
+.slider[data-orientation="vertical"]:has(> .slider-ticks) {
+  margin-inline-end: calc(var(--slider-thumb-size) / 2 + 0.125rem);
+}
+
+.slider[data-orientation="vertical"]:has(.slider-tick-label) {
+  margin-inline-end: calc(var(--slider-thumb-size) / 2 + 0.25rem + var(--slider-tick-chars) * 0.8 * var(--text-2xs));
+}
+
 /* forced-color-adjust: none — the filled range vs empty track colour
  * distinction shows the current value.  Without it both become Canvas.
  * The non-colour cue is the thumb position, which survives forced-colors.
@@ -96,6 +164,10 @@
   .slider-track {
     forced-color-adjust: none;
     border: var(--border-width) solid CanvasText;
+  }
+
+  .slider-tick::before {
+    background-color: CanvasText;
   }
 
   .slider-thumb {

@@ -197,7 +197,7 @@ export function InfrastructureStep({ draft, cost, patch, patchGroup, errors }) {
                   min={p.min}
                   max={p.max}
                   step={p.step}
-                  tick={p.tick}
+                  tickStep={p.tick}
                   onChange={(v) => patch({ [p.id]: v })}
                   price={draft[p.id] * p.rate}
                   rate={`${money(p.rate)} per ${p.unit}`}
@@ -224,7 +224,7 @@ export function InfrastructureStep({ draft, cost, patch, patchGroup, errors }) {
             min={ipPool.min}
             max={ipPool.max}
             step={ipPool.step}
-            tick={ipPool.tick}
+            tickStep={ipPool.tick}
             onChange={(ips) => patch({ ips })}
             price={cost.ips}
             rate={`${money(ipPool.rate)} per address a month`}
@@ -292,7 +292,7 @@ export function StorageStep({ draft, cost, patch, errors }) {
               min={0}
               max={10000}
               step={50}
-              tick={2500}
+              tickStep={2500}
               onChange={(v) => patch({ storage: { ...draft.storage, [t.id]: v } })}
               price={draft.storage[t.id] * t.rate}
               rate={`${money(t.rate)} per GB`}
@@ -415,7 +415,7 @@ export function BcdrStep({ draft, vms, cost, patch, errors, baseIssues, onGo }) 
               min={100}
               max={200}
               step={5}
-              tick={25}
+              tickStep={25}
               disabled={!protectedOn}
               onChange={(v) => patch({ drStoragePct: v })}
               price={protectedOn ? cost.dr.storage : 0}

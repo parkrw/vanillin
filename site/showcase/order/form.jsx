@@ -14,7 +14,7 @@ import { Slider } from "../../../ui/slider/slider.jsx"
 import { Switch } from "../../../ui/switch/switch.jsx"
 import { ORDER_COPY } from "../console-data.js"
 import { AlertCircleIcon, ArrowDownIcon, ChevronRightIcon, InfoIcon, RocketIcon, SparkleIcon } from "../icons.jsx"
-import { STEPS, compact, money, stepOfField } from "./pricing.js"
+import { STEPS, money, stepOfField } from "./pricing.js"
 import "../../../ui/alert/alert.css"
 import "../../../ui/button/button.css"
 import "../../../ui/checkbox/checkbox.css"
@@ -183,12 +183,8 @@ const snap = (raw, { min, max, step }, fallback) => {
 /* Label, rate and price on one line, the track under it, then the ticks
    that make the range legible. The number input is bound to the track, so
    the slider is never the only way in (ui/slider has no input of its own,
-   #42). `tick` is the label interval; the ends are always marked. */
-export function SliderRow({ name, label, unit, value, min, max, step, tick, onChange, price, rate, description, disabled, error, field }) {
-  const ticks = [min]
-  for (let v = Math.ceil(min / tick) * tick; v < max; v += tick) if (v > min) ticks.push(v)
-  ticks.push(max)
-  const at = (v) => `${((v - min) / (max - min)) * 100}%`
+   #42). */
+export function SliderRow({ name, label, unit, value, min, max, step, tickStep, onChange, price, rate, description, disabled, error, field }) {
   const [text, setText] = useState(String(value))
   const [editing, setEditing] = useState(false)
   useEffect(() => {
@@ -232,17 +228,12 @@ export function SliderRow({ name, label, unit, value, min, max, step, tick, onCh
         min={min}
         max={max}
         step={step}
+        tickStep={tickStep}
+        tickLabels
         disabled={disabled}
         onValueChange={([v]) => onChange(v)}
         aria-label={name}
       />
-      <div className="ck-slider-ticks" aria-hidden="true">
-        {ticks.map((t) => (
-          <span key={t} className="ck-slider-tick" style={{ insetInlineStart: at(t) }}>
-            {compact(t)}
-          </span>
-        ))}
-      </div>
       <p className="ck-option-desc">{description}</p>
       <InlineError field={field}>{error}</InlineError>
     </div>

@@ -134,6 +134,29 @@ import "./ui/slider/slider.css"
       </section>
 
       <section className="pg-section">
+        <h3>Ticks</h3>
+        <p>
+          <code>tickStep</code> draws a mark at each multiple of the number you
+          pass; <code>tickCount</code> draws that many, evenly spaced. The
+          marks include <code>min</code> and <code>max</code>; another mark
+          closer than half a spacing to either is left out. <code>tickLabels</code> writes
+          the values beside the marks, shortened for large numbers. Marks are
+          hidden from screen readers, which read the value from the thumb.
+        </p>
+        <ComponentPreview code={`<Slider defaultValue={[2500]} max={10000} step={50} tickStep={2500} tickLabels aria-label="Storage" />
+<Slider defaultValue={[50]} tickCount={5} aria-label="Balance" />
+<Slider defaultValue={[50]} tickStep={25} tickLabels orientation="vertical" aria-label="Level" />`}>
+          <div style={{ width: "60%", display: "flex", flexDirection: "column", gap: "2rem" }}>
+            <Slider defaultValue={[2500]} max={10000} step={50} tickStep={2500} tickLabels aria-label="Storage" />
+            <Slider defaultValue={[50]} tickCount={5} aria-label="Balance" />
+            <div style={{ height: "12rem", display: "flex" }}>
+              <Slider defaultValue={[50]} tickStep={25} tickLabels orientation="vertical" aria-label="Level" />
+            </div>
+          </div>
+        </ComponentPreview>
+      </section>
+
+      <section className="pg-section">
         <h3>onValueCommit</h3>
         <p>
           <code>onValueChange</code> fires on every move (drag, click,
@@ -197,6 +220,9 @@ import "./ui/slider/slider.css"
         { name: "min", type: "number", default: "0", description: "Minimum value" },
         { name: "max", type: "number", default: "100", description: "Maximum value" },
         { name: "step", type: "number", default: "1", description: "Step increment" },
+        { name: "tickStep", type: "number", description: "Draws a mark at each multiple of this value, and at min and max; a multiple closer than half a spacing to either is left out. Wins over tickCount. 0 or less draws none" },
+        { name: "tickCount", type: "number", description: "Draws this many evenly spaced marks, min and max included. Below 2 draws none" },
+        { name: "tickLabels", type: "boolean", default: "false", description: "Writes each mark's value beside it, shortened (2.5K) in the DirectionProvider's locale" },
         { name: "orientation", type: '"horizontal" | "vertical"', default: '"horizontal"', description: "Axis of the slider" },
         { name: "disabled", type: "boolean", default: "false", description: "Prevents interaction" },
         { name: "aria-label", type: "string", description: "Names each thumb; a range appends \"minimum\" and \"maximum\"" },

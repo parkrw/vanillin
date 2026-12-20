@@ -1,7 +1,8 @@
 import { useId, useRef, useState } from "react"
 import { cn } from "../../lib/cn.js"
 import { useControllableState } from "../../lib/use-controllable-state.js"
-import { useDirection } from "../../lib/direction.jsx"
+import { useDirection, useLocale } from "../../lib/direction.jsx"
+import { formatCompact } from "../../lib/format.js"
 
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value))
@@ -12,6 +13,33 @@ function snapToStep(value, min, max, step) {
   const snapped = min + Math.round((value - min) / step) * step
   const decimals = (String(step).split(".")[1] || "").length
   return clamp(Number(snapped.toFixed(decimals)), min, max)
+}
+
+function tickValues(min, max, tickStep, tickCount) {
+  const spacing = tickStep ?? (max - min) / (Math.floor(tickCount) - 1)
+  if (!(max > min && spacing > 0 && Number.isFinite(spacing))) return []
+  const origin = tickStep == null ? min : 0
+  const first = Math.ceil((min - origin) / spacing)
+  const last = Math.floor((max - origin) / spacing)
+  const between = Array.from({ length: Math.max(0, last - first + 1) }, (_, i) =>
+    Number((origin + (first + i) * spacing).toFixed(10)) || 0,
+  ).filter((mark) => Math.min(mark - min, max - mark) / spacing > 0.5 - 1e-6)
+  return [min, ...between, max]
+}
+
+function tickTexts(marks, locale) {
+  const write = (decimals) =>
+    marks.map((mark) => {
+      const places = (String(mark).split(".")[1] || "").length
+      return formatCompact(mark, { locale, decimals: places > 6 ? decimals : Math.max(decimals, places) })
+    })
+  const exact = write(10)
+  const short = write(2)
+  for (let decimals = 1; decimals < 10; decimals++) {
+    const texts = write(decimals).map((text, i) => (short[i] === exact[i] ? short[i] : text))
+    if (new Set(texts).size === marks.length) return texts
+  }
+  return exact
 }
 
 /**
@@ -28,12 +56,16 @@ export function Slider({
   min = 0,
   max = 100,
   step = 1,
+  tickStep,
+  tickCount,
+  tickLabels = false,
   disabled = false,
   orientation = "horizontal",
   className,
   ...props
 }) {
   const dir = useDirection()
+  const locale = useLocale()
   const thumbIdBase = useId()
   const [values = [min], setValues] = useControllableState({
     value: value === undefined ? undefined : [].concat(value),
@@ -143,7 +175,8 @@ export function Slider({
     onValueCommit?.(updated)
   }
 
-  const percents = values.map((current) => ((current - min) / (max - min)) * 100)
+  const percentOf = (current) => ((current - min) / (max - min)) * 100
+  const percents = values.map(percentOf)
   const rangeStart = values.length > 1 ? Math.min(...percents) : 0
   const rangeEnd = 100 - Math.max(...percents)
   const rangeStyle = horizontal
@@ -151,6 +184,8 @@ export function Slider({
       ? { right: `${rangeStart}%`, left: `${rangeEnd}%` }
       : { left: `${rangeStart}%`, right: `${rangeEnd}%` }
     : { bottom: `${rangeStart}%`, top: `${rangeEnd}%` }
+  const ticks = tickValues(min, max, tickStep, tickCount)
+  const tickText = tickLabels ? tickTexts(ticks, locale) : []
 
   return (
     <span
@@ -163,10 +198,28 @@ export function Slider({
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       {...props}
+      style={tickText.length ? { ...props.style, "--slider-tick-chars": Math.max(...tickText.map((text) => text.length)) } : props.style}
     >
       <span className="slider-track" data-orientation={orientation} {...disabledAttrs}>
         <span className="slider-range" data-orientation={orientation} {...disabledAttrs} style={rangeStyle} />
       </span>
+      {ticks.length > 0 && (
+        <span className="slider-ticks" data-orientation={orientation} aria-hidden="true">
+          {ticks.map((mark, index) => {
+            const percent = horizontal && dir === "rtl" ? 100 - percentOf(mark) : percentOf(mark)
+            return (
+              <span
+                key={mark}
+                className="slider-tick"
+                data-orientation={orientation}
+                style={horizontal ? { left: `${percent}%` } : { bottom: `${percent}%` }}
+              >
+                {tickLabels && <span className="slider-tick-label">{tickText[index]}</span>}
+              </span>
+            )
+          })}
+        </span>
+      )}
       {values.map((current, index) => {
         // Keep the thumb inside the track: shift by half its size at 0%,
         // −half at 100% (Radix's in-bounds offset), on top of the -50% centering.
