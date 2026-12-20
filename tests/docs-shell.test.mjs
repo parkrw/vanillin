@@ -33,6 +33,44 @@ export default async function run({ page, baseUrl, test, eq }) {
     eq(await page.locator('.pg-nav-link[data-active="true"]').textContent(), "Schema")
   })
 
+  await test("previous and next follow the sidebar from the first page to the last", async () => {
+    await page.goto(`${baseUrl}/#introduction`)
+    await page.locator('[data-pg="page-next"][href="#installation"]').waitFor()
+    const order = await page.evaluate(() =>
+      [...document.querySelectorAll('.pg-sidebar .pg-nav-group:not([aria-label="Demo"]) a.pg-nav-link')].map((a) => [a.getAttribute("href"), a.textContent]))
+    const at = (slug) => order.findIndex(([href]) => href === `#${slug}`)
+    const links = () =>
+      page.evaluate(() => ["page-prev", "page-next"].map((name) => {
+        const a = document.querySelector(`[data-pg="${name}"]`)
+        return a && [a.getAttribute("href"), a.textContent]
+      }))
+    const expected = (i) => JSON.stringify([order[i - 1] ?? null, order[i + 1] ?? null])
+
+    eq(JSON.stringify(await links()), expected(0), "the first page has only a next link")
+    eq((await links())[0], null, "nothing comes before Introduction")
+
+    // Get started into the first component, and the last component into Docs.
+    for (const [from, to] of [["configuration", "button"], ["shortcuts", "cli"]]) {
+      eq(at(to), at(from) + 1, `precondition: ${to} follows ${from} in the sidebar`)
+      await page.goto(`${baseUrl}/#${from}`)
+      await page.locator(`[data-pg="page-next"][href="#${to}"]`).click()
+      await page.locator(`[data-pg="page-prev"][href="#${from}"]`).waitFor()
+      eq(new URL(page.url()).hash, `#${to}`)
+      await page.waitForFunction(() => window.scrollY === 0)
+      eq(JSON.stringify(await links()), expected(at(to)), `${to}: both neighbors`)
+      await page.locator('[data-pg="page-prev"]').click()
+      await page.locator(`[data-pg="page-next"][href="#${to}"]`).waitFor()
+      eq(new URL(page.url()).hash, `#${from}`)
+    }
+
+    await page.goto(`${baseUrl}/#contracts`)
+    await page.locator('[data-pg="page-prev"][href="#schema"]').waitFor()
+    eq(at("contracts"), order.length - 1, "precondition: contracts is last")
+    eq(JSON.stringify(await links()), expected(order.length - 1), "the last page has only a previous link")
+    // The shell keeps every category it opened until a reload.
+    await page.reload()
+  })
+
   await test("category containing the active route auto-opens", async () => {
     await page.goto(`${baseUrl}/#button`)
     await page.waitForFunction(
