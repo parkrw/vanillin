@@ -86,6 +86,32 @@ export default async function run({ page, baseUrl, test, eq }) {
     }
   })
 
+  await test("the install command stays on the page when the copy field's styles load after the home page's", async () => {
+    await page.locator(".pg-hd-install").waitFor()
+    // The production build links the kit's stylesheets after home.css; the dev server puts them before it.
+    const moved = await page.evaluate(() => {
+      const late = [...document.querySelectorAll("style")].find((el) => /^\.copy-field \{/m.test(el.textContent)).cloneNode(true)
+      late.id = "late-copy-field"
+      document.head.append(late)
+      return document.head.lastElementChild === late
+    })
+    eq(moved, true, "precondition: the copy field's styles come last")
+    try {
+      for (const width of [390, 507, 1024]) {
+        await page.setViewportSize({ width, height: 900 })
+        await page.waitForTimeout(150)
+        const copy = await page.locator(".pg-hd-circuit-copy").boundingBox()
+        const pill = await page.locator(".pg-hd-install").boundingBox()
+        eq(`${pill.x} ${pill.width}`, `${copy.x} ${copy.width}`, `${width}: install command lines up with the copy above it`)
+      }
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await page.waitForTimeout(150)
+      eq(await page.locator(".pg-hd-install").evaluate((el) => getComputedStyle(el).position), "absolute", "1440: install command sits on the circuit")
+    } finally {
+      await page.evaluate(() => document.getElementById("late-copy-field").remove())
+    }
+  })
+
   const liveKeysHold = async (wideText) => {
     await page.goto(`${baseUrl}/#home`)
     await page.locator(".pg-sl-keyboard").waitFor()
