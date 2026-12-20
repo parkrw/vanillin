@@ -16,6 +16,7 @@ export const RADIUS_MAX = 20
 export const DEFAULT_THEME = { brand: "ink", radius: 10, density: "comfortable" }
 
 const STORAGE_KEY = "pg-theme"
+const SHARE_PARAM = "theme"
 
 export function sanitizeTheme(input) {
   const { brand, radius, density } = input ?? {}
@@ -81,7 +82,27 @@ function load() {
   }
 }
 
-let theme = load()
+function takeSharedTheme() {
+  if (typeof window === "undefined") return null
+  const url = new URL(window.location.href)
+  const shared = url.searchParams.get(SHARE_PARAM)
+  if (shared === null) return null
+  url.searchParams.delete(SHARE_PARAM)
+  window.history.replaceState(window.history.state, "", url)
+  if (shared === "") return null
+  const [brand, radius, density] = shared.split("-")
+  return sanitizeTheme({ brand, radius: Number.parseInt(radius, 10), density })
+}
+
+export function themeShareUrl(theme, href) {
+  const url = new URL(href)
+  if (isDefaultTheme(theme)) url.searchParams.delete(SHARE_PARAM)
+  else url.searchParams.set(SHARE_PARAM, `${theme.brand}-${theme.radius}-${theme.density}`)
+  return url.href
+}
+
+const shared = takeSharedTheme()
+let theme = shared ?? load()
 const listeners = new Set()
 
 function save() {
@@ -106,6 +127,8 @@ function apply() {
   if (theme.density === DEFAULT_THEME.density) root.removeAttribute("data-density")
   else root.setAttribute("data-density", theme.density)
 }
+
+if (shared) save()
 
 function emit() {
   apply()
