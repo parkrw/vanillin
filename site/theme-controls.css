@@ -5,7 +5,7 @@
 .pg-ss-swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--foreground); }
 .pg-ss-file { font: 0.75rem var(--font-mono); color: var(--muted-foreground); }
 .pg-ss-control .pg-code-pre { font-size: 0.75rem; }
-.pg-ss-control .pg-code-pre > code { white-space: pre-wrap; overflow-wrap: anywhere; }
+.pg-theme-panel .pg-code-pre > code { white-space: pre-wrap; overflow-wrap: anywhere; }
 .pg-ss-row { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
 .pg-ss-row--start { justify-content: flex-start; }
 .pg-ss-readout { color: var(--muted-foreground); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }

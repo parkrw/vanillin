@@ -259,6 +259,31 @@ export default async function run({ page, baseUrl, test, eq }) {
       }
     })
 
+    await test("the studio skeleton is as tall as the studio at 1440", async () => {
+      await forget()
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await page.goto("about:blank")
+      const chunk = /\/pages\/home\/showcase-studio\.jsx/
+      let release
+      const gate = new Promise((resolve) => { release = resolve })
+      const hold = async (route) => { await gate; await route.continue() }
+      await page.route(chunk, hold)
+      try {
+        await page.goto(`${baseUrl}/#home`)
+        const skeleton = page.locator('.pg-hd-skeleton[data-section="studio"]')
+        await skeleton.waitFor()
+        const held = await skeleton.evaluate((el) => el.getBoundingClientRect().height)
+        release()
+        await page.locator(".pg-ss-card").first().waitFor()
+        const height = await page.locator(".pg-ss").evaluate((el) => el.getBoundingClientRect().height)
+        eq(Math.abs(height - held) < 2, true, `skeleton ${held}px, studio ${height}px`)
+      } finally {
+        release()
+        await page.unroute(chunk, hold)
+        await page.setViewportSize({ width: 1280, height: 720 })
+      }
+    })
+
     await test("on a page that loads no code block of its own, the panel's config keeps its frame", async () => {
       await forget()
       await page.goto("about:blank")
