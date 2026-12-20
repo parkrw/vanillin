@@ -110,6 +110,7 @@ export default async function run({ page, baseUrl, test, eq }) {
       eq(await page.evaluate(() => window.__copied), `${baseUrl}/#button`, "default theme: copied link")
 
       await panel.locator('.pg-ss-swatch[aria-label="Violet"]').click()
+      await page.waitForFunction(() => document.documentElement.style.getPropertyValue("--primary") !== "")
       await panel.locator('[role="slider"]').focus()
       await page.keyboard.press("End")
       await panel.locator('[role="radiogroup"][aria-label="Density"]').getByText("Roomy", { exact: true }).click()
