@@ -113,6 +113,21 @@ export default async function run({ page, baseUrl, test, eq }) {
       await open()
       eq(JSON.stringify(await read()), JSON.stringify(base), "an unlisted preset in storage")
     })
+
+    await test("Reset is live under a preset alone, and clears it", async () => {
+      await forget()
+      await open()
+      const base = await read()
+      await openPanel()
+      const reset = page.locator('[data-pg="theme-reset"]')
+      eq(await reset.getAttribute("aria-disabled"), "true", "precondition: Reset is off on an untouched theme")
+      await choose("sharp")
+      eq(await reset.getAttribute("aria-disabled"), null, "Reset is live under a preset alone")
+      await reset.click()
+      eq(JSON.stringify(await read()), JSON.stringify(base), "Reset clears the preset")
+      eq(JSON.stringify(await locked()), "[false,false]", "the controls are live again")
+      eq(await page.evaluate((key) => localStorage.getItem(key), KEY), null, "nothing is stored")
+    })
   } finally {
     // Every suite shares this page and origin: a theme left in storage would restyle all that follow.
     await forget()
