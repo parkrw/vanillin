@@ -10,7 +10,9 @@ export default async function run({ page, baseUrl, test, eq }) {
 
   await test("time-picker: every segment shows its whole value", async () => {
     // WebKit's input scrollWidth runs 2px past a value that fits, and clientWidth rounds, so a span set in the segment's font measures the text against the content box.
-    const clipped = await page.locator(".time-picker-segment").evaluateAll((els) =>
+    const segments = page.locator(".time-picker-segment")
+    eq(await segments.count(), 9, "segments measured: 3 + 2 + 4 across the three pickers")
+    const clipped = await segments.evaluateAll((els) =>
       els
         .filter((el) => {
           const cs = getComputedStyle(el)
