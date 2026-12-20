@@ -207,6 +207,18 @@
   font-size: 0.8125rem;
 }
 
+@media (min-width: 48.0625rem) {
+  .pg-search-trigger {
+    container-type: inline-size;
+  }
+}
+
+@container (max-width: 4rem) {
+  .pg-search-kbd {
+    display: none;
+  }
+}
+
 .pg-search-kbd {
   flex-shrink: 0;
   font-size: 0.6875rem;

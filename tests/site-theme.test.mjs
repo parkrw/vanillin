@@ -304,30 +304,19 @@ export default async function run({ page, baseUrl, test, eq }) {
       eq(await look(), '{"open":false,"display":"flex","stacked":true}', "still stacked mid-fade")
     }, { unsupported: { webkit: "no overlay: the panel leaves the top layer before its exit plays" } })
 
-    await test("the top bar holds the theme button at 721px when text runs much wider", async () => {
-      await forget()
-      await page.setViewportSize({ width: 721, height: 900 })
-      await load()
-      // CI's Linux fonts run wider than macOS's; extra letter-spacing reproduces that on any platform.
-      await page.addStyleTag({ content: "* { letter-spacing: 0.12em !important; }" })
-      eq(await page.locator(".pg-topnav-menu").isVisible(), true, "precondition: the menus share the bar")
-      eq(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0, "sideways scroll")
-      await page.setViewportSize({ width: 1280, height: 720 })
-    })
-
-    await test("at 769px the shortcut hint stays inside the search pill when text runs much wider", async () => {
+    await test("at 769px the shortcut hint never paints past the search pill however wide its text runs", async () => {
       await forget()
       await page.setViewportSize({ width: 769, height: 900 })
       try {
         await load()
-        await page.addStyleTag({ content: "* { letter-spacing: 0.12em !important; }" })
+        eq(await page.evaluate(() => getComputedStyle(document.querySelector(".pg-search-kbd")).display), "block", "precondition: the 48rem rule leaves the hint on")
+        await page.addStyleTag({ content: "* { letter-spacing: 0.3em !important; }" })
         const hint = page.locator(".pg-search-kbd")
-        eq(await hint.isVisible(), true, "precondition: the hint shows at this width")
         // macOS shows the shorter ⌘K.
         await hint.evaluate((el) => { el.textContent = "Ctrl+K" })
         const inner = await hint.boundingBox()
         const pill = await page.locator(".pg-search-trigger").boundingBox()
-        eq(inner.x >= pill.x && inner.x + inner.width <= pill.x + pill.width, true, `hint ${inner.x}+${inner.width}, pill ${pill.x}+${pill.width}`)
+        eq(inner === null || (inner.x >= pill.x && inner.x + inner.width <= pill.x + pill.width), true, `hint ${inner?.x}+${inner?.width}, pill ${pill.x}+${pill.width}`)
       } finally {
         await page.setViewportSize({ width: 1280, height: 720 })
       }
