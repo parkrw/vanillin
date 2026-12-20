@@ -136,6 +136,34 @@ export default async function run({ page, baseUrl, test, eq }) {
       eq((await read()).inline, `light-dark(${blue.accentLight}, ${blue.accentDark})`, "root --pg-accent")
     })
 
+    for (const scheme of ["light", "dark"]) {
+      await test(`${scheme}: Orange keeps the home page's two accents apart`, async () => {
+        const oklab = (color) => {
+          const { l, c, h } = lch(color)
+          return [l, c * Math.cos((h * Math.PI) / 180), c * Math.sin((h * Math.PI) / 180)]
+        }
+        await forget()
+        await page.evaluate((key) => localStorage.setItem(key, '{"brand":"orange","radius":10,"density":"comfortable","preset":"default"}'), KEY)
+        await page.emulateMedia({ colorScheme: scheme })
+        await page.goto("about:blank")
+        await page.goto(`${baseUrl}/#home`)
+        await page.locator(".pg-hd").waitFor()
+        eq(await page.evaluate(() => document.documentElement.style.getPropertyValue("--pg-accent") !== ""), true, "precondition: the root has the Orange accent")
+        const [a1, a2] = await page.evaluate(() =>
+          ["var(--pg-hd-a1)", "var(--pg-hd-a2)"].map((value) => {
+            const probe = document.createElement("span")
+            probe.style.color = value
+            document.querySelector(".pg-hd").append(probe)
+            const color = getComputedStyle(probe).color
+            probe.remove()
+            return color
+          }),
+        )
+        const distance = Math.hypot(...oklab(a1).map((v, i) => v - oklab(a2)[i]))
+        eq(distance >= 0.05, true, `a1 ${a1} vs a2 ${a2}: ΔE ${distance.toFixed(3)}`)
+      })
+    }
+
     await test("the home studio's stage does not take the site accent", async () => {
       await forget()
       await page.evaluate((key) => localStorage.setItem(key, '{"brand":"violet","radius":10,"density":"comfortable"}'), KEY)

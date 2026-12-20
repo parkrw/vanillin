@@ -3,7 +3,7 @@
    this page adds. */
 
 .pg-hd {
-  --pg-hd-a1: var(--pg-accent);
+  --pg-hd-a1: light-dark(oklch(0.52 0.13 175), oklch(0.87 0.19 168));
   --pg-hd-a2: light-dark(oklch(0.64 0.17 45), oklch(0.75 0.16 50));
   /* The accent at text size: the light arm darkens until it reaches 4.5:1 on
      white and on --pg-hd-surface; the dark arm already does. */
