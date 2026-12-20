@@ -36,6 +36,7 @@ export default async function run({ page, baseUrl, test, eq }) {
       await Promise.allSettled([logo, nav].flatMap((el) => el.getAnimations().map((animation) => animation.finished)))
       return {
         inline: document.documentElement.style.getPropertyValue("--pg-accent"),
+        partner: document.documentElement.style.getPropertyValue("--pg-accent-2"),
         logo: getComputedStyle(logo).color,
         nav: getComputedStyle(nav).color,
         page: getComputedStyle(document.body).backgroundColor,
@@ -76,6 +77,7 @@ export default async function run({ page, baseUrl, test, eq }) {
         await pick("Ink")
         const ink = await read()
         eq(ink.inline, "", "Ink: root --pg-accent")
+        eq(ink.partner, "", "Ink: root --pg-accent-2")
         eq(ink.logo, await teal(scheme), "Ink: logo colour")
       })
 
@@ -122,6 +124,7 @@ export default async function run({ page, baseUrl, test, eq }) {
       await page.locator('[data-pg="theme-reset"]').click()
       const reset = await read()
       eq(reset.inline, "", "root --pg-accent")
+      eq(reset.partner, "", "root --pg-accent-2")
       eq(reset.logo, await teal("light"), "logo colour")
     })
 
@@ -136,31 +139,70 @@ export default async function run({ page, baseUrl, test, eq }) {
       eq((await read()).inline, `light-dark(${blue.accentLight}, ${blue.accentDark})`, "root --pg-accent")
     })
 
-    for (const scheme of ["light", "dark"]) {
-      await test(`${scheme}: Orange keeps the home page's two accents apart`, async () => {
-        const oklab = (color) => {
-          const { l, c, h } = lch(color)
-          return [l, c * Math.cos((h * Math.PI) / 180), c * Math.sin((h * Math.PI) / 180)]
+    const TODAY_A2 = { light: "oklch(0.64 0.17 45)", dark: "oklch(0.75 0.16 50)" }
+    const SURFACES = { light: ["oklch(1 0 0)", "oklch(0.97 0 0)"], dark: ["oklch(0.145 0 0)", "oklch(0.18 0 0)"] }
+    const oklab = (color) => {
+      const { l, c, h } = lch(color)
+      return [l, c * Math.cos((h * Math.PI) / 180), c * Math.sin((h * Math.PI) / 180)]
+    }
+    const apart = (a, b) => Math.hypot(...oklab(a).map((v, i) => v - oklab(b)[i]))
+    const home = async (scheme, brand) => {
+      await forget()
+      if (brand) await page.evaluate(([key, id]) => localStorage.setItem(key, JSON.stringify({ brand: id, radius: 10, density: "comfortable", preset: "default" })), [KEY, brand])
+      await page.emulateMedia({ colorScheme: scheme })
+      await page.goto("about:blank")
+      await page.goto(`${baseUrl}/#home`)
+      await page.locator(".pg-hd").waitFor()
+      return page.evaluate(([a1, a2]) => {
+        const paint = (value) => {
+          const probe = document.createElement("span")
+          probe.style.color = value
+          document.querySelector(".pg-hd").append(probe)
+          const color = getComputedStyle(probe).color
+          probe.remove()
+          return color
         }
-        await forget()
-        await page.evaluate((key) => localStorage.setItem(key, '{"brand":"orange","radius":10,"density":"comfortable","preset":"default"}'), KEY)
-        await page.emulateMedia({ colorScheme: scheme })
-        await page.goto("about:blank")
-        await page.goto(`${baseUrl}/#home`)
-        await page.locator(".pg-hd").waitFor()
-        eq(await page.evaluate(() => document.documentElement.style.getPropertyValue("--pg-accent") !== ""), true, "precondition: the root has the Orange accent")
-        const [a1, a2] = await page.evaluate(() =>
-          ["var(--pg-hd-a1)", "var(--pg-hd-a2)"].map((value) => {
-            const probe = document.createElement("span")
-            probe.style.color = value
-            document.querySelector(".pg-hd").append(probe)
-            const color = getComputedStyle(probe).color
-            probe.remove()
-            return color
-          }),
-        )
-        const distance = Math.hypot(...oklab(a1).map((v, i) => v - oklab(a2)[i]))
-        eq(distance >= 0.05, true, `a1 ${a1} vs a2 ${a2}: ΔE ${distance.toFixed(3)}`)
+        return {
+          partner: document.documentElement.style.getPropertyValue("--pg-accent-2"),
+          chart1: paint("var(--chart-1)"),
+          chart2: paint("var(--chart-2)"),
+          up: paint("var(--live-value-up)"),
+          down: paint("var(--live-value-down)"),
+          today: [paint(a1), paint(a2)],
+        }
+      }, [SITE[scheme], TODAY_A2[scheme]])
+    }
+
+    await test("every brand's partner stands apart from its accent, and its ink reaches 4.5:1 on the page and the home surface", async () => {
+      const failed = []
+      for (const b of BRANDS) {
+        for (const [scheme, accent, partner, ink] of [["light", b.accentLight, b.partnerLight, b.partnerInkLight], ["dark", b.accentDark, b.partnerDark, b.partnerInkDark]]) {
+          const distance = apart(accent, partner)
+          if (distance < 0.1) failed.push(`${b.name} ${scheme} accent and partner ${distance.toFixed(3)} apart`)
+          for (const surface of SURFACES[scheme]) {
+            const ratio = contrastRatio(ink, surface)
+            if (ratio < 4.5) failed.push(`${b.name} ${scheme} partner ink ${ratio.toFixed(2)}:1 on ${surface}`)
+          }
+        }
+      }
+      eq(failed.join("; "), "", "partners too close or under 4.5:1")
+    })
+
+    for (const scheme of ["light", "dark"]) {
+      await test(`${scheme}: Orange paints the home charts and the live up and down values in two colors`, async () => {
+        const seen = await home(scheme, "orange")
+        eq(seen.partner !== "", true, "precondition: the root has Orange's partner")
+        eq(apart(seen.chart1, seen.chart2) >= 0.1, true, `--chart-1 ${seen.chart1} vs --chart-2 ${seen.chart2}`)
+        eq(apart(seen.up, seen.down) >= 0.1, true, `up ${seen.up} vs down ${seen.down}`)
+      })
+
+      await test(`${scheme}: untouched and under Ink the home charts keep today's teal and orange`, async () => {
+        for (const brand of [null, "ink"]) {
+          const seen = await home(scheme, brand)
+          const label = brand ?? "untouched"
+          eq(seen.partner, "", `${label}: root --pg-accent-2`)
+          eq(JSON.stringify([seen.chart1, seen.chart2]), JSON.stringify(seen.today), `${label}: --chart-1 and --chart-2`)
+        }
       })
     }
 
