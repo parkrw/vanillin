@@ -493,15 +493,19 @@ export function fileState(expected, targetPath, recordedHash) {
  * existing entry survives even when the file now differs, because that stale
  * hash is exactly what makes `diverged` detectable.
  *
- * One kitVersion covers the directory, so a newer kit's stays while a recorded
- * file still differs from this kit's copy: lowering it would let the next run
- * take that file back unasked. `ships` names the files this kit has a copy of.
+ * One kitVersion covers the directory, so a newer kit's stays while this kit
+ * would take back any recorded file: lowering it would let the next run do that
+ * unasked.
  */
-export function recordSubstrate(dir, vouched, { registry, ships, contentsFor }) {
+export function recordSubstrate(project, registry, rel, vouched) {
+  const dir = join(project.root, rel)
   const existing = readManifest(dir) || {}
   const files = { ...existing.files, ...vouched }
   const staysNewer =
-    isNewerKit(existing.kitVersion, registry) && ships.some((file) => files[file] && !isRecorded(contentsFor(file), files[file]))
+    isNewerKit(existing.kitVersion, registry) &&
+    substrateDirs(project).some(
+      (s) => joinRel(s.rel) === joinRel(rel) && takesBack(dir, s.files || Object.keys(registry.lib), files, s.contentsFor),
+    )
   const { kitVersion, source } = staysNewer ? existing : registry
   mkdirSync(dir, { recursive: true })
   writeManifest(dir, { ...existing, schemaVersion: MANIFEST_SCHEMA_VERSION, kitVersion, source, files })
@@ -560,14 +564,32 @@ function isNewerKit(version, registry) {
   return Boolean(version) && release(version).localeCompare(release(registry.kitVersion), "en", { numeric: true }) > 0
 }
 
-/** Stop when a newer kit wrote any of `dirs`, the ones this run writes, since it would undo that kit's changes; --overwrite goes on. */
-function refuseOlderKit(project, registry, dirs) {
-  const newer = dirs
-    .filter((d) => existsSync(join(project.root, d, ".van.json")))
-    .map((dir) => ({ dir, version: readManifest(join(project.root, dir))?.kitVersion }))
-    .find(({ version }) => isNewerKit(version, registry))
+/** Whether writing this kit's `files` into `dir` would replace one that is recorded as another version of it. */
+function takesBack(dir, files, recorded, contentsFor) {
+  return files.some((file) => recorded[file] && existsSync(join(dir, file)) && !isRecorded(contentsFor(file), recorded[file]))
+}
+
+/**
+ * Stop when this run would undo a newer kit's changes; --overwrite goes on.
+ *
+ * A component is one unit, so its recorded version decides. lib/ and styles/ are
+ * shared, so there only the files this run writes count. Every record is read
+ * before any is judged, so one in an unknown format is reported first.
+ */
+function refuseOlderKit(project, registry, slugs, substrates) {
+  const newer = [
+    ...slugs.map((slug) => ({ rel: `${project.paths.ui}/${slug}` })),
+    ...substrates,
+  ]
+    .filter(({ rel }) => existsSync(join(project.root, rel, ".van.json")))
+    .map((d) => ({ ...d, manifest: readManifest(join(project.root, d.rel)) }))
+    .find(
+      ({ rel, files, contentsFor, manifest }) =>
+        isNewerKit(manifest.kitVersion, registry) &&
+        (!files || takesBack(join(project.root, rel), files, manifest.files || {}, contentsFor)),
+    )
   if (!newer) return
-  const what = `${newer.dir} is from kit v${newer.version}, newer than this van (v${registry.kitVersion})`
+  const what = `${newer.rel} is from kit v${newer.manifest.kitVersion}, newer than this van (v${registry.kitVersion})`
   if (!flags.overwrite) {
     fail(`${what}. Update the kit first: ${KIT_INSTALL} — or pass --overwrite to go back to the older copies, which can replace files you edited`)
   }
@@ -882,11 +904,7 @@ function cmdInit(project) {
     vouchedStyles[name] = hashBytes(contents)
     say(`  ${green("+")} ${layout.styles}/${name}`)
   }
-  recordSubstrate(join(project.root, layout.styles), vouchedStyles, {
-    registry,
-    ships: STYLESHEETS,
-    contentsFor: (name) => readKit("styles", name),
-  })
+  recordSubstrate({ ...project, config, paths: { ...project.paths, ...layout } }, registry, layout.styles, vouchedStyles)
 
   // First build, from the config we just wrote.
   const css = generate(config, {
@@ -1158,7 +1176,9 @@ function cmdAdd(project, slugs) {
   } catch (err) {
     fail(err.message)
   }
-  refuseOlderKit(project, registry, [...plan.components.map((c) => c.dir), ...(plan.lib.length ? [lib] : [])])
+  refuseOlderKit(project, registry, plan.components.map((c) => c.slug), [
+    { rel: lib, files: plan.lib.map((f) => f.file), contentsFor: (file) => kitLibContent(project, file) },
+  ])
 
   const blocked = flags.overwrite ? [] : plan.components.filter((c) => c.edited.length)
   const blockedLib = flags.overwrite ? [] : plan.lib.filter((f) => f.state === "edited")
@@ -1195,11 +1215,7 @@ function cmdAdd(project, slugs) {
     vouchedLib[f.file] = hashBytes(f.contents)
   }
   if (plan.lib.length) {
-    recordSubstrate(join(project.root, project.paths.lib), vouchedLib, {
-      registry,
-      ships: Object.keys(registry.lib),
-      contentsFor: (file) => kitLibContent(project, file),
-    })
+    recordSubstrate(project, registry, lib, vouchedLib)
   }
   // Installed ones first: `--all` picks what is missing, so while an update to
   // a dependency is unfinished, whatever needs it must still count as missing.
@@ -1394,10 +1410,7 @@ function updateSubstrate(project, registry, dirRel, files, contentsFor) {
     }
   }
 
-  if (!flags.dryRun && (Object.keys(vouched).length || isNewerKit(readManifest(dir)?.kitVersion, registry))) {
-    const ships = dirRel === project.paths.styles ? STYLESHEETS : Object.keys(registry.lib)
-    recordSubstrate(dir, vouched, { registry, ships, contentsFor })
-  }
+  if (!flags.dryRun && Object.keys(vouched).length) recordSubstrate(project, registry, dirRel, vouched)
   return { updated, conflicted }
 }
 
@@ -1555,7 +1568,10 @@ function kitChangelog(project) {
 async function cmdUpdate(project, slugs) {
   const registry = loadRegistry()
   const { targets, retired } = pickTargets(project, registry, slugs)
-  refuseOlderKit(project, registry, [...targets.map((slug) => `${project.paths.ui}/${slug}`), project.paths.lib, project.paths.styles])
+  const missing = targets.flatMap((slug) => diffComponent(project, registry, slug).missing)
+  const toInstall = resolveClosure(registry, missing).components.filter((slug) => !existsSync(join(project.root, project.paths.ui, slug)))
+  const libFiles = libFilesFor(project, registry, targets, new Map(toInstall.map((slug) => [slug, true])))
+  refuseOlderKit(project, registry, targets, substrateDirs(project).map((s) => ({ ...s, files: s.files || [...libFiles] })))
   const findBase = baseFinder()
 
   let updated = 0
