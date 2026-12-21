@@ -87,7 +87,8 @@ try {
     assert.equal(reactDom.status, 200)
   })
 
-  // plugin-react skips Babel only for paths with a node_modules segment.
+  // Outside node_modules, plugin-react runs Babel over any file that mentions
+  // react/jsx-runtime, as react-dom does.
   await test("an optimized dependency is served as built, not rewritten by Babel", () => {
     const built = readFileSync(join(servers[0].config.cacheDir, "deps/react-dom_client.js"), "utf8")
     const middle = Math.floor(built.length / 2)
