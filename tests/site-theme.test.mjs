@@ -314,7 +314,12 @@ export default async function run({ page, baseUrl, test, eq }) {
           eq(await panel.locator(".pg-theme-body").evaluate((el) => el.scrollTop > 0), true, `${width}: precondition: scrolled`)
           const close = await panel.locator(".dialog-close").boundingBox()
           eq(close.y >= 0 && close.y + close.height <= height, true, `${width}: Close stays on screen, at ${close.y}`)
+          eq(await panel.evaluate((el) => getComputedStyle(el, "::backdrop").backgroundColor), "rgba(0, 0, 0, 0)", `${width}: the page behind is undimmed`)
+          await page.evaluate(() => document.documentElement.style.setProperty("--motion-scale", "25"))
           await panel.locator(".dialog-close").click()
+          await page.waitForFunction((rest) => document.querySelector(".pg-theme-panel")?.getBoundingClientRect().left > rest + 1, left)
+          await page.evaluate(() => document.documentElement.style.removeProperty("--motion-scale"))
+          await panel.evaluate((el) => el.getAnimations().forEach((animation) => animation.finish()))
           await panel.waitFor({ state: "detached" })
         }
       } finally {

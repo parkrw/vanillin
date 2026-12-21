@@ -65,7 +65,7 @@ export default async function run({ page, baseUrl, test, eq }) {
     await radio(key, id).click()
     await group(key).locator('[aria-checked="true"]', { hasText: new RegExp(`^${id}$`) }).waitFor()
   }
-  // read() focuses a button on the page, which would dismiss the open panel.
+  // read() focuses a button on the page, which is inert while the sheet is open.
   const inPanel = async (fn) => {
     await openPanel()
     const out = await fn()

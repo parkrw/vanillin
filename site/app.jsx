@@ -125,7 +125,12 @@ function useScrolled() {
     const onScroll = () => document.body.style.position !== "fixed" && setScrolled(window.scrollY > 8)
     onScroll()
     window.addEventListener("scroll", onScroll, { passive: true })
-    return () => window.removeEventListener("scroll", onScroll)
+    const unlock = new MutationObserver(onScroll)
+    unlock.observe(document.body, { attributes: true, attributeFilter: ["style"] })
+    return () => {
+      window.removeEventListener("scroll", onScroll)
+      unlock.disconnect()
+    }
   }, [])
   return scrolled
 }
