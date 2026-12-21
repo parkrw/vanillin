@@ -1477,14 +1477,43 @@ await test("an input a list setValue empties stays empty after a render", async 
   }
 })
 
-await test("a field seeds its default or value option when it first registers", () => {
+await test("a field setValue cleared is not seeded again", () => {
   const control = createFormControl({ defaultValues: { a: "A" } })
   const el = { nodeName: "INPUT", type: "text", value: "" }
   control.register("b", { value: "B" }).ref(el)
   eq(el.value, "B")
   control.setValue("b", undefined)
   control.register("b", { value: "B" }).ref(el)
-  eq(el.value, "", "but not again once it was cleared")
+  eq(el.value, "")
+  control.setValue("b", "C")
+  control.register("b", { value: "B" }).ref(el)
+  eq(el.value, "C", "and takes the next value")
+})
+
+await test("reset and late data still seed a registered field", async () => {
+  const input = () => ({ nodeName: "INPUT", type: "text", value: "" })
+  const control = createFormControl()
+  const id = input()
+  control.register("id", { value: "42" }).ref(id)
+  eq(id.value, "42", "precondition: seeded on first render")
+  control.setValue("id", undefined)
+  control.reset()
+  control.register("id", { value: "42" }).ref(id)
+  eq(id.value, "42", "value option after reset")
+  eq((await submitted(control)).id, "42", "submitted after reset")
+
+  const kept = createFormControl({ defaultValues: { a: "A", b: "B" } })
+  const b = input()
+  kept.register("b").ref(b)
+  kept.reset({ a: "X" }, { keepDefaultValues: true })
+  kept.register("b").ref(b)
+  eq(b.value, "B", "kept default after reset(values)")
+
+  const late = createFormControl()
+  const name = input()
+  late.register("name", { value: undefined }).ref(name)
+  late.register("name", { value: "Ada" }).ref(name)
+  eq(name.value, "Ada", "value that arrives after the first render")
 })
 
 await test("a group setValue leaves the caller's object alone and no radio picked", async () => {

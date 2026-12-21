@@ -1320,6 +1320,23 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     eq(state, "true:false false:true")
   })
 
+  await test("replacing a failing row with a longer list that still fails keeps the form invalid", async () => {
+    const state = await page.evaluate(async () => {
+      const p = window.__ufInputs
+      const tick = () => new Promise((r) => setTimeout(r, 50))
+      const valid = () => p.form.control._formState.isValid
+      p.form.clearErrors()
+      p.rows.replace([{ n: "" }])
+      await tick()
+      await p.form.trigger()
+      const before = valid()
+      p.rows.replace([{ n: "ok" }, { n: "" }])
+      await tick()
+      return `${before} ${valid()}`
+    })
+    eq(state, "false false")
+  })
+
   await page.evaluate(() => {
     window.__ufInputs.unmount()
     delete window.__ufInputs
