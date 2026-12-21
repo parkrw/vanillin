@@ -17,11 +17,8 @@ export function Tabs({ value, defaultValue, onValueChange, className, ...props }
     defaultValue,
     onChange: onValueChange,
   })
-  const select = (next) => {
-    if (next !== current) setValue(next)
-  }
   return (
-    <TabsContext.Provider value={{ current, select, baseId }}>
+    <TabsContext.Provider value={{ current, setValue, baseId }}>
       <div className={cn("tabs", className)} {...props} />
     </TabsContext.Provider>
   )
@@ -45,7 +42,7 @@ export function TabsList({ variant = "default", className, ...props }) {
 }
 
 export function TabsTrigger({ value, className, onClick, onFocus, onPointerDown, onBlur, ...props }) {
-  const { current, select, baseId } = useContext(TabsContext)
+  const { current, setValue, baseId } = useContext(TabsContext)
   const pressRef = useRef(null)
   const active = current === value
   return (
@@ -61,7 +58,7 @@ export function TabsTrigger({ value, className, onClick, onFocus, onPointerDown,
         const asked = pressRef.current === "asked"
         pressRef.current = null
         onClick?.(event)
-        if (!event.defaultPrevented && !(asked && event.detail)) select(value)
+        if (!event.defaultPrevented && !(asked && event.detail)) setValue(value)
       }}
       onPointerDown={(event) => {
         pressRef.current = "pressed"
@@ -75,7 +72,7 @@ export function TabsTrigger({ value, className, onClick, onFocus, onPointerDown,
         onFocus?.(event)
         if (event.defaultPrevented) return
         if (pressRef.current === "pressed") pressRef.current = "asked"
-        select(value)
+        setValue(value)
       }}
       {...props}
     />

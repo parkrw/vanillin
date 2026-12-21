@@ -288,6 +288,18 @@ export default async function run({ page, baseUrl, test, eq, near, repoRoot }) {
     })
   })
 
+  await test("a click on the active tab of a controlled Tabs asks the owner once", async () => {
+    await mount(["ui/tabs/tabs.jsx"], ({ h, kit, log }) => () =>
+      h(kit.Tabs, { value: "a", onValueChange: (next) => log.push(next) },
+        h(kit.TabsList, null, ["a", "b"].map((v) => h(kit.TabsTrigger, { key: v, value: v }, v)))),
+    async ({ at, log }) => {
+      await at("[role=tab]").first().click()
+      eq(await log(), '["a"]')
+      await at("[role=tab]").first().click()
+      eq(await log(), '["a","a"]', "a second click asks again")
+    })
+  })
+
   await test("a tab whose focus the caller prevents is not activated by it", async () => {
     await mount(["ui/tabs/tabs.jsx"], ({ h, kit, log }) => () =>
       h(kit.Tabs, { defaultValue: "a", onValueChange: (next) => log.push(next) },
