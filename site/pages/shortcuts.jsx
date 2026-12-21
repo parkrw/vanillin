@@ -10,6 +10,8 @@ import "../../ui/textarea/textarea.css"
 import { Kbd } from "../../ui/kbd/kbd.jsx"
 import { Dialog, DialogTrigger, DialogContent, DialogHeader, DialogTitle } from "../../ui/dialog/dialog.jsx"
 import { DirectionProvider } from "../../lib/direction.jsx"
+import { Label } from "../../ui/label/label.jsx"
+import "../../ui/label/label.css"
 import { ComponentPreview } from "../code-example.jsx"
 import { InstallSnippet } from "../install-snippet.jsx"
 import { ApiReference } from "../api-reference.jsx"
@@ -32,10 +34,10 @@ function Inbox() {
   return (
     <div style={{ display: "grid", gap: "0.75rem" }} data-pg="sc-default">
       <div className="pg-row">
-        <label className="pg-row">
+        <Label className="pg-row">
           <Checkbox data-pg="sc-pick" />
           Pick
-        </label>
+        </Label>
         <Button variant="outline" onClick={() => setListing(true)} data-pg="sc-show">
           Show shortcuts
         </Button>

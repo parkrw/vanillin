@@ -7,6 +7,8 @@ import { Button } from "../../ui/button/button.jsx"
 import "../../ui/button/button.css"
 import { Switch } from "../../ui/switch/switch.jsx"
 import "../../ui/switch/switch.css"
+import { Label } from "../../ui/label/label.jsx"
+import "../../ui/label/label.css"
 import { ComponentPreview } from "../code-example.jsx"
 import { InstallSnippet } from "../install-snippet.jsx"
 import { ApiReference } from "../api-reference.jsx"
@@ -122,10 +124,10 @@ function BackupList() {
   </div>
 </PageHeaderProvider>`}>
           <div data-pg="ph-portal" style={{ display: "grid", gap: "var(--space-4)", inlineSize: "100%" }}>
-            <label style={{ display: "flex", alignItems: "center", gap: "var(--space-2)" }}>
+            <Label className="pg-row">
               <Switch data-pg="ph-portal-toggle" checked={headed} onCheckedChange={setHeaded} />
               Show the header
-            </label>
+            </Label>
             <PageHeaderProvider>
               {headed && (
                 <PageHeader
@@ -159,10 +161,10 @@ function BackupList() {
 </PageHeaderProvider>`}>
           <div style={{ display: "grid", gap: "var(--space-6)", inlineSize: "100%" }}>
           <div data-pg="ph-before" style={{ display: "grid", gap: "var(--space-4)" }}>
-            <label style={{ display: "flex", alignItems: "center", gap: "var(--space-2)" }}>
+            <Label className="pg-row">
               <Switch data-pg="ph-before-toggle" checked={canAdd} onCheckedChange={setCanAdd} />
               Can add clients
-            </label>
+            </Label>
             <PageHeaderProvider>
               <PageHeaderActions>{canAdd && <Button>New client</Button>}</PageHeaderActions>
               <PageHeader title="Clients" />

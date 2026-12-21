@@ -19,7 +19,7 @@ function CheckIcon() {
   )
 }
 
-export function CodeBlock({ code, language, className }) {
+export function CodeBlock({ code, language, className, ...props }) {
   const [copied, setCopied] = useState(false)
 
   const handleCopy = useCallback(() => {
@@ -30,7 +30,7 @@ export function CodeBlock({ code, language, className }) {
   }, [code])
 
   return (
-    <div className={`pg-code-block${className ? ` ${className}` : ""}`}>
+    <div className={`pg-code-block${className ? ` ${className}` : ""}`} {...props}>
       <button
         type="button"
         className="pg-code-copy"

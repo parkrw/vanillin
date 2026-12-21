@@ -269,9 +269,9 @@ import "./ui/combobox/combobox.css"
     </ComboboxList>
   </ComboboxContent>
 </Combobox>
-<button onClick={() => comboRef.current?.setCustomValidity("Custom error")}>
+<Button variant="outline" onClick={() => comboRef.current?.setCustomValidity("Custom error")}>
   Set custom error
-</button>`}>
+</Button>`}>
           <div>
             <p className="pg-prose">
               A hidden native <code>&lt;select&gt;</code> mirrors the value for

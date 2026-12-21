@@ -3,6 +3,8 @@ import { Toaster, toast } from "../../ui/toast/toast.jsx"
 import { Button } from "../../ui/button/button.jsx"
 import "../../ui/toast/toast.css"
 import "../../ui/button/button.css"
+import { Input } from "../../ui/input/input.jsx"
+import "../../ui/input/input.css"
 import { ComponentPreview } from "../code-example.jsx"
 import { InstallSnippet } from "../install-snippet.jsx"
 import { ApiReference } from "../api-reference.jsx"
@@ -195,7 +197,7 @@ toast("Delete item?", {
 }
 
 <form onSubmit={handleSubmit}>
-  <input className="input" placeholder="Your feedback" />
+  <Input aria-label="Feedback" placeholder="Your feedback" />
   <Button type="submit">Send</Button>
 </form>`}>
           <form
@@ -205,7 +207,7 @@ toast("Delete item?", {
             }}
             style={{ display: "flex", gap: "0.5rem", maxWidth: "22rem" }}
           >
-            <input className="input" placeholder="Your feedback" style={{ flex: 1 }} />
+            <Input aria-label="Feedback" placeholder="Your feedback" />
             <Button type="submit">Send</Button>
           </form>
         </ComponentPreview>

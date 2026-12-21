@@ -2,6 +2,10 @@ import { useState } from "react"
 import { RelativeTime, Bytes, Compact, Duration, Cost } from "../../ui/format/format.jsx"
 import { DirectionProvider } from "../../lib/direction.jsx"
 import "../../ui/format/format.css"
+import { Label } from "../../ui/label/label.jsx"
+import "../../ui/label/label.css"
+import { NativeSelect } from "../../ui/native-select/native-select.jsx"
+import "../../ui/native-select/native-select.css"
 import { ComponentPreview } from "../code-example.jsx"
 import { InstallSnippet } from "../install-snippet.jsx"
 import { ApiReference } from "../api-reference.jsx"
@@ -86,10 +90,12 @@ import "./ui/format/format.css"
           demos on this page.
         </p>
         <div className="pg-row">
-          <select
+          <Label htmlFor="format-locale">Locale</Label>
+          <NativeSelect
+            id="format-locale"
             value={locale}
             onChange={(e) => setLocale(e.target.value)}
-            style={{ padding: "0.25rem 0.5rem" }}
+            style={{ inlineSize: "auto" }}
             data-pg="locale-select"
           >
             <option value="">Runtime default</option>
@@ -97,7 +103,7 @@ import "./ui/format/format.css"
             <option value="de-DE">de-DE</option>
             <option value="ar">ar (RTL)</option>
             <option value="ja">ja</option>
-          </select>
+          </NativeSelect>
         </div>
       </section>
 

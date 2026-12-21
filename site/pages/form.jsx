@@ -17,6 +17,9 @@ import {
 } from "../../ui/form/form.jsx"
 import { Input } from "../../ui/input/input.jsx"
 import { Checkbox } from "../../ui/checkbox/checkbox.jsx"
+import { Label } from "../../ui/label/label.jsx"
+import { RadioGroup, RadioGroupItem } from "../../ui/radio-group/radio-group.jsx"
+import { Textarea } from "../../ui/textarea/textarea.jsx"
 import { Switch } from "../../ui/switch/switch.jsx"
 import {
   Select,
@@ -32,10 +35,12 @@ import "../../ui/input/input.css"
 import "../../ui/label/label.css"
 import "../../ui/checkbox/checkbox.css"
 import "../../ui/switch/switch.css"
+import "../../ui/radio-group/radio-group.css"
+import "../../ui/textarea/textarea.css"
 import "../../ui/select/select.css"
 import { Button } from "../../ui/button/button.jsx"
 import "../../ui/button/button.css"
-import { ComponentPreview } from "../code-example.jsx"
+import { CodeBlock, ComponentPreview } from "../code-example.jsx"
 import { InstallSnippet } from "../install-snippet.jsx"
 import { ApiReference } from "../api-reference.jsx"
 import "../code-example.css"
@@ -230,21 +235,7 @@ function EnginePathDemo() {
         </div>
       </Form>
 
-      {result && (
-        <pre
-          data-pg="form-engine-result"
-          className="pg-detail"
-          style={{
-            marginTop: "1rem",
-            padding: "0.75rem",
-            borderRadius: "var(--radius)",
-            background: "var(--muted)",
-            overflow: "auto",
-          }}
-        >
-          {result}
-        </pre>
-      )}
+      {result && <CodeBlock className="pg-result" data-pg="form-engine-result" code={result} />}
     </div>
   )
 }
@@ -313,21 +304,7 @@ function FieldArrayDemo() {
         </div>
       </Form>
 
-      {result && (
-        <pre
-          data-pg="form-array-result"
-          className="pg-detail"
-          style={{
-            marginTop: "1rem",
-            padding: "0.75rem",
-            borderRadius: "var(--radius)",
-            background: "var(--muted)",
-            overflow: "auto",
-          }}
-        >
-          {result}
-        </pre>
-      )}
+      {result && <CodeBlock className="pg-result" data-pg="form-array-result" code={result} />}
     </div>
   )
 }
@@ -372,22 +349,14 @@ function ActionsPathDemo() {
         <FormField name="message">
           <FormItem>
             <FormLabel>Message</FormLabel>
-            <FormControl>
-              <textarea
-                name="message"
-                className="input"
-                rows={3}
-                data-pg="form-action-message"
-                style={{ resize: "vertical" }}
-              />
-            </FormControl>
+            <FormControl as={Textarea} name="message" rows={3} data-pg="form-action-message" />
             <FormDescription>At least 10 characters.</FormDescription>
             <FormMessage />
           </FormItem>
         </FormField>
 
         <FormSubmit
-          className="button"
+          className="btn"
           pending="Sending..."
           data-pg="form-action-submit"
         >
@@ -402,6 +371,11 @@ function ActionsPathDemo() {
 /*  Engine-agnostic proof: hand-rolled RHF-shaped context             */
 /* ================================================================== */
 
+const TIERS = [
+  { value: "free", label: "Free" },
+  { value: "pro", label: "Pro" },
+]
+
 function GroupedItemDemo() {
   const fakeForm = { formState: { errors: {} } }
 
@@ -412,16 +386,16 @@ function GroupedItemDemo() {
           <FormItem grouped>
             <FormLabel data-pg="form-grouped-label">Tier</FormLabel>
             <FormControl>
-              <div role="radiogroup" data-pg="form-grouped-control">
-                <label>
-                  <input type="radio" name="tier" value="free" /> Free
-                </label>{" "}
-                <label>
-                  <input type="radio" name="tier" value="pro" /> Pro
-                </label>
-              </div>
+              <RadioGroup defaultValue="free" data-pg="form-grouped-control">
+                {TIERS.map((tier) => (
+                  <div key={tier.value} className="pg-row">
+                    <RadioGroupItem id={`tier-${tier.value}`} value={tier.value} />
+                    <Label htmlFor={`tier-${tier.value}`}>{tier.label}</Label>
+                  </div>
+                ))}
+              </RadioGroup>
             </FormControl>
-            <FormDescription>No `for` points at the group.</FormDescription>
+            <FormDescription>No <code>for</code> points at the group.</FormDescription>
           </FormItem>
         </FormField>
       </Form>
@@ -440,13 +414,7 @@ function EngineAgnosticDemo() {
         <FormField name="email">
           <FormItem>
             <FormLabel data-pg="form-agnostic-label">Email</FormLabel>
-            <FormControl>
-              <input
-                className="input"
-                data-pg="form-agnostic-input"
-                placeholder="you@example.com"
-              />
-            </FormControl>
+            <FormControl as={Input} data-pg="form-agnostic-input" placeholder="you@example.com" />
             <FormDescription data-pg="form-agnostic-desc">
               Hand-rolled context, no engine.
             </FormDescription>
@@ -508,7 +476,7 @@ function PortalledSubmitDemo() {
         </FormField>
 
         <FormSubmit
-          className="button"
+          className="btn"
           pending="Submitting..."
           data-pg="form-portal-inner"
         >
@@ -521,7 +489,7 @@ function PortalledSubmitDemo() {
       {mounted && portalRef.current &&
         createPortal(
           <FormSubmit
-            className="button button--outline"
+            className="btn btn--outline"
             pending="Submitting..."
             data-pg="form-portal-outer"
           >
@@ -685,7 +653,7 @@ import "./ui/form/form.css"
       <FormMessage />
     </FormItem>
   </FormField>
-  <FormSubmit pending="Sending...">Send</FormSubmit>
+  <FormSubmit className="btn" pending="Sending...">Send</FormSubmit>
 </Form>`}>
           <ActionsPathDemo />
         </ComponentPreview>
@@ -703,10 +671,16 @@ import "./ui/form/form.css"
   <FormItem grouped>
     <FormLabel>Tier</FormLabel>
     <FormControl>
-      <div role="radiogroup">
-        <label><input type="radio" name="tier" value="free" /> Free</label>
-        <label><input type="radio" name="tier" value="pro" /> Pro</label>
-      </div>
+      <RadioGroup defaultValue="free">
+        <div className="pg-row">
+          <RadioGroupItem id="free" value="free" />
+          <Label htmlFor="free">Free</Label>
+        </div>
+        <div className="pg-row">
+          <RadioGroupItem id="pro" value="pro" />
+          <Label htmlFor="pro">Pro</Label>
+        </div>
+      </RadioGroup>
     </FormControl>
   </FormItem>
 </FormField>`}>
@@ -728,9 +702,7 @@ const fakeForm = { formState: { errors } }
   <FormField name="email">
     <FormItem>
       <FormLabel>Email</FormLabel>
-      <FormControl>
-        <input className="input" />
-      </FormControl>
+      <FormControl as={Input} />
       <FormMessage />
     </FormItem>
   </FormField>
