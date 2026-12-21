@@ -8,7 +8,9 @@
  * 4. Touch targets (checkbox, switch, button) stay >= 24px in compact.
  */
 
-export default async function run({ page, baseUrl, test, eq }) {
+import { openRoute } from "./route.mjs"
+
+export default async function run({ page, baseUrl, test, eq, near }) {
   /** Parse a CSS px value like "12px" to a number. */
   function px(v) { return parseFloat(v) }
 
@@ -101,6 +103,57 @@ export default async function run({ page, baseUrl, test, eq }) {
       `inner compact (${innerPad}) < outer spacious (${outerPad})`)
   })
 
+  for (const [slug, selector] of [
+    ["button", ".btn"],
+    ["density", ".btn"],
+    ["table", ".table-cell"],
+    ["tabs", ".tabs-trigger"],
+  ]) {
+    await openRoute(page, baseUrl, slug)
+    const scaled = page.locator('.pg-main [style*="--density-scale"]')
+
+    await test(`#${slug}: a custom scale resizes the padding of ${selector}`, async () => {
+      const got = await scaled.evaluateAll((els, sel) =>
+        els.map((el) => {
+          const pad = () => parseFloat(getComputedStyle(el.querySelector(sel)).paddingInlineStart)
+          const now = pad()
+          const scale = el.style.getPropertyValue("--density-scale")
+          el.style.setProperty("--density-scale", "1")
+          const base = pad()
+          el.style.setProperty("--density-scale", scale)
+          return { ratio: now / base, scale: Number(scale) }
+        }), selector)
+      eq(got.length > 0, true, "precondition: a custom scale rendered")
+      for (const { ratio, scale } of got) near(ratio, scale, 0.01)
+    })
+  }
+
+  await openRoute(page, baseUrl, "density")
+
+  for (const width of [1280, 320]) {
+    await test(`at ${width}px no button is narrower than its label, and no demo row leaves its card`, async () => {
+      const viewport = page.viewportSize()
+      await page.setViewportSize({ width, height: 800 })
+      const got = await page.locator(".pg-preview .card .btn").evaluateAll((els) =>
+        els.map((el) => {
+          const label = document.createRange()
+          label.selectNodeContents(el)
+          const row = el.parentElement
+          const preview = el.closest(".pg-preview-content")
+          return {
+            text: el.textContent,
+            clipped: label.getBoundingClientRect().width > el.clientWidth,
+            spilled: row.scrollWidth > row.clientWidth || preview.scrollWidth > preview.clientWidth,
+          }
+        })
+      )
+      await page.setViewportSize(viewport)
+      eq(got.length, 8, "precondition: the demo buttons rendered")
+      eq(got.filter((b) => b.clipped).map((b) => b.text).join(), "", "clipped")
+      eq(got.filter((b) => b.spilled).map((b) => b.text).join(), "", "spilled")
+    })
+  }
+
   /* ------------------------------------------------------------------ */
   /* 4. Font size unchanged across modes                                */
   /* ------------------------------------------------------------------ */
@@ -152,6 +205,93 @@ export default async function run({ page, baseUrl, test, eq }) {
 
     eq(size.h >= 24, true, `checkbox height ${size.h}px >= 24px`)
     eq(size.w >= 24, true, `checkbox width ${size.w}px >= 24px`)
+  })
+
+  for (const [slug, selector] of [
+    ["button", ".btn"],
+    ["tabs", ".tabs-trigger"],
+    ["select", ".select-trigger"],
+    ["navigation-menu", ".navigation-menu-trigger"],
+    ["stepper", "button.stepper-step"],
+    ["menubar", ".menubar-trigger"],
+    ["accordion", ".accordion-trigger"],
+    ["data-table", ".data-table-sort-btn"],
+  ]) {
+    await openRoute(page, baseUrl, slug)
+
+    await test(`a full row squeezes ${selector} no further under a density mode`, async () => {
+      const got = await page.locator(`.pg-main ${selector}`).first().evaluate((el) => {
+        const row = document.createElement("div")
+        row.style.cssText = "display: flex; width: 30px"
+        el.replaceWith(row)
+        row.append(el)
+        const width = () => el.getBoundingClientRect().width
+        const plain = width()
+        document.documentElement.setAttribute("data-density", "comfortable")
+        const dense = width()
+        document.documentElement.removeAttribute("data-density")
+        row.replaceWith(el)
+        return { plain, dense }
+      })
+      eq(got.plain > 30, true, `precondition: wider than its row, ${got.plain}px`)
+      eq(got.dense, got.plain)
+    })
+  }
+
+  for (const [slug, selector] of [
+    ["badge", ".badge-chip-remove"],
+    ["radio-group", ".radio-group-item"],
+  ]) {
+    await openRoute(page, baseUrl, slug)
+
+    await test(`${selector} stays >= 24px wide in compact mode`, async () => {
+      const width = () =>
+        page.locator(`.pg-main ${selector}`).first().evaluate((el) => el.getBoundingClientRect().width)
+      eq((await width()) < 24, true, "precondition: narrower without a density mode")
+      await setRootDensity("compact")
+      const compact = await width()
+      await clearRootDensity()
+
+      eq(compact >= 24, true, `${compact}px >= 24px`)
+    })
+  }
+
+  for (const [slug, selector] of [
+    ["button", ".btn--icon"],
+    ["calendar", ".calendar-nav-button"],
+  ]) {
+    await openRoute(page, baseUrl, slug)
+
+    await test(`a full row leaves ${selector} >= 24px wide in compact mode`, async () => {
+      const got = await page.locator(`.pg-main ${selector}`).first().evaluate((el) => {
+        const row = document.createElement("div")
+        row.style.cssText = "display: flex; width: 10px"
+        el.replaceWith(row)
+        row.append(el)
+        const width = () => el.getBoundingClientRect().width
+        const plain = width()
+        document.documentElement.setAttribute("data-density", "compact")
+        const dense = width()
+        document.documentElement.removeAttribute("data-density")
+        row.replaceWith(el)
+        return { plain, dense }
+      })
+      eq(got.plain < 24, true, `precondition: narrower without a density mode, ${got.plain}px`)
+      eq(got.dense >= 24, true, `${got.dense}px >= 24px`)
+    })
+  }
+
+  await openRoute(page, baseUrl, "toggle")
+
+  await test("a density mode keeps a component's own minimum width", async () => {
+    const min = () => page.evaluate(() => getComputedStyle(document.querySelector(".toggle")).minWidth)
+    const before = await min()
+    eq(px(before) > 24, true, `precondition: toggle sets its own, ${before}`)
+    await setRootDensity("compact")
+    const compact = await min()
+    await clearRootDensity()
+
+    eq(compact, before)
   })
 
   await page.goto(`${baseUrl}/#switch`)

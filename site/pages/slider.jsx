@@ -222,32 +222,6 @@ const [budget, setBudget] = useState([100, 400])
       </section>
 
       <section className="pg-section">
-        <h3>Density</h3>
-        <p>
-          Track height and thumb size scale with{" "}
-          <code>--density-scale</code>. A tighter density suits inline
-          controls; a larger one gives the thumb a bigger hit target.
-        </p>
-        <ComponentPreview code={`<div style={{ "--density-scale": "0.75" }}>
-  <Slider defaultValue={[40]} aria-label="Compact slider" />
-</div>
-<Slider defaultValue={[40]} aria-label="Default slider" />
-<div style={{ "--density-scale": "1.5" }}>
-  <Slider defaultValue={[40]} aria-label="Spacious slider" />
-</div>`}>
-          <div style={{ width: "60%", display: "flex", flexDirection: "column", gap: "2rem" }}>
-            <div style={{ "--density-scale": "0.75" }}>
-              <Slider defaultValue={[40]} aria-label="Compact slider" />
-            </div>
-            <Slider defaultValue={[40]} aria-label="Default slider" />
-            <div style={{ "--density-scale": "1.5" }}>
-              <Slider defaultValue={[40]} aria-label="Spacious slider" />
-            </div>
-          </div>
-        </ComponentPreview>
-      </section>
-
-      <section className="pg-section">
         <h3>Range with Labels</h3>
         <ComponentPreview code={`const [price, setPrice] = useState([20, 80])
 

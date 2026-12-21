@@ -163,6 +163,12 @@
   color: var(--sidebar-foreground);
 }
 
+/* The provider has only a min-height, which a percentage cannot resolve
+   against; `auto` lets the flex row stretch the sidebar to it. */
+.sidebar-provider > .sidebar--none {
+  height: auto;
+}
+
 /* ===================================================================
    Mobile sidebar (inside Sheet)
    =================================================================== */

@@ -151,7 +151,7 @@ import "./ui/table/table.css"
       <section className="pg-section">
         <h3>Density</h3>
         <ComponentPreview code={`{/* Tighter rows for data-dense views */}
-<div style={{ "--density-scale": "0.875" }}>
+<div data-density="comfortable" style={{ "--density-scale": "0.875" }}>
   <Table>
     <TableHeader>
       <TableRow>
@@ -165,7 +165,7 @@ import "./ui/table/table.css"
     </TableBody>
   </Table>
 </div>`}>
-          <div style={{ "--density-scale": "0.875" }}>
+          <div data-density="comfortable" style={{ "--density-scale": "0.875" }}>
             <Table>
               <TableHeader>
                 <TableRow>

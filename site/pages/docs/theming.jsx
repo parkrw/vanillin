@@ -376,15 +376,15 @@ export default function ThemingPage() {
       </p>
 
       <p>
-        <strong>Touch targets are clamped.</strong> Interactive elements
-        enforce a 24px minimum (WCAG&nbsp;2.5.8) so compact mode stays
-        usable on coarse-pointer devices.
+        <strong>Touch targets are clamped.</strong> Inside a density mode,
+        controls are at least 24px tall (WCAG&nbsp;2.5.8), and checkboxes,
+        radios and icon buttons at least 24px wide.
       </p>
 
       <p>
         For a custom scale, set <code>--density-scale</code> to any number
-        directly. The named modes are the API, but the raw variable stays
-        supported.
+        directly, with <code>data-density</code> beside it on a subtree. The
+        named modes are the API, but the raw variable stays supported.
       </p>
 
       <ComponentPreview code={`<div data-density="compact">
