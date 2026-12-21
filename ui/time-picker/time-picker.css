@@ -24,14 +24,16 @@
 }
 
 .time-picker-segment {
+  box-sizing: content-box;
   width: 2ch;
-  padding: 0.125rem 0.125rem;
+  padding: 0.125rem 0.25rem;
   border: none;
   border-radius: var(--radius-item);
   background: transparent;
   font-size: var(--text-md);
   line-height: calc(1.25rem * var(--text-scale));
   text-align: center;
+  font-variant-numeric: tabular-nums;
   color: var(--foreground);
   caret-color: transparent;
 }
@@ -47,7 +49,8 @@
 }
 
 .time-picker-meridiem {
-  width: 3ch;
+  width: 2.25em;
+  margin-inline-start: 0.125rem;
   font-size: var(--text-xs);
   font-weight: var(--weight-medium);
   letter-spacing: 0.025em;

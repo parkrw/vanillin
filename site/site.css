@@ -821,6 +821,44 @@ button.pg-nav-link {
   align-self: flex-start;
 }
 
+.pg-sd-head .radio-group {
+  flex-wrap: wrap;
+}
+
+.pg-ss-stage {
+  font-size: var(--text-md);
+  font-weight: var(--weight-normal);
+  --text-scale: 1;
+  --text-2xs: calc(0.6875rem * var(--text-scale));
+  --text-xs: calc(0.75rem * var(--text-scale));
+  --text-sm: calc(0.8125rem * var(--text-scale));
+  --text-md: calc(0.875rem * var(--text-scale));
+  --text-base: calc(1rem * var(--text-scale));
+  --text-lg: calc(1.125rem * var(--text-scale));
+  --text-2xl: calc(1.5rem * var(--text-scale));
+  --control-scale: 1;
+  --control-height-2xs: calc(1.5rem * var(--control-scale));
+  --control-height-xs: calc(1.75rem * var(--control-scale));
+  --control-height-sm: calc(2rem * var(--control-scale));
+  --control-height-md: calc(2.25rem * var(--control-scale));
+  --control-height-lg: calc(2.5rem * var(--control-scale));
+  --border-width: 1px;
+  --ring-width: 3px;
+  --weight-normal: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --disabled-opacity: 0.5;
+}
+
+@supports (color: oklch(from red l c h / calc(alpha * 0.5))) {
+  .pg-ss-stage {
+    --shadow-strength: 1;
+    --shadow-sm: 0 1px 2px 0 oklch(from var(--shadow-color) l c h / calc(alpha * 0.05 * var(--shadow-strength)));
+    --shadow-md: 0 4px 6px -1px oklch(from var(--shadow-color) l c h / calc(alpha * 0.1 * var(--shadow-strength))), 0 2px 4px -2px oklch(from var(--shadow-color) l c h / calc(alpha * 0.1 * var(--shadow-strength)));
+    --shadow-lg: 0 10px 15px -3px oklch(from var(--shadow-color) l c h / calc(alpha * 0.1 * var(--shadow-strength))), 0 4px 6px -4px oklch(from var(--shadow-color) l c h / calc(alpha * 0.1 * var(--shadow-strength)));
+  }
+}
+
 /* ------------------------------------------------------------------ */
 /*  View Transitions — theme toggle circular wipe                      */
 /* ------------------------------------------------------------------ */

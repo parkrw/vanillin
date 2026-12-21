@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs"
 export default async function run({ page, baseUrl, test, eq }) {
   const KEY = "pg-theme"
   const { contrastRatio } = await import(new URL("../scripts/build-theme.mjs", import.meta.url))
-  const { BRANDS } = await import(new URL("../site/theme.js", import.meta.url))
+  const { BRANDS, SETTINGS } = await import(new URL("../site/theme.js", import.meta.url))
   const css = readFileSync(new URL("../site/site.css", import.meta.url), "utf8")
   const SITE = {
     light: css.match(/:root \{\s*--pg-accent: ([^;]+);/)[1],
@@ -146,9 +146,9 @@ export default async function run({ page, baseUrl, test, eq }) {
       return [l, c * Math.cos((h * Math.PI) / 180), c * Math.sin((h * Math.PI) / 180)]
     }
     const apart = (a, b) => Math.hypot(...oklab(a).map((v, i) => v - oklab(b)[i]))
-    const home = async (scheme, brand) => {
+    const home = async (scheme, brand, others = {}) => {
       await forget()
-      if (brand) await page.evaluate(([key, id]) => localStorage.setItem(key, JSON.stringify({ brand: id, radius: 10, density: "comfortable", preset: "default" })), [KEY, brand])
+      if (brand) await page.evaluate(([key, theme]) => localStorage.setItem(key, JSON.stringify(theme)), [KEY, { brand, radius: 10, density: "comfortable", preset: "default", ...others }])
       await page.emulateMedia({ colorScheme: scheme })
       await page.goto("about:blank")
       await page.goto(`${baseUrl}/#home`)
@@ -164,6 +164,8 @@ export default async function run({ page, baseUrl, test, eq }) {
         }
         return {
           partner: document.documentElement.style.getPropertyValue("--pg-accent-2"),
+          shadow: document.documentElement.style.getPropertyValue("--shadow-strength"),
+          logo: getComputedStyle(document.querySelector(".pg-logo")).color,
           chart1: paint("var(--chart-1)"),
           chart2: paint("var(--chart-2)"),
           up: paint("var(--live-value-up)"),
@@ -205,6 +207,16 @@ export default async function run({ page, baseUrl, test, eq }) {
         }
       })
     }
+
+    await test("the logo and the home charts still follow the brand with every other setting changed", async () => {
+      const others = Object.fromEntries(Object.entries(SETTINGS).map(([key, { initial, options }]) => [key, Object.keys(options).find((id) => id !== initial)]))
+      const seen = await home("dark", "orange", others)
+      const rose = await home("dark", "rose", others)
+      const { accentDark, partnerDark } = BRANDS.find((b) => b.id === "orange")
+      eq(seen.shadow !== "", true, "precondition: a non-brand setting is on the root")
+      eq(JSON.stringify([seen.logo, seen.chart1, seen.chart2]), JSON.stringify([accentDark, accentDark, partnerDark]), "Orange: logo, --chart-1, --chart-2")
+      eq(rose.logo !== seen.logo, true, "Rose changes the logo")
+    })
 
     await test("the home studio's stage sets no accent of its own and inherits the site's", async () => {
       await forget()
