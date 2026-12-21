@@ -189,7 +189,7 @@ export function ShowcaseData() {
 
         <View title="Where it flows" tag="<SankeyChart />" className="pg-sd-span-6 pg-sd-flow">
           <ChartContainer config={flowConfig} style={box(250)}>
-            <SankeyChart nodes={v.nodes} links={v.links} margin={{ left: 1, right: 0 }} accessibilityLayer aria-label="Revenue from region to plan" aria-describedby="pg-sd-flow">
+            <SankeyChart nodes={v.nodes} links={v.links} nodeWidth={8} nodePadding={3} margin={{ top: 18, left: 1, right: 0 }} accessibilityLayer aria-label="Revenue from region to plan" aria-describedby="pg-sd-flow">
               <ChartTooltip content={<ChartTooltipContent />} />
             </SankeyChart>
           </ChartContainer>

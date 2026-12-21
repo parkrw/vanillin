@@ -91,6 +91,35 @@ export default async function run({ page, baseUrl, test, eq }) {
     }
   }
 
+  await test("the studio's Density switch is one fused row at every width, and at 320 when its text runs wider", async () => {
+    const holds = async (at) => {
+      const items = await page.locator('.pg-ss-controls [role="radiogroup"][aria-label="Density"] [role="radio"]').evaluateAll((els) =>
+        els.map((el) => {
+          const { left, right, top } = el.getBoundingClientRect()
+          const range = document.createRange()
+          range.selectNodeContents(el)
+          const text = range.getBoundingClientRect()
+          const column = el.closest(".pg-ss-control").getBoundingClientRect()
+          return { top, whole: text.left >= left && text.right <= right, inside: left >= column.left - 0.5 && right <= column.right + 0.5 }
+        }),
+      )
+      eq(items.length, 3, "precondition: items")
+      eq(new Set(items.map((item) => item.top)).size, 1, `${at}: rows at ${items.map((item) => item.top)}`)
+      eq(items.every((item) => item.whole), true, `${at}: labels whole`)
+      eq(items.every((item) => item.inside), true, `${at}: inside its column`)
+    }
+    for (const width of WIDTHS) {
+      await page.setViewportSize({ width, height: 900 })
+      await settle()
+      await holds(width)
+    }
+    await page.setViewportSize({ width: 320, height: 900 })
+    await withText(true, async () => {
+      await settle()
+      await holds("320 wide text")
+    })
+  })
+
   for (const dir of ["ltr", "rtl"]) {
     await test(`${dir}: the region switch is one fused row, or an even 2 by 2 on a phone, round on its outer corners alone`, () => switchHolds(false, dir))
     await test(`${dir}: the region switch holds its shape when its text runs wider`, () => switchHolds(true, dir))
@@ -240,6 +269,57 @@ export default async function run({ page, baseUrl, test, eq }) {
         eq(found.gap >= 16, true, `${width} ${region}: ${found.gap}px between bars`)
         eq(found.hits.join(" | "), "", `${width} ${region}: overlaps`)
         eq(found.out.join(" | "), "", `${width} ${region}: labels past the card`)
+      }
+    }
+    await pick("All regions")
+  })
+
+  // A band is one thick stroke: on a curve too tight for its width the stroke
+  // swings past the bars and past the thin edge lines drawn along it.
+  await test("the flow chart's bands stay between their bars and under their edge lines, and none reaches the Revenue label, for any region", async () => {
+    for (const width of [320, 360, 390, 1440]) {
+      await page.setViewportSize({ width, height: 900 })
+      for (const region of REGIONS) {
+        await pick(region)
+        await settle()
+        const found = await page.evaluate(() => {
+          const links = [...document.querySelectorAll(".pg-sd .chart-sankey-link")]
+          const label = document.querySelector('.pg-sd .chart-sankey-label[data-index="0"]').getBoundingClientRect()
+          const past = new Set()
+          const covers = new Set()
+          let spill = 0
+          for (const link of links) {
+            const name = `${link.dataset.source}-${link.dataset.target}`
+            const at = (x, y) => link.isPointInStroke(new DOMPoint(x, y))
+            const half = Number(link.getAttribute("stroke-width")) / 2
+            const length = link.getTotalLength()
+            const [start, end] = [link.getPointAtLength(0), link.getPointAtLength(length)]
+            const [top, bottom] = [Math.min(start.y, end.y) - half - 10, Math.max(start.y, end.y) + half + 10]
+            for (let y = top; y <= bottom; y += 2) {
+              for (let d = 1; d <= 25; d += 2) if (at(start.x - d, y) || at(end.x + d, y)) past.add(name)
+            }
+            for (let i = 1; i < 20; i++) {
+              const { x, y } = link.getPointAtLength((length * i) / 20)
+              for (const side of [-1, 1]) {
+                let out = 0
+                while (out < 20 && at(x, y + side * (half + out + 0.5))) out += 0.5
+                spill = Math.max(spill, out)
+              }
+            }
+            const toLocal = link.getScreenCTM().inverse()
+            for (let x = label.left; x <= label.right; x += 2) {
+              for (let y = label.top; y <= label.bottom; y += 2) {
+                const point = new DOMPoint(x, y).matrixTransform(toLocal)
+                if (at(point.x, point.y)) covers.add(name)
+              }
+            }
+          }
+          return { count: links.length, past: [...past].join(), covers: [...covers].join(), spill }
+        })
+        eq(found.count, region === "All regions" ? 7 : 5, `${width} ${region}: precondition: bands`)
+        eq(found.past, "", `${width} ${region}: bands past their bars`)
+        eq(found.spill <= 1.5, true, `${width} ${region}: a band spills ${found.spill}px past its edge line`)
+        eq(found.covers, "", `${width} ${region}: bands under the Revenue label`)
       }
     }
     await pick("All regions")
