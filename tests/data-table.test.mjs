@@ -2461,6 +2461,21 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     await closeSearch()
   })
 
+  await test("icon search: an Escape that ends a composition keeps the text when only keyCode 229 marks it", async () => {
+    await searchIcon.click()
+    try {
+      await page.keyboard.type("bob")
+      eq(await searchInput.inputValue(), "bob", "precondition: the field holds text")
+      await searchInput.evaluate((el) => el.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", keyCode: 229, bubbles: true, cancelable: true })))
+      await page.waitForTimeout(100)
+      eq(await searchInput.inputValue(), "bob", "the composing Escape left the text")
+      await page.keyboard.press("Escape")
+      eq(await searchInput.inputValue(), "", "a plain Escape clears it")
+    } finally {
+      await closeSearch()
+    }
+  })
+
   await test("icon buttons: they are square and at least 24px at the smallest control scale and density", async () => {
     const sizes = () => icons.locator(".data-table-tool").evaluateAll((els) => els.map((el) => { const r = el.getBoundingClientRect(); return [r.width, r.height] }))
     eq((await sizes()).every(([w, h]) => w === 32 && h === 32), true, "2rem at the default scale")

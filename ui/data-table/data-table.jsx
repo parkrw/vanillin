@@ -268,7 +268,7 @@ export function DataTableSearch({
   }
 
   const onKeyDown = (event) => {
-    if (event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing) return
+    if (event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing || event.keyCode === 229) return
     event.preventDefault()
     event.stopPropagation()
     if (value !== "") clear()
