@@ -884,6 +884,26 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     eq(await now(thumb("arrows")), 0.4)
   })
 
+  await test("from an off-grid value the field's arrow keys land where the thumb's do", async () => {
+    for (const [id, start, slider, key, landing] of [
+      ["arrow-max", 100, { min: 1, step: 5 }, "ArrowDown", 96],
+      ["arrow-up", 33, { step: 10 }, "ArrowUp", 40],
+      ["arrow-down", 33, { step: 10 }, "ArrowDown", 20],
+      ["arrow-fraction", 0.32, { max: 1, step: 0.1 }, "ArrowUp", 0.4],
+    ]) {
+      await renderBound(id, { value: [start], slider })
+      await thumb(id).focus()
+      await page.keyboard.press(key)
+      eq(await now(thumb(id)), landing, `${id}: the thumb`)
+      await page.evaluate((start) => window.__bound.set([start]), start)
+      await page.waitForFunction(([id, start]) => document.querySelector(`#${id} .slider-input`).value === start, [id, String(start)])
+      await field(id).focus()
+      await page.keyboard.press(key)
+      await page.keyboard.press("Enter")
+      eq(await now(thumb(id)), landing, `${id}: the field`)
+    }
+  })
+
   await test("disabled takes no typing, and the keypad fits the numbers", async () => {
     await renderBound("keypads", { value: [0], inputs: [{ disabled: true }, { step: 0.5 }, { min: -10 }] })
     eq(await field("keypads", 0).isDisabled(), true)
