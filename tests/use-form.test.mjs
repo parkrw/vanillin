@@ -1578,6 +1578,58 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     }
   })
 
+  await test("a rule that threw is over: later list edits judge nothing", async () => {
+    for (const kind of ["form", "resolver", "row"]) {
+      const got = await page.evaluate(async ({ url, kind }) => {
+        const reactModule = await import("/@id/react")
+        const React = reactModule.default ?? reactModule
+        const domModule = await import("/@id/react-dom/client")
+        const createRoot = domModule.createRoot ?? domModule.default.createRoot
+        const { useForm, useFieldArray } = await import(url)
+        const h = React.createElement
+        const tick = () => new Promise((r) => setTimeout(r, 50))
+        let calls = 0
+        const offline = async () => {
+          calls++
+          throw new Error("offline")
+        }
+        let form, rows
+        function List() {
+          form = useForm({
+            defaultValues: { code: "x", rows: [{ n: "a" }] },
+            resolver: kind === "resolver" ? offline : undefined,
+          })
+          rows = useFieldArray({ control: form.control, name: "rows" })
+          const { errors } = form.formState
+          form.register("code", { validate: kind === "form" ? offline : undefined })
+          const rules = { required: "Required", validate: kind === "row" ? offline : undefined }
+          return h("div", null, rows.fields.map((row, i) =>
+            h("p", { key: row.id },
+              h("input", form.register(`rows.${i}.n`, rules)),
+              h("b", null, errors.rows?.[i]?.n?.message))))
+        }
+        const host = document.body.appendChild(document.createElement("div"))
+        const root = createRoot(host)
+        root.render(h(List))
+        await tick()
+        const threw = await (kind === "row" ? form.trigger("rows.0.n") : form.handleSubmit(() => {})())
+          .then(() => false, () => true)
+        const before = calls
+        for (let i = 0; i < 2; i++) {
+          rows.append({ n: "" })
+          await tick()
+        }
+        const shown = [...host.querySelectorAll("b")].map((b) => b.textContent).join("|")
+        root.unmount()
+        host.remove()
+        return { threw, more: calls - before, shown }
+      }, { url: formUrl, kind })
+      eq(got.threw, true, `${kind}: precondition: the run threw`)
+      eq(got.shown, "||", `${kind}: no row shows an error`)
+      eq(got.more, 0, `${kind}: the rule does not run again`)
+    }
+  })
+
   await test("fixing the only failing row after a list edit leaves no errors behind", async () => {
     const edits = { append: [{ n: "x" }], prepend: [{ n: "x" }], insert: [1, { n: "x" }], swap: [0, 1], move: [0, 1] }
     for (const [name, args] of Object.entries(edits)) {

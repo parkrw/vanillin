@@ -1064,7 +1064,8 @@ function Docs() {
           Submit copies the values first. The rules check that copy and{" "}
           <code>onValid</code> receives it, or the <code>values</code> a resolver
           returned for it, so an edit made while a slow rule runs waits for the
-          next submit.
+          next submit. A class instance is shared, so an edit inside one is not
+          held back.
         </p>
         <p>
           A field registered either way stops being validated when its input
