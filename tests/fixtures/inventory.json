@@ -703,6 +703,7 @@
       "data-table-facet-clear",
       "data-table-facet-content",
       "data-table-facet-count",
+      "data-table-facet-dot",
       "data-table-facet-sep",
       "data-table-facet-trigger",
       "data-table-filter",
@@ -716,17 +717,25 @@
       "data-table-page-nav",
       "data-table-page-size",
       "data-table-pagination",
+      "data-table-pagination--compact",
       "data-table-pinned",
       "data-table-resizer",
       "data-table-row-actions",
       "data-table-row-actions-content",
       "data-table-scroller",
+      "data-table-search",
+      "data-table-search-clear",
+      "data-table-search-field",
       "data-table-selection-count",
       "data-table-sized",
       "data-table-sort-btn",
+      "data-table-tool",
+      "data-table-tool-anchor",
       "data-table-toolbar",
+      "data-table-toolbar--icons",
       "data-table-toolbar-actions",
       "data-table-toolbar-filters",
+      "input",
       "native-select",
       "panel-tools",
       "scroll-area-viewport",
@@ -739,6 +748,9 @@
       "table-row"
     ],
     "data": {
+      "data-cramped": [
+        ""
+      ],
       "data-depth": [],
       "data-resizing": [
         ""
@@ -750,7 +762,11 @@
       "data-selected": [
         ""
       ],
-      "data-sorted": []
+      "data-sorted": [],
+      "data-state": [
+        "closed",
+        "open"
+      ]
     }
   },
   "date-input": {

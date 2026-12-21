@@ -378,6 +378,8 @@ export const PinIcon = () =>
 export const ColumnsIcon = () => icon(<><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M12 3v18" /></>)
 export const GroupIcon = () =>
   icon(<><path d="M3 7h6M3 12h6M3 17h6" /><rect x="13" y="5" width="8" height="6" rx="1" /><rect x="13" y="14" width="8" height="6" rx="1" /></>)
+export const Columns3Icon = () => icon(<><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M9 3v18M15 3v18" /></>, { strokeWidth: "2" })
+export const RowsCollapseIcon = () => icon(<><path d="m7 20 5-5 5 5" /><path d="m7 4 5 5 5-5" /></>, { strokeWidth: "2" })
 export const RowsExpandIcon = () => icon(<><path d="m7 15 5 5 5-5" /><path d="m7 9 5-5 5 5" /></>, { strokeWidth: "2" })
 export const RocketIcon = () =>
   icon(

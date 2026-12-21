@@ -8,15 +8,16 @@
     "button",
     "command",
     "dropdown-menu",
-    "native-select",
+    "input",
     "popover",
     "scroll-area",
     "separator",
     "shortcuts",
-    "table"
+    "table",
+    "tooltip"
   ],
   "files": {
-    "data-table.css": "sha256-qtoCeF4CDuOUIFQv1pWY6xop6AIjBAvcc8Hepny39TM=",
-    "data-table.jsx": "sha256-zEtBHhRLc0NvZfA8k59MhySulMClDj7CNVDIB76SPzU="
+    "data-table.css": "sha256-tnmKQfOvQUgjbwP1YycCtHHqSQw2yEqwTZEFxKPTAtI=",
+    "data-table.jsx": "sha256-CXS/0X6GSnUQSUz3jpmxAfh9+aG3x+FcRZhVGndsTZI="
   }
 }

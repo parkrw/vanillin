@@ -1,7 +1,8 @@
 /* Data-table pattern — toolbar and pagination layout over ui/table. */
 
 @import "../scroll-area/scroll-area.css";
-@import "../native-select/native-select.css";
+@import "../dropdown-menu/dropdown-menu.css";
+@import "../tooltip/tooltip.css";
 
 .data-table-toolbar {
   display: flex;
@@ -35,6 +36,128 @@
 .data-table-toolbar-actions {
   margin-inline-start: auto;
 }
+
+/* ── Icon toolbar ────────────────────────────────────────────────── */
+
+/* Aligned to the top, so the icons hold still when a cramped search adds a
+   row under them. Positioned, because that row is placed against it. */
+.data-table-toolbar--icons {
+  position: relative;
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 0.25rem;
+}
+
+.data-table-tool-anchor {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.data-table-tool.btn--sm {
+  position: relative;
+  inline-size: max(24px, var(--control-height-sm));
+  block-size: max(24px, var(--control-height-sm));
+  padding: 0;
+}
+
+/* Takes the free room at the row's start, with its icon at the end of it, so
+   100% of its width is what the open field may cover. */
+.data-table-search {
+  position: relative;
+  display: flex;
+  flex: 1 1 12rem;
+  justify-content: flex-end;
+  min-inline-size: max(24px, var(--control-height-sm));
+}
+
+.data-table-search[data-state="open"] .data-table-tool {
+  visibility: hidden;
+}
+
+/* While the input is wider than the growing box, flex-end lets it spill
+   toward the start, away from the next icon. */
+.data-table-search-field {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  display: flex;
+  justify-content: flex-end;
+  inline-size: min(12rem, 100%);
+  block-size: max(24px, var(--control-height-sm));
+  transition:
+    inline-size var(--motion-medium) var(--motion-ease),
+    opacity var(--motion-medium) var(--motion-ease);
+}
+
+.data-table-search[data-cramped] {
+  position: static;
+  margin-block-end: calc(max(24px, var(--control-height-sm)) + 0.5rem);
+}
+
+.data-table-search[data-cramped] > .data-table-search-field {
+  inset-block-start: calc(max(24px, var(--control-height-sm)) + 0.5rem);
+  inline-size: 100%;
+}
+
+.data-table-search > .data-table-search-field[data-state="closed"] {
+  inline-size: max(24px, var(--control-height-sm));
+  opacity: 0.4;
+}
+
+@starting-style {
+  .data-table-search > .data-table-search-field[data-state="open"] {
+    inline-size: max(24px, var(--control-height-sm));
+    opacity: 0.4;
+  }
+}
+
+.data-table-search-field > svg {
+  position: absolute;
+  inset-block-start: calc(50% - 0.5rem);
+  inset-inline-start: calc((max(24px, var(--control-height-sm)) - 1rem) / 2);
+  width: 1rem;
+  height: 1rem;
+  color: var(--muted-foreground);
+  pointer-events: none;
+}
+
+.data-table-search-field > .input {
+  flex: none;
+  block-size: 100%;
+  padding-block: 0;
+  padding-inline: max(24px, var(--control-height-sm)) var(--space-2);
+}
+
+.data-table-search-field:has(> .data-table-search-clear) > .input {
+  padding-inline-end: max(24px, var(--control-height-sm));
+}
+
+.data-table-search-field > .input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.data-table-search-clear.btn {
+  position: absolute;
+  inset-block-start: calc(50% - max(24px, var(--control-height-2xs)) / 2);
+  inset-inline-end: calc((max(24px, var(--control-height-sm)) - max(24px, var(--control-height-2xs))) / 2);
+  inline-size: max(24px, var(--control-height-2xs));
+  block-size: max(24px, var(--control-height-2xs));
+  padding: 0;
+}
+
+.data-table-search-clear.btn > svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .data-table-search-field {
+    transition: none;
+  }
+}
+
+/* ── Pagination ──────────────────────────────────────────────────── */
 
 /* Both rows wrap: the page controls alone are wider than a phone-width
    column and were forcing a document-wide horizontal scroll. */
@@ -97,6 +220,58 @@
   gap: 0.25rem;
 }
 
+/* DataTablePagination's one line. Under a modifier, because a footer built by
+   hand from the classes above keeps its rows. */
+.data-table-pagination--compact {
+  flex-wrap: nowrap;
+  gap: 0.75rem;
+}
+
+/* Gives way before the controls do: two lines, then an ellipsis. */
+.data-table-pagination--compact > .data-table-selection-count {
+  display: -webkit-box;
+  flex: 1 1 0;
+  min-inline-size: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: var(--text-sm);
+  line-height: 1.25;
+}
+
+.data-table-pagination--compact > .data-table-page-controls {
+  position: relative;
+  flex-shrink: 0;
+}
+
+/* Read out on a page change; the text between the arrows is what shows. */
+.data-table-pagination--compact .data-table-page-info {
+  position: absolute;
+  min-inline-size: 0;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.data-table-pagination--compact .data-table-page-nav {
+  gap: 0;
+}
+
+.data-table-pagination--compact .data-table-page-size {
+  padding-inline: var(--space-1);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.data-table-pagination--compact .data-table-page-size.btn {
+  block-size: max(24px, var(--control-height-sm));
+}
+
+.data-table-page-nav .data-table-tool > svg:dir(rtl) {
+  scale: -1 1;
+}
+
 /* Sort header button — compact ghost button inside <th> */
 .data-table-sort-btn {
   display: inline-flex;
@@ -142,6 +317,17 @@
   width: 1rem;
   height: 1rem;
   flex-shrink: 0;
+}
+
+/* Drawn as a border, which forced colors keep where they drop a background. */
+.data-table-facet-dot {
+  position: absolute;
+  inset-block-start: 0.25rem;
+  inset-inline-end: 0.25rem;
+  inline-size: 0;
+  block-size: 0;
+  border: 0.25rem solid var(--primary);
+  border-radius: 50%;
 }
 
 .data-table-facet-sep {

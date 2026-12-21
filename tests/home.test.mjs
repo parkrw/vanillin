@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs"
 
 const SECTIONS = [".pg-sb", ".pg-ss", ".pg-sd", ".pg-sl"]
 
-export default async function run({ page, baseUrl, test, eq }) {
+export default async function run({ page, baseUrl, test, eq, near }) {
   const { categories } = await import(new URL("../site/registry.js", import.meta.url))
   const { components } = JSON.parse(readFileSync(new URL("../registry.json", import.meta.url), "utf8"))
   const total = Object.keys(components).length
@@ -12,6 +12,12 @@ export default async function run({ page, baseUrl, test, eq }) {
     await page.setViewportSize({ width, height: 900 })
     await page.goto(`${baseUrl}/#home`)
     for (const section of SECTIONS) await page.locator(section).waitFor()
+  }
+  const openSearch = async () => {
+    const field = page.locator('.pg-sb-stage .data-table-search-field[data-state="open"] input')
+    if ((await field.count()) === 0) await page.locator(".pg-sb-stage").getByRole("button", { name: "Search services" }).click()
+    await field.waitFor()
+    return field
   }
   const settleFrames = () => page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
 
@@ -155,7 +161,7 @@ export default async function run({ page, baseUrl, test, eq }) {
 
   await test("the board's table shows one No results row for a search that matches nothing, and its rows return", async () => {
     await openHome()
-    const search = page.locator(".pg-sb-stage input").first()
+    const search = await openSearch()
     const rowCount = () => page.locator(".pg-sb-stage tbody tr").count()
     const before = await rowCount()
     eq(before > 1, true, "precondition: rows shown")
@@ -181,13 +187,13 @@ export default async function run({ page, baseUrl, test, eq }) {
   await test("the board's table paints search matches in its body and pages twelve rows five at a time", async () => {
     await openHome()
     const stage = page.locator(".pg-sb-stage")
-    eq(await stage.locator(".data-table-page-info").textContent(), "Page 1 of 3", "pages before a search")
-    await stage.locator("input").first().fill("us-west")
+    eq(await stage.locator(".data-table-page-size").textContent(), "1 / 3 · 5 rows", "pages before a search")
+    await (await openSearch()).fill("us-west")
     await page.waitForFunction(() => document.querySelectorAll(".pg-sb-stage tbody tr[data-id]").length === 3)
-    eq(await stage.locator(".data-table-page-info").textContent(), "Page 1 of 1", "pages after a search")
+    eq(await stage.locator(".data-table-page-size").textContent(), "1 / 1 · 5 rows", "pages after a search")
     const painted = await page.evaluate(() => [...CSS.highlights.get("vanillin-table-search")].map((r) => r.toString()))
     eq(JSON.stringify(painted), JSON.stringify(["us-west", "us-west", "us-west"]))
-    await stage.locator("input").first().fill("")
+    await (await openSearch()).fill("")
     await page.waitForFunction(() => document.querySelectorAll(".pg-sb-stage tbody tr[data-id]").length === 5)
   })
 
@@ -210,7 +216,7 @@ export default async function run({ page, baseUrl, test, eq }) {
   await test("right-clicking the board table's No results row opens no menu", async () => {
     await openHome()
     const stage = page.locator(".pg-sb-stage")
-    await stage.locator("input").first().fill("zzzz")
+    await (await openSearch()).fill("zzzz")
     const empty = stage.locator("tbody tr", { hasText: "No results." })
     await empty.waitFor()
     await stage.locator("tbody tr[data-id]").first().waitFor({ state: "detached" })
@@ -223,7 +229,7 @@ export default async function run({ page, baseUrl, test, eq }) {
     })
     await settleFrames()
     eq(await page.locator('[role="menu"]:popover-open').count(), 0, "open menus")
-    await stage.locator("input").first().fill("")
+    await (await openSearch()).fill("")
     await page.waitForFunction(() => document.querySelectorAll(".pg-sb-stage tbody tr[data-id]:not(.pg-sb-dt-detail)").length === 5)
   })
 
@@ -242,7 +248,7 @@ export default async function run({ page, baseUrl, test, eq }) {
     await stage.locator(`tr.pg-sb-dt-detail[data-id="${first}"]`).waitFor()
   })
 
-  await test("the board table's row actions mark and remove a row, Columns hides a column, Status narrows rows and Collapse closes details", async () => {
+  await test("the board table's row actions mark and remove a row, Columns hides a column, the Status filter narrows rows and Collapse closes details", async () => {
     await openHome()
     const stage = page.locator(".pg-sb-stage")
     const rows = stage.locator("tbody tr[data-id]:not(.pg-sb-dt-detail)")
@@ -275,15 +281,111 @@ export default async function run({ page, baseUrl, test, eq }) {
     await stage.getByRole("button", { name: "Collapse" }).click()
     await stage.locator("tr.pg-sb-dt-detail").first().waitFor({ state: "detached" })
 
-    await stage.getByRole("button", { name: /^Status/ }).click()
+    await stage.getByRole("button", { name: /^Filter by Status/ }).click()
     await page.getByRole("option", { name: /Degraded/ }).click()
     await page.keyboard.press("Escape")
     await page.waitForFunction(() => [...document.querySelectorAll(".pg-sb-stage tbody .badge")].every((b) => b.textContent === "Degraded"))
     eq((await rows.count()) > 0, true, "rows after filtering to Degraded")
-    await stage.getByRole("button", { name: /^Status/ }).click()
+    const filter = stage.locator(".data-table-facet-trigger")
+    eq(await filter.getAttribute("aria-label"), "Filter by Status: Degraded", "the icon's name says what is picked")
+    eq(await filter.locator(".data-table-facet-dot").isVisible(), true, "and a dot marks it")
+    await stage.getByRole("button", { name: /^Filter by Status/ }).click()
     await page.getByRole("option", { name: /Degraded/ }).click()
     await page.keyboard.press("Escape")
     await page.waitForFunction(() => [...document.querySelectorAll(".pg-sb-stage tbody .badge")].some((b) => b.textContent !== "Degraded"))
+  })
+
+  await test("the board's table keeps its icons on one row and its pager on one line at every width, and the open search covers neither edge nor icon", async () => {
+    const measure = () =>
+      page.evaluate(() => {
+        const box = (el) => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, height: r.height } }
+        const table = document.querySelector(".pg-sb-dt")
+        const input = table.querySelector(".data-table-search-field input")
+        const text = document.createElement("canvas").getContext("2d")
+        if (input) text.font = getComputedStyle(input).font
+        const pad = input && getComputedStyle(input)
+        return {
+          toolbar: box(table.querySelector(".data-table-toolbar")),
+          icons: [...table.querySelectorAll(".data-table-toolbar .data-table-tool")].map(box),
+          field: input && box(table.querySelector(".data-table-search-field")),
+          placeholder: input && text.measureText(input.placeholder).width,
+          room: input && input.getBoundingClientRect().width - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight) - 2 * parseFloat(pad.borderLeftWidth),
+          pager: box(table.querySelector(".data-table-pagination")),
+          nav: [...table.querySelectorAll(".data-table-page-nav button")].map(box),
+          navWidths: [...table.querySelectorAll(".data-table-page-nav button")].map((el) => el.scrollWidth - el.clientWidth),
+        }
+      })
+    try {
+      for (const width of [320, 390, 768, 1440]) {
+        await openHome(width)
+        await page.locator('.pg-sb-chip[aria-controls]', { hasText: "<DataTable />" }).click()
+        await page.locator(".pg-sb-dt").waitFor()
+        const closed = await measure()
+        eq(closed.field, null, `${width}: precondition: the search is closed`)
+        eq(closed.icons.length, 4, `${width}: icons`)
+        eq(new Set(closed.icons.map((b) => Math.round(b.top))).size, 1, `${width}: one row of icons`)
+        eq(closed.icons.every((b) => b.left >= closed.toolbar.left - 0.5 && b.right <= closed.toolbar.right + 0.5), true, `${width}: icons inside the toolbar`)
+        near(closed.icons.at(-1).right, closed.toolbar.right, 0.6, `${width}: aligned to the inline end`)
+        eq(new Set(closed.nav.map((b) => Math.round(b.top + b.height / 2))).size, 1, `${width}: one line of page controls`)
+        eq(closed.pager.height <= 49, true, `${width}: the pager is ${closed.pager.height}px tall, its padding included`)
+        eq(closed.nav.at(-1).right <= closed.pager.right + 0.5 && closed.nav[0].left >= closed.pager.left, true, `${width}: controls inside the pager`)
+        eq(closed.navWidths.every((over) => over <= 0), true, `${width}: no control is cut`)
+
+        await openSearch()
+        await page.waitForTimeout(450)
+        const open = await measure()
+        eq(JSON.stringify(open.icons), JSON.stringify(closed.icons), `${width}: icons hold still`)
+        eq(open.field.left >= open.toolbar.left - 0.5 && open.field.right <= open.toolbar.right + 0.5, true, `${width}: field inside the toolbar`)
+        eq(open.placeholder <= open.room, true, `${width}: placeholder ${open.placeholder}px in ${open.room}px`)
+        const beside = Math.abs(open.field.top - open.icons[0].top) < 1
+        eq(beside, width !== 320, `${width}: field ${beside ? "beside" : "under"} the icons`)
+        if (beside) eq(open.field.right < open.icons[1].left, true, `${width}: field ends before the filter icon`)
+        else {
+          eq(open.field.top >= open.icons[0].bottom, true, `${width}: field under the icons`)
+          near(open.field.right - open.field.left, open.toolbar.right - open.toolbar.left, 0.6, `${width}: field fills its row`)
+          eq(open.field.bottom <= open.toolbar.bottom, true, `${width}: the toolbar grew to hold it`)
+        }
+        await page.keyboard.press("Escape")
+        await page.locator(".pg-sb-stage .data-table-search-field").waitFor({ state: "detached" })
+      }
+    } finally {
+      await openHome()
+    }
+  })
+
+  await test("the board's table picks its rows per page from the pager's menu", async () => {
+    await openHome()
+    const stage = page.locator(".pg-sb-stage")
+    const place = stage.locator(".data-table-page-size")
+    const menu = page.locator('[role="menu"]:popover-open')
+    const pick = async (size) => {
+      await place.click()
+      await menu.getByRole("menuitemradio", { name: String(size), exact: true }).click()
+      await menu.waitFor({ state: "hidden" })
+    }
+    eq((await place.textContent()).endsWith("· 5 rows"), true, "precondition: five rows a page")
+    await pick(10)
+    eq(await stage.locator("tbody tr[data-id]:not(.pg-sb-dt-detail)").count(), 10)
+    eq(/^1 \/ 2 · 10 rows$/.test(await place.textContent()), true, await place.textContent())
+    await pick(5)
+    eq(await stage.locator("tbody tr[data-id]:not(.pg-sb-dt-detail)").count(), 5)
+  })
+
+  await test("the board table's hint names the right gesture for the pointer", async () => {
+    await openHome()
+    const hint = page.locator(".pg-sb-dt .data-table-selection-count")
+    eq(await hint.textContent(), "Right-click a row for its actions.")
+    const context = await page.context().browser().newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } })
+    try {
+      const phone = await context.newPage()
+      await phone.goto(`${baseUrl}/#home`)
+      const touchHint = phone.locator(".pg-sb-dt .data-table-selection-count")
+      await touchHint.waitFor()
+      eq(await phone.evaluate(() => matchMedia("(pointer: coarse)").matches), true, "precondition: a coarse pointer")
+      eq(await touchHint.textContent(), "Press and hold a row for its actions.")
+    } finally {
+      await context.close()
+    }
   })
 
   await test("a touch long-press on a board table row opens that row's menu", async () => {
@@ -477,7 +579,7 @@ export default async function run({ page, baseUrl, test, eq }) {
     await stage.getByRole("button", { name: "Send" }).click()
     await stage.locator(".pg-sb-col > :not(.composer)", { hasText: "Ship it" }).waitFor()
     await pick("<DataTable />")
-    await stage.locator("input").first().waitFor()
+    await stage.locator(".pg-sb-dt").waitFor()
   })
 
   await test("light: the accent's small text reaches 4.5:1 on its background", async () => {

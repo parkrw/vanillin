@@ -1,4 +1,5 @@
-import { useState, useRef, useEffect } from "react"
+import { useState, useRef, useEffect, useLayoutEffect } from "react"
+import { flushSync } from "react-dom"
 import { cn } from "../../lib/cn.js"
 import { TableRow, TableCell } from "../table/table.jsx"
 import { Popover, PopoverTrigger, PopoverContent } from "../popover/popover.jsx"
@@ -14,10 +15,19 @@ import {
 import { Badge } from "../badge/badge.jsx"
 import { Separator } from "../separator/separator.jsx"
 import { Button } from "../button/button.jsx"
-import { NativeSelect, NativeSelectOption } from "../native-select/native-select.jsx"
+import { Input } from "../input/input.jsx"
 import { ScrollArea, ScrollBar } from "../scroll-area/scroll-area.jsx"
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent } from "../dropdown-menu/dropdown-menu.jsx"
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+} from "../dropdown-menu/dropdown-menu.jsx"
+import { Tooltip, TooltipTrigger, TooltipContent } from "../tooltip/tooltip.jsx"
 import { useHighlight } from "../../lib/use-highlight.js"
+import { usePresence } from "../../lib/use-presence.js"
 import { useDirection } from "../../lib/direction.jsx"
 import { composeHandlers } from "../../lib/compose-handlers.js"
 import { useComposedRefs } from "../../lib/compose-refs.js"
@@ -92,6 +102,182 @@ export function DataTableColumnHeader({ column, title, className, ...props }) {
   )
 }
 
+// ── Icon toolbar ────────────────────────────────────────────────────
+
+function SearchIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="11" cy="11" r="7" />
+      <path d="m21 21-4-4" />
+    </svg>
+  )
+}
+
+function FunnelIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 5h16l-6 7.5V18l-4 2v-7.5Z" />
+    </svg>
+  )
+}
+
+function CloseIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M18 6 6 18" />
+      <path d="m6 6 12 12" />
+    </svg>
+  )
+}
+
+// ui/popover and ui/dropdown-menu align physically; map the logical edge under RTL.
+const physicalAlign = (dir, align) =>
+  dir === "rtl" && align !== "center" ? (align === "end" ? "start" : "end") : align
+
+/**
+ * Square ghost icon button for a `.data-table-toolbar--icons` row. `label` is
+ * its accessible name and its tooltip. A menu or popover trigger takes the look
+ * through `as`: `<DropdownMenuTrigger as={DataTableToolButton} label="Columns">`.
+ * The tooltip anchors to a wrapping span, which leaves the button's ref to that
+ * trigger. Rest lands on the button.
+ */
+export function DataTableToolButton({ label, className, children, ...props }) {
+  const [named, setNamed] = useState(false)
+  return (
+    <Tooltip open={named} onOpenChange={setNamed}>
+      <TooltipTrigger
+        as="span"
+        className="data-table-tool-anchor"
+        aria-describedby={undefined}
+        onFocus={(event) => {
+          // A tap, or a menu closed with the pointer, focuses the button too,
+          // and would leave its tooltip up until the next blur.
+          if (!event.target.matches(":focus-visible")) event.preventDefault()
+        }}
+        onClick={() => setNamed(false)}
+      >
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className={cn("data-table-tool", className)}
+          aria-label={label}
+          {...props}
+        >
+          {children}
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
+  )
+}
+
+const SEARCH_ROOM_REM = 9
+
+/**
+ * Search that opens from an icon. Controlled through `value` and
+ * `onValueChange`; text set from outside opens it too. It closes on blur when
+ * empty. Escape clears the text, then closes and returns focus to the icon.
+ * `label` names the icon and the field, and is the default placeholder.
+ * `className` lands on the root, rest on the input.
+ */
+export function DataTableSearch({
+  value = "",
+  onValueChange,
+  label = "Search",
+  placeholder = label,
+  className,
+  ...props
+}) {
+  const [opened, setOpened] = useState(false)
+  const [cramped, setCramped] = useState(false)
+  const rootRef = useRef(null)
+  const openerRef = useRef(null)
+  const fieldRef = useRef(null)
+  const inputRef = useRef(null)
+  const open = opened || value !== ""
+  const present = usePresence(open, fieldRef) || open
+
+  useLayoutEffect(() => {
+    const root = rootRef.current
+    const observer = new ResizeObserver(() => {
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
+      setCramped(root.clientWidth < SEARCH_ROOM_REM * rem)
+    })
+    observer.observe(root)
+    return () => observer.disconnect()
+  }, [])
+
+  // Committed before the focus call, so the field exists and the next key lands in it.
+  const show = (next, target) => {
+    flushSync(() => setOpened(next))
+    target.current?.focus({ preventScroll: true })
+  }
+
+  const clear = () => {
+    onValueChange?.("")
+    inputRef.current?.focus()
+  }
+
+  const onKeyDown = (event) => {
+    if (event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing) return
+    event.preventDefault()
+    event.stopPropagation()
+    if (value !== "") clear()
+    else show(false, openerRef)
+  }
+
+  return (
+    <div
+      ref={rootRef}
+      className={cn("data-table-search", className)}
+      data-state={open ? "open" : "closed"}
+      data-cramped={present && cramped ? "" : undefined}
+    >
+      <DataTableToolButton ref={openerRef} label={label} aria-expanded={open} onClick={() => show(true, inputRef)}>
+        <SearchIcon />
+      </DataTableToolButton>
+      {present && (
+        <div
+          ref={fieldRef}
+          className="data-table-search-field"
+          data-state={open ? "open" : "closed"}
+          inert={!open}
+          onKeyDown={onKeyDown}
+          onFocus={(event) => setOpened(event.target === inputRef.current)}
+          onBlur={(event) => {
+            // Leaving the window blurs the input but keeps it the active element.
+            if (document.activeElement !== event.target) setOpened(false)
+          }}
+        >
+          <SearchIcon />
+          <Input
+            type="search"
+            aria-label={label}
+            placeholder={placeholder}
+            {...props}
+            ref={inputRef}
+            value={value}
+            onChange={(event) => onValueChange?.(event.target.value)}
+          />
+          {value !== "" && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="data-table-search-clear"
+              aria-label="Clear search"
+              onClick={clear}
+            >
+              <CloseIcon />
+            </Button>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
 // ── Inline SVG for the faceted trigger icon ─────────────────────────
 
 function PlusCircle() {
@@ -130,8 +316,11 @@ function byValue(a, b) {
  *   title    – display name for the filter
  *   options  – optional `{ label, value, icon }[]`; when omitted the faceted
  *              values are used directly
+ *   iconOnly – a funnel icon button for a `.data-table-toolbar--icons` row;
+ *              its name says what is picked, and a dot marks it
  */
-export function DataTableFacetedFilter({ column, title, options: optionsProp, ...props }) {
+export function DataTableFacetedFilter({ column, title, options: optionsProp, iconOnly = false, ...props }) {
+  const dir = useDirection()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState("")
   const commandRef = useRef(null)
@@ -167,35 +356,47 @@ export function DataTableFacetedFilter({ column, title, options: optionsProp, ..
     column.setFilterValue(next.size ? [...next] : undefined)
   }
 
+  const labelOf = (value) => options.find((o) => o.value === value)?.label ?? value
+  const picked = selected.size <= 2 ? [...selected].map(labelOf).join(", ") : `${selected.size} selected`
+
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
       {/* Rest lands on the trigger — the root Popover renders no DOM node. */}
-      <PopoverTrigger as={Button} type="button" variant="outline" size="sm" className="data-table-facet-trigger" {...props}>
-        <PlusCircle />
-        {title}
-        {selected.size > 0 && (
-          <>
-            <Separator orientation="vertical" decorative className="data-table-facet-sep" />
-            {selected.size <= 2 ? (
-              [...selected].map((v) => {
-                const opt = options.find((o) => o.value === v)
-                return (
+      {iconOnly ? (
+        <PopoverTrigger
+          as={DataTableToolButton}
+          label={picked ? `Filter by ${title}: ${picked}` : `Filter by ${title}`}
+          className="data-table-facet-trigger"
+          {...props}
+        >
+          <FunnelIcon />
+          {selected.size > 0 && <span className="data-table-facet-dot" aria-hidden="true" />}
+        </PopoverTrigger>
+      ) : (
+        <PopoverTrigger as={Button} type="button" variant="outline" size="sm" className="data-table-facet-trigger" {...props}>
+          <PlusCircle />
+          {title}
+          {selected.size > 0 && (
+            <>
+              <Separator orientation="vertical" decorative className="data-table-facet-sep" />
+              {selected.size <= 2 ? (
+                [...selected].map((v) => (
                   <Badge key={v} variant="secondary" className="data-table-facet-badge">
-                    {opt?.label ?? v}
+                    {labelOf(v)}
                   </Badge>
-                )
-              })
-            ) : (
-              <Badge variant="secondary" className="data-table-facet-badge">
-                {selected.size} selected
-              </Badge>
-            )}
-          </>
-        )}
-      </PopoverTrigger>
+                ))
+              ) : (
+                <Badge variant="secondary" className="data-table-facet-badge">
+                  {selected.size} selected
+                </Badge>
+              )}
+            </>
+          )}
+        </PopoverTrigger>
+      )}
       <PopoverContent
         className="data-table-facet-content"
-        align="start"
+        align={iconOnly ? physicalAlign(dir, "end") : "start"}
         aria-label={`Filter by ${title}`}
       >
         <Command ref={commandRef}>
@@ -543,11 +744,13 @@ function insertBeforeLarger(list, value) {
 }
 
 /**
- * Pager bound to a `useDataTable` instance: rows-per-page select, `Page X of Y`
- * and previous/next buttons gated on the table's own getters. Works unchanged
- * under `manualPagination`, where the page count comes from `pageCount` or `rowCount`.
- * `children` fills the leading slot (selection count, loading status).
- * An empty `pageSizeOptions` hides the select. `showFirstLast` adds jump-to-first and jump-to-last buttons.
+ * One-line pager bound to a `useDataTable` instance: previous and next buttons
+ * gated on the table's own getters, around `1 / 3 · 5 rows`, which opens the
+ * rows-per-page menu. Works unchanged under `manualPagination`, where the page
+ * count comes from `pageCount` or `rowCount`. `children` fills the leading slot
+ * (selection count, loading status) and gives way first when the line is short.
+ * An empty `pageSizeOptions` leaves the middle as plain text. `showFirstLast`
+ * adds jump-to-first and jump-to-last buttons.
  */
 export function DataTablePagination({
   table,
@@ -557,9 +760,15 @@ export function DataTablePagination({
   children,
   ...props
 }) {
+  const dir = useDirection()
   const { pageIndex, pageSize } = table.getState().pagination
-  // The current size is always listed, or the select would show a size the
-  // table is not using. A starting size the consumer wants to stay reachable
+  // A caller's own pageCount can be 0, and the index outlives its page for the
+  // render before the engine clamps it.
+  const pageCount = Math.max(1, table.getPageCount())
+  const page = Math.min(pageIndex + 1, pageCount)
+  const place = `${page} / ${pageCount} · ${pageSize} ${pageSize === 1 ? "row" : "rows"}`
+  // The current size is always listed, or the menu would check no size the
+  // table is using. A starting size the consumer wants to stay reachable
   // belongs in pageSizeOptions.
   const sizes = pageSizeOptions.includes(pageSize)
     ? pageSizeOptions
@@ -568,79 +777,55 @@ export function DataTablePagination({
   const canNext = table.getCanNextPage()
 
   return (
-    <div className={cn("data-table-pagination", className)} {...props}>
+    <div className={cn("data-table-pagination", "data-table-pagination--compact", className)} {...props}>
       {children != null && (
         <div className="data-table-selection-count">{children}</div>
       )}
       <div className="data-table-page-controls">
-        {pageSizeOptions.length > 0 && (
-          <div className="data-table-page-size">
-            <label>
-              <span>Rows per page</span>
-              <NativeSelect
-                value={pageSize}
-                onChange={(e) => table.setPageSize(Number(e.target.value))}
-              >
-                {sizes.map((size) => (
-                  <NativeSelectOption key={size} value={size}>
-                    {size}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
-            </label>
-          </div>
-        )}
         <div className="data-table-page-info" aria-live="polite">
-          Page {Math.min(pageIndex + 1, table.getPageCount())} of {table.getPageCount()}
+          Page {page} of {pageCount}
         </div>
         <div className="data-table-page-nav">
           {showFirstLast && (
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              className="btn--sm"
-              onClick={() => table.setPageIndex(0)}
-              disabled={!canPrevious}
-              aria-label="First page"
-            >
+            <DataTableToolButton label="First page" onClick={() => table.setPageIndex(0)} disabled={!canPrevious}>
               <ChevronsLeft />
-            </Button>
+            </DataTableToolButton>
           )}
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            className="btn--sm"
-            onClick={() => table.previousPage()}
-            disabled={!canPrevious}
-            aria-label="Previous page"
-          >
+          <DataTableToolButton label="Previous page" onClick={() => table.previousPage()} disabled={!canPrevious}>
             <ChevronLeft />
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            className="btn--sm"
-            onClick={() => table.nextPage()}
-            disabled={!canNext}
-            aria-label="Next page"
-          >
+          </DataTableToolButton>
+          {pageSizeOptions.length > 0 ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                as={Button}
+                variant="ghost"
+                size="sm"
+                className="data-table-page-size"
+                aria-label={`Page ${place} per page`}
+              >
+                <bdi>{place}</bdi>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align={physicalAlign(dir, "end")} aria-label="Rows per page">
+                <DropdownMenuLabel>Rows per page</DropdownMenuLabel>
+                <DropdownMenuRadioGroup value={pageSize} onValueChange={(size) => table.setPageSize(size)}>
+                  {sizes.map((size) => (
+                    <DropdownMenuRadioItem key={size} value={size}>
+                      {size}
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : (
+            <span className="data-table-page-size" aria-hidden="true"><bdi>{place}</bdi></span>
+          )}
+          <DataTableToolButton label="Next page" onClick={() => table.nextPage()} disabled={!canNext}>
             <ChevronRightIcon />
-          </Button>
+          </DataTableToolButton>
           {showFirstLast && (
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              className="btn--sm"
-              onClick={() => table.setPageIndex(table.getPageCount() - 1)}
-              disabled={!canNext}
-              aria-label="Last page"
-            >
+            <DataTableToolButton label="Last page" onClick={() => table.setPageIndex(pageCount - 1)} disabled={!canNext}>
               <ChevronsRight />
-            </Button>
+            </DataTableToolButton>
           )}
         </div>
       </div>
@@ -689,9 +874,6 @@ export function DataTableRowActions({ label, align = "end", className, onClick, 
     }
   })
 
-  // ui/dropdown-menu aligns physically; map the logical edge under RTL.
-  const physicalAlign = dir === "rtl" && align !== "center" ? (align === "end" ? "start" : "end") : align
-
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -706,7 +888,7 @@ export function DataTableRowActions({ label, align = "end", className, onClick, 
         <Ellipsis />
       </DropdownMenuTrigger>
       <DropdownMenuContent
-        align={physicalAlign}
+        align={physicalAlign(dir, align)}
         className="data-table-row-actions-content"
         onClick={(event) => event.stopPropagation()}
       >

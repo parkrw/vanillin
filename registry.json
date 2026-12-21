@@ -398,19 +398,21 @@
         "button",
         "command",
         "dropdown-menu",
-        "native-select",
+        "input",
         "popover",
         "scroll-area",
         "separator",
         "shortcuts",
-        "table"
+        "table",
+        "tooltip"
       ],
       "lib": [
         "cn.js",
         "compose-handlers.js",
         "compose-refs.js",
         "direction.jsx",
-        "use-highlight.js"
+        "use-highlight.js",
+        "use-presence.js"
       ]
     },
     "date-input": {
