@@ -1377,6 +1377,67 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     eq(probe.kept, true, "the surviving nested rows are not remounted")
   })
 
+  await test("a cleared row field stays cleared when an earlier row goes", async () => {
+    const got = await page.evaluate(async (url) => {
+      const reactModule = await import("/@id/react")
+      const React = reactModule.default ?? reactModule
+      const domModule = await import("/@id/react-dom/client")
+      const createRoot = domModule.createRoot ?? domModule.default.createRoot
+      const { useForm, useFieldArray } = await import(url)
+      const h = React.createElement
+      const tick = () => new Promise((r) => setTimeout(r, 50))
+      let form, rows
+      function List() {
+        form = useForm({ defaultValues: { rows: [{ note: "a" }, { note: "b" }] } })
+        rows = useFieldArray({ control: form.control, name: "rows" })
+        return h("div", null, rows.fields.map((row, i) =>
+          h("input", { key: row.id, ...form.register(`rows.${i}.note`) })))
+      }
+      const host = document.body.appendChild(document.createElement("div"))
+      const root = createRoot(host)
+      root.render(h(List))
+      await tick()
+      form.setValue("rows.1", {})
+      await tick()
+      const cleared = host.querySelectorAll("input")[1].value
+      rows.remove(0)
+      await tick()
+      const shown = host.querySelector("input").value
+      let sent
+      await form.handleSubmit((values) => (sent = values.rows[0].note))()
+      root.unmount()
+      host.remove()
+      return { cleared, shown, sent }
+    }, formUrl)
+    eq(got.cleared, "", "precondition: setValue emptied the second row")
+    eq(got.shown, "", "the surviving row is still empty")
+    eq(got.sent, "", "and submits empty")
+  })
+
+  await test("a file cleared while a rule runs still reaches onValid", async () => {
+    const got = await page.evaluate(async (url) => {
+      const { createFormControl } = await import(url)
+      const control = createFormControl()
+      const input = Object.assign(document.createElement("input"), { type: "file" })
+      const picked = new DataTransfer()
+      picked.items.add(new File(["x"], "a.txt"))
+      input.files = picked.files
+      const before = input.files.length
+      let release
+      const slow = new Promise((resolve) => (release = resolve))
+      control.register("file", { required: "Pick a file" }).ref(input)
+      control.register("name", { validate: () => slow })
+      let sent
+      const submit = control.handleSubmit((values) => (sent = values.file.length))()
+      control.setValue("file", null)
+      release(true)
+      await submit
+      return { before, sent }
+    }, formUrl)
+    eq(got.before, 1, "precondition: one file picked")
+    eq(got.sent, 1, "onValid gets the file its rule judged")
+  })
+
   await test("fixing the only failing row after a list edit leaves no errors behind", async () => {
     const edits = { append: [{ n: "x" }], prepend: [{ n: "x" }], insert: [1, { n: "x" }], swap: [0, 1], move: [0, 1] }
     for (const [name, args] of Object.entries(edits)) {
