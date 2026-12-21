@@ -1095,6 +1095,12 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     const content = page.locator(".data-table-facet-content:popover-open")
     await content.waitFor()
     try {
+      const popoverLast = await page.evaluate((own) => {
+        const selectors = [...document.styleSheets].flatMap((sheet) => [...sheet.cssRules]).map((rule) => rule.selectorText ?? "")
+        const mine = selectors.findLastIndex((selector) => selector.startsWith(own))
+        return mine >= 0 && selectors.lastIndexOf(".popover") > mine
+      }, ".data-table-facet-content")
+      eq(popoverLast, true, "precondition: popover.css comes after the component's stylesheet")
       eq(await style(content, "paddingTop"), "0px", "filter popover padding")
     } finally {
       await page.keyboard.press("Escape")
