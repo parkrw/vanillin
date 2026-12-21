@@ -650,7 +650,7 @@ const { size, dragging, handleProps } = useDragResize({
             <TableRow>
               <TableCell><code>useRovingFocus</code></TableCell>
               <TableCell><code>{"(ref, { orientation?, loop?, selector? })"}</code></TableCell>
-              <TableCell>Arrow-key navigation within a group. Items matching <code>selector</code> (default <code>[data-roving]</code>) get managed <code>tabIndex</code>, re-synced whenever items mount or unmount.</TableCell>
+              <TableCell>Arrow-key navigation within a group. Items matching <code>selector</code> (default <code>[data-roving]</code>) get managed <code>tabIndex</code>, re-synced whenever items mount or unmount, or their <code>aria-selected</code> or <code>aria-checked</code> changes.</TableCell>
             </TableRow>
             <TableRow>
               <TableCell><code>usePresence</code></TableCell>

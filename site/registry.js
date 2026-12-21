@@ -164,6 +164,7 @@ export const categories = [
       skeleton: { title: "Skeleton", page: lazy(() => import("./pages/skeleton.jsx")) },
       carousel: { title: "Carousel", page: lazy(() => import("./pages/carousel.jsx")) },
       "card-row": { title: "Card Row", page: lazy(() => import("./pages/card-row.jsx")) },
+      "glance-row": { title: "Glance Row", page: lazy(() => import("./pages/glance-row.jsx")) },
     },
   },
   {

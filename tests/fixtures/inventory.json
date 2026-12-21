@@ -958,6 +958,21 @@
     ],
     "data": {}
   },
+  "glance-row": {
+    "classes": [
+      "card-row",
+      "card-row-grid",
+      "glance-row",
+      "glance-row-bar",
+      "glance-row-body",
+      "glance-row-ranges",
+      "glance-row-tools",
+      "glance-row-view",
+      "panel-tools",
+      "tabs"
+    ],
+    "data": {}
+  },
   "hover-card": {
     "classes": [
       "hover-card",
