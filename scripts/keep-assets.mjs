@@ -28,10 +28,11 @@ async function readManifest(base, now) {
 export async function keepAssets({ live, dist, now = Date.now() }) {
   const base = live.endsWith("/") ? live : `${live}/`
   const assets = join(dist, "assets")
-  const kept = new Map(readdirSync(assets).map((name) => [name, now]))
+  const kept = new Map(readdirSync(assets).map((name) => [name, null]))
   const built = kept.size
   const replaced = Object.entries(await readManifest(base, now)).filter(
-    ([name, at]) => !kept.has(name) && SAFE_NAME.test(name) && typeof at === "number" && now - at < KEEP_MS,
+    ([name, at]) =>
+      !kept.has(name) && SAFE_NAME.test(name) && (at === null || (typeof at === "number" && now - at < KEEP_MS)),
   )
   for (let i = 0; i < replaced.length; i += PARALLEL)
     await Promise.all(
@@ -39,7 +40,7 @@ export async function keepAssets({ live, dist, now = Date.now() }) {
         const res = await get(new URL(`assets/${name}`, base))
         if (!res) return
         writeFileSync(join(assets, name), Buffer.from(await res.arrayBuffer()))
-        kept.set(name, Math.min(at, now))
+        kept.set(name, Math.min(at ?? now, now))
       }),
     )
   writeFileSync(join(dist, MANIFEST), JSON.stringify(Object.fromEntries(kept)))

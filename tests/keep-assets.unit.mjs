@@ -60,16 +60,16 @@ const deployed = (dist) =>
 const read = (dist, name) => readFileSync(join(dist, "assets", name), "utf8")
 const listed = (dist) => JSON.parse(readFileSync(join(dist, MANIFEST), "utf8"))
 
-await test("a chunk the new build replaced is carried over with the age it had", async () => {
+await test("a chunk the new build replaced is carried over, its 7 days starting now", async () => {
   const dist = build(["same-1.js", "page-2.js"])
   const url = await live({
-    list: { "same-1.js": NOW - DAY, "page-1.js": NOW - DAY },
-    assets: { "same-1.js": "live same-1.js", "page-1.js": "live page-1.js" },
+    list: { "same-1.js": null, "page-1.js": null, "page-0.js": NOW - DAY },
+    assets: { "same-1.js": "live same-1.js", "page-1.js": "live page-1.js", "page-0.js": "live page-0.js" },
   })
-  assert.deepEqual(await keepAssets({ live: url, dist, now: NOW }), { built: 2, carried: 1 })
+  assert.deepEqual(await keepAssets({ live: url, dist, now: NOW }), { built: 2, carried: 2 })
   assert.equal(read(dist, "page-1.js"), "live page-1.js")
   assert.equal(read(dist, "same-1.js"), "built same-1.js", "a name the build wrote keeps the build's bytes")
-  assert.deepEqual(listed(dist), { "same-1.js": NOW, "page-2.js": NOW, "page-1.js": NOW - DAY })
+  assert.deepEqual(listed(dist), { "same-1.js": null, "page-2.js": null, "page-1.js": NOW, "page-0.js": NOW - DAY })
 })
 
 await test("a chunk replaced 7 days ago is left behind, one replaced a moment later is kept", async () => {
@@ -80,7 +80,7 @@ await test("a chunk replaced 7 days ago is left behind, one replaced a moment la
   })
   await keepAssets({ live: url, dist, now: NOW })
   assert.deepEqual(readdirSync(join(dist, "assets")).sort(), ["page-2.js", "page-3.js"])
-  assert.deepEqual(listed(dist), { "page-3.js": NOW, "page-2.js": NOW - KEEP_MS + 1 })
+  assert.deepEqual(listed(dist), { "page-3.js": null, "page-2.js": NOW - KEEP_MS + 1 })
 })
 
 await test("later deploys carry a chunk until its 7 days end, counted from the deploy that replaced it", async () => {
@@ -91,24 +91,34 @@ await test("later deploys carry a chunk until its 7 days end, counted from the d
   const third = build(["page-3.js"])
   await keepAssets({ live: await deployed(second), dist: third, now: NOW + 2 * DAY })
   assert.equal(read(third, "page-1.js"), "built page-1.js")
-  assert.deepEqual(listed(third), { "page-3.js": NOW + 2 * DAY, "page-2.js": NOW + DAY, "page-1.js": NOW })
+  assert.deepEqual(listed(third), { "page-3.js": null, "page-2.js": NOW + 2 * DAY, "page-1.js": NOW + DAY })
   const last = build(["page-4.js"])
-  await keepAssets({ live: await deployed(third), dist: last, now: NOW + KEEP_MS })
+  await keepAssets({ live: await deployed(third), dist: last, now: NOW + DAY + KEEP_MS })
   assert.deepEqual(readdirSync(join(last, "assets")).sort(), ["page-2.js", "page-3.js", "page-4.js"])
+  assert.deepEqual(listed(last), { "page-4.js": null, "page-3.js": NOW + DAY + KEEP_MS, "page-2.js": NOW + 2 * DAY })
+})
+
+await test("a chunk replaced after a quiet week is carried", async () => {
+  const first = build(["page-1.js"])
+  await keepAssets({ live: await live({ list: {} }), dist: first, now: NOW })
+  const second = build(["page-2.js"])
+  const result = await keepAssets({ live: await deployed(first), dist: second, now: NOW + 8 * DAY })
+  assert.deepEqual(result, { built: 1, carried: 1 })
+  assert.deepEqual(readdirSync(join(second, "assets")).sort(), ["page-1.js", "page-2.js"])
 })
 
 await test("a chunk that is current again counts as current", async () => {
   const dist = build(["page-1.js"])
   const url = await live({ list: { "page-1.js": NOW - 6 * DAY }, assets: { "page-1.js": "live page-1.js" } })
   await keepAssets({ live: url, dist, now: NOW })
-  assert.deepEqual(listed(dist), { "page-1.js": NOW })
+  assert.deepEqual(listed(dist), { "page-1.js": null })
 })
 
 await test("an age from the future starts its 7 days now", async () => {
   const dist = build(["page-2.js"])
   const url = await live({ list: { "page-1.js": NOW + DAY }, assets: { "page-1.js": "live page-1.js" } })
   await keepAssets({ live: url, dist, now: NOW })
-  assert.deepEqual(listed(dist), { "page-2.js": NOW, "page-1.js": NOW })
+  assert.deepEqual(listed(dist), { "page-2.js": null, "page-1.js": NOW })
 })
 
 await test("a first deploy, with no list on the live site, ships the build and starts the list", async () => {
@@ -116,37 +126,37 @@ await test("a first deploy, with no list on the live site, ships the build and s
   const url = await live({ list: {}, status: { [`/vanillin/${MANIFEST}`]: 404 } })
   assert.deepEqual(await keepAssets({ live: url, dist, now: NOW }), { built: 1, carried: 0 })
   assert.deepEqual(readdirSync(join(dist, "assets")), ["page-1.js"])
-  assert.deepEqual(listed(dist), { "page-1.js": NOW })
+  assert.deepEqual(listed(dist), { "page-1.js": null })
 })
 
 for (const [what, list] of [
   ["HTML", "<!doctype html>"],
   ["an array", '["page-1.js"]'],
   ["null", "null"],
-  ["ages that are not numbers", '{"page-1.js":"yesterday","page-0.js":null}'],
+  ["ages that are neither a time nor null", `{"page-1.js":"yesterday","page-0.js":"${NOW - DAY}"}`],
 ])
   await test(`a list that is ${what} carries nothing and the build still ships`, async () => {
     const dist = build(["page-2.js"])
     const url = await live({ list, assets: { "page-1.js": "live page-1.js", "page-0.js": "live page-0.js" } })
     assert.deepEqual(await keepAssets({ live: url, dist, now: NOW }), { built: 1, carried: 0 })
-    assert.deepEqual(listed(dist), { "page-2.js": NOW })
+    assert.deepEqual(listed(dist), { "page-2.js": null })
   })
 
 await test("a listed chunk the live site no longer has is dropped from the list", async () => {
   const dist = build(["page-3.js"])
   const url = await live({
-    list: { "page-1.js": NOW - DAY, "page-2.js": NOW - DAY },
+    list: { "page-1.js": null, "page-0.js": NOW - DAY, "page-2.js": NOW - DAY },
     assets: { "page-2.js": "live page-2.js" },
   })
   await keepAssets({ live: url, dist, now: NOW })
-  assert.deepEqual(listed(dist), { "page-3.js": NOW, "page-2.js": NOW - DAY })
+  assert.deepEqual(listed(dist), { "page-3.js": null, "page-2.js": NOW - DAY })
 })
 
 await test("a listed name that is not a plain file name is never fetched into the build", async () => {
   const dist = build(["page-2.js"])
   const url = await live({
     list: {
-      "../index.html": NOW,
+      "../index.html": null,
       "..": NOW,
       ".": NOW,
       "nested/page-0.js": NOW,
@@ -209,7 +219,7 @@ await test("the command exits 0 with its counts, 1 on a live-site error and 2 wi
       (err) => ({ code: err.code, stdout: err.stdout }),
     )
   const dist = build(["page-2.js"])
-  const url = await live({ list: { "page-1.js": Date.now() }, assets: { "page-1.js": "live page-1.js" } })
+  const url = await live({ list: { "page-1.js": null }, assets: { "page-1.js": "live page-1.js" } })
   const ok = await run(url, dist)
   assert.equal(ok.code, 0)
   assert.match(ok.stdout, /1 carried from earlier deploys, 1 built now/)
