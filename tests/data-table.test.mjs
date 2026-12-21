@@ -2170,6 +2170,40 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     eq(JSON.stringify(seen), JSON.stringify({ ref: "INPUT", heard: "xy" }))
   })
 
+  await test("icon search: with no value it keeps its own text, and defaultValue seeds it", async () => {
+    await page.evaluate(async (tableUrl) => {
+      const reactModule = await import("/@id/react")
+      const h = reactModule.createElement ?? reactModule.default.createElement
+      const domModule = await import("/@id/react-dom/client")
+      const createRoot = domModule.createRoot ?? domModule.default.createRoot
+      const { DataTableSearch } = await import(tableUrl)
+      const host = document.createElement("div")
+      host.id = "dt-uncontrolled-probe"
+      document.querySelector("main").prepend(host)
+      const heard = []
+      const bar = "data-table-toolbar data-table-toolbar--icons"
+      const root = createRoot(host, { identifierPrefix: "dt-uncontrolled-probe-" })
+      root.render(h("div", null,
+        h("div", { className: bar }, h(DataTableSearch, { label: "Probe search", onValueChange: (q) => heard.push(q) })),
+        h("div", { className: bar }, h(DataTableSearch, { label: "Seeded search", defaultValue: "bob" }))))
+      window.__uncontrolledProbe = { heard, done: () => { root.unmount(); host.remove() } }
+    }, kit("ui/data-table/data-table.jsx"))
+    const probe = page.locator("#dt-uncontrolled-probe")
+    try {
+      await probe.getByRole("button", { name: "Probe search" }).click()
+      await page.keyboard.type("bob")
+      eq(await probe.getByRole("searchbox", { name: "Probe search" }).inputValue(), "bob")
+      await page.keyboard.press("Escape")
+      eq(await probe.getByRole("searchbox", { name: "Probe search" }).inputValue(), "")
+      eq(await page.evaluate(() => window.__uncontrolledProbe.heard.join(",")), "b,bo,bob,")
+      const seeded = probe.getByRole("searchbox", { name: "Seeded search" })
+      eq(await seeded.count(), 1, "defaultValue opens the field")
+      eq(await seeded.inputValue(), "bob")
+    } finally {
+      await page.evaluate(() => window.__uncontrolledProbe.done())
+    }
+  })
+
   await test("icon filter: the picks are in its name and in a dot that forced colors keep, past two it counts them, and axe passes", async () => {
     await page.evaluate(async ({ tableUrl, hookUrl }) => {
       const reactModule = await import("/@id/react")

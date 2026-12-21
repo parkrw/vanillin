@@ -397,6 +397,7 @@
         "cn.js",
         "compose-refs.js",
         "direction.jsx",
+        "use-controllable-state.js",
         "use-highlight.js",
         "use-presence.js"
       ]

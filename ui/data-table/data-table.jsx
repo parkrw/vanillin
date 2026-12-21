@@ -28,6 +28,7 @@ import {
 import { Tooltip, TooltipTrigger, TooltipContent } from "../tooltip/tooltip.jsx"
 import { composeRefs } from "../../lib/compose-refs.js"
 import { useHighlight } from "../../lib/use-highlight.js"
+import { useControllableState } from "../../lib/use-controllable-state.js"
 import { usePresence } from "../../lib/use-presence.js"
 import { useDirection } from "../../lib/direction.jsx"
 import { composeHandlers } from "../../lib/compose-handlers.js"
@@ -197,14 +198,15 @@ export function DataTableToolButton({ label, className, children, ...props }) {
 const SEARCH_ROOM_REM = 9
 
 /**
- * Search that opens from an icon. Controlled through `value` and
- * `onValueChange`; text set from outside opens it too. It closes on blur when
+ * Search that opens from an icon, controlled (`value`) or not (`defaultValue`),
+ * with `onValueChange` for both. Text set from outside opens it too. It closes on blur when
  * empty. Escape clears the text, then closes and returns focus to the icon.
  * `label` names the icon and the field, and is the default placeholder.
  * `className` lands on the root, rest on the input.
  */
 export function DataTableSearch({
-  value = "",
+  value: valueProp,
+  defaultValue = "",
   onValueChange,
   label = "Search",
   placeholder = label,
@@ -213,6 +215,7 @@ export function DataTableSearch({
   onChange,
   ...props
 }) {
+  const [value, setValue] = useControllableState({ value: valueProp, defaultValue, onChange: onValueChange })
   const [opened, setOpened] = useState(false)
   const [cramped, setCramped] = useState(false)
   const rootRef = useRef(null)
@@ -240,7 +243,7 @@ export function DataTableSearch({
   }
 
   const clear = () => {
-    onValueChange?.("")
+    setValue("")
     inputRef.current?.focus()
   }
 
@@ -295,7 +298,7 @@ export function DataTableSearch({
             value={value}
             onChange={(event) => {
               onChange?.(event)
-              onValueChange?.(event.target.value)
+              setValue(event.target.value)
             }}
           />
           {value !== "" && (
