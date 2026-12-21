@@ -60,6 +60,8 @@
 .pg-hd-circuit-chip text { fill: var(--muted-foreground); font-family: var(--font-mono); font-size: 13px; }
 .pg-hd-circuit-bead { fill: var(--pg-hd-a1); }
 .pg-hd-circuit-bead[data-tone="a2"] { fill: var(--pg-hd-a2); }
+.pg-hd-strip { display: none; }
+.pg-hd-strip .pg-hd-circuit-chip text { font-size: 10px; }
 .pg-hd-circuit-copy { position: absolute; inset: 12% 22% auto; display: flex; flex-direction: column; align-items: center; gap: 1.25rem; text-align: center; }
 .pg-hd .pg-hd-circuit-bus {
   position: absolute;
@@ -272,6 +274,7 @@
 @media (max-width: 64rem) {
   .pg-hd-circuit-hero { aspect-ratio: auto; display: flex; flex-direction: column; gap: 2rem; padding-block: 3rem; }
   .pg-hd-circuit { display: none; }
+  .pg-hd-strip { display: block; inline-size: min(100%, 28rem); margin-inline: auto; margin-block-end: -2rem; }
   .pg-hd-circuit-copy, .pg-hd .pg-hd-circuit-bus { position: static; inline-size: auto; }
   .pg-ha-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pg-sb-board { grid-template-columns: minmax(0, 1fr); gap: 0.75rem; }
