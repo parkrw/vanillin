@@ -219,6 +219,7 @@ import "./ui/message-scroller/message-scroller.css"
   useMessageScrollerScrollable,
   useMessageScroller,
 } from "./ui/message-scroller/message-scroller"
+import { Button } from "./ui/button/button"
 
 function StatusBar() {
   const { currentAnchorId, visibleMessageIds } = useMessageScrollerVisibility()

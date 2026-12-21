@@ -11,6 +11,7 @@ import { useReturnFocus } from "../../lib/use-return-focus.js"
 import { useRovingFocus } from "../../lib/use-roving-focus.js"
 import { useSafeTriangle } from "../../lib/use-safe-triangle.js"
 import { Button } from "../../ui/button/button.jsx"
+import { Input } from "../../ui/input/input.jsx"
 import {
   Table,
   TableHeader,
@@ -20,9 +21,8 @@ import {
   TableCell,
 } from "../../ui/table/table.jsx"
 import "../../ui/button/button.css"
-import "../../ui/table/table.css"
-import { Input } from "../../ui/input/input.jsx"
 import "../../ui/input/input.css"
+import "../../ui/table/table.css"
 import { ComponentPreview } from "../code-example.jsx"
 import "../code-example.css"
 
