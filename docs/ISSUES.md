@@ -836,7 +836,9 @@ Four concrete instances found during task 68, all worth folding into the sweep:
   A `data-table` test that asserted before restoring column widths left the demo
   at 40px/800px and timed out a later pinning test; the new `collapsible` cases
   depend on earlier tests having left each demo closed. They fail loudly rather
-  than silently, but the coupling is real and the sweep should note it.
+  than silently, but the coupling is real and the sweep should note it. On
+  WebKit `tests/run.mjs` opens a page per file, so there state leaks only
+  between tests of one file.
 - **D8's specified assertion — "the page's section box aligns with a reference
   page's" — passes against the broken code**, measured. So does a left-edge
   check on the demo box: a container with `border-width: 0` reports the same

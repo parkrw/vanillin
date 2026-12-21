@@ -105,7 +105,7 @@ try {
     throw new Error(`${err.message.split("\n")[0]}\nfetch it with: npx playwright-core install ${engine}`)
   })
   console.log(`browser: ${engine} ${browser.version()}`)
-  const page = await browser.newPage()
+  let page = await browser.newPage()
   // Optional subset run: `node tests/run.mjs drawer toast` or
   // VANILLIN_TEST_FILTER=drawer,toast. Substring match on the file name.
   // Integration always runs the whole suite — this is for focused work.
@@ -149,9 +149,13 @@ try {
       results.push(["FAIL", `${label}: unit suite failed — see output above`])
     }
   }
-  // The whole suite shares one page for speed (warm HTTP cache, no context
-  // churn). That makes per-file state leak downhill in alphabetical order, and
-  // it has already cost us two rounds of phantom failures: an injected :root
+  // Chrome and Firefox share one page across the whole suite for speed (warm
+  // HTTP cache, no context churn). WebKit opens one per file: on Linux, a page
+  // that has run several files can fail a goto with "WebKit encountered an
+  // internal error" (docs/QUIRKS.md).
+  //
+  // Sharing makes per-file state leak downhill in alphabetical order, and it
+  // has already cost us two rounds of phantom failures: an injected :root
   // style tag from one file re-themed the next, and mouse-driven tests left the
   // input modality set to "pointer" so programmatic .focus() stopped matching
   // :focus-visible. Both are invisible in a filtered single-file run and only
@@ -160,6 +164,10 @@ try {
   // A real navigation (not a #hash change — the site is an SPA) discards
   // injected tags and resets modality; clearing emulateMedia covers the rest.
   const resetPage = async () => {
+    if (engine === "webkit") {
+      await page.close()
+      page = await browser.newPage()
+    }
     await page.goto("about:blank")
     // colorScheme is pinned, not reset to null (= "inherit the host's"): the
     // site seeds its initial theme from prefers-color-scheme, so leaving this
@@ -172,7 +180,6 @@ try {
   for (const file of files) {
     const label = file.replace(".test.mjs", "")
     const started = Date.now()
-    await resetPage()
     // `unsupported: { webkit: "no forced-color-adjust" }` is for a feature the
     // engine lacks, never for a flake: the test does not run there, and its
     // SKIP line carries the reason. tests/conformance.unit.mjs requires every
@@ -190,8 +197,10 @@ try {
       }
     }
     // A file that throws outside a test() (bad import, blank page, missing
-    // default export) must not abort the remaining suites.
+    // default export), or a page that will not open, must not abort the
+    // remaining suites.
     try {
+      await resetPage()
       const { default: run } = await import(`./${file}`)
       if (typeof run !== "function")
         throw new Error("no default export — pure-node tests belong in *.unit.mjs")
