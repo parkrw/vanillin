@@ -73,7 +73,7 @@ export default async function run({ page, baseUrl, test, eq }) {
         eq(sharp.corner, "0px", "button corner under sharp")
         eq(JSON.stringify([sharp.preset, sharp.radius, sharp.density, sharp.scale]), '["sharp","",null,"0.75"]', "the preset governs radius and density")
         eq(JSON.stringify(await locked()), "[true,true]", "radius and density are disabled")
-        eq(JSON.stringify(await shown()), '["sharp","This preset sets radius and density."]', "sharp is the only pressed chip and the note shows")
+        eq(JSON.stringify(await shown()), '["sharp","This preset sets radius, density, shadow, text size, control size, and focus ring."]', "sharp is the only pressed chip and the note shows")
 
         const config = JSON.parse(await panel.locator(".pg-ss-file + .pg-code-block pre").textContent())
         eq(validate(config).errors.join("; "), "", "van.config.json errors")
@@ -130,9 +130,9 @@ export default async function run({ page, baseUrl, test, eq }) {
         eq(validate(theme).errors.join("; "), "", `${name}: van.config.json errors`)
         got[name] = { corner, radius, density, scale, locked: await locked(), note: (await shown())[1], config: theme.theme }
       }
-      eq(JSON.stringify(got.rounded), '{"corner":"52px","radius":"20px","density":"spacious","scale":"1.25","locked":[false,false],"note":null,"config":{"preset":"rounded","radius":"1.25rem","density":"spacious"}}', "rounded scales its corners off the set radius and keeps Roomy")
-      eq(JSON.stringify(got.soft), '{"corner":"52px","radius":"20px","density":"spacious","scale":"1.25","locked":[false,false],"note":null,"config":{"preset":"soft","radius":"1.25rem","density":"spacious"}}', "soft keeps radius and density")
-      eq(JSON.stringify(got.compact), '{"corner":"20px","radius":"20px","density":null,"scale":"0.75","locked":[false,true],"note":"This preset sets density.","config":{"preset":"compact","radius":"1.25rem"}}', "compact governs density and leaves the radius live")
+      eq(JSON.stringify(got.rounded), '{"corner":"52px","radius":"20px","density":"spacious","scale":"1.25","locked":[false,false],"note":"This preset sets shadow.","config":{"preset":"rounded","radius":"1.25rem","density":"spacious"}}', "rounded scales its corners off the set radius and keeps Roomy")
+      eq(JSON.stringify(got.soft), '{"corner":"52px","radius":"20px","density":"spacious","scale":"1.25","locked":[false,false],"note":"This preset sets shadow.","config":{"preset":"soft","radius":"1.25rem","density":"spacious"}}', "soft keeps radius and density")
+      eq(JSON.stringify(got.compact), '{"corner":"20px","radius":"20px","density":null,"scale":"0.75","locked":[false,true],"note":"This preset sets density, shadow, and control size.","config":{"preset":"compact","radius":"1.25rem"}}', "compact governs density and leaves the radius live")
     })
 
     await test("a site preset leaves the studio stage to the studio's own config", async () => {
