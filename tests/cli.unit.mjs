@@ -3098,6 +3098,49 @@ test("update stops before a component it newly requires takes a newer lib file b
   assert.equal(readFileSync(join(dir, "lib/y.js"), "utf8"), "export const y = 2\n")
 })
 
+test("an older kit cannot take back a file recorded while a conflict held kitVersion", (dir) => {
+  const widget = (text) => ({ widget: { "a.jsx": `${text}\n`, "b.jsx": `${text}\n` } })
+  const kit = makeKit("0.8.0", widget("one"))
+  project(dir)
+  assert.equal(kit.van(dir, "add", "widget").code, 0)
+  writeFileSync(join(dir, "ui/widget/a.jsx"), "mine\n")
+  const b = () => readFileSync(join(dir, "ui/widget/b.jsx"), "utf8")
+
+  kit.publish("0.9.0", widget("two"))
+  assert.equal(kit.van(dir, "update").code, 1, "a.jsx did not conflict")
+  kit.publish("0.10.0", widget("three"))
+  assert.equal(kit.van(dir, "update").code, 1, "a.jsx is no longer in conflict")
+  assert.equal(b(), "three\n", "b.jsx did not reach v0.10.0")
+
+  kit.publish("0.9.1", widget("two"))
+  const r = kit.van(dir, "update")
+  assert.equal(r.code, 1, r.all)
+  assert.equal(b(), "three\n", "the older kit took b.jsx back")
+  assert.match(r.err, /ui\/widget is from kit v0\.10\.0, newer than this van \(v0\.9\.1\)/)
+})
+
+test("lib/ keeps one version, so a kit older than any of it stops until it catches up", (dir) => {
+  const ui = {
+    widget: { "a.jsx": 'import { x } from "../../lib/x.js"\n' },
+    gadget: { "b.jsx": 'import { y } from "../../lib/y.js"\n' },
+  }
+  const lib = (n) => ({ lib: { "x.js": `export const x = ${n}\n`, "y.js": `export const y = ${n}\n` } })
+  const kit = makeKit("0.1.0", { seed: { "s.jsx": "s\n" } })
+  project(dir)
+  kit.publish("0.10.0", ui, lib(3))
+  assert.equal(kit.van(dir, "add", "--all").code, 0)
+  kit.publish("0.8.0", ui, lib(1))
+  assert.equal(kit.van(dir, "update", "widget", "--overwrite").code, 0)
+
+  kit.publish("0.9.0", ui, lib(2))
+  const between = kit.van(dir, "update", "widget")
+  assert.equal(between.code, 1, between.all)
+  assert.match(between.err, /lib is from kit v0\.10\.0/)
+  kit.publish("0.10.1", ui, lib(4))
+  assert.equal(kit.van(dir, "update").code, 0)
+  assert.equal(readFileSync(join(dir, "lib/x.js"), "utf8"), "export const x = 4\n")
+})
+
 test("init from an older kit leaves the record of newer stylesheets it left alone", (dir) => {
   const kit = makeKit("0.1.0", { widget: { "a.jsx": "a\n" } })
   const sheet = join(kit.root, "styles/typeset.css")

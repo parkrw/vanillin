@@ -166,7 +166,10 @@ van diff --all        # include unchanged files in output`} />
         are running, by their <code>.van.json</code>, <code>add</code> and{" "}
         <code>update</code> stop before writing anything. Update the kit
         first. To go back to the older kit instead, pass{" "}
-        <code>--overwrite</code>, which can also replace files you edited.
+        <code>--overwrite</code>, which can also replace files you edited.{" "}
+        <code>lib/</code> keeps one version for all its files: after you go
+        back for one component only, a kit that is still older than the rest
+        of <code>lib/</code> stops too.
       </p>
 
       <p>

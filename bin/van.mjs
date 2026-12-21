@@ -502,7 +502,7 @@ export function recordSubstrate(project, registry, rel, vouched) {
   const existing = readManifest(dir) || {}
   const files = { ...existing.files, ...vouched }
   const staysNewer =
-    isNewerKit(existing.kitVersion, registry) &&
+    newerKit(existing, registry) &&
     substrateDirs(project).some(
       (s) => joinRel(s.rel) === joinRel(rel) && takesBack(dir, s.files || Object.keys(registry.lib), files, s.contentsFor),
     )
@@ -558,10 +558,16 @@ function writeComponent(project, registry, comp) {
   return written
 }
 
-/** Whether a recorded kitVersion is a later release than the kit running now. */
-function isNewerKit(version, registry) {
+/**
+ * The later release a record names than the kit running now, or undefined.
+ * `update` holds a component's kitVersion back while a file is unsettled, but
+ * its source always names the kit that wrote last.
+ */
+function newerKit({ kitVersion, source }, registry) {
   const release = (v) => String(v).split(/[-+]/)[0]
-  return Boolean(version) && release(version).localeCompare(release(registry.kitVersion), "en", { numeric: true }) > 0
+  return [/@v([^@]+)$/.exec(source)?.[1], kitVersion].find(
+    (v) => v && release(v).localeCompare(release(registry.kitVersion), "en", { numeric: true }) > 0,
+  )
 }
 
 /** Whether writing this kit's `files` into `dir` would replace one that is recorded as another version of it. */
@@ -585,11 +591,11 @@ function refuseOlderKit(project, registry, slugs, substrates) {
     .map((d) => ({ ...d, manifest: readManifest(join(project.root, d.rel)) }))
     .find(
       ({ rel, files, contentsFor, manifest }) =>
-        isNewerKit(manifest.kitVersion, registry) &&
+        newerKit(manifest, registry) &&
         (!files || takesBack(join(project.root, rel), files, manifest.files || {}, contentsFor)),
     )
   if (!newer) return
-  const what = `${newer.rel} is from kit v${newer.manifest.kitVersion}, newer than this van (v${registry.kitVersion})`
+  const what = `${newer.rel} is from kit v${newerKit(newer.manifest, registry)}, newer than this van (v${registry.kitVersion})`
   if (!flags.overwrite) {
     fail(`${what}. Update the kit first: ${KIT_INSTALL} — or pass --overwrite to go back to the older copies, which can replace files you edited`)
   }
@@ -1766,7 +1772,7 @@ async function cmdUpdate(project, slugs) {
     // every file has, because it picks the merge base next time, and requires
     // moves with it.
     const newRequires = diff.tracked && resolved && String(diff.requires) !== String(entry.requires)
-    const goesBack = resolved && isNewerKit(diff.kitVersion, registry)
+    const goesBack = resolved && newerKit(diff, registry)
     if (!flags.dryRun && (Object.keys(newHashes).length || dropped.length || newRequires || goesBack)) {
       try {
         const manifest = readManifest(targetDir) || {}
