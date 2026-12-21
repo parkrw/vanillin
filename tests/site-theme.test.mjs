@@ -31,6 +31,7 @@ export default async function run({ page, baseUrl, test, eq }) {
   const forget = async () => {
     await page.goto(`${baseUrl}/#button`)
     await page.evaluate((key) => localStorage.removeItem(key), KEY)
+    await page.waitForSelector('.pg-main > h2:text-is("Button")')
   }
 
   const panel = page.locator(".pg-theme-panel")

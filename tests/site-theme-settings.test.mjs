@@ -16,6 +16,7 @@ export default async function run({ page, baseUrl, test, eq }) {
   const forget = async () => {
     await page.goto(`${baseUrl}/#button`)
     await page.evaluate((key) => localStorage.removeItem(key), KEY)
+    await page.waitForSelector('.pg-main > h2:text-is("Button")')
   }
   // A keypress first makes the programmatic focus that follows match :focus-visible.
   const read = async () => {
@@ -61,6 +62,8 @@ export default async function run({ page, baseUrl, test, eq }) {
   const expand = async () => {
     if ((await more.getAttribute("aria-expanded")) !== "true") await more.click()
     await group("disabled").waitFor()
+    // A click while the content still grows can press one option and release on another.
+    await panel.locator(".collapsible-content:has(.pg-theme-settings)").evaluate((el) => Promise.allSettled(el.getAnimations().map((animation) => animation.finished)))
   }
   const choose = async (key, id) => {
     await radio(key, id).click()
@@ -270,8 +273,7 @@ export default async function run({ page, baseUrl, test, eq }) {
       await forget()
       await open()
       const room = await inPanel(() =>
-        panel.locator(".collapsible-content:has(.pg-theme-settings)").evaluate(async (content) => {
-          await Promise.allSettled(content.getAnimations().map((animation) => animation.finished))
+        panel.locator(".collapsible-content:has(.pg-theme-settings)").evaluate((content) => {
           const clip = content.getBoundingClientRect()
           const row = [...content.querySelectorAll('[role="radiogroup"]')].at(-1)
           const first = row.firstElementChild.getBoundingClientRect()
@@ -305,8 +307,7 @@ export default async function run({ page, baseUrl, test, eq }) {
       await forget()
       await open("light", `?theme=${ALL.replace("violet-20-spacious", "ink-10-comfortable")}`)
       const cut = await inPanel(() =>
-        panel.locator(".collapsible-content:has(.pg-theme-settings)").evaluate(async (content) => {
-          await Promise.allSettled(content.getAnimations().map((animation) => animation.finished))
+        panel.locator(".collapsible-content:has(.pg-theme-settings)").evaluate((content) => {
           content.scrollLeft = 0
           const edge = content.getBoundingClientRect().right
           return [...content.querySelectorAll('[role="radio"]')]
