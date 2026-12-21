@@ -463,7 +463,8 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     await console_.evaluate((el) => getSelection().selectAllChildren(el))
     await drag(-60)
     const narrowed = await railWidth()
-    // Cleared before the assertion: all suites share one page.
+    // Cleared before the assertion: on Chrome and Firefox all
+    // suites share one page.
     await page.evaluate(() => getSelection().removeAllRanges())
     near(narrowed, 150, 2, "a press inside a selection still drags the rail")
     await drag(60)
@@ -858,7 +859,7 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     await page.waitForSelector('.ck-console[data-pg="order"] .ck-order')
     eq(await page.locator(".ck-topbar").count(), 0, "the console chrome came along to the order page")
 
-    // The suites share one page: hand the next test the console again.
+    // The tests share one page: hand the next one the console again.
     await page.goto(`${baseUrl}/#console`)
     await page.waitForSelector(".ck-console")
   })

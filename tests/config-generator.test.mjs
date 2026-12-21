@@ -205,9 +205,10 @@ export default async function ({ page, baseUrl, repoRoot, test, eq, near }) {
   await page.goto(`${baseUrl}/#button`)
   await page.waitForSelector(".btn")
 
-  // Inject the fixture CSS. The runner shares one page across every test file,
-  // and this fixture re-declares :root tokens, so the tag must be removed
-  // before the next file runs — see the cleanup at the end of this section.
+  // Inject the fixture CSS. On Chrome and Firefox the runner shares one page
+  // across every test file, and this fixture re-declares :root tokens, so the
+  // tag must be removed before the next file runs — see the cleanup at the end
+  // of this section.
   const generatedCSS = generate(fixtureConfig, { root: repoRoot })
   const styleHandle = await page.addStyleTag({ content: generatedCSS })
 
@@ -299,8 +300,9 @@ export default async function ({ page, baseUrl, repoRoot, test, eq, near }) {
   })
 
   // Remove the injected tag. Without this its :root tokens (notably
-  // --density-scale: 0.875) leak into every later file, since the runner shares
-  // one page and hash navigation never reloads the document.
+  // --density-scale: 0.875) leak into every later file on Chrome and Firefox,
+  // where the runner shares one page and hash navigation never reloads the
+  // document.
   await styleHandle.evaluate((el) => el.remove())
 
   // -------------------------------------------------------------------------

@@ -33,8 +33,8 @@ export default async function run({ page, baseUrl, test, eq }) {
 
   /**
    * Reset the shared page: mouse parked, window focused, queue empty. Called at
-   * both ends of a case, because all suites share one page and a case that
-   * throws never reaches its own cleanup.
+   * both ends of a case, because on Chrome and Firefox all suites share
+   * one page, and a case that throws never reaches its own cleanup.
    */
   const clearAll = async () => {
     await page.mouse.move(0, 0)
@@ -355,8 +355,8 @@ export default async function run({ page, baseUrl, test, eq }) {
       // wrong end, so name a title that must be gone.
       eq(titles.includes("Retry 9"), false, "the third-newest was trimmed")
     } finally {
-      // All suites share one page, so a failure here must not leave
-      // visibleToasts at 1 and cascade into every later test.
+      // On Chrome and Firefox all suites share one page, so a failure here must
+      // not leave visibleToasts at 1 and cascade into every later test.
       await page.locator('[data-pg="visible-3"]').click()
       await clearAll()
     }

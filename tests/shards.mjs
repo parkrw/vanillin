@@ -41,8 +41,9 @@ export function partition(files, total, weights) {
     lightest.files.push(file)
     lightest.load += weightOf(file)
   }
-  // Alphabetical within a shard, as in a full run: suites share one page and
-  // state leaks downhill, so keep the order the suite was written against.
+  // Alphabetical within a shard, as in a full run: on Chrome and Firefox suites
+  // share one page and state leaks downhill, so keep the order the suite was
+  // written against.
   return shards.map((shard) => shard.files.sort())
 }
 

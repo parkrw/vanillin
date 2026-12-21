@@ -1743,7 +1743,8 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     eq(await frame.locator("h2").count(), 0, "the page still carries no h2; sections are h5")
   })
 
-  // The suites share one page: leave the next one a clean store on #order.
+  // On Chrome and Firefox the suites share one page: leave the next one a clean
+  // store on #order.
   await clearStore()
   await arrive()
 }
