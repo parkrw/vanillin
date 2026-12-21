@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react"
+import { useMemo, useRef, useState } from "react"
 import { RadioGroup, RadioGroupItem } from "../../../ui/radio-group/radio-group.jsx"
 import { LiveValue } from "../../../ui/live-value/live-value.jsx"
 import { Sparkline } from "../../../ui/sparkline/sparkline.jsx"
@@ -18,6 +18,7 @@ import {
   SankeyChart,
   FunnelChart,
   GaugeChart,
+  useElementSize,
 } from "../../../ui/chart/chart.jsx"
 
 import "../../../ui/radio-group/radio-group.css"
@@ -40,6 +41,8 @@ const PLANS = [
 ]
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug"]
 
+const tenth = (v) => Math.round(v * 10) / 10
+
 /* One fact table: revenue in $k for every region × plan × month. Every view
    below is a different fold of these 96 rows. */
 const FACTS = REGIONS.flatMap((r, ri) =>
@@ -48,7 +51,7 @@ const FACTS = REGIONS.flatMap((r, ri) =>
       region: r.id,
       plan: p.id,
       month,
-      revenue: Math.round(p.base * r.weight * (1 + mi * 0.07) * (1 + Math.sin(mi * 1.3 + ri * 2 + pi) * 0.18) * 10) / 10,
+      revenue: tenth(p.base * r.weight * (1 + mi * 0.07) * (1 + Math.sin(mi * 1.3 + ri * 2 + pi) * 0.18)),
     }))
   )
 )
@@ -64,6 +67,7 @@ const planConfig = {
 }
 const flowConfig = {
   ...planConfig,
+  revenue: { label: "Revenue", color: "var(--muted-foreground)" },
   am: { label: "Americas", color: "var(--pg-hd-a1)" },
   eu: { label: "Europe", color: "color-mix(in oklab, var(--pg-hd-a1) 60%, var(--background))" },
   ap: { label: "Asia-Pacific", color: "color-mix(in oklab, var(--pg-hd-a1) 32%, var(--background))" },
@@ -91,10 +95,15 @@ function useViews(region) {
         children: regions.map((r) => ({ name: r.name, value: Math.round(sum(rows.filter((f) => f.plan === p.id && f.region === r.id))) })),
       })),
     }
-    const nodes = [...regions.map((r) => ({ id: r.id, name: r.name })), ...PLANS.map((p) => ({ id: p.id, name: p.name }))]
-    const links = regions.flatMap((r) =>
-      PLANS.map((p) => ({ source: r.id, target: p.id, value: Math.round(sum(rows.filter((f) => f.plan === p.id && f.region === r.id))) }))
-    )
+    const nodes = [{ id: "revenue", name: "Revenue" }, ...[...regions, ...PLANS].map(({ id, name }) => ({ id, name }))]
+    const inflow = regions.map((r) => tenth(sum(rows.filter((f) => f.region === r.id))))
+    const outflow = byPlan.map((p) => tenth(p.revenue))
+    const links = [
+      ...regions.map((r, i) => ({ source: r.id, target: "revenue", value: inflow[i] })),
+      ...PLANS.map((p, i) => ({ source: "revenue", target: p.id, value: outflow[i] })),
+    ]
+    const list = (items, values) => items.map((item, i) => `${item.name} ${usdK(values[i])}`).join(", ")
+    const flow = `${usdK(total)} of revenue. From ${list(regions, inflow)}. To ${list(PLANS, outflow)}.`
     const funnel = [
       { name: "Visits", value: orders * 42 },
       { name: "Sign-ups", value: orders * 9 },
@@ -102,7 +111,7 @@ function useViews(region) {
       { name: "Paid", value: orders },
     ]
     const attainment = Math.round((total / sum(regions, (r) => r.quota)) * 100)
-    return { total, orders, monthly, byPlan, tree, nodes, links, funnel, attainment, trend: MONTHS.map((m) => sum(rows.filter((r) => r.month === m))) }
+    return { total, orders, monthly, byPlan, tree, nodes, links, flow, funnel, attainment, trend: MONTHS.map((m) => sum(rows.filter((r) => r.month === m))) }
   }, [region])
 }
 
@@ -113,6 +122,12 @@ function View({ title, tag, className = "", children }) {
       {children}
     </figure>
   )
+}
+
+function StatSpark({ tone, ...props }) {
+  const ref = useRef(null)
+  const { width } = useElementSize(ref, { width: 140, height: 36 })
+  return <span ref={ref} className="pg-sd-spark" data-tone={tone}><Sparkline width={width} height={36} {...props} /></span>
 }
 
 const box = (height) => ({ aspectRatio: "auto", height, width: "100%" })
@@ -138,17 +153,17 @@ export function ShowcaseData() {
           <div className="pg-sd-kpi">
             <span>Revenue</span>
             <strong><LiveValue value={Math.round(v.total)} format={usdK} /></strong>
-            <span className="pg-sd-spark" data-tone="a1"><Sparkline points={v.trend} width={140} height={36} type="monotone" /></span>
+            <StatSpark tone="a1" points={v.trend} type="monotone" />
           </div>
           <div className="pg-sd-kpi">
             <span>Orders</span>
             <strong><LiveValue value={v.orders} format={(n) => n.toLocaleString("en-US")} /></strong>
-            <span className="pg-sd-spark" data-tone="a2"><Sparkline points={v.byPlan[0].trend} width={140} height={36} type="monotone" /></span>
+            <StatSpark tone="a2" points={v.byPlan[0].trend} type="monotone" />
           </div>
           <div className="pg-sd-kpi">
             <span>Average order</span>
             <strong><LiveValue value={Math.round((v.total / v.orders) * 1000)} format={(n) => `$${n.toLocaleString("en-US")}`} /></strong>
-            <span className="pg-sd-spark" data-tone="a1"><Sparkline points={v.byPlan[3].trend} width={140} height={36} type="step" /></span>
+            <StatSpark tone="a1" points={v.byPlan[3].trend} type="step" />
           </div>
         </div>
 
@@ -172,12 +187,13 @@ export function ShowcaseData() {
           </ChartContainer>
         </View>
 
-        <View title="Where it flows" tag="<SankeyChart />" className="pg-sd-span-6">
+        <View title="Where it flows" tag="<SankeyChart />" className="pg-sd-span-6 pg-sd-flow">
           <ChartContainer config={flowConfig} style={box(250)}>
-            <SankeyChart nodes={v.nodes} links={v.links} accessibilityLayer aria-label="Revenue from region to plan">
+            <SankeyChart nodes={v.nodes} links={v.links} margin={{ left: 1, right: 0 }} accessibilityLayer aria-label="Revenue from region to plan" aria-describedby="pg-sd-flow">
               <ChartTooltip content={<ChartTooltipContent />} />
             </SankeyChart>
           </ChartContainer>
+          <p id="pg-sd-flow" hidden>{v.flow}</p>
         </View>
 
         <View title="Share of revenue" tag="<TreemapChart />" className="pg-sd-span-6">
