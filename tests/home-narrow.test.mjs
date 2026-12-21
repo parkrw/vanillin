@@ -176,8 +176,14 @@ export default async function run({ page, baseUrl, test, eq }) {
 
   await test("at 320 and 360 the studio's cards stay inside its stage at every density and the largest radius, in both directions", async () => {
     await page.setViewportSize({ width: 320, height: 900 })
+    await page.goto("about:blank")
     await page.goto(`${baseUrl}/#home`)
     await page.locator(".pg-ss-card").first().waitFor()
+    eq(
+      await page.evaluate(() => [...document.querySelectorAll("style")].some((el) => el.textContent.includes("letter-spacing: 0.06em !important"))),
+      false,
+      "precondition: the wide-text style from the previous test is gone",
+    )
     await page.locator('.pg-ss-controls [role="slider"]').focus()
     await page.keyboard.press("End")
     eq(await page.locator(".pg-ss-controls .pg-hd-num").textContent(), "20px", "precondition: largest radius")
@@ -185,8 +191,9 @@ export default async function run({ page, baseUrl, test, eq }) {
       const found = []
       for (const dir of ["ltr", "rtl"]) {
         await page.evaluate((value) => { document.documentElement.dir = value }, dir)
-        for (const density of ["Compact", "Comfy", "Roomy"]) {
+        for (const [density, value] of [["Compact", "compact"], ["Comfy", "comfortable"], ["Roomy", "spacious"]]) {
           await page.locator('.pg-ss-controls [role="radiogroup"][aria-label="Density"]').getByText(density, { exact: true }).click()
+          eq(await page.locator(".pg-ss-stage").getAttribute("data-density"), value, `precondition: ${density} reached the stage`)
           for (const width of [320, 360]) {
             await page.setViewportSize({ width, height: 900 })
             await page.waitForTimeout(250)
