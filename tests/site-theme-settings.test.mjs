@@ -16,6 +16,7 @@ export default async function run({ page, baseUrl, test, eq }) {
   const forget = async () => {
     await page.goto(`${baseUrl}/#button`)
     await page.evaluate((key) => localStorage.removeItem(key), KEY)
+    await page.waitForSelector('.pg-main > h2:text-is("Button")')
   }
   // A keypress first makes the programmatic focus that follows match :focus-visible.
   const read = async () => {
