@@ -10,7 +10,7 @@ import {
   useActiveIndex,
   useChart,
   useElementSize,
-} from "./chart.jsx"
+} from "./seam.js"
 
 /*
  * Stages stacked top to bottom on the Chart shell, each a trapezoid centred on

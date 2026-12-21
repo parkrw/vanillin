@@ -11,7 +11,7 @@ import {
   useActiveIndex,
   useChart,
   useElementSize,
-} from "./chart.jsx"
+} from "./seam.js"
 
 /*
  * Nodes and weighted links on the Chart shell, laid out by lib/chart-sankey.js.

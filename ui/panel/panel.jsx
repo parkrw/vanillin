@@ -5,7 +5,7 @@ import { useComposedRefs } from "../../lib/compose-refs.js"
 import { Card } from "../card/card.jsx"
 import { Truncate } from "../truncate/truncate.jsx"
 
-const PanelSlot = createContext(null)
+export const PanelSlot = createContext(null)
 const NESTED = "dialog, details, td, th, [popover], [hidden], [data-state]"
 
 function hoists(anchor, body) {

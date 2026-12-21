@@ -231,6 +231,7 @@
         "gauge.jsx",
         "heatmap.jsx",
         "sankey.jsx",
+        "seam.js",
         "treemap.jsx"
       ],
       "requires": [],
@@ -605,6 +606,23 @@
         "cn.js",
         "direction.jsx",
         "format.js"
+      ]
+    },
+    "glance-row": {
+      "type": "ui",
+      "files": [
+        "glance-row.css",
+        "glance-row.jsx"
+      ],
+      "requires": [
+        "button",
+        "panel",
+        "tabs",
+        "tooltip"
+      ],
+      "lib": [
+        "cn.js",
+        "use-controllable-state.js"
       ]
     },
     "hover-card": {

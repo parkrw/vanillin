@@ -1825,7 +1825,7 @@ cell: ({ row }) => (
         <h3>In a panel</h3>
         <p>
           Wrap the toolbar in <code>PanelTools</code> and a table inside a <code>Panel</code> shows its search and
-          column picker in the panel's head, after the panel's action. Outside a panel the toolbar stays above the table.
+          column picker in the panel's head, after the panel's action. In a <code>GlanceRow</code> view it moves to the tab line. Outside both it stays above the table.
         </p>
         <ComponentPreview code={`<Panel title="Contacts" action={<Button size="sm">New contact</Button>}>
   <PanelTools>

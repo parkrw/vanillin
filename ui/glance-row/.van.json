@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "name": "glance-row",
+  "kitVersion": "0.1.0",
+  "source": "github:parkrw/vanillin@v0.1.0",
+  "requires": [
+    "button",
+    "panel",
+    "tabs",
+    "tooltip"
+  ],
+  "files": {
+    "glance-row.css": "sha256-XrU3DrsZ8DMO2Myzb3/8e0tXRYA8hooyLUei7eDOcj0=",
+    "glance-row.jsx": "sha256-s9VL3A/u/+QgOVh/fvc4vuQacZIPx6Pd0S0ts+M6mKU="
+  }
+}

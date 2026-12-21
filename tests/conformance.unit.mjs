@@ -9,7 +9,7 @@
 
 import assert from "node:assert/strict"
 import { readdirSync, readFileSync, existsSync } from "node:fs"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import {
   readManifest,
@@ -1403,6 +1403,26 @@ test("manifest: kitVersion matches package.json version", () => {
   assert.equal(errors.length, 0, "manifest (kitVersion):\n  " + errors.join("\n  "))
 })
 
+/** The first cycle in a Map of node to the nodes it needs, as "a -> b -> a", or null. */
+function findCycle(graph) {
+  const done = new Set()
+  const visit = (node, path) => {
+    if (path.includes(node)) return [...path.slice(path.indexOf(node)), node].join(" -> ")
+    if (done.has(node)) return null
+    for (const next of graph.get(node) ?? []) {
+      const cycle = visit(next, [...path, node])
+      if (cycle) return cycle
+    }
+    done.add(node)
+    return null
+  }
+  for (const node of graph.keys()) {
+    const cycle = visit(node, [])
+    if (cycle) return cycle
+  }
+  return null
+}
+
 test("manifest: no cycles in the requires graph", () => {
   const slugs = listUiSlugs()
   const graph = new Map()
@@ -1411,51 +1431,32 @@ test("manifest: no cycles in the requires graph", () => {
     graph.set(slug, manifest ? manifest.requires || [] : [])
   }
 
-  // DFS cycle detection.
-  const WHITE = 0, GRAY = 1, BLACK = 2
-  const color = new Map()
-  const parent = new Map()
-  for (const s of slugs) color.set(s, WHITE)
-
-  function dfs(u) {
-    color.set(u, GRAY)
-    for (const v of graph.get(u) || []) {
-      if (!color.has(v)) continue // external dep, skip
-      if (color.get(v) === GRAY) {
-        // Reconstruct cycle path.
-        const cycle = [v, u]
-        let cur = u
-        while (cur !== v && parent.has(cur)) {
-          cur = parent.get(cur)
-          cycle.push(cur)
-        }
-        cycle.reverse()
-        return cycle.join(" -> ")
-      }
-      if (color.get(v) === WHITE) {
-        parent.set(v, u)
-        const result = dfs(v)
-        if (result) return result
-      }
-    }
-    color.set(u, BLACK)
-    return null
-  }
-
-  let cyclePath = null
-  for (const s of slugs) {
-    if (color.get(s) === WHITE) {
-      cyclePath = dfs(s)
-      if (cyclePath) break
-    }
-  }
-
+  const cyclePath = findCycle(graph)
   assert.equal(
     cyclePath,
     null,
     `manifest: dependency cycle detected: ${cyclePath}. ` +
       `Break the cycle by removing one of the requires edges.`
   )
+})
+
+// Rollup warns of a broken execution order when it puts two files of a cycle in
+// different chunks, in the site's build and in a consumer's.
+test("imports: no file in ui/ or lib/ imports its way back to itself", () => {
+  const graph = new Map()
+  for (const rel of [...sourceFiles(repoRoot, "ui"), ...sourceFiles(repoRoot, "lib")]) {
+    const src = stripJsComments(readFileSync(join(repoRoot, rel), "utf8"))
+    const specifiers = [...src.matchAll(/\b(?:from|import)\s*["'](\.{1,2}\/[^"']+)["']/g)].map((m) => m[1])
+    graph.set(rel, specifiers.filter((s) => !s.endsWith(".css")).map((s) => join(dirname(rel), s)))
+  }
+  // Precondition: an unread re-export or an unresolved path would leave no edge to follow.
+  assert.ok(graph.get("ui/chart/chart.jsx").includes("ui/chart/gauge.jsx"), "chart.jsx re-exports gauge.jsx, and the walk missed it")
+  const lost = [...graph].flatMap(([rel, needs]) => needs.filter((n) => !graph.has(n)).map((n) => `${rel}: ${n}`))
+  assert.deepEqual(lost, [], "imports that name no file in ui/ or lib/")
+  assert.equal(findCycle(new Map([["a", ["b"]], ["b", ["c"]], ["c", ["b"]]])), "b -> c -> b")
+
+  const cycle = findCycle(graph)
+  assert.equal(cycle, null, `import cycle: ${cycle}. Move what both sides share into a file that imports neither.`)
 })
 
 // ── Rule 7: Props-rest ──────────────────────────────────────────────
