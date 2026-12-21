@@ -19,7 +19,7 @@ const shortcutLinks = [
   { source: "budget", target: "other", value: 20 },
 ]
 
-export default async function run({ page, baseUrl, test, eq: strictEq, near }) {
+export default async function run({ page, baseUrl, repoRoot, test, eq: strictEq, near }) {
   const eq = (actual, expected, message) =>
     strictEq(typeof actual === "object" && actual !== null ? JSON.stringify(actual) : actual, typeof expected === "object" && expected !== null ? JSON.stringify(expected) : expected, message)
   const pageErrors = []
@@ -355,7 +355,7 @@ export default async function run({ page, baseUrl, test, eq: strictEq, near }) {
     })
     eq(
       wired.text,
-      "Flow diagram with 8 nodes and 7 flows, total 170. Starts: Salary 60, Freelance 20, Interest 5. Ends: Housing 35, Food 15, Savings 25, Other 10. Largest flow: Salary to Budget, 60.",
+      "Flow diagram with 8 nodes and 7 flows, total 85. Starts: Salary 60, Freelance 20, Interest 5. Ends: Housing 35, Food 15, Savings 25, Other 10. Largest flow: Salary to Budget, 60.",
       "the summary",
     )
     eq(wired.hidden, true, "held in a hidden paragraph")
@@ -364,6 +364,55 @@ export default async function run({ page, baseUrl, test, eq: strictEq, near }) {
     eq(await surface(bare).getAttribute("aria-describedby"), null, "no description without accessibilityLayer")
     eq(await page.locator(`${pg(bare)} .chart-sankey-summary`).count(), 0, "and no summary paragraph")
     eq(await surface(bare).getAttribute("tabindex"), null, "and not focusable")
+  })
+
+  const summaryOf = (links) =>
+    page.evaluate(
+      async ({ url, links }) => {
+        const react = await import("/@id/react")
+        const dom = await import("/@id/react-dom")
+        const client = await import("/@id/react-dom/client")
+        const h = react.createElement ?? react.default.createElement
+        const flushSync = dom.flushSync ?? dom.default.flushSync
+        const createRoot = client.createRoot ?? client.default.createRoot
+        const { ChartContainer, SankeyChart } = await import(url)
+        const nodes = [...new Set(links.flatMap((l) => [l.source, l.target]))].map((id) => ({ id }))
+        const host = document.createElement("div")
+        document.querySelector("main").append(host)
+        const root = createRoot(host)
+        flushSync(() => root.render(h(ChartContainer, { config: {} }, h(SankeyChart, { nodes, links, accessibilityLayer: true, "aria-label": "Probe" }))))
+        const text = host.querySelector(".chart-sankey-summary").textContent
+        root.unmount()
+        host.remove()
+        return text
+      },
+      { url: "/@fs/" + repoRoot.replace(/^\//, "") + "ui/chart/chart.jsx", links },
+    )
+  const flow = (source, target, value) => ({ source, target, value })
+
+  await test("sankey: the summary's total counts what a middle node adds, and not what it loses", async () => {
+    eq(
+      await summaryOf([flow("Sales", "Budget", 10), flow("Budget", "Costs", 15)]),
+      "Flow diagram with 3 nodes and 2 flows, total 15. Starts: Sales 10. Ends: Costs 15. Largest flow: Budget to Costs, 15.",
+      "Budget sends out 5 more than it takes in",
+    )
+    eq(
+      await summaryOf([flow("Sales", "Budget", 10), flow("Budget", "Costs", 6)]),
+      "Flow diagram with 3 nodes and 2 flows, total 10. Starts: Sales 10. Ends: Costs 6. Largest flow: Sales to Budget, 10.",
+      "Budget sends out 4 less than it takes in",
+    )
+  })
+
+  await test("sankey: the summary's total counts each amount once, whatever the links", async () => {
+    const totalOf = async (links) => (await summaryOf(links)).match(/^Flow diagram with (.+?)\. Starts/)[1]
+    eq(await totalOf([flow("a", "c", 3), flow("b", "c", 4)]), "3 nodes and 2 flows, total 7", "two columns")
+    eq(await totalOf(shortcutLinks), "8 nodes and 6 flows, total 85", "a link that skips a column")
+    eq(await totalOf([flow("a", "m", 0.1), flow("b", "m", 0.2), flow("m", "x", 0.3)]), "4 nodes and 3 flows, total 0.3", "fractions")
+    eq(
+      await totalOf([flow("a", "b", 5), flow("a", "c", 0), flow("a", "d", -2), flow("a", "e", "7")]),
+      "5 nodes and 1 flow, total 5",
+      "links with no positive number draw no band and add nothing",
+    )
   })
 
   await test("sankey: an empty chart draws nothing, says so, and throws nothing", async () => {
