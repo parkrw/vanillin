@@ -67,7 +67,7 @@ export default function ConfigurationPage() {
         </li>
         <li>
           <code>rsc</code>: boolean; when true, copied components that
-          call hooks or are classes get a <code>"use client"</code> directive
+          call hooks, handle events or are classes get a <code>"use client"</code> directive
         </li>
         <li>
           <code>schemaVersion</code>: the version of this file's format.
@@ -707,9 +707,9 @@ export default function ConfigurationPage() {
 
       <ul>
         <li><code>ui</code>: component directory (default: <code>"ui"</code>)</li>
-        <li><code>lib</code>: primitives directory (default: <code>"lib"</code>). It must sit beside <code>ui</code>: components import <code>../../lib/</code></li>
+        <li><code>lib</code>: primitives directory (default: <code>"lib"</code>). It must sit beside <code>ui</code>: components import <code>../../lib/</code>, and <code>add</code> refuses any other place</li>
         <li><code>styles</code>: stylesheet directory (default: <code>"styles"</code>)</li>
-        <li><code>css</code>: generated theme output (default: <code>"styles/van.css"</code>)</li>
+        <li><code>css</code>: generated theme output (default: <code>"styles/van.css"</code>). Give it a file of its own: <code>build</code> replaces the whole file, and refuses one that does not start with the line <code>van</code> writes at the top</li>
       </ul>
 
       <CodeBlock language="json" code={`"paths": {

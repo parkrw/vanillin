@@ -78,7 +78,9 @@ export default function ContractsPage() {
           <strong><code>files</code></strong>: SRI-style SHA-256 hashes of
           every file in the component directory. This is the load-bearing
           field. It separates "unmodified, safe to overwrite"
-          from "customized, must merge." A tool must never overwrite a file
+          from "customized, must merge." A hash matches whichever line
+          endings the file has now, because git may check it out with CRLF;
+          every state below is judged that way. A tool must never overwrite a file
           whose hash no longer matches without explicit confirmation;
           refusing to update beats destroying a customization.
         </li>
@@ -124,8 +126,8 @@ export default function ContractsPage() {
           <strong>missing</strong>: the file does not exist locally.
         </li>
         <li>
-          <strong>identical</strong>: your file matches the current kit
-          byte-for-byte. Nothing to do.
+          <strong>identical</strong>: your file matches the current kit.
+          Nothing to do.
         </li>
         <li>
           <strong>unmodified</strong>: your file matches the recorded hash

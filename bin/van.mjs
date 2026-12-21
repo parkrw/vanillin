@@ -9,6 +9,7 @@
  *
  *   van init                 scaffold van.config.json + stylesheets
  *   van add <slug…>          copy components and their dependencies
+ *   van update [slug…]       merge upstream changes into installed components
  *   van diff [slug]          what you edited vs what upstream changed
  *   van build                regenerate the theme CSS from the config
  *   van list                 available components, marking installed ones
@@ -26,9 +27,7 @@ import {
   readManifest,
   writeManifest,
   writeFileAtomic,
-  hashFile,
   hashBytes,
-  generateDirManifest,
   STYLESHEETS,
   MANIFEST_SCHEMA_VERSION,
 } from "../scripts/manifest.mjs"
@@ -38,6 +37,7 @@ import {
   schemaVersionError,
   configJsonSchema,
   CONFIG_SCHEMA_VERSION,
+  KIT_INSTALL,
 } from "../scripts/config-schema.mjs"
 import { REGISTRY_FILE, REGISTRY_SCHEMA_VERSION } from "../scripts/build-registry.mjs"
 
@@ -96,11 +96,10 @@ export function parseArgs(argv) {
   const out = { command: null, args: [], flags: {} }
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]
-    if (arg === "--cwd") {
-      out.flags.cwd = argv[++i]
-      if (!out.flags.cwd) throw new Error("--cwd needs a directory")
-    } else if (arg.startsWith("--cwd=")) {
-      out.flags.cwd = arg.slice("--cwd=".length)
+    if (arg === "--cwd" || arg.startsWith("--cwd=")) {
+      const separate = arg === "--cwd"
+      out.flags.cwd = separate ? argv[++i] : arg.slice("--cwd=".length)
+      if (!out.flags.cwd || (separate && out.flags.cwd.startsWith("-"))) throw new Error("--cwd needs a directory")
     } else if (arg.startsWith("-")) {
       const name = arg.replace(/^--?/, "")
       if (!Object.hasOwn(BOOLEAN_FLAGS, name)) throw new Error(`unknown flag "${arg}"`)
@@ -114,6 +113,27 @@ export function parseArgs(argv) {
   return out
 }
 
+/** What each command takes beyond the global flags. */
+const COMMANDS = {
+  init: { flags: ["--overwrite"] },
+  add: { names: true, flags: ["--all", "--dry-run", "--overwrite"] },
+  update: { names: true, flags: ["--dry-run", "--overwrite"] },
+  diff: { names: true, flags: ["--all"] },
+  build: { flags: [] },
+  list: { flags: [] },
+}
+
+/** Why a known command cannot run with these arguments, or null. */
+function misuse({ command, args, flags }) {
+  if (!Object.hasOwn(COMMANDS, command)) return null
+  const takes = COMMANDS[command]
+  const given = { "--all": flags.all, "--dry-run": flags.dryRun, "--overwrite": flags.overwrite }
+  const extra = Object.keys(given).find((flag) => given[flag] && !takes.flags.includes(flag))
+  if (extra) return `${extra} does nothing for \`van ${command}\``
+  if (args.length && !takes.names) return `\`van ${command}\` takes no names, got "${args[0]}"`
+  return null
+}
+
 // ── project ─────────────────────────────────────────────────────────
 
 /**
@@ -123,6 +143,7 @@ export function parseArgs(argv) {
  */
 export function loadProject(cwd) {
   const root = resolve(cwd)
+  if (!existsSync(root)) throw new Error(`no such directory: ${root}`)
   const configPath = join(root, CONFIG_FILE)
   let config = null
   if (existsSync(configPath)) {
@@ -140,6 +161,13 @@ export function loadProject(cwd) {
     if (err) throw new Error(`${CONFIG_FILE}: paths.${k} ${err}`)
   }
   return { root, config, configPath, paths, hasConfig: config !== null }
+}
+
+/** The nearest directory above `root` that holds a config, or null. */
+function configAbove(root) {
+  const parent = dirname(root)
+  if (parent === root) return null
+  return existsSync(join(parent, CONFIG_FILE)) ? parent : configAbove(parent)
 }
 
 /** The kit's generated component graph. */
@@ -254,6 +282,9 @@ function readJsonc(root, name) {
   }
 }
 
+/** The one place copied components, which import `../../lib/`, can find lib/. */
+const libBeside = (ui) => joinRel(dirname(ui), "lib")
+
 /** Join project-relative segments, dropping empties and leading "./". */
 function joinRel(...parts) {
   return parts
@@ -295,7 +326,7 @@ export function detectLayout(root, detected = { styles: "styles" }) {
   const components = fromAlias(aliases.components)
   layout.ui = ui || (components ? `${components}/ui` : "components/ui")
 
-  layout.lib = joinRel(dirname(layout.ui), "lib")
+  layout.lib = libBeside(layout.ui)
 
   // A Tailwind css entry names the project's global stylesheet; failing that,
   // the framework tells us where one belongs.
@@ -348,13 +379,35 @@ export function detectFramework(root) {
   return { framework: "unknown", rsc: false, styles: "styles" }
 }
 
-/** Hooks, context and class components make a module client-only under React Server Components. */
-const CLIENT_ONLY = /\buse[A-Z]\w*\s*\(|\bcreateContext\s*\(|\bextends\s+(?:React\.)?(?:Pure)?Component\b/
+/**
+ * Hooks, context, class components and event handlers of a component's own make
+ * a module client-only under React Server Components. A handler prop passed
+ * straight on (`onClick={onRemove}`) does not: only a client caller can set it.
+ */
+const CLIENT_ONLY = /\buse[A-Z]\w*\s*\(|\bcreateContext\s*\(|\bextends\s+(?:React\.)?(?:Pure)?Component\b|\bon[A-Z]\w*=\{(?!on[A-Z])/
+
+const withEol = (bytes, eol) => Buffer.from(bytes.toString("latin1").replace(/\r?\n/g, eol), "latin1")
+const toLF = (bytes) => withEol(bytes, "\n")
+
+const readKit = (...path) => toLF(readFileSync(join(kitRoot, ...path)))
+
+const readLocal = (path) => toLF(readFileSync(path))
+
+/**
+ * True when `recordedHash` was taken of these bytes, in whichever line endings
+ * they had then. A kit checked out with CRLF once gave files an LF "use client"
+ * header over a CRLF body, so that mix counts too.
+ */
+function isRecorded(bytes, recordedHash) {
+  const crlf = withEol(bytes, "\r\n")
+  const mixed = Buffer.from(crlf.toString("latin1").replace(/^"use client"\r\n\r\n/, '"use client"\n\n'), "latin1")
+  return [bytes, toLF(bytes), crlf, mixed].some((b) => hashBytes(b) === recordedHash)
+}
 
 /**
  * Bytes to write for one kit file in this project.
  *
- * Under RSC, a component that calls hooks or is a class needs a "use client"
+ * Under RSC, a component that calls hooks, handles events or is a class needs a "use client"
  * directive, and the kit's own files carry none — shipping them unconditionally
  * would make every non-Next bundler warn about module-level directives. Injecting here
  * keeps that cost on the projects that need it.
@@ -363,7 +416,7 @@ const CLIENT_ONLY = /\buse[A-Z]\w*\s*\(|\bcreateContext\s*\(|\bextends\s+(?:Reac
  * actually written, so a later add or diff still compares like with like.
  */
 export function kitFileContent(project, slug, rel) {
-  return injectClient(project, readFileSync(join(kitRoot, "ui", slug, rel)), rel)
+  return injectClient(project, readKit("ui", slug, rel), rel)
 }
 
 /**
@@ -376,7 +429,7 @@ export function kitFileContent(project, slug, rel) {
  * unnoticed.
  */
 export function kitLibContent(project, file) {
-  return injectClient(project, readFileSync(join(kitRoot, "lib", file)), file)
+  return injectClient(project, readKit("lib", file), file)
 }
 
 /**
@@ -426,10 +479,8 @@ export function resolveClosure(registry, slugs) {
  * from "upstream moved on", and those two deserve opposite behaviour.
  */
 export function fileState(expected, targetPath, recordedHash) {
-  if (!existsSync(targetPath)) return "missing"
-  if (readFileSync(targetPath).equals(expected)) return "identical"
-  if (recordedHash && hashFile(targetPath) === recordedHash) return "unmodified"
-  return "edited"
+  const state = substrateState(expected, targetPath, recordedHash)
+  return { absent: "missing", deleted: "missing", current: "identical", "upstream-changed": "unmodified" }[state] ?? "edited"
 }
 
 /**
@@ -469,25 +520,49 @@ function planComponent(project, registry, slug) {
   }
 }
 
-function writeComponent(registry, comp, dir) {
+/** Write one component. A new one is staged beside its place, so it lands whole or not at all. */
+function writeComponent(project, registry, comp) {
+  const to = join(project.root, comp.dir)
+  const isNew = !existsSync(to)
+  const dir = isNew ? join(dirname(to), `.${comp.slug}.${process.pid}.tmp`) : to
   let written = 0
-  for (const f of comp.files) {
-    if (f.state === "identical") continue
-    writeFileAtomic(join(dir, f.rel), f.contents)
-    written++
+  try {
+    for (const f of comp.files) {
+      if (f.state === "identical") continue
+      writeFileAtomic(join(dir, f.rel), f.contents)
+      written++
+    }
+    // Provenance for what we actually wrote — hashes of the written bytes, not
+    // of the kit's tree, so an RSC-injected copy is still recognised as
+    // unedited the next time add or diff runs. Earlier records stay, so update
+    // can still delete a file the kit has since dropped.
+    writeManifest(dir, {
+      schemaVersion: MANIFEST_SCHEMA_VERSION,
+      name: comp.slug,
+      kitVersion: registry.kitVersion,
+      source: registry.source,
+      requires: registry.components[comp.slug].requires,
+      files: { ...readManifest(dir)?.files, ...Object.fromEntries(comp.files.map((f) => [f.rel, hashBytes(f.contents)])) },
+    })
+    if (isNew) renameSync(dir, to)
+  } catch (err) {
+    if (isNew) rmSync(dir, { recursive: true, force: true })
+    throw err
   }
-  // Provenance for what we actually wrote — hashes of the written bytes, not
-  // of the kit's tree, so an RSC-injected copy is still recognised as
-  // unedited the next time add or diff runs.
-  writeManifest(dir, {
-    schemaVersion: MANIFEST_SCHEMA_VERSION,
-    name: comp.slug,
-    kitVersion: registry.kitVersion,
-    source: registry.source,
-    requires: registry.components[comp.slug].requires,
-    files: Object.fromEntries(comp.files.map((f) => [f.rel, hashBytes(f.contents)])),
-  })
   return written
+}
+
+/** Warn when the project was last written from a newer kit, whose changes this run would undo. */
+function warnOlderKit(project, registry, slugs) {
+  const release = (version) => String(version).split(/[-+]/)[0]
+  const dirs = [...slugs.map((slug) => `${project.paths.ui}/${slug}`), project.paths.lib, project.paths.styles]
+  for (const dir of dirs.filter((d) => existsSync(join(project.root, d, ".van.json")))) {
+    const version = readManifest(join(project.root, dir))?.kitVersion
+    if (version && release(version).localeCompare(release(registry.kitVersion), "en", { numeric: true }) > 0) {
+      console.error(`${red("warning")} ${dir} is from kit v${version}, newer than this van (v${registry.kitVersion}): files you have not edited go back to the older copy. Update the kit first: ${KIT_INSTALL}`)
+      return
+    }
+  }
 }
 
 /**
@@ -628,7 +703,7 @@ function baseFinder() {
     const matching = (bytes) => {
       for (const rsc of new Set([project.config?.rsc, false, true])) {
         const base = injectClient({ ...project, config: { ...project.config, rsc } }, bytes, kitPath)
-        if (hashBytes(base) === hash) return base
+        if (isRecorded(base, hash)) return toLF(base)
       }
       return null
     }
@@ -694,7 +769,7 @@ export function mergeFile(base, local, upstream) {
     writeFileSync(bp, base)
     writeFileSync(lp, local)
     writeFileSync(up, upstream)
-    const r = spawnSync("git", ["merge-file", "-p", lp, bp, up], {
+    const r = spawnSync("git", ["merge-file", "-p", "-L", "yours", "-L", "base", "-L", "kit", lp, bp, up], {
       stdio: ["pipe", "pipe", "pipe"],
       maxBuffer: GIT_MAX_BUFFER,
     })
@@ -764,6 +839,10 @@ function cmdInit(project) {
     }
   }
 
+  if (isForeignTheme(join(project.root, layout.css))) {
+    fail(`${layout.css} holds CSS that van did not generate — rename it, then run \`van init\` again`)
+  }
+
   say(`${bold("van init")} ${dim(`in ${project.root}`)}`)
   say(`  framework: ${detected.framework}${detected.rsc ? ' — components get a "use client" directive' : ""}`)
   say(`  layout from ${source}: components → ${layout.ui}, primitives → ${layout.lib}, styles → ${layout.styles}`)
@@ -783,11 +862,11 @@ function cmdInit(project) {
   const vouchedStyles = {}
   for (const name of STYLESHEETS) {
     const to = join(project.root, layout.styles, name)
-    const contents = readFileSync(join(kitRoot, "styles", name))
+    const contents = readKit("styles", name)
     if (existsSync(to) && !flags.overwrite) {
       say(`  ${dim("=")} ${layout.styles}/${name} ${dim("exists, left alone")}`)
       // Only vouch for a left-alone file when it already matches the kit.
-      if (readFileSync(to).equals(contents)) vouchedStyles[name] = hashBytes(contents)
+      if (readLocal(to).equals(contents)) vouchedStyles[name] = hashBytes(contents)
       continue
     }
     writeFileAtomic(to, contents)
@@ -836,7 +915,7 @@ function refreshConfigSchema(project) {
   const to = join(project.root, SCHEMA_FILE)
   const contents = configSchemaText()
   const present = existsSync(to)
-  if (present && readFileSync(to, "utf8") === contents) return 0
+  if (present && readLocal(to).toString() === contents) return 0
   if (!flags.dryRun) writeFileAtomic(to, contents)
   say(`${green(present ? "~" : "+")} ${SCHEMA_FILE} ${dim(present ? "updated" : "new")}`)
   return 1
@@ -923,22 +1002,25 @@ export function pickerLines(state) {
   return lines
 }
 
-function parsePickerKey(buf, n) {
-  if (n === 3 && buf[0] === 0x1b && buf[1] === 0x5b) {
-    if (buf[2] === 0x41) return "up"
-    if (buf[2] === 0x42) return "down"
-    return null
-  }
-  if (n === 1) {
-    const b = buf[0]
-    if (b === 0x20) return "space"
-    if (b === 0x0d || b === 0x0a) return "enter"
-    if (b === 0x1b) return "escape"
-    if (b === 0x03) return "ctrl-c"
-    if (b === 0x71) return "q"
-    if (b === 0x61) return "a"
-  }
-  return null
+const PICKER_KEYS = {
+  "\x1b[A": "up",
+  "\x1b[B": "down",
+  " ": "space",
+  "\r": "enter",
+  "\n": "enter",
+  "\x1b": "escape",
+  "\x03": "ctrl-c",
+  q: "q",
+  a: "a",
+}
+
+/**
+ * The keys in one read. A held arrow arrives several to a read, and so does a
+ * paste, so a longer read never selects everything, confirms or cancels.
+ */
+function parsePickerKeys(text) {
+  const keys = text.match(/\x1b(?:\[[0-9;]*[@-~]|[^])?|[^]/g).map((key) => PICKER_KEYS[key])
+  return keys.length === 1 ? keys : keys.filter((key) => ["up", "down", "space", "ctrl-c"].includes(key))
 }
 
 // Pausing between EAGAIN retries without a dependency: Atomics.wait blocks the
@@ -990,12 +1072,12 @@ function runPicker(slugs, installed) {
   }
 
   process.stdin.setRawMode(true)
-  process.stdout.write("\x1b[?25l")
+  process.stdout.write("\x1b[?25l\x1b[?7l")
   try {
     state = drivePicker(state, readKey, render)
   } finally {
     process.stdin.setRawMode(false)
-    process.stdout.write("\x1b[?25h\n")
+    process.stdout.write("\x1b[?7h\x1b[?25h\n")
   }
 
   return pickerSelection(state)
@@ -1009,16 +1091,16 @@ function runPicker(slugs, installed) {
  * sequence in a test, where fd 0 is not a TTY and setRawMode would throw.
  */
 export function drivePicker(state, read, render) {
-  const buf = Buffer.alloc(16)
+  const buf = Buffer.alloc(1024)
   render(state)
   while (!state.done) {
     const n = read(buf)
     // Nothing more will arrive, so waiting for a confirm key would hang.
     if (n === 0) return { ...state, cancelled: true, done: true }
-    const key = parsePickerKey(buf, n)
-    if (key === "ctrl-c") return { ...state, cancelled: true, done: true }
-    if (!key) continue
-    state = pickerHandleKey(state, key)
+    for (const key of parsePickerKeys(buf.toString("latin1", 0, n))) {
+      if (key === "ctrl-c") return { ...state, cancelled: true, done: true }
+      state = pickerHandleKey(state, key)
+    }
     render(state)
   }
   return state
@@ -1035,6 +1117,11 @@ function cmdAdd(project, slugs) {
 
   if (flags.all && slugs.length) fail("--all takes no component names")
 
+  const { ui, lib } = project.paths
+  if (joinRel(lib) !== libBeside(ui)) {
+    fail(`paths.lib is "${lib}", but components in ${ui} import ../../lib/ — set it to "${libBeside(ui)}" in ${CONFIG_FILE}`)
+  }
+
   if (!slugs.length) {
     const installed = installedSlugs(project)
     const allSlugs = Object.keys(registry.components).sort()
@@ -1043,7 +1130,7 @@ function cmdAdd(project, slugs) {
       // the ones you already have back is what --overwrite already means.
       slugs = flags.overwrite ? allSlugs : allSlugs.filter((s) => !installed.has(s))
       if (!slugs.length) fail("all components are already installed")
-    } else if (!process.stdin.isTTY) {
+    } else if (!process.stdin.isTTY || !process.stdout.isTTY) {
       fail("nothing to add — pass component names or --all, or run `van list` to see them")
     } else {
       if (allSlugs.every((s) => installed.has(s))) fail("all components are already installed")
@@ -1061,6 +1148,7 @@ function cmdAdd(project, slugs) {
   } catch (err) {
     fail(err.message)
   }
+  warnOlderKit(project, registry, plan.components.map((c) => c.slug))
 
   const blocked = flags.overwrite ? [] : plan.components.filter((c) => c.edited.length)
   const blockedLib = flags.overwrite ? [] : plan.lib.filter((f) => f.state === "edited")
@@ -1085,7 +1173,6 @@ function cmdAdd(project, slugs) {
   }
 
   let written = 0
-  for (const comp of writable) written += writeComponent(registry, comp, join(project.root, comp.dir))
   const vouchedLib = {}
   for (const f of plan.lib) {
     if (blockedLib.includes(f)) continue
@@ -1103,6 +1190,10 @@ function cmdAdd(project, slugs) {
       source: registry.source,
     })
   }
+  // Installed ones first: `--all` picks what is missing, so while an update to
+  // a dependency is unfinished, whatever needs it must still count as missing.
+  const isNew = (comp) => !existsSync(join(project.root, comp.dir))
+  for (const comp of [...writable.filter((c) => !isNew(c)), ...writable.filter(isNew)]) written += writeComponent(project, registry, comp)
 
   say("")
   say(`${green("✓")} ${written} file${written === 1 ? "" : "s"} written`)
@@ -1140,21 +1231,15 @@ export function diffComponent(project, registry, slug) {
 
   for (const rel of rels) {
     const localPath = join(targetDir, rel)
-    const local = existsSync(localPath) ? hashFile(localPath) : null
-    // The kit side is what `add` would write here, RSC transform included.
-    const kit = existsSync(join(kitDir, rel)) ? hashBytes(kitFileContent(project, slug, rel)) : null
     const was = recorded[rel] || null
-
-    let state
-    if (!local) state = was && kit === null ? "removed" : was ? "deleted" : "absent"
-    else if (local === kit) state = "current"
-    else if (kit === null && was) state = "removed"
-    else if (!was) state = "untracked"
-    else if (local === was) state = "upstream-changed"
-    else if (kit === was) state = "edited"
-    else state = "diverged"
-
-    files.push(state === "removed" ? { rel, state, edited: local !== null && local !== was, gone: local === null } : { rel, state, was, kit })
+    if (!existsSync(join(kitDir, rel))) {
+      const gone = !existsSync(localPath)
+      files.push({ rel, state: "removed", edited: !gone && !isRecorded(readFileSync(localPath), was), gone })
+      continue
+    }
+    // The kit side is what `add` would write here, RSC transform included.
+    const contents = kitFileContent(project, slug, rel)
+    files.push({ rel, state: substrateState(contents, localPath, was), was, kit: hashBytes(contents) })
   }
 
   const requires = manifest?.requires ?? []
@@ -1188,18 +1273,16 @@ function libFilesFor(project, registry, targets, installs = new Map()) {
 }
 
 /**
- * Classify one substrate file, using the vocabulary diffComponent uses for a
- * component's files. Three hashes decide it: what you have, what you were
+ * Classify one installed file, a component's or a substrate one. Three hashes decide it: what you have, what you were
  * given, what the kit ships now.
  */
 export function substrateState(kitBytes, localPath, recordedHash) {
   if (!existsSync(localPath)) return recordedHash ? "deleted" : "absent"
-  const local = hashFile(localPath)
-  const kit = hashBytes(kitBytes)
-  if (local === kit) return "current"
+  const local = readFileSync(localPath)
+  if (toLF(local).equals(kitBytes)) return "current"
   if (!recordedHash) return "untracked"
-  if (local === recordedHash) return "upstream-changed"
-  if (kit === recordedHash) return "edited"
+  if (isRecorded(local, recordedHash)) return "upstream-changed"
+  if (isRecorded(kitBytes, recordedHash)) return "edited"
   return "diverged"
 }
 
@@ -1213,7 +1296,7 @@ export function substrateDirs(project) {
     {
       rel: project.paths.styles,
       files: STYLESHEETS,
-      contentsFor: (file) => readFileSync(join(kitRoot, "styles", file)),
+      contentsFor: (file) => readKit("styles", file),
     },
   ]
 }
@@ -1369,27 +1452,33 @@ const SUBSTRATE_LABEL = {
   untracked: () => "differs, and no recorded hash says why",
 }
 
-function cmdDiff(project, slugs) {
-  const registry = loadRegistry()
+/**
+ * The components a diff or update covers: every installed one, or the named
+ * ones with the dependencies van installed for them.
+ */
+function pickTargets(project, registry, slugs) {
   const installed = installedSlugs(project)
-
-  let targets
   if (slugs.length) {
     for (const slug of slugs) {
       if (!registry.components[slug]) fail(`unknown component "${slug}" — run \`van list\``)
       if (!installed.has(slug)) fail(`${slug} is not installed in ${project.paths.ui}`)
     }
-    targets = slugs
-  } else {
-    targets = [...installed].filter((slug) => registry.components[slug]).sort()
-    if (!targets.length && !retiredSlugs(project, registry, installed).length) {
-      fail(`no vanillin components found in ${project.paths.ui}`)
-    }
+    const tracked = (slug) => installed.has(slug) && readManifest(join(project.root, project.paths.ui, slug)) !== null
+    const targets = resolveClosure(registry, slugs).components.filter((slug) => slugs.includes(slug) || tracked(slug))
+    return { targets, retired: [] }
   }
+  const targets = [...installed].filter((slug) => registry.components[slug]).sort()
+  const retired = retiredSlugs(project, registry, installed)
+  if (!targets.length && !retired.length) fail(`no vanillin components found in ${project.paths.ui}`)
+  return { targets, retired }
+}
+
+function cmdDiff(project, slugs) {
+  const registry = loadRegistry()
+  const { targets, retired } = pickTargets(project, registry, slugs)
 
   let differing = 0
   const missing = new Set()
-  const retired = slugs.length ? [] : retiredSlugs(project, registry, installed)
   sayRetired(retired)
   sayDeprecated(registry, targets)
   for (const slug of targets) {
@@ -1453,28 +1542,14 @@ function kitChangelog(project) {
 
 async function cmdUpdate(project, slugs) {
   const registry = loadRegistry()
-  const installed = installedSlugs(project)
+  const { targets, retired } = pickTargets(project, registry, slugs)
+  warnOlderKit(project, registry, targets)
   const findBase = baseFinder()
-
-  let targets
-  if (slugs.length) {
-    for (const slug of slugs) {
-      if (!registry.components[slug]) fail(`unknown component "${slug}" — run \`van list\``)
-      if (!installed.has(slug)) fail(`${slug} is not installed in ${project.paths.ui}`)
-    }
-    targets = slugs
-  } else {
-    targets = [...installed].filter((s) => registry.components[s]).sort()
-    if (!targets.length && !retiredSlugs(project, registry, installed).length) {
-      fail(`no vanillin components found in ${project.paths.ui}`)
-    }
-  }
 
   let updated = 0
   let conflicted = 0
   let failed = 0
 
-  const retired = slugs.length ? [] : retiredSlugs(project, registry, installed)
   sayRetired(retired)
   const upToDate = `${green("✓")} all components up to date${retired.length ? dim(` (${retired.length} no longer in the kit)`) : ""}`
   sayDeprecated(registry, targets)
@@ -1488,19 +1563,14 @@ async function cmdUpdate(project, slugs) {
     let ok = registry.components[slug].requires.map((dep) => install(dep, slug)).every(Boolean)
 
     const dir = `${project.paths.ui}/${slug}`
-    const stage = join(dirname(to), `.${slug}.${process.pid}.tmp`)
     say(`${bold(slug)} ${dim(`(required by ${parent})`)}`)
     try {
       if (!ok) throw new Error("a component it requires was not installed")
       const comp = planComponent(project, registry, slug)
-      if (!flags.dryRun) {
-        writeComponent(registry, comp, stage)
-        renameSync(stage, to)
-      }
+      if (!flags.dryRun) writeComponent(project, registry, comp)
       for (const f of comp.files) say(`  ${green("+")} ${dir}/${f.rel} ${dim("new")}`)
       updated += comp.files.length
     } catch (err) {
-      rmSync(stage, { recursive: true, force: true })
       say(`  ${red("!")} ${dir} ${dim(`failed — ${err.message}`)}`)
       ok = false
       failed++
@@ -1623,7 +1693,7 @@ async function cmdUpdate(project, slugs) {
               break
             }
             const local = readFileSync(to)
-            const merged = mergeFile(base, local, contents)
+            const merged = mergeFile(base, toLF(local), contents)
             if (merged.clean) {
               if (!flags.dryRun) writeFileAtomic(to, merged.content)
               // The kit's bytes, not the merged ones: the merge is the consumer's
@@ -1727,6 +1797,13 @@ async function cmdUpdate(project, slugs) {
   if (conflicted || failed) process.exit(1)
 }
 
+/** True when `path` holds CSS of the consumer's, which a build would replace whole. */
+function isForeignTheme(path) {
+  if (!existsSync(path)) return false
+  const css = readFileSync(path, "utf8")
+  return css.trim() !== "" && !/^\s*\/\* Generated by van\b/.test(css)
+}
+
 function cmdBuild(project) {
   if (!project.hasConfig) {
     fail(`no ${CONFIG_FILE} in ${project.root} — run \`van init\` first`)
@@ -1734,6 +1811,10 @@ function cmdBuild(project) {
   const globals = `${project.paths.styles}/globals.css`
   if (!existsSync(join(project.root, globals))) {
     fail(`${globals} not found — run \`van init\` first`)
+  }
+  const outPath = join(project.root, project.paths.css)
+  if (isForeignTheme(outPath)) {
+    fail(`${project.paths.css} holds CSS that van did not generate — set paths.css in ${CONFIG_FILE} to a file of its own, such as "${project.paths.styles}/van.css"`)
   }
 
   let css
@@ -1748,7 +1829,6 @@ function cmdBuild(project) {
     fail(err.message)
   }
 
-  const outPath = join(project.root, project.paths.css)
   writeFileAtomic(outPath, css)
   say(`${green("✓")} ${project.paths.css} (${css.length} bytes)`)
 }
@@ -1784,6 +1864,8 @@ export function main(argv = process.argv.slice(2)) {
   let parsed
   try {
     parsed = parseArgs(argv)
+    const refusal = !parsed.flags.help && !parsed.flags.version && misuse(parsed)
+    if (refusal) throw new Error(refusal)
   } catch (err) {
     console.error(`${red("error")} ${err.message}`)
     console.error(dim("run `van --help` for usage"))
@@ -1808,6 +1890,8 @@ export function main(argv = process.argv.slice(2)) {
   } catch (err) {
     fail(err.message)
   }
+  const above = parsed.command !== "init" && !project.hasConfig && configAbove(project.root)
+  if (above) fail(`no ${CONFIG_FILE} in ${project.root}, but ${above} has one — run van there, or \`van init\` here first`)
   const refusal = unreadableSidecar(project)
   if (refusal) fail(refusal)
 
@@ -1853,5 +1937,9 @@ function isEntrypoint() {
 }
 
 if (isEntrypoint()) {
-  main()
+  try {
+    await main()
+  } catch (err) {
+    fail(err.code ? err.message : err.stack)
+  }
 }

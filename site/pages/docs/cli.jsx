@@ -52,13 +52,14 @@ export default function CliPage() {
         A <code>globals.css</code> of your own in that directory is never
         overwritten, not even with <code>--overwrite</code>: the kit's
         stylesheets and <code>van.css</code> go into a <code>van/</code>{" "}
-        folder beside it.
+        folder beside it. A <code>van.css</code> that <code>van</code> did
+        not generate stops <code>init</code> before it writes anything.
       </p>
 
       <p>
         Under React Server Components (Next App Router), components
-        that call hooks or are classes get a <code>"use client"</code> directive
-        injected automatically. The kit's own files carry none, so
+        that call hooks, handle events or are classes get
+        a <code>"use client"</code> directive injected automatically. The kit's own files carry none, so
         bundlers that don't need the directive never see it.
       </p>
 
@@ -94,7 +95,16 @@ van add --dry-run      # print what would be written, write nothing`} />
         since it was copied, <code>add</code> refuses to overwrite it:
         one edited file skips that entire component (a partial update
         would straddle two kit versions), while the rest of the batch
-        still lands. Use <code>--overwrite</code> to force.
+        still lands. Use <code>--overwrite</code> to force. Line endings
+        are not edits: a file git checked out with CRLF still matches.
+      </p>
+
+      <p>
+        <code>add</code> stops before writing anything when{" "}
+        <code>paths.lib</code> is not beside <code>paths.ui</code>, since
+        copied components import <code>../../lib/</code>. When a write
+        fails, a new component it had not finished is removed, so running
+        the same command again completes the job.
       </p>
 
       <p>
@@ -113,12 +123,12 @@ van add --dry-run      # print what would be written, write nothing`} />
       </p>
 
       <CodeBlock language="bash" code={`van diff              # all installed components
-van diff button       # one component
+van diff button       # one component and its dependencies
 van diff --all        # include unchanged files in output`} />
 
       <p>
-        File states: <strong>edited locally</strong> (your hash differs
-        from recorded), <strong>upstream changed</strong> (kit moved
+        File states: <strong>edited locally</strong> (your file
+        differs from the recorded hash, line endings aside), <strong>upstream changed</strong> (kit moved
         on, you haven't touched it), <strong>diverged</strong> (both
         sides changed), <strong>removed upstream</strong> (the kit no
         longer ships the file), <strong>new upstream file</strong> (the
@@ -141,13 +151,21 @@ van diff --all        # include unchanged files in output`} />
 
       <p>
         A component that an installed one newly requires is installed
-        first, with its own dependencies. If that fails, the component that
+        first, with its own dependencies. Naming a component also updates
+        the dependencies <code>van</code> installed for it. If an install fails, the component that
         needs it is left as it was and the next run tries again. Their{" "}
         <code>lib/</code> files follow: naming a component covers the{" "}
         <code>lib/</code> files its installed dependencies need, here and
         in <code>diff</code>. A dependency you deleted stays deleted,
         and a folder of the same name with no <code>.van.json</code> is
         yours, so it is left alone.
+      </p>
+
+      <p>
+        When a <code>.van.json</code> records a newer kit than the one you
+        are running, <code>add</code> and <code>update</code> warn on stderr:
+        files you have not edited go back to the older copy. Update the kit
+        first.
       </p>
 
       <p>
@@ -175,7 +193,7 @@ van diff --all        # include unchanged files in output`} />
       </p>
 
       <CodeBlock language="bash" code={`van update            # all installed components
-van update button     # one component
+van update button     # one component and its dependencies
 van update --overwrite  # take the kit's copy where both sides changed`} />
 
       <p>
@@ -194,7 +212,10 @@ van update --overwrite  # take the kit's copy where both sides changed`} />
       <p>
         Regenerate <code>van.css</code>{" "}
         from <code>van.config.json</code>. Run this after editing the
-        config.
+        config. The whole file is replaced, so <code>build</code> refuses
+        when <code>paths.css</code> names a file that does not start with the
+        line <code>van</code> writes at the top. Rules you add below that
+        line are lost.
       </p>
 
       <CodeBlock language="bash" code="van build" />
@@ -223,7 +244,9 @@ van update --overwrite  # take the kit's copy where both sides changed`} />
 
       <ul>
         <li>
-          A command exits 1 on an unknown command, flag or component, an
+          A command exits 1 on an unknown command, flag or component, a
+          flag or name the command does not use, a{" "}
+          <code>--cwd</code> directory that does not exist, an
           invalid <code>van.config.json</code>, an <code>add</code> that
           skipped a component you edited, an <code>update</code> that left a
           conflict or a failure, and a <code>diff</code> that found a
@@ -244,6 +267,13 @@ van update --overwrite  # take the kit's copy where both sides changed`} />
           each file it skipped or failed on, and keeps stderr.
         </li>
       </ul>
+
+      <p>
+        Run <code>van</code> in the directory that
+        holds <code>van.config.json</code>, or point <code>--cwd</code> at it.
+        Below that directory every command but <code>init</code> stops and
+        names it.
+      </p>
 
       <h3>Global flags</h3>
 
