@@ -1682,6 +1682,52 @@ await test("a value that turned bad while its rule ran does not count as passed"
   eq(control._formState.isValid, false)
 })
 
+await test("an edit undone while another rule runs does not lose the error", async () => {
+  let refused
+  const starts = {
+    submit: (c) => c.handleSubmit(() => {}, (errors) => (refused = JSON.stringify(errors)))(),
+    trigger: (c) => c.trigger(["user", "email"]),
+    "trigger all": (c) => c.trigger(),
+  }
+  for (const [name, start] of Object.entries(starts)) {
+    const control = createFormControl({ defaultValues: { user: "taken", email: "a@x.io" } })
+    const first = gate()
+    const second = gate()
+    control.register("user", {
+      validate: async (v) => {
+        await first.promise
+        return v !== "taken" || "Taken"
+      },
+    })
+    control.register("email", { validate: () => second.promise })
+    const run = start(control)
+    control.setValue("user", "takenx")
+    first.release()
+    await new Promise((r) => setTimeout(r))
+    control.setValue("user", "taken")
+    second.release(true)
+    await run
+    await new Promise((r) => setTimeout(r))
+    eq(control._formState.isValid, false, `${name}: the form still holds a value that fails`)
+  }
+  eq(refused, '{"user":{"type":"validate","message":"Taken"}}', "onInvalid is told why")
+})
+
+await test("min and max: a month input read as a number is held to Date limits", async () => {
+  const cases = [
+    ["2026-03", 674, { min: new Date("2026-01-01") }, undefined],
+    ["2027-01", 684, { max: new Date("2026-12-01") }, "max"],
+    ["2026-03", 674, { min: 675 }, "min"],
+  ]
+  for (const [value, valueAsNumber, rules, type] of cases) {
+    const control = createFormControl({ defaultValues: { month: null } })
+    const el = { nodeName: "INPUT", type: "month", value, valueAsNumber }
+    control.register("month", { valueAsNumber: true, ...rules }).ref(el)
+    await control.trigger("month")
+    eq(control._formState.errors.month?.type, type, value)
+  }
+})
+
 await test("a field inside a registered group stays out of a submit already running", async () => {
   const control = createFormControl({ defaultValues: { address: { city: "Old" } } })
   const slow = gate()
