@@ -1052,8 +1052,8 @@ function Docs() {
         </p>
         <p>
           A file input holds its <code>FileList</code>, a{" "}
-          <code>{"<select multiple>"}</code> an array of the picked values, and an
-          input with <code>valueAsDate</code> a <code>Date</code>.{" "}
+          <code>select</code> with <code>multiple</code> an array of the picked
+          values, and an input with <code>valueAsDate</code> a <code>Date</code>.{" "}
           <code>required</code> rejects an empty list. <code>min</code> and{" "}
           <code>max</code> take a number or, for a date or time field, a{" "}
           <code>Date</code> or the text its input holds, such as{" "}
