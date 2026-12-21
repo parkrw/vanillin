@@ -50,7 +50,8 @@ export default async function run({ page, baseUrl, test, eq }) {
     await group.evaluate((el, value) => el.setAttribute("dir", value), dir)
     try {
       await withText(wide, async () => {
-        for (const width of WIDTHS) {
+        // 458 is the widest window with the grid and 460 a row with the least room to spare.
+        for (const width of [...WIDTHS, 458, 460]) {
           await page.setViewportSize({ width, height: 900 })
           await settle()
           const items = await group.locator('[role="radio"]').evaluateAll((els) =>
@@ -70,7 +71,7 @@ export default async function run({ page, baseUrl, test, eq }) {
           )
           const at = `${width} ${dir}${wide ? " wide text" : ""}`
           const rows = new Set(items.map((item) => Math.round(item.top))).size
-          eq(rows, width <= 390 ? 2 : 1, `${at}: rows`)
+          eq(rows, width <= 458 ? 2 : 1, `${at}: rows`)
           eq(items.every((item) => item.whole), true, `${at}: labels whole`)
           eq(new Set(items.map((item) => item.height)).size, 1, `${at}: item heights ${items.map((item) => item.height)}`)
           eq(items.every((item) => item.left >= 0 && item.right <= width), true, `${at}: inside the window`)
