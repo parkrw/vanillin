@@ -228,19 +228,19 @@ const [budget, setBudget] = useState([100, 400])
           <code>--density-scale</code>. A tighter density suits inline
           controls; a larger one gives the thumb a bigger hit target.
         </p>
-        <ComponentPreview code={`<div style={{ "--density-scale": "0.75" }}>
+        <ComponentPreview code={`<div data-density="comfortable" style={{ "--density-scale": "0.75" }}>
   <Slider defaultValue={[40]} aria-label="Compact slider" />
 </div>
 <Slider defaultValue={[40]} aria-label="Default slider" />
-<div style={{ "--density-scale": "1.5" }}>
+<div data-density="comfortable" style={{ "--density-scale": "1.5" }}>
   <Slider defaultValue={[40]} aria-label="Spacious slider" />
 </div>`}>
           <div style={{ width: "60%", display: "flex", flexDirection: "column", gap: "2rem" }}>
-            <div style={{ "--density-scale": "0.75" }}>
+            <div data-density="comfortable" style={{ "--density-scale": "0.75" }}>
               <Slider defaultValue={[40]} aria-label="Compact slider" />
             </div>
             <Slider defaultValue={[40]} aria-label="Default slider" />
-            <div style={{ "--density-scale": "1.5" }}>
+            <div data-density="comfortable" style={{ "--density-scale": "1.5" }}>
               <Slider defaultValue={[40]} aria-label="Spacious slider" />
             </div>
           </div>

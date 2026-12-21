@@ -95,19 +95,19 @@ import "./ui/button/button.css"
       <section className="pg-section">
         <h3>Density</h3>
         <ComponentPreview code={`{/* Padding and gap scale with --density-scale */}
-<div style={{ "--density-scale": "0.8" }}>
+<div data-density="comfortable" style={{ "--density-scale": "0.8" }}>
   <Button>Compact</Button>
 </div>
 <Button>Default</Button>
-<div style={{ "--density-scale": "1.2" }}>
+<div data-density="comfortable" style={{ "--density-scale": "1.2" }}>
   <Button>Spacious</Button>
 </div>`}>
           <div className="pg-row">
-            <div style={{ "--density-scale": "0.8" }}>
+            <div data-density="comfortable" style={{ "--density-scale": "0.8" }}>
               <Button>Compact</Button>
             </div>
             <Button>Default</Button>
-            <div style={{ "--density-scale": "1.2" }}>
+            <div data-density="comfortable" style={{ "--density-scale": "1.2" }}>
               <Button>Spacious</Button>
             </div>
           </div>

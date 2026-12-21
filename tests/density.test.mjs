@@ -101,6 +101,23 @@ export default async function run({ page, baseUrl, test, eq }) {
       `inner compact (${innerPad}) < outer spacious (${outerPad})`)
   })
 
+  for (const slug of ["button", "density", "progress", "slider", "table", "tabs"]) {
+    await page.goto(`${baseUrl}/#${slug}`)
+    const scaled = page.locator('.pg-main [style*="--density-scale"]')
+    await scaled.first().waitFor()
+
+    await test(`#${slug}: every custom scale reaches the spacing tokens`, async () => {
+      const got = await scaled.evaluateAll((els) => {
+        const space = (el) => getComputedStyle(el).getPropertyValue("--space-4")
+        return els.map((el) => space(el) === space(document.documentElement))
+      })
+      eq(got.filter(Boolean).length, 0, `of ${got.length} demos, unscaled`)
+    })
+  }
+
+  await page.goto(`${baseUrl}/#density`)
+  await page.waitForSelector("[data-testid='density-outer']")
+
   await test("the custom scale demo tightens its button", async () => {
     const pad = (scope) =>
       page.evaluate((s) => parseFloat(getComputedStyle(document.querySelector(`${s} .btn`)).paddingLeft), scope)

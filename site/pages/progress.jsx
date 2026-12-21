@@ -250,19 +250,19 @@ import "./ui/progress/progress.css"
           tighter density for inline indicators and a larger one when the
           bar is the primary visual element.
         </p>
-        <ComponentPreview code={`<div style={{ "--density-scale": "0.75" }}>
+        <ComponentPreview code={`<div data-density="comfortable" style={{ "--density-scale": "0.75" }}>
   <Progress value={60} aria-label="Compact" />
 </div>
 <Progress value={60} aria-label="Default density" />
-<div style={{ "--density-scale": "1.5" }}>
+<div data-density="comfortable" style={{ "--density-scale": "1.5" }}>
   <Progress value={60} aria-label="Spacious" />
 </div>`}>
           <div style={{ width: "60%", display: "flex", flexDirection: "column", gap: "1rem" }}>
-            <div style={{ "--density-scale": "0.75" }}>
+            <div data-density="comfortable" style={{ "--density-scale": "0.75" }}>
               <Progress value={60} aria-label="Compact" />
             </div>
             <Progress value={60} aria-label="Default density" />
-            <div style={{ "--density-scale": "1.5" }}>
+            <div data-density="comfortable" style={{ "--density-scale": "1.5" }}>
               <Progress value={60} aria-label="Spacious" />
             </div>
           </div>
