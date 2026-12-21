@@ -296,6 +296,7 @@
       ],
       "lib": [
         "cn.js",
+        "compose-handlers.js",
         "compose-refs.js",
         "use-anchor-position.js",
         "use-controllable-state.js",

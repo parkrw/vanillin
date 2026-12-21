@@ -252,9 +252,9 @@ export function SelectTrigger({
       data-size={size}
       data-placeholder={value === "" ? "" : undefined}
       className={cn("select-trigger", className)}
-      onClick={handleClick}
-      onKeyDown={handleKeyDown}
-      onPointerDown={handlePointerDown}
+      onClick={composeHandlers(rootProps.onClick, handleClick)}
+      onKeyDown={composeHandlers(rootProps.onKeyDown, handleKeyDown)}
+      onPointerDown={composeHandlers(rootProps.onPointerDown, handlePointerDown)}
       {...props}
       ref={refs}
     >

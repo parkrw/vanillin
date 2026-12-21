@@ -13,6 +13,7 @@ import { cn } from "../../lib/cn.js"
 import { Chip } from "../badge/badge.jsx"
 import { useControllableState } from "../../lib/use-controllable-state.js"
 import { useAnchorPosition } from "../../lib/use-anchor-position.js"
+import { composeHandlers } from "../../lib/compose-handlers.js"
 import { useComposedRefs } from "../../lib/compose-refs.js"
 import { useFormReset } from "../../lib/use-form-reset.js"
 
@@ -435,10 +436,10 @@ export function ComboboxInput({
         value={inputValue}
         disabled={disabled || undefined}
         className="combobox-input"
-        onChange={handleChange}
-        onKeyDown={handleKeyDown}
-        onClick={handleClick}
-        onPointerDown={handlePointerDown}
+        onChange={composeHandlers(rootProps.onChange, handleChange)}
+        onKeyDown={composeHandlers(rootProps.onKeyDown, handleKeyDown)}
+        onClick={composeHandlers(rootProps.onClick, handleClick)}
+        onPointerDown={composeHandlers(rootProps.onPointerDown, handlePointerDown)}
         {...props}
         ref={refs}
       />

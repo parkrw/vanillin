@@ -436,4 +436,13 @@ export default async function run({ page, baseUrl, test, eq, near, repoRoot }) {
       eq(await log(), '["pear"]', "a plain Enter picks")
     })
   })
+
+  await test("a handler on the Combobox root runs beside the input's own", async () => {
+    await mount(boxPath, combobox("{ onKeyDown: (event) => log.push(event.key), onChange: (event) => log.push(event.target.value) }"), async ({ at, log }) => {
+      await at("#cb").fill("pe")
+      await page.keyboard.press("ArrowDown")
+      eq(await log(), '["pe","ArrowDown"]')
+      eq((await at("#cb").getAttribute("aria-activedescendant")) !== null, true, "and the list still moves")
+    })
+  })
 }

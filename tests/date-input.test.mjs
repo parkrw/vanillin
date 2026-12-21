@@ -344,4 +344,22 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
       eq(await log(), "[2026]", "a plain Enter commits")
     })
   })
+
+  await test("text that is no date reports a cleared value once, and nothing where there was none", async () => {
+    await mount(["ui/date-input/date-input.jsx"], ({ React, h, kit, log }) => () => {
+      const [date, setDate] = React.useState(() => new Date(2026, 0, 15))
+      return [
+        h(kit.DateInput, { key: 1, className: "empty", value: null, onChange: () => log.push("empty") }),
+        h(kit.DateInput, { key: 2, className: "set", value: date, onChange: (next) => { log.push(next); setDate(next) } }),
+      ]
+    }, async ({ at, log }) => {
+      await at(".empty input").fill("soonish")
+      await at(".empty input").blur()
+      eq(await at(".empty input").getAttribute("aria-invalid"), "true", "precondition: the text is rejected")
+      eq(await log(), "[]", "null to null is no change")
+      await at(".set input").fill("soonish")
+      await at(".set input").blur()
+      eq(await log(), "[null]", "a lost date is")
+    })
+  })
 }

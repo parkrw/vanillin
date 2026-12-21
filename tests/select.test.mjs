@@ -412,4 +412,17 @@ export default async function run({ page, baseUrl, test, eq, near, repoRoot }) {
       eq((await at("#x").textContent()).trim(), "B", "the pick stands")
     })
   })
+
+  await test("a handler on the Select root runs beside the trigger's own", async () => {
+    await mount(["ui/select/select.jsx"], ({ h, kit, log }) => () =>
+      h(kit.Select, { onKeyDown: (event) => log.push(event.key) },
+        h(kit.SelectTrigger, { id: "rooted" }, h(kit.SelectValue)),
+        h(kit.SelectContent, null, h(kit.SelectItem, { value: "a" }, "A"))),
+    async ({ at, log }) => {
+      await at("#rooted").focus()
+      await page.keyboard.press("ArrowDown")
+      await at('#rooted[aria-expanded="true"]').waitFor()
+      eq(await log(), '["ArrowDown"]')
+    })
+  })
 }
