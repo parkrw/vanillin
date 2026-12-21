@@ -1951,31 +1951,33 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
 
   await test("icon search: reopened partway through closing, one field settles open, and closed partway through opening, none is left", async () => {
     await emulate({ reducedMotion: "no-preference" })
-    const slow = await page.addStyleTag({ content: ".data-table-search-field { --motion-medium: 500ms }" })
+    const slow = await page.addStyleTag({ content: ".data-table-search-field { --motion-medium: 2000ms }" })
+    const width = () => searchField.evaluate((el) => el.getBoundingClientRect().width)
+    const fullWidth = () => page.waitForFunction(() => document.querySelector('[data-pg="dt-icons"] .data-table-search-field')?.getBoundingClientRect().width > 191.9)
     try {
       await searchIcon.click()
-      await page.waitForTimeout(700)
+      await fullWidth()
       await page.keyboard.press("Escape")
       await page.waitForTimeout(150)
       eq(await searchField.getAttribute("data-state"), "closed", "precondition: still closing")
       await page.keyboard.press("Enter")
-      await page.waitForTimeout(900)
+      await fullWidth()
+      await page.waitForTimeout(300)
       eq(await searchField.count(), 1, "one field")
       eq(await searchField.getAttribute("data-state"), "open")
-      near(await searchField.evaluate((el) => el.getBoundingClientRect().width), 192, 0.5, "at full width")
       eq(await focusName(), "INPUT Search contacts")
       await page.keyboard.press("Escape")
       await searchField.waitFor({ state: "detached" })
 
       await page.keyboard.press("Enter")
-      await page.waitForTimeout(100)
-      eq((await searchField.evaluate((el) => el.getBoundingClientRect().width)) < 191, true, "precondition: still opening")
+      eq((await width()) < 191, true, "precondition: still opening")
       await page.keyboard.press("Escape")
       await searchField.waitFor({ state: "detached" })
       eq(await focusName(), "BUTTON Search contacts")
     } finally {
       await slow.evaluate((el) => el.remove())
       await emulate({ reducedMotion: null })
+      await closeSearch()
     }
   })
 
@@ -2249,6 +2251,58 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       eq(await ends(probe), "true,true")
     } finally {
       await page.evaluate(() => window.__pagerProbe())
+    }
+  })
+
+  await test("icon toolbar: the filter's popover and the pager's menu line up with their trigger's inline end in LTR and RTL", async () => {
+    await page.evaluate(async ({ tableUrl, hookUrl, dirUrl }) => {
+      const reactModule = await import("/@id/react")
+      const h = reactModule.createElement ?? reactModule.default.createElement
+      const domModule = await import("/@id/react-dom/client")
+      const createRoot = domModule.createRoot ?? domModule.default.createRoot
+      const { DataTableFacetedFilter, DataTablePagination } = await import(tableUrl)
+      const { useDataTable } = await import(hookUrl)
+      const { DirectionProvider } = await import(dirUrl)
+      const host = document.createElement("div")
+      host.id = "dt-align-probe"
+      host.style.padding = "2rem"
+      document.querySelector("main").prepend(host)
+      host.scrollIntoView({ block: "start" })
+      const data = [{ role: "Designer" }]
+      const columns = [{ accessorKey: "role", header: "Role" }]
+      const Probe = () => {
+        const table = useDataTable({ data, columns })
+        return h("div", null,
+          h("div", { className: "data-table-toolbar data-table-toolbar--icons" }, h(DataTableFacetedFilter, { column: table.getColumn("role"), title: "Role", iconOnly: true })),
+          h(DataTablePagination, { table }))
+      }
+      const root = createRoot(host, { identifierPrefix: "dt-align-probe-" })
+      window.__alignProbe = {
+        render: (dir) => root.render(h(DirectionProvider, { dir, key: dir }, h(Probe))),
+        done: () => { root.unmount(); host.remove() },
+      }
+    }, { tableUrl: kit("ui/data-table/data-table.jsx"), hookUrl: kit("lib/use-data-table.js"), dirUrl: kit("lib/direction.jsx") })
+    const probe = page.locator("#dt-align-probe")
+    try {
+      for (const dir of ["ltr", "rtl"]) {
+        await page.evaluate((dir) => window.__alignProbe.render(dir), dir)
+        for (const [trigger, layer] of [[".data-table-facet-trigger", ".data-table-facet-content"], [".data-table-page-size", ".dropdown-menu"]]) {
+          await probe.locator(trigger).click()
+          await probe.locator(`${layer}:popover-open`).waitFor()
+          await page.waitForFunction((layer) => document.querySelector(`#dt-align-probe ${layer}`).getAnimations().length === 0, layer)
+          const edges = await probe.evaluate((el, [trigger, layer]) => {
+            const [t, l] = [trigger, layer].map((s) => el.querySelector(s).getBoundingClientRect())
+            return { left: l.left - t.left, right: l.right - t.right }
+          }, [trigger, layer])
+          const [end, start] = dir === "ltr" ? ["right", "left"] : ["left", "right"]
+          near(edges[end], 0, 1, `${dir} ${layer}: inline end edges`)
+          eq(Math.abs(edges[start]) > 8, true, `${dir} ${layer}: precondition: wider than its trigger`)
+          await page.keyboard.press("Escape")
+          await probe.locator(`${layer}:popover-open`).waitFor({ state: "detached" })
+        }
+      }
+    } finally {
+      await page.evaluate(() => window.__alignProbe.done())
     }
   })
 

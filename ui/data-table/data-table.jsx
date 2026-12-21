@@ -240,6 +240,17 @@ export function DataTableSearch({
     inputRef.current?.focus()
   }
 
+  const onBlur = () => {
+    // Leaving the window blurs the input but keeps it the active element.
+    const leave = () => setOpened(document.activeElement === inputRef.current)
+    if (!cramped || !document.querySelector(":active")) return leave()
+    // Closing gives the row under the icons back, and would move the target of
+    // the press that took focus before its click: wait for the release.
+    for (const type of ["pointerup", "pointercancel"]) {
+      window.addEventListener(type, () => setTimeout(leave), { once: true })
+    }
+  }
+
   const onKeyDown = (event) => {
     if (event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing) return
     event.preventDefault()
@@ -266,10 +277,7 @@ export function DataTableSearch({
           inert={!open}
           onKeyDown={onKeyDown}
           onFocus={(event) => setOpened(event.target === inputRef.current)}
-          onBlur={(event) => {
-            // Leaving the window blurs the input but keeps it the active element.
-            if (document.activeElement !== event.target) setOpened(false)
-          }}
+          onBlur={onBlur}
         >
           <SearchIcon />
           <Input

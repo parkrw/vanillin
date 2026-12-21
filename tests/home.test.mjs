@@ -353,6 +353,34 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     }
   })
 
+  for (const reducedMotion of ["reduce", "no-preference"]) {
+    await test(`the press that closes an empty cramped search still reaches the row under it (motion: ${reducedMotion})`, async () => {
+      await page.emulateMedia({ reducedMotion })
+      try {
+        await openHome(320)
+        const stage = page.locator(".pg-sb-stage")
+        await openSearch()
+        await stage.locator(".data-table-search[data-cramped]").waitFor()
+        const expand = stage.getByRole("button", { name: /^Details for/ }).first()
+        await expand.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }))
+        await settleFrames()
+        const before = await expand.getAttribute("aria-expanded")
+        const box = await expand.boundingBox()
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+        await page.mouse.down()
+        await page.waitForTimeout(400)
+        await page.mouse.up()
+        await settleFrames()
+        eq(await expand.getAttribute("aria-expanded"), before === "true" ? "false" : "true", "the pressed row toggled")
+        await stage.locator(".data-table-search-field").waitFor({ state: "detached" })
+        await expand.click()
+      } finally {
+        await page.emulateMedia({ reducedMotion: null })
+        await openHome()
+      }
+    })
+  }
+
   await test("the board's table picks its rows per page from the pager's menu", async () => {
     await openHome()
     const stage = page.locator(".pg-sb-stage")
