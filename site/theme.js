@@ -5,12 +5,12 @@ import { CONTROL_SCALE_PRESETS, SHADOW_PRESETS, TEXT_SCALE_PRESETS, THEME_PRESET
 /* `brand` is what van.config.json takes; light/dark are the --primary pair it
    would generate, close enough for a preview. */
 export const BRANDS = [
-  { id: "ink", name: "Ink", brand: null, light: "oklch(0.205 0 0)", dark: "oklch(0.922 0 0)", fgLight: "oklch(0.985 0 0)", fgDark: "oklch(0.205 0 0)" },
-  { id: "teal", name: "Teal", brand: "oklch(0.52 0.13 175)", light: "oklch(0.52 0.13 175)", dark: "oklch(0.8 0.15 172)", fgLight: "oklch(0.99 0 0)", fgDark: "oklch(0.2 0.03 175)" },
-  { id: "orange", name: "Orange", brand: "oklch(0.64 0.17 45)", light: "oklch(0.64 0.17 45)", dark: "oklch(0.76 0.16 50)", fgLight: "oklch(0.205 0 0)", fgDark: "oklch(0.2 0.03 45)" },
-  { id: "violet", name: "Violet", brand: "oklch(0.55 0.2 295)", light: "oklch(0.55 0.2 295)", dark: "oklch(0.76 0.15 295)", fgLight: "oklch(0.99 0 0)", fgDark: "oklch(0.2 0.04 295)" },
-  { id: "blue", name: "Blue", brand: "oklch(0.55 0.2 265)", light: "oklch(0.55 0.2 265)", dark: "oklch(0.74 0.14 262)", fgLight: "oklch(0.99 0 0)", fgDark: "oklch(0.2 0.04 265)" },
-  { id: "rose", name: "Rose", brand: "oklch(0.58 0.2 10)", light: "oklch(0.58 0.2 10)", dark: "oklch(0.76 0.15 10)", fgLight: "oklch(0.99 0 0)", fgDark: "oklch(0.2 0.04 10)" },
+  { id: "ink", name: "Ink", brand: null, light: "oklch(0.205 0 0)", dark: "oklch(0.922 0 0)", fgLight: "oklch(0.985 0 0)", fgDark: "oklch(0.205 0 0)", accentLight: "oklch(0.52 0.13 175)", accentDark: "oklch(0.87 0.19 168)", partnerLight: "oklch(0.64 0.17 45)", partnerDark: "oklch(0.75 0.16 50)", partnerInkLight: "oklch(0.56 0.17 45)", partnerInkDark: "oklch(0.75 0.16 50)" },
+  { id: "teal", name: "Teal", brand: "oklch(0.52 0.13 175)", light: "oklch(0.52 0.13 175)", dark: "oklch(0.8 0.15 172)", fgLight: "oklch(0.99 0 0)", fgDark: "oklch(0.2 0.03 175)", accentLight: "oklch(0.52 0.13 175)", accentDark: "oklch(0.87 0.19 168)", partnerLight: "oklch(0.64 0.17 45)", partnerDark: "oklch(0.75 0.16 50)", partnerInkLight: "oklch(0.56 0.17 45)", partnerInkDark: "oklch(0.75 0.16 50)" },
+  { id: "orange", name: "Orange", brand: "oklch(0.64 0.17 45)", light: "oklch(0.64 0.17 45)", dark: "oklch(0.76 0.16 50)", fgLight: "oklch(0.205 0 0)", fgDark: "oklch(0.2 0.03 45)", accentLight: "oklch(0.55 0.15 45)", accentDark: "oklch(0.76 0.16 50)", partnerLight: "oklch(0.52 0.13 175)", partnerDark: "oklch(0.87 0.19 168)", partnerInkLight: "oklch(0.5 0.13 175)", partnerInkDark: "oklch(0.87 0.19 168)" },
+  { id: "violet", name: "Violet", brand: "oklch(0.55 0.2 295)", light: "oklch(0.55 0.2 295)", dark: "oklch(0.76 0.15 295)", fgLight: "oklch(0.99 0 0)", fgDark: "oklch(0.2 0.04 295)", accentLight: "oklch(0.55 0.2 295)", accentDark: "oklch(0.76 0.15 295)", partnerLight: "oklch(0.64 0.17 45)", partnerDark: "oklch(0.75 0.16 50)", partnerInkLight: "oklch(0.56 0.17 45)", partnerInkDark: "oklch(0.75 0.16 50)" },
+  { id: "blue", name: "Blue", brand: "oklch(0.55 0.2 265)", light: "oklch(0.55 0.2 265)", dark: "oklch(0.74 0.14 262)", fgLight: "oklch(0.99 0 0)", fgDark: "oklch(0.2 0.04 265)", accentLight: "oklch(0.55 0.2 265)", accentDark: "oklch(0.74 0.14 262)", partnerLight: "oklch(0.64 0.17 45)", partnerDark: "oklch(0.75 0.16 50)", partnerInkLight: "oklch(0.56 0.17 45)", partnerInkDark: "oklch(0.75 0.16 50)" },
+  { id: "rose", name: "Rose", brand: "oklch(0.58 0.2 10)", light: "oklch(0.58 0.2 10)", dark: "oklch(0.76 0.15 10)", fgLight: "oklch(0.99 0 0)", fgDark: "oklch(0.2 0.04 10)", accentLight: "oklch(0.58 0.2 10)", accentDark: "oklch(0.76 0.15 10)", partnerLight: "oklch(0.52 0.13 175)", partnerDark: "oklch(0.87 0.19 168)", partnerInkLight: "oklch(0.5 0.13 175)", partnerInkDark: "oklch(0.87 0.19 168)" },
 ]
 
 export const DENSITIES = ["compact", "comfortable", "spacious"]
@@ -86,6 +86,15 @@ function brandVars(id) {
   }
 }
 
+function accentVars(id) {
+  const brand = BRANDS.find((b) => b.id === id)
+  return {
+    "--pg-accent": `light-dark(${brand.accentLight}, ${brand.accentDark})`,
+    "--pg-accent-2": `light-dark(${brand.partnerLight}, ${brand.partnerDark})`,
+    "--pg-accent-2-ink": `light-dark(${brand.partnerInkLight}, ${brand.partnerInkDark})`,
+  }
+}
+
 const RADIUS_RAMP = {
   "--radius-sm": "calc(var(--radius) - 4px)",
   "--radius-md": "calc(var(--radius) - 2px)",
@@ -123,6 +132,7 @@ export function themeConfig(chosen) {
 
 const ROOT_VARS = [
   ...Object.keys(rootVars(DEFAULT_THEME)),
+  ...Object.keys(accentVars(DEFAULT_THEME.brand)),
   ...new Set(Object.values(SETTINGS).flatMap((setting) => Object.values(setting.options).flatMap((option) => Object.keys(option.vars)))),
 ]
 
@@ -179,7 +189,7 @@ function apply() {
   const root = document.documentElement
   const sets = presetSets(theme.preset)
   const vars = {
-    ...(theme.brand === DEFAULT_THEME.brand ? {} : brandVars(theme.brand)),
+    ...(theme.brand === DEFAULT_THEME.brand ? {} : { ...brandVars(theme.brand), ...accentVars(theme.brand) }),
     ...(sets.radius || theme.radius === DEFAULT_THEME.radius ? {} : { "--radius": `${theme.radius}px` }),
     ...Object.assign({}, ...chosenSettings(theme).map(([, option]) => option.vars)),
   }

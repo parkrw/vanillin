@@ -1,13 +1,13 @@
 /* The home page: the circuit hero, four live sections, then the index of
-   every component. --pg-hd-a1 is the site's teal; --pg-hd-a2 is the one accent
-   this page adds. */
+   every component. --pg-hd-a1 is the site's accent; --pg-hd-a2 is its partner,
+   orange unless the visitor's brand sets one. */
 
 .pg-hd {
   --pg-hd-a1: var(--pg-accent);
-  --pg-hd-a2: light-dark(oklch(0.64 0.17 45), oklch(0.75 0.16 50));
+  --pg-hd-a2: var(--pg-accent-2, light-dark(oklch(0.64 0.17 45), oklch(0.75 0.16 50)));
   /* The accent at text size: the light arm darkens until it reaches 4.5:1 on
      white and on --pg-hd-surface; the dark arm already does. */
-  --pg-hd-a2-ink: light-dark(oklch(0.56 0.17 45), oklch(0.75 0.16 50));
+  --pg-hd-a2-ink: var(--pg-accent-2-ink, light-dark(oklch(0.56 0.17 45), oklch(0.75 0.16 50)));
   --pg-hd-deep: light-dark(oklch(0.38 0.08 195), oklch(0.36 0.08 195));
   --pg-hd-surface: light-dark(oklch(0.97 0 0), oklch(0.18 0 0));
   --pg-hd-hairline: light-dark(oklch(0.88 0.005 100), oklch(0.3 0.006 280));
