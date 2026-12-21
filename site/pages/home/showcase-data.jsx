@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react"
+import { useMemo, useRef, useState } from "react"
 import { RadioGroup, RadioGroupItem } from "../../../ui/radio-group/radio-group.jsx"
 import { LiveValue } from "../../../ui/live-value/live-value.jsx"
 import { Sparkline } from "../../../ui/sparkline/sparkline.jsx"
@@ -18,6 +18,7 @@ import {
   SankeyChart,
   FunnelChart,
   GaugeChart,
+  useElementSize,
 } from "../../../ui/chart/chart.jsx"
 
 import "../../../ui/radio-group/radio-group.css"
@@ -129,6 +130,12 @@ function View({ title, tag, className = "", children }) {
   )
 }
 
+function StatSpark({ tone, ...props }) {
+  const ref = useRef(null)
+  const { width } = useElementSize(ref, { width: 140, height: 36 })
+  return <span ref={ref} className="pg-sd-spark" data-tone={tone}><Sparkline width={width} height={36} {...props} /></span>
+}
+
 const box = (height) => ({ aspectRatio: "auto", height, width: "100%" })
 
 export function ShowcaseData() {
@@ -152,17 +159,17 @@ export function ShowcaseData() {
           <div className="pg-sd-kpi">
             <span>Revenue</span>
             <strong><LiveValue value={Math.round(v.total)} format={usdK} /></strong>
-            <span className="pg-sd-spark" data-tone="a1"><Sparkline points={v.trend} width={140} height={36} preserveAspectRatio="none" type="monotone" /></span>
+            <StatSpark tone="a1" points={v.trend} type="monotone" />
           </div>
           <div className="pg-sd-kpi">
             <span>Orders</span>
             <strong><LiveValue value={v.orders} format={(n) => n.toLocaleString("en-US")} /></strong>
-            <span className="pg-sd-spark" data-tone="a2"><Sparkline points={v.byPlan[0].trend} width={140} height={36} preserveAspectRatio="none" type="monotone" /></span>
+            <StatSpark tone="a2" points={v.byPlan[0].trend} type="monotone" />
           </div>
           <div className="pg-sd-kpi">
             <span>Average order</span>
             <strong><LiveValue value={Math.round((v.total / v.orders) * 1000)} format={(n) => `$${n.toLocaleString("en-US")}`} /></strong>
-            <span className="pg-sd-spark" data-tone="a1"><Sparkline points={v.byPlan[3].trend} width={140} height={36} preserveAspectRatio="none" type="step" /></span>
+            <StatSpark tone="a1" points={v.byPlan[3].trend} type="step" />
           </div>
         </div>
 

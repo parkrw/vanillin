@@ -153,6 +153,20 @@ export default async function run({ page, baseUrl, test, eq }) {
   await test("no stat runs into its sparkline, for any region at any width", () => statsHold(false, WIDTHS))
   await test("no stat runs into its sparkline when its text runs wider", () => statsHold(true, [320, 360, 1025]))
 
+  await test("at 320 each stat's sparkline dot stays round", async () => {
+    await page.setViewportSize({ width: 320, height: 900 })
+    await pick("All regions")
+    await settle()
+    const dots = await page.locator(".pg-sd-kpi .sparkline-dot").evaluateAll((els) =>
+      els.map((el) => {
+        const { width, height } = el.getBoundingClientRect()
+        return `${Math.round(width * 10) / 10}x${Math.round(height * 10) / 10}`
+      }),
+    )
+    eq(dots.length, 3, "precondition: dots")
+    eq(dots.join(), "4x4,4x4,4x4", "dot boxes")
+  })
+
   await test("the flow chart's middle bar equals its regions, its plans and the Revenue stat, for every region", async () => {
     await page.setViewportSize({ width: 1440, height: 900 })
     for (const region of REGIONS) {
