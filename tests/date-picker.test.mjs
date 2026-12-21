@@ -148,4 +148,21 @@ export default async function run({ page, baseUrl, test, eq }) {
     await waitClosed("dp-dob-content")
     eq(await state("dp-dob-state").textContent(), "1990-01-15", "dob set")
   })
+
+  await test("the calendar sits flush in its popover after a page that loads popover.css later", async () => {
+    await page.goto("about:blank")
+    await page.goto(`${baseUrl}/#date-picker`)
+    await trigger("dp-single-trigger").waitFor()
+    await page.evaluate(() => { location.hash = "popover" })
+    await page.waitForSelector('.pg-main > h2:text-is("Popover")')
+    await page.evaluate(() => { location.hash = "date-picker" })
+    await trigger("dp-single-trigger").waitFor()
+    const popoverLast = await page.evaluate((own) => {
+      const selectors = [...document.styleSheets].flatMap((sheet) => [...sheet.cssRules]).map((rule) => rule.selectorText ?? "")
+      const mine = selectors.findLastIndex((selector) => selector.startsWith(own))
+      return mine >= 0 && selectors.lastIndexOf(".popover") > mine
+    }, ".date-picker-popover")
+    eq(popoverLast, true, "precondition: popover.css comes after the component's stylesheet")
+    eq(await page.locator(".date-picker-popover").first().evaluate((el) => getComputedStyle(el).paddingTop), "0px", "popover padding")
+  })
 }

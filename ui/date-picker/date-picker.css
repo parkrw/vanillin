@@ -17,8 +17,8 @@
    the calendar provides its own padding and sizing. fit-content, not
    auto: [popover] UA style sets inset: 0, so with left anchored by JS
    an auto inline-size stretches to the viewport edge */
-.date-picker-popover,
-.date-picker-popover--wide {
+.date-picker-popover[popover],
+.date-picker-popover--wide[popover] {
   inline-size: fit-content;
   padding: 0;
 }

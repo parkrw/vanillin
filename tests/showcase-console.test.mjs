@@ -1086,6 +1086,27 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     eq(restored.sec, 350, `the secondary rail takes its dragged width back (${restored.sec})`)
   })
 
+  await test("the status filter's list sits flush in its popover on a fresh load", async () => {
+    await page.goto("about:blank")
+    await page.goto(`${baseUrl}/#console`)
+    await page.waitForSelector(".ck-console")
+    await go("Virtual Data Centers", "Compute")
+    await console_.locator(".data-table-facet-trigger").first().click()
+    const content = page.locator(".data-table-facet-content:popover-open")
+    await content.waitFor()
+    try {
+      const popoverLast = await page.evaluate((own) => {
+        const selectors = [...document.styleSheets].flatMap((sheet) => [...sheet.cssRules]).map((rule) => rule.selectorText ?? "")
+        const mine = selectors.findLastIndex((selector) => selector.startsWith(own))
+        return mine >= 0 && selectors.lastIndexOf(".popover") > mine
+      }, ".data-table-facet-content")
+      eq(popoverLast, true, "precondition: popover.css comes after the component's stylesheet")
+      eq(await style(content, "paddingTop"), "0px", "filter popover padding")
+    } finally {
+      await page.keyboard.press("Escape")
+    }
+  })
+
   // Hand any suite that shares the page after this file the console route.
   await page.goto(`${baseUrl}/#console`)
   await page.waitForSelector(".ck-console")

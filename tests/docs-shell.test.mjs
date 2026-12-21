@@ -204,6 +204,22 @@ export default async function run({ page, baseUrl, test, eq }) {
     )
   })
 
+  await test("the top bar is clear on a one-screen page opened from the palette on a scrolled page", async () => {
+    await page.goto("about:blank")
+    await page.goto(`${baseUrl}/#button`)
+    await page.waitForSelector('.pg-main > h2:text-is("Button")')
+    await page.evaluate(() => window.scrollTo({ top: 600, behavior: "instant" }))
+    await page.locator('.pg-topnav[data-scrolled="true"]').waitFor()
+    await page.locator(".pg-search-trigger").click()
+    await page.locator('[data-pg="cmd-palette"] input').fill("Console demo")
+    await page.keyboard.press("Enter")
+    await page.waitForSelector(".pg-main--console .ck-console")
+    await page.locator('[data-pg="cmd-palette"]').waitFor({ state: "detached" })
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+    eq(await page.evaluate(() => window.scrollY), 0, "precondition: at the top")
+    eq(await page.locator(".pg-topnav").getAttribute("data-scrolled"), "false")
+  })
+
   await test("breadcrumb shows category for component pages", async () => {
     await page.goto(`${baseUrl}/#button`)
     await page.waitForSelector(".pg-breadcrumb")

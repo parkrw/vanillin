@@ -43,11 +43,16 @@ export function ThemeControls({ theme, onThemeChange }) {
           <RadioGroupItem value="spacious" disabled={sets.density}>Roomy</RadioGroupItem>
         </RadioGroup>
       </div>
-      <div className="pg-ss-control">
-        <span className="pg-ss-file">van.config.json</span>
-        <CodeBlock code={themeConfig(theme)} language="json" />
-        <CodeBlock code="van build" language="bash" />
-      </div>
     </>
+  )
+}
+
+export function ThemeConfig({ theme }) {
+  return (
+    <div className="pg-ss-control">
+      <span className="pg-ss-file">van.config.json</span>
+      <CodeBlock code={themeConfig(theme)} language="json" />
+      <CodeBlock code="van build" language="bash" />
+    </div>
   )
 }

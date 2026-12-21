@@ -275,7 +275,8 @@
 /* Styled here, without ui/sheet/sheet.css: that file imports dialog.css again,
    and a copy loaded with the shell changes which rules win in the palette and
    in every sheet a page opens. */
-.dialog.pg-nav-sheet {
+.dialog.pg-nav-sheet,
+.dialog.pg-theme-panel {
   inset-block: 0;
   inset-inline: 0 auto;
   width: min(20rem, 100% - 3rem);
@@ -295,6 +296,14 @@
 
   .dialog.pg-nav-sheet[data-state="closed"] {
     animation-name: pg-nav-sheet-out;
+  }
+
+  .dialog.pg-theme-panel[data-state="open"] {
+    animation-name: pg-theme-panel-in;
+  }
+
+  .dialog.pg-theme-panel[data-state="closed"] {
+    animation-name: pg-theme-panel-out;
   }
 }
 
@@ -794,18 +803,46 @@ button.pg-nav-link {
   flex-shrink: 0;
 }
 
-.pg-theme-panel {
+.dialog.sheet.pg-theme-panel {
+  inset-inline: auto 0;
+  gap: 0;
+  border-inline-start: var(--border-width) solid var(--border);
+}
+
+.dialog.pg-theme-panel::backdrop {
+  background-color: transparent;
+}
+
+.pg-theme-panel .dialog-header {
+  padding: var(--space-6);
+  padding-block-end: var(--space-4);
+  text-align: start;
+}
+
+.pg-theme-body {
+  display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 1.25rem;
-  max-block-size: calc(100dvh - var(--pg-topnav-h) - 1rem);
+  min-block-size: 0;
+  padding: 0 var(--space-6) var(--space-6);
+  overflow-y: auto;
 }
 
-.pg-theme-panel:popover-open {
-  display: flex;
-}
-
-.pg-theme-panel > * {
+.pg-theme-body > * {
   flex-shrink: 0;
+}
+
+@keyframes pg-theme-panel-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes pg-theme-panel-out {
+  to {
+    transform: translateX(100%);
+  }
 }
 
 .pg-theme-panel .radio-group {
