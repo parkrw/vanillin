@@ -54,6 +54,14 @@ const FACTS = REGIONS.flatMap((r, ri) =>
 )
 
 const sum = (rows, f = (r) => r.revenue) => rows.reduce((n, r) => n + f(r), 0)
+const roundToSum = (values) => {
+  let run = 0
+  return values.map((v) => {
+    const from = Math.round(run)
+    run += v
+    return Math.round(run) - from
+  })
+}
 const usdK = (v) => `$${Math.round(v).toLocaleString("en-US")}k`
 
 const planConfig = {
@@ -64,6 +72,7 @@ const planConfig = {
 }
 const flowConfig = {
   ...planConfig,
+  revenue: { label: "Revenue", color: "var(--muted-foreground)" },
   am: { label: "Americas", color: "var(--pg-hd-a1)" },
   eu: { label: "Europe", color: "color-mix(in oklab, var(--pg-hd-a1) 60%, var(--background))" },
   ap: { label: "Asia-Pacific", color: "color-mix(in oklab, var(--pg-hd-a1) 32%, var(--background))" },
@@ -91,10 +100,15 @@ function useViews(region) {
         children: regions.map((r) => ({ name: r.name, value: Math.round(sum(rows.filter((f) => f.plan === p.id && f.region === r.id))) })),
       })),
     }
-    const nodes = [...regions.map((r) => ({ id: r.id, name: r.name })), ...PLANS.map((p) => ({ id: p.id, name: p.name }))]
-    const links = regions.flatMap((r) =>
-      PLANS.map((p) => ({ source: r.id, target: p.id, value: Math.round(sum(rows.filter((f) => f.plan === p.id && f.region === r.id))) }))
-    )
+    const nodes = [{ id: "revenue", name: "Revenue" }, ...[...regions, ...PLANS].map(({ id, name }) => ({ id, name }))]
+    const inflow = roundToSum(regions.map((r) => sum(rows.filter((f) => f.region === r.id))))
+    const outflow = roundToSum(byPlan.map((p) => p.revenue))
+    const links = [
+      ...regions.map((r, i) => ({ source: r.id, target: "revenue", value: inflow[i] })),
+      ...PLANS.map((p, i) => ({ source: "revenue", target: p.id, value: outflow[i] })),
+    ]
+    const list = (items, values) => items.map((item, i) => `${item.name} ${usdK(values[i])}`).join(", ")
+    const flow = `${usdK(total)} of revenue. From ${list(regions, inflow)}. To ${list(PLANS, outflow)}.`
     const funnel = [
       { name: "Visits", value: orders * 42 },
       { name: "Sign-ups", value: orders * 9 },
@@ -102,7 +116,7 @@ function useViews(region) {
       { name: "Paid", value: orders },
     ]
     const attainment = Math.round((total / sum(regions, (r) => r.quota)) * 100)
-    return { total, orders, monthly, byPlan, tree, nodes, links, funnel, attainment, trend: MONTHS.map((m) => sum(rows.filter((r) => r.month === m))) }
+    return { total, orders, monthly, byPlan, tree, nodes, links, flow, funnel, attainment, trend: MONTHS.map((m) => sum(rows.filter((r) => r.month === m))) }
   }, [region])
 }
 
@@ -138,17 +152,17 @@ export function ShowcaseData() {
           <div className="pg-sd-kpi">
             <span>Revenue</span>
             <strong><LiveValue value={Math.round(v.total)} format={usdK} /></strong>
-            <span className="pg-sd-spark" data-tone="a1"><Sparkline points={v.trend} width={140} height={36} type="monotone" /></span>
+            <span className="pg-sd-spark" data-tone="a1"><Sparkline points={v.trend} width={140} height={36} preserveAspectRatio="none" type="monotone" /></span>
           </div>
           <div className="pg-sd-kpi">
             <span>Orders</span>
             <strong><LiveValue value={v.orders} format={(n) => n.toLocaleString("en-US")} /></strong>
-            <span className="pg-sd-spark" data-tone="a2"><Sparkline points={v.byPlan[0].trend} width={140} height={36} type="monotone" /></span>
+            <span className="pg-sd-spark" data-tone="a2"><Sparkline points={v.byPlan[0].trend} width={140} height={36} preserveAspectRatio="none" type="monotone" /></span>
           </div>
           <div className="pg-sd-kpi">
             <span>Average order</span>
             <strong><LiveValue value={Math.round((v.total / v.orders) * 1000)} format={(n) => `$${n.toLocaleString("en-US")}`} /></strong>
-            <span className="pg-sd-spark" data-tone="a1"><Sparkline points={v.byPlan[3].trend} width={140} height={36} type="step" /></span>
+            <span className="pg-sd-spark" data-tone="a1"><Sparkline points={v.byPlan[3].trend} width={140} height={36} preserveAspectRatio="none" type="step" /></span>
           </div>
         </div>
 
@@ -172,12 +186,13 @@ export function ShowcaseData() {
           </ChartContainer>
         </View>
 
-        <View title="Where it flows" tag="<SankeyChart />" className="pg-sd-span-6">
+        <View title="Where it flows" tag="<SankeyChart />" className="pg-sd-span-6 pg-sd-flow">
           <ChartContainer config={flowConfig} style={box(250)}>
-            <SankeyChart nodes={v.nodes} links={v.links} accessibilityLayer aria-label="Revenue from region to plan">
+            <SankeyChart nodes={v.nodes} links={v.links} margin={{ left: 1, right: 0 }} accessibilityLayer aria-label="Revenue from region to plan" aria-describedby="pg-sd-flow">
               <ChartTooltip content={<ChartTooltipContent />} />
             </SankeyChart>
           </ChartContainer>
+          <p id="pg-sd-flow" hidden>{v.flow}</p>
         </View>
 
         <View title="Share of revenue" tag="<TreemapChart />" className="pg-sd-span-6">
