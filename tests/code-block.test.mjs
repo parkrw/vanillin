@@ -100,7 +100,16 @@ export default async function run({ page, baseUrl, test, eq, near }) {
         eq(await button.evaluate((el) => el === document.activeElement), false, "precondition: unfocused")
         eq(await button.evaluate((el) => getComputedStyle(el).opacity), "1")
         eq(await textUnderButton(block), 0, "studio lines under the button")
+        await phone.evaluate(() => (document.documentElement.dir = "rtl"))
+        eq(await textUnderButton(block), 0, "studio lines under the button in RTL")
+        await phone.evaluate(() => (document.documentElement.dir = "ltr"))
       }
+
+      await phone.locator('[data-pg="theme-trigger"]').click()
+      const config = phone.locator(".pg-theme-panel .pg-code-block").first()
+      await config.waitFor()
+      eq(await textUnderButton(config), 0, "theme panel lines under the button")
+      await phone.keyboard.press("Escape")
 
       await phone.goto(`${baseUrl}/#installation`)
       await phone.waitForSelector('.pg-main > h2:text-is("Installation")')
