@@ -2413,6 +2413,39 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     }
   })
 
+  await test("icon filter: a picked blank value is in the button's name as well as its dot", async () => {
+    await page.evaluate(async ({ tableUrl, hookUrl }) => {
+      const reactModule = await import("/@id/react")
+      const h = reactModule.createElement ?? reactModule.default.createElement
+      const domModule = await import("/@id/react-dom/client")
+      const createRoot = domModule.createRoot ?? domModule.default.createRoot
+      const { DataTableFacetedFilter } = await import(tableUrl)
+      const { useDataTable } = await import(hookUrl)
+      const host = document.createElement("div")
+      host.id = "dt-blank-probe"
+      document.querySelector("main").prepend(host)
+      const data = [{ role: "" }, { role: "PM" }]
+      const columns = [{ accessorKey: "role", header: "Role" }]
+      const Probe = () => h("div", { className: "data-table-toolbar data-table-toolbar--icons" },
+        h(DataTableFacetedFilter, { column: useDataTable({ data, columns }).getColumn("role"), title: "Role", iconOnly: true }))
+      const root = createRoot(host, { identifierPrefix: "dt-blank-probe-" })
+      root.render(h(Probe))
+      window.__blankProbe = () => { root.unmount(); host.remove() }
+    }, { tableUrl: kit("ui/data-table/data-table.jsx"), hookUrl: kit("lib/use-data-table.js") })
+    const probe = page.locator("#dt-blank-probe")
+    const trigger = probe.locator(".data-table-facet-trigger")
+    try {
+      await trigger.waitFor()
+      eq(await trigger.getAttribute("aria-label"), "Filter by Role", "precondition: nothing picked")
+      await trigger.click()
+      await probe.getByRole("option").first().click()
+      await trigger.locator(".data-table-facet-dot").waitFor()
+      eq(await trigger.getAttribute("aria-label"), "Filter by Role: (blank)")
+    } finally {
+      await page.evaluate(() => window.__blankProbe())
+    }
+  })
+
   await test("icon toolbar: the filter's popover and the pager's menu line up with their trigger's inline end in LTR and RTL", async () => {
     await page.evaluate(async ({ tableUrl, hookUrl, dirUrl }) => {
       const reactModule = await import("/@id/react")

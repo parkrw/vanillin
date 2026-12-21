@@ -407,8 +407,11 @@ export function DataTableFacetedFilter({ column, title, options: optionsProp, ic
   }
 
   const labelOf = (value) => options.find((o) => o.value === value)?.label ?? value
-  // A label can be an element, which has no text to put in a name.
-  const nameOf = (value) => (typeof labelOf(value) === "object" ? value : labelOf(value))
+  // A label can be an element, which has no text to put in a name, or blank.
+  const nameOf = (value) => {
+    const text = String(typeof labelOf(value) === "object" ? value : labelOf(value))
+    return nonEmpty(text) ? text : "(blank)"
+  }
   const picked = selected.size <= 2 ? [...selected].map(nameOf).join(", ") : `${selected.size} selected`
 
   return (
@@ -417,7 +420,7 @@ export function DataTableFacetedFilter({ column, title, options: optionsProp, ic
       {iconOnly ? (
         <PopoverTrigger
           as={DataTableToolButton}
-          label={picked ? `Filter by ${title}: ${picked}` : `Filter by ${title}`}
+          label={selected.size > 0 ? `Filter by ${title}: ${picked}` : `Filter by ${title}`}
           className="data-table-facet-trigger"
           {...props}
         >
