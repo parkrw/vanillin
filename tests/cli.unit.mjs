@@ -3005,6 +3005,27 @@ test("an edit to a file recorded with CRLF is still only an edit, and merges whe
   assert.equal(readFileSync(file, "utf8"), lines(10).replace("line 1\n", "mine 1\n").replace("line 10\n", "kit 10\n"))
 })
 
+test("an edit to a client component recorded with CRLF is still only an edit", (dir) => {
+  const body = lines(10).replace("line 5\n", "useThing()\n")
+  const kit = makeKit("0.1.0", { widget: { "w.jsx": body } })
+  project(dir, { rsc: true })
+  assert.equal(kit.van(dir, "add", "widget").code, 0)
+
+  const crlf = body.replaceAll("\n", "\r\n")
+  writeFileSync(join(kit.root, "ui/widget/w.jsx"), crlf)
+  const given = `"use client"\n\n${crlf}`
+  recordHash(dir, "ui/widget", "w.jsx", hashBytes(Buffer.from(given)))
+  const file = join(dir, "ui/widget/w.jsx")
+  const mine = given.replace("line 1\r\n", "mine 1\r\n")
+  writeFileSync(file, mine)
+
+  const r = kit.van(dir, "update")
+  assert.equal(r.code, 0, r.all)
+  assert.equal(readFileSync(file, "utf8"), mine)
+  kit.van(dir, "update", "--overwrite")
+  assert.equal(readFileSync(file, "utf8"), mine, "--overwrite replaced a file only the consumer edited")
+})
+
 test("init records a stylesheet it left alone as the kit's, whatever its line endings", (dir) => {
   mkdirSync(join(dir, "styles"))
   const kit = readFileSync(join(repoRoot, "styles/typeset.css"), "utf8")

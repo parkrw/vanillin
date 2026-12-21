@@ -393,8 +393,16 @@ const readKit = (...path) => toLF(readFileSync(join(kitRoot, ...path)))
 
 const readLocal = (path) => toLF(readFileSync(path))
 
-/** True when `recordedHash` was taken of these bytes, in whichever line endings they had then. */
-const isRecorded = (bytes, recordedHash) => [bytes, toLF(bytes), withEol(bytes, "\r\n")].some((b) => hashBytes(b) === recordedHash)
+/**
+ * True when `recordedHash` was taken of these bytes, in whichever line endings
+ * they had then. A kit checked out with CRLF once gave files an LF "use client"
+ * header over a CRLF body, so that mix counts too.
+ */
+function isRecorded(bytes, recordedHash) {
+  const crlf = withEol(bytes, "\r\n")
+  const mixed = Buffer.from(crlf.toString("latin1").replace(/^"use client"\r\n\r\n/, '"use client"\n\n'), "latin1")
+  return [bytes, toLF(bytes), crlf, mixed].some((b) => hashBytes(b) === recordedHash)
+}
 
 /**
  * Bytes to write for one kit file in this project.
