@@ -40,10 +40,11 @@ check("each preset governs the settings its THEME_PRESETS entry sets", () => {
 })
 
 check("the studio stage resets every setting variable to the kit default, with what globals.css derives from it", () => {
-  const declarations = (css) => new Map([...css.matchAll(/^\s*(--[\w-]+):\s*([^;{}]+);/gm)].map(([, name, value]) => [name, value.replace(/\s+/g, " ").trim()]))
+  const pairs = (css) => [...css.matchAll(/^\s*(--[\w-]+):\s*([^;{}]+);/gm)].map(([, name, value]) => [name, value.replace(/\s+/g, " ").trim()])
+  const declarations = (css) => new Map(pairs(css))
   const read = (path) => readFileSync(new URL(path, import.meta.url), "utf-8")
   const defaults = declarations(read("../styles/defaults.css"))
-  const globals = [...declarations(read("../styles/globals.css"))]
+  const globals = pairs(read("../styles/globals.css"))
   const stage = declarations([...read("../site/site.css").matchAll(/^\s*\.pg-ss-stage \{([^}]*)\}/gm)].map(([, block]) => block).join("\n"))
   const names = new Set(Object.values(SETTINGS).flatMap((setting) => Object.values(setting.options).flatMap((option) => Object.keys(option.vars))))
   for (const name of names) {

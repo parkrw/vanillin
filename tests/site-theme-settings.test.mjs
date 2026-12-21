@@ -299,6 +299,21 @@ export default async function run({ page, baseUrl, test, eq }) {
       eq(await page.evaluate(() => document.documentElement.style.getPropertyValue("--weight-normal")), "500", "precondition: the site runs Heavy")
       eq(after, before, "stage text weight and size")
     })
+    await test("every More settings option stays inside the panel with all seven settings moved", async () => {
+      await forget()
+      await open("light", `?theme=${ALL.replace("violet-20-spacious", "ink-10-comfortable")}`)
+      const cut = await inPanel(() =>
+        panel.locator(".collapsible-content:has(.pg-theme-settings)").evaluate(async (content) => {
+          await Promise.allSettled(content.getAnimations().map((animation) => animation.finished))
+          content.scrollLeft = 0
+          const edge = content.getBoundingClientRect().right
+          return [...content.querySelectorAll('[role="radio"]')]
+            .filter((el) => el.getBoundingClientRect().right > edge + 0.5)
+            .map((el) => `${el.parentElement.getAttribute("aria-label")}: ${el.textContent}`)
+        }),
+      )
+      eq(cut.join(", "), "", "options cut off by the panel")
+    })
   } finally {
     // Every suite shares this page and origin: a theme left in storage would restyle all that follow.
     await forget()

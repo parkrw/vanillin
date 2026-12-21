@@ -810,6 +810,7 @@ button.pg-nav-link {
 
 .pg-theme-panel .radio-group {
   inline-size: 100%;
+  flex-wrap: wrap;
 }
 
 .pg-theme-panel .radio-group > .radio-group-item {
