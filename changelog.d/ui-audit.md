@@ -4,7 +4,7 @@ Every component that keeps a ref or an event handler of its own now runs yours b
 
 A press outside a dialog nested in a `Dialog`, `Sheet` or `Drawer` closes only the nested one, and a file picker canceled inside a dialog leaves it open. A `Drawer` whose owner refuses a swipe comes back into view. The buttons in `AttachmentViewer` and `TourCallout` no longer submit a form around them.
 
-`useFieldArray` moves errors and touched marks with their rows, and a `Controller` change updates `formState.isDirty` at once. A form reset returns `Select` and `Combobox` to their default. A closed `Combobox` shows the label of its value, keeps `defaultInputValue`, and follows a value its owner changes. Enter that confirms an IME composition picks nothing in `Combobox` or `Command`.
+`useFieldArray` moves errors and touched marks with their rows, and a `Controller` change updates `formState.isDirty` at once. A form reset returns a named or required `Select` or `Combobox` to its default. A closed `Combobox` shows the label of its value, keeps `defaultInputValue`, and follows a value its owner changes. Enter that confirms an IME composition picks nothing in `Combobox` or `Command`.
 
 `useDataTable` with `manualPagination` keeps its page while the row count is 0. `DataTableFacetedFilter` counts booleans and blanks and sorts numbers by size, and a canceled column drag ends.
 

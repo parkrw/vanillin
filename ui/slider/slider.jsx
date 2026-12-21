@@ -217,7 +217,7 @@ export function Slider({
       ref={refs}
       onPointerDown={composeHandlers(props.onPointerDown, handlePointerDown)}
       onPointerMove={composeHandlers(props.onPointerMove, handlePointerMove)}
-      onPointerUp={composeHandlers(props.onPointerUp, handlePointerUp)}
+      onPointerUp={composeHandlers(props.onPointerUp, handlePointerUp, { always: true })}
       style={tickText.length ? { ...props.style, "--slider-tick-chars": Math.max(...tickText.map((text) => text.length)) } : props.style}
     >
       <span className="slider-track" data-orientation={orientation} {...disabledAttrs}>

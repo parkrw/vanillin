@@ -310,7 +310,7 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
     await mount(["ui/format/format.jsx"], ({ React, h, kit, probe }) => () => {
       const [date, setDate] = React.useState(() => Date.now() - 120000)
       probe.setDate = setDate
-      return [h(kit.RelativeTime, { key: 1, date: new Date("bad"), live: true }), h(kit.RelativeTime, { key: 2, date: NaN }), h(kit.RelativeTime, { key: 3, id: "gone", date })]
+      return [h(kit.RelativeTime, { key: 1, date: new Date("bad"), live: true }), h(kit.RelativeTime, { key: 2, date: "not a date" }), h(kit.RelativeTime, { key: 3, id: "gone", date })]
     }, async ({ at }) => {
       const shown = await at("time").evaluateAll((els) => els.map((el) => [el.textContent, el.getAttribute("datetime"), el.getAttribute("title")]))
       eq(JSON.stringify(shown.slice(0, 2)), '[["",null,null],["",null,null]]', "no text and no machine date")
@@ -325,15 +325,15 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
     await page.evaluate(() => {
       const real = { set: window.setInterval.bind(window), clear: window.clearInterval.bind(window) }
       const timers = new Map()
-      window.setInterval = (fn, ms) => { const id = real.set(() => {}, 1e8); timers.set(id, { fn, ms }); return id }
+      window.setInterval = (fn, ms) => { const id = real.set(() => {}, 1e8); timers.set(id, { id, fn, ms }); return id }
       window.clearInterval = (id) => { timers.delete(id); real.clear(id) }
       window.__timers = { list: () => [...timers.values()], restore: () => { window.setInterval = real.set; window.clearInterval = real.clear; delete window.__timers } }
     })
     try {
       await mount(["ui/format/format.jsx"], ({ React, h, kit, probe }) => () => {
-        const [fresh, setFresh] = React.useState(false)
-        probe.join = () => setFresh(true)
-        return [h(kit.RelativeTime, { key: 1, live: true, date: Date.now() - 5 * 3600000 }), fresh && h(kit.RelativeTime, { key: 2, live: true, date: Date.now() })]
+        const [fresh, setFresh] = React.useState([])
+        probe.join = () => setFresh((list) => [...list, Date.now()])
+        return [h(kit.RelativeTime, { key: "old", live: true, date: Date.now() - 5 * 3600000 }), ...fresh.map((date, i) => h(kit.RelativeTime, { key: i, live: true, date }))]
       }, async () => {
         const waits = () => page.evaluate(() => window.__timers.list().map((timer) => timer.ms).join())
         await page.evaluate(() => window.__timers.list()[0].fn())
@@ -341,6 +341,11 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
         await page.evaluate(() => window.__probe.join())
         await page.waitForTimeout(50)
         eq(await waits(), "5000", "one timer, at the fresh item's pace")
+        const timer = () => page.evaluate(() => window.__timers.list()[0].id)
+        const running = await timer()
+        await page.evaluate(() => window.__probe.join())
+        await page.waitForTimeout(50)
+        eq(await timer(), running, "a second one joins the running timer, so a busy feed still ticks")
       })
     } finally {
       await page.evaluate(() => window.__timers.restore())

@@ -443,4 +443,10 @@ export default async function run({ page, baseUrl, test, eq, near, repoRoot }) {
       eq(await at(".progress").getAttribute("aria-valuenow"), "100", "and says so")
     })
   })
+
+  await test("nothing out of nothing reads as empty", async () => {
+    await mount(["ui/progress/progress.jsx"], ({ h, kit }) => () => h(kit.Progress, { value: 0, max: 0, "aria-label": "Files" }), async ({ at }) => {
+      eq(await at(".progress").getAttribute("aria-valuetext"), "0%")
+    })
+  })
 }

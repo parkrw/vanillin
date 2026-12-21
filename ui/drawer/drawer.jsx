@@ -114,7 +114,7 @@ export function DrawerContent({ className, children, dismissible = true, ...prop
       {...props}
       onPointerDown={composeHandlers(props.onPointerDown, swipeHandlers.onPointerDown)}
       onPointerMove={composeHandlers(props.onPointerMove, swipeHandlers.onPointerMove)}
-      onPointerUp={composeHandlers(props.onPointerUp, swipeHandlers.onPointerUp)}
+      onPointerUp={composeHandlers(props.onPointerUp, swipeHandlers.onPointerUp, { always: true })}
       onPointerCancel={composeHandlers(props.onPointerCancel, swipeHandlers.onPointerCancel)}
     >
       {showSwipeHandle && <DrawerSwipeHandle />}

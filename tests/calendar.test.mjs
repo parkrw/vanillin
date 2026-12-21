@@ -385,4 +385,13 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
       eq(await shown(), "2026-5", "June 2026 is the last")
     })
   })
+
+  await test("two months stay inside endMonth when a year past it is picked", async () => {
+    await mount(["ui/calendar/calendar.jsx"], ({ h, kit }) => () =>
+      h(kit.Calendar, { captionLayout: "dropdown", numberOfMonths: 2, defaultMonth: new Date(2025, 10, 1), startMonth: new Date(2025, 0, 1), endMonth: new Date(2026, 5, 1) }),
+    async ({ at }) => {
+      await at('select[aria-label="Year"]').first().selectOption("2026")
+      eq((await at('select[aria-label="Month"]').evaluateAll((els) => els.map((el) => el.value))).join(), "4,5", "May and June")
+    })
+  })
 }

@@ -596,7 +596,7 @@ export function ScrollBar({ className, orientation = "vertical", keepMounted = f
         jumpTo(event, orientation)
         startDrag(event, orientation)
       })}
-      onPointerUp={composeHandlers(props.onPointerUp, endDrag)}
+      onPointerUp={composeHandlers(props.onPointerUp, endDrag, { always: true })}
       onPointerCancel={composeHandlers(props.onPointerCancel, endDrag)}
     >
       <div

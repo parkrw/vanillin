@@ -1066,7 +1066,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
   const rowsForm = ({ h, kit, probe }) => () => {
     const form = kit.useForm({ defaultValues: { items: [{ name: "" }, { name: "ok" }, { name: "fine" }] } })
     const list = kit.useFieldArray({ control: form.control, name: "items" })
-    Object.assign(probe, { list, submit: form.handleSubmit(() => {}), errors: () => form.control._formState.errors })
+    Object.assign(probe, { list, submit: form.handleSubmit(() => {}), errors: () => form.control._formState.errors, fail: (path, message) => form.setError(path, { type: "manual", message }) })
     const { errors, touchedFields } = form.formState
     return list.fields.map((row, i) =>
       h("p", { key: row.id },
@@ -1116,6 +1116,16 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
       await at("input").nth(1).fill("now")
       await page.waitForTimeout(60)
       eq(await page.evaluate(() => JSON.stringify(window.__probe.errors())), "{}")
+    })
+  })
+
+  await test("an error on the list itself survives its rows moving", async () => {
+    await mount(formLib, rowsForm, async () => {
+      await page.evaluate(() => window.__probe.fail("items.root", "Pick two"))
+      await page.evaluate(() => window.__probe.fail("items.0.name", "Taken"))
+      await arrange("list.swap(0, 1)")
+      const errors = await page.evaluate(() => { const { items } = window.__probe.errors(); return [items.root?.message, items[0]?.name?.message, items[1]?.name?.message].join() })
+      eq(errors, "Pick two,,Taken")
     })
   })
 

@@ -17,7 +17,14 @@ import { cn } from "../../lib/cn.js"
 // ---------------------------------------------------------------------------
 
 const subscribers = new Set()
-let tickTimer = null
+let tickTimer
+let tickMs = 0
+
+function schedule(ms) {
+  clearInterval(tickTimer)
+  tickMs = ms
+  tickTimer = setInterval(tick, ms)
+}
 
 function tickCadence(unit) {
   if (unit === "second") return 5_000
@@ -31,19 +38,17 @@ function tick() {
     const ms = fn()
     if (ms < nextMs) nextMs = ms
   }
-  clearInterval(tickTimer)
-  tickTimer = setInterval(tick, nextMs)
+  schedule(nextMs)
 }
 
 function subscribe(fn) {
   subscribers.add(fn)
-  clearInterval(tickTimer)
-  tickTimer = setInterval(tick, 5_000)
+  if (tickMs !== 5_000) schedule(5_000)
   return () => {
     subscribers.delete(fn)
     if (subscribers.size === 0) {
       clearInterval(tickTimer)
-      tickTimer = null
+      tickMs = 0
     }
   }
 }
@@ -71,7 +76,7 @@ export function RelativeTime({
   ...rest
 }) {
   const locale = useLocale()
-  const at = new Date(typeof date === "number" ? date : (date?.getTime() ?? NaN))
+  const at = new Date(date ?? NaN)
   const dateMs = at.getTime()
   const known = !Number.isNaN(dateMs)
   const nowMs = now == null ? undefined : +now

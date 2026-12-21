@@ -17,7 +17,7 @@ import { cn } from "../../lib/cn.js"
  */
 export function Progress({ value, max = 100, glow = false, tone, className, ...props }) {
   const isDeterminate = typeof value === "number"
-  const percent = isDeterminate ? Math.min(100, Math.max(0, (value / max) * 100)) : 0
+  const percent = isDeterminate ? Math.min(100, Math.max(0, (value / max) * 100 || 0)) : 0
   const state = !isDeterminate ? "indeterminate" : value >= max ? "complete" : "loading"
   return (
     <div

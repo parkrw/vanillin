@@ -801,7 +801,7 @@ export function ResizableHandle({
       ref={refs}
       onPointerDown={composeHandlers(props.onPointerDown, onPointerDown)}
       onPointerMove={composeHandlers(props.onPointerMove, onPointerMove)}
-      onPointerUp={composeHandlers(props.onPointerUp, endDrag)}
+      onPointerUp={composeHandlers(props.onPointerUp, endDrag, { always: true })}
       onPointerCancel={composeHandlers(props.onPointerCancel, endDrag)}
       onPointerEnter={composeHandlers(props.onPointerEnter, () => {
         if (!dragRef.current) setDragState("hover")

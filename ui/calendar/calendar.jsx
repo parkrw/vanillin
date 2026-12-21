@@ -216,11 +216,12 @@ export function Calendar({
   const goToMonth = useCallback(
     (next) => {
       let target = startOfMonth(next)
-      if (startMonth !== undefined && monthKey(target) < monthKey(startMonth)) target = startOfMonth(startMonth)
-      if (endMonth !== undefined && monthKey(target) > monthKey(endMonth)) target = startOfMonth(endMonth)
+      const last = endMonth && addMonths(startOfMonth(endMonth), 1 - numberOfMonths)
+      if (last && target > last) target = last
+      if (startMonth && target < startOfMonth(startMonth)) target = startOfMonth(startMonth)
       setDisplayed(target)
     },
-    [endMonth, setDisplayed, startMonth]
+    [endMonth, numberOfMonths, setDisplayed, startMonth]
   )
 
   const moveFocus = useCallback(
