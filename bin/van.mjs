@@ -492,17 +492,23 @@ export function fileState(expected, targetPath, recordedHash) {
  * the consumer's own edit into "upstream changed" on the next update. An
  * existing entry survives even when the file now differs, because that stale
  * hash is exactly what makes `diverged` detectable.
+ *
+ * One kitVersion covers the directory, so a newer kit's stays while a recorded
+ * file on disk is not this kit's copy: lowering it would let a later run take
+ * that file back unasked.
  */
-export function recordSubstrate(dir, vouched, { kitVersion, source }) {
+export function recordSubstrate(project, registry, rel, vouched) {
+  const dir = join(project.root, rel)
   const existing = readManifest(dir) || {}
+  const files = { ...existing.files, ...vouched }
+  const kits = substrateDirs(project).filter((s) => joinRel(s.rel) === joinRel(rel))
+  const isKitCopy = (file) =>
+    kits.some((s) => (s.files || Object.keys(registry.lib)).includes(file) && isRecorded(s.contentsFor(file), files[file]))
+  const staysNewer =
+    newerKit(existing, registry) && Object.keys(files).some((file) => existsSync(join(dir, file)) && !isKitCopy(file))
+  const { kitVersion, source } = staysNewer ? existing : registry
   mkdirSync(dir, { recursive: true })
-  writeManifest(dir, {
-    ...existing,
-    schemaVersion: MANIFEST_SCHEMA_VERSION,
-    kitVersion,
-    source,
-    files: { ...existing.files, ...vouched },
-  })
+  writeManifest(dir, { ...existing, schemaVersion: MANIFEST_SCHEMA_VERSION, kitVersion, source, files })
 }
 
 function planComponent(project, registry, slug) {
@@ -552,17 +558,48 @@ function writeComponent(project, registry, comp) {
   return written
 }
 
-/** Warn when the project was last written from a newer kit, whose changes this run would undo. */
-function warnOlderKit(project, registry, slugs) {
-  const release = (version) => String(version).split(/[-+]/)[0]
-  const dirs = [...slugs.map((slug) => `${project.paths.ui}/${slug}`), project.paths.lib, project.paths.styles]
-  for (const dir of dirs.filter((d) => existsSync(join(project.root, d, ".van.json")))) {
-    const version = readManifest(join(project.root, dir))?.kitVersion
-    if (version && release(version).localeCompare(release(registry.kitVersion), "en", { numeric: true }) > 0) {
-      console.error(`${red("warning")} ${dir} is from kit v${version}, newer than this van (v${registry.kitVersion}): files you have not edited go back to the older copy. Update the kit first: ${KIT_INSTALL}`)
-      return
-    }
+/**
+ * The later release a record names than the kit running now, or undefined.
+ * `update` holds a component's kitVersion back while a file is unsettled, but
+ * its source always names the kit that wrote last.
+ */
+function newerKit({ kitVersion, source }, registry) {
+  const release = (v) => String(v).split(/[-+]/)[0]
+  return [/@v([^@]+)$/.exec(source)?.[1], kitVersion].find(
+    (v) => v && release(v).localeCompare(release(registry.kitVersion), "en", { numeric: true }) > 0,
+  )
+}
+
+/** Whether writing this kit's `files` into `dir` would replace one that is recorded as another version of it. */
+function takesBack(dir, files, recorded, contentsFor) {
+  return files.some((file) => recorded[file] && existsSync(join(dir, file)) && !isRecorded(contentsFor(file), recorded[file]))
+}
+
+/**
+ * Stop when this run would undo a newer kit's changes; --overwrite goes on.
+ *
+ * A component is one unit, so its recorded version decides. lib/ and styles/ are
+ * shared, so there only the files this run writes count. Every record is read
+ * before any is judged, so one in an unknown format is reported first.
+ */
+function refuseOlderKit(project, registry, slugs, substrates) {
+  const newer = [
+    ...slugs.map((slug) => ({ rel: `${project.paths.ui}/${slug}` })),
+    ...substrates,
+  ]
+    .filter(({ rel }) => existsSync(join(project.root, rel, ".van.json")))
+    .map((d) => ({ ...d, manifest: readManifest(join(project.root, d.rel)) }))
+    .find(
+      ({ rel, files, contentsFor, manifest }) =>
+        newerKit(manifest, registry) &&
+        (!files || takesBack(join(project.root, rel), files, manifest.files || {}, contentsFor)),
+    )
+  if (!newer) return
+  const what = `${newer.rel} is from kit v${newerKit(newer.manifest, registry)}, newer than this van (v${registry.kitVersion})`
+  if (!flags.overwrite) {
+    fail(`${what}. Update the kit first: ${KIT_INSTALL} — or pass --overwrite to go back to the older copies, which can replace files you edited`)
   }
+  console.error(`${red("warning")} ${what}: going back to the older copies`)
 }
 
 /**
@@ -873,10 +910,7 @@ function cmdInit(project) {
     vouchedStyles[name] = hashBytes(contents)
     say(`  ${green("+")} ${layout.styles}/${name}`)
   }
-  recordSubstrate(join(project.root, layout.styles), vouchedStyles, {
-    kitVersion: registry.kitVersion,
-    source: registry.source,
-  })
+  recordSubstrate({ ...project, config, paths: { ...project.paths, ...layout } }, registry, layout.styles, vouchedStyles)
 
   // First build, from the config we just wrote.
   const css = generate(config, {
@@ -1148,7 +1182,9 @@ function cmdAdd(project, slugs) {
   } catch (err) {
     fail(err.message)
   }
-  warnOlderKit(project, registry, plan.components.map((c) => c.slug))
+  refuseOlderKit(project, registry, plan.components.map((c) => c.slug), [
+    { rel: lib, files: plan.lib.map((f) => f.file), contentsFor: (file) => kitLibContent(project, file) },
+  ])
 
   const blocked = flags.overwrite ? [] : plan.components.filter((c) => c.edited.length)
   const blockedLib = flags.overwrite ? [] : plan.lib.filter((f) => f.state === "edited")
@@ -1185,10 +1221,7 @@ function cmdAdd(project, slugs) {
     vouchedLib[f.file] = hashBytes(f.contents)
   }
   if (plan.lib.length) {
-    recordSubstrate(join(project.root, project.paths.lib), vouchedLib, {
-      kitVersion: registry.kitVersion,
-      source: registry.source,
-    })
+    recordSubstrate(project, registry, lib, vouchedLib)
   }
   // Installed ones first: `--all` picks what is missing, so while an update to
   // a dependency is unfinished, whatever needs it must still count as missing.
@@ -1383,9 +1416,7 @@ function updateSubstrate(project, registry, dirRel, files, contentsFor) {
     }
   }
 
-  if (!flags.dryRun && Object.keys(vouched).length) {
-    recordSubstrate(dir, vouched, { kitVersion: registry.kitVersion, source: registry.source })
-  }
+  if (!flags.dryRun && Object.keys(vouched).length) recordSubstrate(project, registry, dirRel, vouched)
   return { updated, conflicted }
 }
 
@@ -1543,7 +1574,15 @@ function kitChangelog(project) {
 async function cmdUpdate(project, slugs) {
   const registry = loadRegistry()
   const { targets, retired } = pickTargets(project, registry, slugs)
-  warnOlderKit(project, registry, targets)
+  const toInstall = new Map()
+  const willInstall = (slug) => {
+    if (toInstall.has(slug) || existsSync(join(project.root, project.paths.ui, slug))) return
+    toInstall.set(slug, true)
+    registry.components[slug].requires.forEach(willInstall)
+  }
+  for (const slug of targets) diffComponent(project, registry, slug).missing.forEach(willInstall)
+  const libFiles = libFilesFor(project, registry, targets, toInstall)
+  refuseOlderKit(project, registry, targets, substrateDirs(project).map((s) => ({ ...s, files: s.files || [...libFiles] })))
   const findBase = baseFinder()
 
   let updated = 0
@@ -1738,7 +1777,8 @@ async function cmdUpdate(project, slugs) {
     // every file has, because it picks the merge base next time, and requires
     // moves with it.
     const newRequires = diff.tracked && resolved && String(diff.requires) !== String(entry.requires)
-    if (!flags.dryRun && (Object.keys(newHashes).length || dropped.length || newRequires)) {
+    const goesBack = resolved && newerKit(diff, registry)
+    if (!flags.dryRun && (Object.keys(newHashes).length || dropped.length || newRequires || goesBack)) {
       try {
         const manifest = readManifest(targetDir) || {}
         const files = { ...manifest.files, ...newHashes }
@@ -1854,6 +1894,7 @@ Flags
                             and lib/ and styles/ files that differ with no recorded
                             hash; a file only you edited is kept
                             (van add <slug> --overwrite resets a component)
+                            (add, update) go on over files from a newer kit
                             (init) replace ${CONFIG_FILE} and the kit's stylesheets
   --silent                  suppress non-error output
   --no-color                disable ANSI colour

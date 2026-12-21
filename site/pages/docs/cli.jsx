@@ -162,10 +162,14 @@ van diff --all        # include unchanged files in output`} />
       </p>
 
       <p>
-        When a <code>.van.json</code> records a newer kit than the one you
-        are running, <code>add</code> and <code>update</code> warn on stderr:
-        files you have not edited go back to the older copy. Update the kit
-        first.
+        When files a run would write came from a newer kit than the one you
+        are running, by their <code>.van.json</code>, <code>add</code> and{" "}
+        <code>update</code> stop before writing anything. Update the kit
+        first. To go back to the older kit instead, pass{" "}
+        <code>--overwrite</code>, which can also replace files you edited.{" "}
+        <code>lib/</code> keeps one version for all its files: after you go
+        back for one component only, a kit that is still older than the rest
+        of <code>lib/</code> stops too.
       </p>
 
       <p>
@@ -248,9 +252,10 @@ van update --overwrite  # take the kit's copy where both sides changed`} />
           flag or name the command does not use, a{" "}
           <code>--cwd</code> directory that does not exist, an
           invalid <code>van.config.json</code>, an <code>add</code> that
-          skipped a component you edited, an <code>update</code> that left a
-          conflict or a failure, and a <code>diff</code> that found a
-          difference. <code>update</code> still exits 0 past a component
+          skipped a component you edited, an <code>add</code> or{" "}
+          <code>update</code> over files from a newer kit, an{" "}
+          <code>update</code> that left a conflict or a failure, and a{" "}
+          <code>diff</code> that found a difference. <code>update</code> still exits 0 past a component
           file it leaves alone, one you deleted or one its{" "}
           <code>.van.json</code> does not record, and names each on stdout.
           A <code>lib/</code> or <code>styles/</code> file that differs with
@@ -285,8 +290,9 @@ van update --overwrite  # take the kit's copy where both sides changed`} />
           <code>--overwrite</code>: replace files you have edited (add);
           replace files that both you and the kit changed, and{" "}
           <code>lib/</code> and <code>styles/</code> files that differ with no
-          recorded hash (update); replace <code>van.config.json</code> and the
-          kit's stylesheets (init)
+          recorded hash (update); go on over files from a newer kit (add,
+          update); replace <code>van.config.json</code> and the kit's
+          stylesheets (init)
         </li>
         <li><code>--silent</code>: suppress non-error output</li>
         <li><code>--no-color</code>: disable ANSI colour</li>
