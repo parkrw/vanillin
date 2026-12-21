@@ -236,6 +236,7 @@ export default async function run({ page, baseUrl, test, eq, near, repoRoot }) {
         // getElementById find a foreign title and silence the warning.
         const root = createRoot(host, { identifierPrefix: "popover-probe-" })
         root.render(h(Popover, null, h(PopoverContent, contentProps, children)))
+        for (let i = 0; i < 50 && !host.querySelector(".popover"); i++) await settle()
         await settle()
         const el = host.querySelector(".popover")
         const labelledby = el.getAttribute("aria-labelledby")
