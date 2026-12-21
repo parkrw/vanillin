@@ -161,8 +161,8 @@ export default function DensityPage() {
     </CardContent>
   </Card>
 </Density>`}>
-          <div>
-            <div style={{ display: "flex", gap: "var(--space-3)", marginBottom: "var(--space-3)" }}>
+          <div style={{ width: "100%" }}>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-3)", marginBottom: "var(--space-3)" }}>
               <Label className="pg-row">
                 Outer
                 <NativeSelect value={nestedOuter} onChange={(e) => setNestedOuter(e.target.value)} style={{ inlineSize: "auto" }}>
@@ -182,8 +182,8 @@ export default function DensityPage() {
                   <CardTitle>Outer: {nestedOuter}</CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <div style={{ display: "flex", gap: "var(--space-2)", marginBottom: "var(--space-3)" }}>
-                    <Button>Outer button</Button>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-2)", marginBottom: "var(--space-3)" }}>
+                    <Button>Outer</Button>
                     <Input placeholder="Outer input" style={{ maxWidth: "200px" }} />
                   </div>
                   <Density mode={nestedInner} data-testid="density-inner">
@@ -192,8 +192,8 @@ export default function DensityPage() {
                         <CardTitle>Inner: {nestedInner}</CardTitle>
                       </CardHeader>
                       <CardContent>
-                        <div style={{ display: "flex", gap: "var(--space-2)" }}>
-                          <Button>Inner button</Button>
+                        <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-2)" }}>
+                          <Button>Inner</Button>
                           <Input placeholder="Inner input" style={{ maxWidth: "200px" }} />
                         </div>
                       </CardContent>
