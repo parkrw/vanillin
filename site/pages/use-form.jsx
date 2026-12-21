@@ -323,7 +323,7 @@ const first = watch("first")
 <Button variant="outline" onClick={() => reset()}>Reset</Button>
 <Button variant="outline" onClick={() => console.log(getValues())}>getValues</Button>
 
-<Facts verbatim items={[{ label: 'watch("first")', value: first }]} />`}>
+<Facts verbatim ruled={false} items={[{ label: 'watch("first")', value: first }]} />`}>
         <FieldGroup style={narrow}>
           <InputField label="First name" data-pg="uf-watch-first" {...register("first")} />
           <InputField label="Last name" data-pg="uf-watch-last" {...register("last")} />
@@ -390,6 +390,7 @@ function FormStateDemo() {
 </Field>
 <Facts
   verbatim
+  ruled={false}
   items={[
     { label: "isDirty", value: String(isDirty) },
     { label: "dirtyFields", value: JSON.stringify(dirtyFields) },
@@ -908,6 +909,7 @@ function ValidationModes() {
     </Field>
     <Facts
       verbatim
+      ruled={false}
       items={[
         { label: "isSubmitted", value: String(isSubmitted) },
         { label: "isValid", value: String(isValid) },

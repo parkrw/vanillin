@@ -719,11 +719,11 @@ const fakeForm = { formState: { errors } }
           because <code>useFormStatus</code> only sees the nearest ancestor form.
         </p>
         <ComponentPreview code={`{/* Inside <form>: reads pending correctly */}
-<FormSubmit pending="Submitting...">Submit (inside form)</FormSubmit>
+<FormSubmit className="btn" pending="Submitting...">Submit (inside form)</FormSubmit>
 
 {/* Portalled outside <form>: always reads pending: false */}
 {createPortal(
-  <FormSubmit pending="Submitting...">Submit (portalled)</FormSubmit>,
+  <FormSubmit className="btn btn--outline" pending="Submitting...">Submit (portalled)</FormSubmit>,
   portalTarget
 )}`}>
           <PortalledSubmitDemo />
