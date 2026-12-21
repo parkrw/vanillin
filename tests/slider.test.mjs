@@ -904,6 +904,34 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     }
   })
 
+  await test("the field's arrow keys reach the ends from an off-grid value, as the thumb's do", async () => {
+    for (const [id, start, key, presses, end] of [
+      ["arrow-to-max", 33, "ArrowUp", 7, 100],
+      ["arrow-to-min", 36, "ArrowDown", 4, 0],
+    ]) {
+      await renderBound(id, { value: [start], slider: { step: 10 } })
+      await thumb(id).focus()
+      for (let i = 0; i < presses; i++) await page.keyboard.press(key)
+      eq(await now(thumb(id)), end, `${id}: the thumb`)
+      await page.evaluate((start) => window.__bound.set([start]), start)
+      await page.waitForFunction(([id, start]) => document.querySelector(`#${id} .slider-input`).value === start, [id, String(start)])
+      await field(id).focus()
+      for (let i = 0; i < presses; i++) await page.keyboard.press(key)
+      await page.keyboard.press("Enter")
+      eq(await now(thumb(id)), end, `${id}: the field`)
+    }
+  })
+
+  await test("slider.css leaves an Input's own rules alone", async () => {
+    const painted = await page.evaluate(async (url) => {
+      const text = (await import(`${url}?inline`)).default
+      const sheet = new CSSStyleSheet()
+      sheet.replaceSync(text)
+      return [...sheet.cssRules].map((rule) => rule.selectorText).filter((selector) => /^\.input\b(?!-)/.test(selector ?? ""))
+    }, `/@fs/${repoRoot.replace(/^\//, "")}ui/slider/slider.css`)
+    eq(painted.join(), "", "a second .input rule would restyle fields such as the sidebar's search")
+  })
+
   await test("disabled takes no typing, and the keypad fits the numbers", async () => {
     await renderBound("keypads", { value: [0], inputs: [{ disabled: true }, { step: 0.5 }, { min: -10 }] })
     eq(await field("keypads", 0).isDisabled(), true)

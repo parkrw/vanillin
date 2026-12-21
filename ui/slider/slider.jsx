@@ -295,7 +295,7 @@ export function SliderInput({
   const current = values[index]
   const steps = (current - min) / step
   const onGrid = Math.abs(steps - Math.round(steps)) < 1e-6
-  const gridMin = onGrid ? min : Number((current - Math.floor(steps) * step).toFixed(10))
+  const gridMin = onGrid || draft !== null ? min : Number((current - Math.floor(steps) * step).toFixed(10))
   const named = props["aria-label"] || props["aria-labelledby"]
 
   function commit() {

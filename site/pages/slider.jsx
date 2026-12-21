@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { InputGroup, InputGroupAddon, InputGroupText } from "../../ui/input-group/input-group.jsx"
 import { Slider, SliderInput } from "../../ui/slider/slider.jsx"
+import "../../ui/input/input.css"
 import "../../ui/input-group/input-group.css"
 import "../../ui/slider/slider.css"
 import { ComponentPreview } from "../code-example.jsx"
@@ -166,14 +167,21 @@ import "./ui/slider/slider.css"
           the slider. A typed number moves the thumb on Enter or when the field
           loses focus, rounded to <code>step</code> and kept between{" "}
           <code>min</code> and <code>max</code>. Escape brings the current value
-          back.
+          back. The field is an <code>Input</code>, so import{" "}
+          <code>input.css</code> too.
         </p>
         <p>
           On a range, <code>index</code> picks the thumb, and each input stops at
           the other's value. Point the slider and its inputs at one label. An{" "}
           <code>InputGroup</code> holds a unit beside the number.
         </p>
-        <ComponentPreview code={`const [memory, setMemory] = useState([16])
+        <ComponentPreview code={`import { InputGroup, InputGroupAddon, InputGroupText } from "./ui/input-group/input-group"
+import { Slider, SliderInput } from "./ui/slider/slider"
+import "./ui/input/input.css"
+import "./ui/input-group/input-group.css"
+import "./ui/slider/slider.css"
+
+const [memory, setMemory] = useState([16])
 const [budget, setBudget] = useState([100, 400])
 
 <span id="memory-label">Memory</span>
