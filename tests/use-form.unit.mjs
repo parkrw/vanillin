@@ -1463,6 +1463,30 @@ await test("an input a group setValue empties stays empty after a render", async
   }
 })
 
+await test("an input a list setValue empties stays empty after a render", async () => {
+  for (const [value, sent] of [[["x"], '["x",""]'], [null, '[null,""]']]) {
+    const control = createFormControl({ defaultValues: { tags: ["a", "b"] } })
+    const el = { nodeName: "INPUT", type: "text", value: "" }
+    control.register("tags.1").ref(el)
+    eq(el.value, "b", "precondition: the default is shown")
+    control.setValue("tags", value)
+    eq(el.value, "", "precondition: emptied")
+    control.register("tags.1").ref(el)
+    eq(el.value, "", "still empty after the next render")
+    eq(JSON.stringify((await submitted(control)).tags), sent, "the input on the page is what submit reads")
+  }
+})
+
+await test("a field seeds its default or value option when it first registers", () => {
+  const control = createFormControl({ defaultValues: { a: "A" } })
+  const el = { nodeName: "INPUT", type: "text", value: "" }
+  control.register("b", { value: "B" }).ref(el)
+  eq(el.value, "B")
+  control.setValue("b", undefined)
+  control.register("b", { value: "B" }).ref(el)
+  eq(el.value, "", "but not again once it was cleared")
+})
+
 await test("a group setValue leaves the caller's object alone and no radio picked", async () => {
   const control = createFormControl({ defaultValues: { pick: { color: "a", name: "x" } } })
   const radio = { nodeName: "INPUT", type: "radio", value: "a", checked: false }
@@ -1472,7 +1496,7 @@ await test("a group setValue leaves the caller's object alone and no radio picke
   control.setValue("pick", next)
   control.register("pick.color").ref(radio)
   eq(radio.checked, false)
-  eq((await submitted(control)).pick.color, null)
+  eq((await submitted(control)).pick.color, undefined)
   eq(Object.keys(next).join(), "name")
 })
 
