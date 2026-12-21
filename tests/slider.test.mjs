@@ -598,9 +598,9 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       throw new Error("thumb overflows right")
   })
 
-  const renderBound = (id, { value, slider = {}, inputs = [{}], dir = "ltr", inGroup = false, tag = "div" }) =>
+  const renderBound = (id, { value, slider = {}, inputs = [{}], dir = "ltr", inGroup = false, tag = "div", refuse = false }) =>
     page.evaluate(
-      async ({ root, id, value, slider, inputs, dir, inGroup, tag }) => {
+      async ({ root, id, value, slider, inputs, dir, inGroup, tag, refuse }) => {
         const reactModule = await import("/@id/react")
         const { createElement, useState } = reactModule.createElement ? reactModule : reactModule.default
         const domModule = await import("/@id/react-dom/client")
@@ -620,7 +620,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
           bound.set = setCurrent
           const change = (next) => {
             bound.calls.push(next)
-            setCurrent(next)
+            if (!refuse) setCurrent(next)
           }
           const shared = { value: current, onValueChange: change, "aria-label": id, ...slider }
           return createElement(
@@ -645,7 +645,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
         createRoot(host).render(createElement(Bound))
         await new Promise((resolve) => setTimeout(resolve, 50))
       },
-      { root: `/@fs/${repoRoot.replace(/^\//, "")}`, id, value, slider, inputs, dir, inGroup, tag },
+      { root: `/@fs/${repoRoot.replace(/^\//, "")}`, id, value, slider, inputs, dir, inGroup, tag, refuse },
     )
   const field = (id, index = 0) => page.locator(`#${id} .slider-input`).nth(index)
   const calls = () => page.evaluate(() => JSON.stringify(window.__bound.calls))
@@ -780,6 +780,34 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     eq(await field("outside").inputValue(), "6", "the typed text stands")
     await page.keyboard.press("Escape")
     eq(await field("outside").inputValue(), "50", "then the field shows the new value")
+  })
+
+  await test("an owner that refuses the change keeps its value in the field", async () => {
+    await renderBound("refused", { value: [30], refuse: true })
+    await type(field("refused"), "60")
+    await page.keyboard.press("Enter")
+    eq(await calls(), "[[60]]", "precondition: the owner was asked")
+    eq(await field("refused").inputValue(), "30")
+  })
+
+  await test("with no value yet the field shows min, as the slider does", async () => {
+    await renderBound("unset", { slider: { min: 10 } })
+    eq(await now(thumb("unset")), 10, "precondition: the slider")
+    eq(await field("unset").inputValue(), "10")
+  })
+
+  await test("a label element names a range input that has no aria-label", async () => {
+    await renderBound("named-by-label", {
+      value: [20, 80],
+      inputs: [{ index: 1, id: "to-field", "aria-label": undefined }],
+    })
+    await page.evaluate(() => {
+      const label = document.createElement("label")
+      label.htmlFor = "to-field"
+      label.textContent = "Up to"
+      document.getElementById("named-by-label").prepend(label)
+    })
+    eq(await page.getByRole("spinbutton", { name: "Up to", exact: true }).inputValue(), "80")
   })
 
   await test("the owner's handlers run beside the input's own", async () => {
