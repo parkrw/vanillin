@@ -161,23 +161,34 @@ function useNameWarning(label, props, message) {
  */
 export function DataTableToolButton({ label, className, children, ...props }) {
   const [named, setNamed] = useState(false)
+  // A click puts the tooltip away for this visit, one still waiting out a
+  // TooltipProvider's delay included.
+  const clickedRef = useRef(false)
+  const name = nonEmpty(props["aria-label"]) ? props["aria-label"] : label
   useNameWarning(
     label,
     props,
     '<DataTableToolButton> has no label. An icon alone announces as an unnamed button: pass a label, such as "Columns".'
   )
   return (
-    <Tooltip open={named} onOpenChange={setNamed}>
+    <Tooltip open={named && nonEmpty(name)} onOpenChange={(next) => setNamed(next && !clickedRef.current)}>
       <TooltipTrigger
         as="span"
         className="data-table-tool-anchor"
         aria-describedby={undefined}
+        onPointerEnter={() => {
+          clickedRef.current = false
+        }}
         onFocus={(event) => {
           // A tap, or a menu closed with the pointer, focuses the button too,
           // and would leave its tooltip up until the next blur.
-          if (!event.target.matches(":focus-visible")) event.preventDefault()
+          if (event.target.matches(":focus-visible")) clickedRef.current = false
+          else event.preventDefault()
         }}
-        onClick={() => setNamed(false)}
+        onClick={() => {
+          clickedRef.current = true
+          setNamed(false)
+        }}
       >
         <Button
           type="button"
@@ -190,7 +201,7 @@ export function DataTableToolButton({ label, className, children, ...props }) {
           {children}
         </Button>
       </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
+      <TooltipContent>{name}</TooltipContent>
     </Tooltip>
   )
 }

@@ -2344,6 +2344,51 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     await page.evaluate(() => document.activeElement.blur())
   })
 
+  await test("icon buttons: a click inside the provider's delay keeps the tooltip away, and one named by aria-label shows that name", async () => {
+    await page.evaluate(async ({ tableUrl, tooltipUrl }) => {
+      const reactModule = await import("/@id/react")
+      const h = reactModule.createElement ?? reactModule.default.createElement
+      const domModule = await import("/@id/react-dom/client")
+      const createRoot = domModule.createRoot ?? domModule.default.createRoot
+      const { DataTableToolButton } = await import(tableUrl)
+      const { TooltipProvider } = await import(tooltipUrl)
+      const host = document.createElement("div")
+      host.id = "dt-delay-probe"
+      host.style.padding = "4rem"
+      document.querySelector("main").prepend(host)
+      const root = createRoot(host, { identifierPrefix: "dt-delay-probe-" })
+      root.render(h(TooltipProvider, { delayDuration: 500 },
+        h(DataTableToolButton, { label: "Sort" }),
+        h(DataTableToolButton, { "aria-label": "Group" }),
+        h("span", { id: "dt-delay-name" }, "Pin"),
+        h(DataTableToolButton, { "aria-labelledby": "dt-delay-name" })))
+      window.__delayProbe = () => { root.unmount(); host.remove() }
+    }, { tableUrl: kit("ui/data-table/data-table.jsx"), tooltipUrl: kit("ui/tooltip/tooltip.jsx") })
+    const probe = page.locator("#dt-delay-probe")
+    const shown = probe.locator(".tooltip:popover-open")
+    try {
+      const sort = probe.getByRole("button", { name: "Sort" })
+      await page.mouse.move(0, 0)
+      await sort.click()
+      await page.waitForTimeout(900)
+      eq(await shown.count(), 0, "tooltips open after the click")
+      await page.mouse.move(0, 0)
+      await page.waitForTimeout(400)
+      await sort.hover()
+      await shown.waitFor()
+      eq(await shown.textContent(), "Sort", "the next hover shows it again")
+      await probe.getByRole("button", { name: "Group" }).hover()
+      await page.waitForFunction(() => document.querySelector("#dt-delay-probe .tooltip:popover-open")?.textContent === "Group")
+      await probe.getByRole("button", { name: "Pin" }).hover()
+      await page.waitForTimeout(900)
+      eq((await shown.allTextContents()).join("|"), "", "no blank tooltip")
+      eq(await shown.count(), 0)
+    } finally {
+      await page.mouse.move(0, 0)
+      await page.evaluate(() => window.__delayProbe())
+    }
+  })
+
   await test("icon buttons: they are square and at least 24px at the smallest control scale and density", async () => {
     const sizes = () => icons.locator(".data-table-tool").evaluateAll((els) => els.map((el) => { const r = el.getBoundingClientRect(); return [r.width, r.height] }))
     eq((await sizes()).every(([w, h]) => w === 32 && h === 32), true, "2rem at the default scale")
