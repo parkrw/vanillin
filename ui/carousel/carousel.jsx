@@ -699,7 +699,7 @@ export function CarouselContent({ className, children, ...props }) {
       onPointerDown={composeHandlers(props.onPointerDown, onPointerDown)}
       onPointerMove={composeHandlers(props.onPointerMove, onPointerMove)}
       onPointerUp={composeHandlers(props.onPointerUp, onPointerUp, { always: true })}
-      onPointerCancel={composeHandlers(props.onPointerCancel, onPointerUp)}
+      onPointerCancel={composeHandlers(props.onPointerCancel, onPointerUp, { always: true })}
     >
       {content}
     </div>

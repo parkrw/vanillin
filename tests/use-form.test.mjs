@@ -1144,4 +1144,27 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
       eq(await at("#save").isDisabled(), true, "and clean again when put back")
     })
   })
+
+  await test("replacing a failing row with a valid one makes the form valid", async () => {
+    await mount(["lib/use-form.js"], ({ h, kit, probe }) => () => {
+      const form = kit.useForm({ defaultValues: { items: [{ name: "" }] } })
+      const list = kit.useFieldArray({ control: form.control, name: "items" })
+      Object.assign(probe, { list, submit: form.handleSubmit(() => {}) })
+      return [
+        ...list.fields.map((row, i) => h("input", { key: row.id, ...form.register(`items.${i}.name`, { required: "required" }) })),
+        h("b", { key: "error" }, form.formState.errors.items?.[0]?.name?.message ?? ""),
+        h("button", { key: "save", id: "save", disabled: !form.formState.isValid }, "Save"),
+      ]
+    }, async ({ at }) => {
+      await page.evaluate(() => window.__probe.submit())
+      await page.waitForFunction(() => document.querySelector("#probe b").textContent === "required")
+      await page.evaluate(() => window.__probe.list.replace([{ name: "ok" }]))
+      await page.waitForFunction(() => document.querySelector("#probe b").textContent === "")
+      eq(await at("input").inputValue(), "ok", "precondition: the row was replaced")
+      eq(await at("#save").isDisabled(), false, "valid values enable Save")
+      await page.evaluate(() => window.__probe.list.append({ name: "" }))
+      await page.waitForTimeout(60)
+      eq(await at("#save").isDisabled(), true, "and an empty required row disables it")
+    })
+  })
 }

@@ -384,4 +384,21 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
         eq(heard.some((call) => JSON.stringify(call) === JSON.stringify(entry)), true, `the caller heard ${JSON.stringify(entry)}`)
     })
   })
+
+  await test("a caller that prevents the default keeps the binding's blur from running", async () => {
+    await mount(["ui/form-fields/form-fields.jsx", "lib/use-form.js"], ({ h, kit, probe }) => () => {
+      const form = kit.useForm({ defaultValues: { name: "", live: false } })
+      probe.control = form.control
+      const onBlur = (event) => event.preventDefault()
+      return h("form", null,
+        h(kit.TextField, { control: form.control, name: "name", label: "Name", onBlur }),
+        h(kit.SwitchField, { control: form.control, name: "live", label: "Live", onBlur }))
+    }, async ({ at }) => {
+      for (const field of ["input", "[role=switch]"]) {
+        await at(field).first().focus()
+        await at(field).first().blur()
+      }
+      eq(await page.evaluate(() => JSON.stringify(window.__probe.control._formState.touchedFields)), "{}")
+    })
+  })
 }

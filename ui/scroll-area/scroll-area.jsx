@@ -597,7 +597,7 @@ export function ScrollBar({ className, orientation = "vertical", keepMounted = f
         startDrag(event, orientation)
       })}
       onPointerUp={composeHandlers(props.onPointerUp, endDrag, { always: true })}
-      onPointerCancel={composeHandlers(props.onPointerCancel, endDrag)}
+      onPointerCancel={composeHandlers(props.onPointerCancel, endDrag, { always: true })}
     >
       <div
         ref={setThumbEl}

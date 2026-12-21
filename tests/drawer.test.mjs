@@ -391,4 +391,29 @@ export default async function run({ page, baseUrl, test, eq, near, repoRoot }) {
       eq(await page.locator("#kept").getAttribute("data-state"), "open")
     })
   })
+
+  await test("a canceled swipe ends even when the caller prevents the default", async () => {
+    await mount(["ui/drawer/drawer.jsx"], ({ h, kit, probe }) => () =>
+      h(kit.Drawer, { defaultOpen: true },
+        h(kit.DrawerContent, {
+          id: "held", "aria-label": "Held", style: { height: 240 },
+          onPointerDown: (event) => { probe.pointerId = event.pointerId },
+          onPointerCancel: (event) => event.preventDefault(),
+        }, "Body")),
+    async () => {
+      await page.waitForFunction(() => document.querySelector("#held").getAnimations().length === 0)
+      const box = await page.locator("#held").boundingBox()
+      const x = box.x + box.width / 2
+      const transform = () => page.locator("#held").evaluate((el) => el.style.transform)
+      await page.mouse.move(x, box.y + 40)
+      await page.mouse.down()
+      await page.mouse.move(x, box.y + 90, { steps: 5 })
+      eq((await transform()) !== "", true, "precondition: the swipe moved it")
+      await page.evaluate(() => document.querySelector("#held").dispatchEvent(
+        new PointerEvent("pointercancel", { pointerId: window.__probe.pointerId, bubbles: true })))
+      const after = await transform()
+      await page.mouse.up()
+      eq(after, "", "the canceled swipe let go")
+    })
+  })
 }

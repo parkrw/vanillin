@@ -615,4 +615,23 @@ export default async function run({ page, baseUrl, test, eq, near, repoRoot }) {
       await page.mouse.move(0, 0)
     })
   })
+
+  await test("a per-item panel closes when focus moves past the menu", async () => {
+    await mount(["ui/navigation-menu/navigation-menu.jsx"], ({ h, kit }) => () => [
+      h(kit.NavigationMenu, { key: 1, viewport: false },
+        h(kit.NavigationMenuList, null,
+          h(kit.NavigationMenuItem, { value: "one" },
+            h(kit.NavigationMenuTrigger, { id: "one" }, "One"),
+            h(kit.NavigationMenuContent, null, h(kit.NavigationMenuLink, { href: "#navigation-menu", id: "one-link" }, "Link"))))),
+      h("button", { key: 2, id: "after" }, "After"),
+    ], async ({ at }) => {
+      await at("#one").focus()
+      await page.keyboard.press("Enter")
+      await at("#one-link").focus()
+      eq(await at("#one").getAttribute("aria-expanded"), "true", "precondition: open with focus inside")
+      await at("#after").focus()
+      await page.waitForTimeout(60)
+      eq(await at("#one").getAttribute("aria-expanded"), "false")
+    })
+  })
 }

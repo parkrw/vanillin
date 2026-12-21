@@ -44,8 +44,9 @@ export function TabsList({ variant = "default", className, ...props }) {
   )
 }
 
-export function TabsTrigger({ value, className, onClick, onFocus, ...props }) {
+export function TabsTrigger({ value, className, onClick, onFocus, onPointerDown, onBlur, ...props }) {
   const { current, select, baseId } = useContext(TabsContext)
+  const pressRef = useRef(null)
   const active = current === value
   return (
     <button
@@ -57,11 +58,23 @@ export function TabsTrigger({ value, className, onClick, onFocus, ...props }) {
       data-state={active ? "active" : "inactive"}
       className={cn("tabs-trigger", className)}
       onClick={(event) => {
+        const asked = pressRef.current === "asked"
+        pressRef.current = null
         onClick?.(event)
-        if (!event.defaultPrevented) select(value)
+        if (!event.defaultPrevented && !asked) select(value)
+      }}
+      onPointerDown={(event) => {
+        pressRef.current = "pressed"
+        onPointerDown?.(event)
+      }}
+      onBlur={(event) => {
+        pressRef.current = null
+        onBlur?.(event)
       }}
       onFocus={(event) => {
         onFocus?.(event)
+        if (event.defaultPrevented) return
+        if (pressRef.current === "pressed") pressRef.current = "asked"
         select(value)
       }}
       {...props}

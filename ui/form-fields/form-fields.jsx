@@ -1,4 +1,5 @@
 import { cn } from "../../lib/cn.js"
+import { composeHandlers } from "../../lib/compose-handlers.js"
 import { composeRefs } from "../../lib/compose-refs.js"
 import { Controller, useFormContextSafe } from "../../lib/use-form.js"
 import {
@@ -33,8 +34,8 @@ const registered = (field, props) => ({
   ...props,
   ...field,
   ref: composeRefs(field.ref, props.ref),
-  onChange: both(field.onChange, props.onChange),
-  onBlur: both(field.onBlur, props.onBlur),
+  onChange: composeHandlers(props.onChange, field.onChange),
+  onBlur: composeHandlers(props.onBlur, field.onBlur),
 })
 
 /* ── control resolution ───────────────────────────────────────────── */
@@ -228,7 +229,7 @@ export function SelectField({
             if (open && document.activeElement?.id !== triggerId) field.onBlur()
           }}
         >
-          <FormControl as={SelectTrigger} {...props} onBlur={both(field.onBlur, props.onBlur)}>
+          <FormControl as={SelectTrigger} {...props} onBlur={composeHandlers(props.onBlur, field.onBlur)}>
             <SelectValue placeholder={placeholder} />
           </FormControl>
           <SelectContent>
@@ -274,7 +275,7 @@ export function CheckboxField({
           checked={field.value ?? false}
           {...props}
           onCheckedChange={both(field.onChange, props.onCheckedChange)}
-          onBlur={both(field.onBlur, props.onBlur)}
+          onBlur={composeHandlers(props.onBlur, field.onBlur)}
         />
       )}
     />
@@ -306,7 +307,7 @@ export function SwitchField({
           checked={field.value ?? false}
           {...props}
           onCheckedChange={both(field.onChange, props.onCheckedChange)}
-          onBlur={both(field.onBlur, props.onBlur)}
+          onBlur={composeHandlers(props.onBlur, field.onBlur)}
         />
       )}
     />
@@ -347,7 +348,7 @@ export function RadioGroupField({
           aria-labelledby={labelId}
           {...props}
           onValueChange={both(field.onChange, props.onValueChange)}
-          onBlur={both(field.onBlur, props.onBlur)}
+          onBlur={composeHandlers(props.onBlur, field.onBlur)}
         >
           {items.map((item) => {
             const itemId = `${formItemId}-${item.value}`

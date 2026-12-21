@@ -183,7 +183,7 @@ export function NavigationMenu({
         {...props}
         ref={refs}
         onBlur={composeHandlers(props.onBlur, (event) => {
-          if (!useViewport || current === "" || !event.relatedTarget) return
+          if (current === "" || !event.relatedTarget) return
           if (!navRef.current?.contains(event.relatedTarget)) closeNow()
         })}
       >

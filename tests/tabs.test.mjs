@@ -273,4 +273,32 @@ export default async function run({ page, baseUrl, test, eq, near, repoRoot }) {
       eq(await log(), '["b","a"]', "arrows still activate")
     })
   })
+
+  await test("one click on a controlled tab is reported once when the owner declines it", async () => {
+    await mount(["ui/tabs/tabs.jsx"], ({ h, kit, log }) => () =>
+      h(kit.Tabs, { value: "a", onValueChange: (next) => log.push(next) },
+        h(kit.TabsList, null, ["a", "b"].map((v) => h(kit.TabsTrigger, { key: v, value: v }, v)))),
+    async ({ at, log }) => {
+      await at("[role=tab]").nth(1).click()
+      eq(await log(), '["b"]')
+      await at("[role=tab]").nth(1).click()
+      eq(await log(), '["b","b"]', "a second click asks again")
+      await page.keyboard.press("Enter")
+      eq(await log(), '["b","b","b"]', "and so does Enter")
+    })
+  })
+
+  await test("a tab whose focus the caller prevents is not activated by it", async () => {
+    await mount(["ui/tabs/tabs.jsx"], ({ h, kit, log }) => () =>
+      h(kit.Tabs, { defaultValue: "a", onValueChange: (next) => log.push(next) },
+        h(kit.TabsList, null, ["a", "b"].map((v) => h(kit.TabsTrigger, { key: v, value: v, onFocus: (event) => event.preventDefault() }, v)))),
+    async ({ at, log }) => {
+      await at("[role=tab]").first().focus()
+      await page.keyboard.press("ArrowRight")
+      eq(await page.evaluate(() => document.activeElement.textContent), "b", "precondition: focus moved")
+      eq(await log(), "[]")
+      await page.keyboard.press("Enter")
+      eq(await log(), '["b"]', "a click still activates it")
+    })
+  })
 }

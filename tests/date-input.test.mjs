@@ -332,4 +332,16 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
       eq(await log(), "[null]", "clearing is")
     })
   })
+
+  await test("Enter that confirms an IME composition commits no date", async () => {
+    await mount(["ui/date-input/date-input.jsx"], ({ h, kit, log }) => () => h(kit.DateInput, { onChange: (date) => log.push(date?.getFullYear()) }), async ({ at, log }) => {
+      const enter = (init) => at("input").evaluate((el, init) => el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true, ...init })), init)
+      await at("input").fill("2026-03-04")
+      await enter({ isComposing: true })
+      await enter({ keyCode: 229 })
+      eq(await log(), "[]", "both spellings of a composing Enter")
+      await enter({})
+      eq(await log(), "[2026]", "a plain Enter commits")
+    })
+  })
 }

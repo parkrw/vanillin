@@ -588,6 +588,7 @@
       ],
       "lib": [
         "cn.js",
+        "compose-handlers.js",
         "compose-refs.js",
         "use-form.js"
       ]
