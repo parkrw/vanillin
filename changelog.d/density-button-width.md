@@ -4,4 +4,4 @@ Inside `<Density>` or `data-density`, a full flex row no longer shrinks a button
 
 A `Sidebar` with `collapsible="none"` now fills the height of its `SidebarProvider`.
 
-On the docs site, the sidebar page's feature previews show their sidebars, the density page's cards sit side by side with their rows inside them, and the form page's Default and Schema Validation previews hold working forms.
+On the docs site, the sidebar page's feature previews show their sidebars, the density page's cards sit side by side with their rows inside them, its custom scale demo takes effect, and the form page's Default and Schema Validation previews hold working forms.
