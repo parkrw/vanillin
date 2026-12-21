@@ -129,6 +129,20 @@ const skipping = await runProbe({ "zzprobe.test.mjs": skipProbe("") })
 const skippingAndFailing = await runProbe({
   "zzprobe.test.mjs": skipProbe('  await test("fails", async () => { throw new Error("on purpose") })\n'),
 })
+const pages = await runProbe({
+  "zza.test.mjs": `export default async ({ page, baseUrl, test }) => {
+  await test("stores", async () => { await page.goto(baseUrl); await page.evaluate(() => localStorage.setItem("left", "behind")) })
+}
+`,
+  "zzb.test.mjs": `export default async ({ page, baseUrl, test }) => {
+  await page.goto(baseUrl)
+  const left = await page.evaluate(() => localStorage.getItem("left"))
+  await test("finds " + left, async () => {})
+  await page.close()
+}
+`,
+  "zzc.test.mjs": 'export default async ({ test }) => { await test("runs", async () => {}) }\n',
+})
 
 test("a failing suite makes the runner exit 1", () => {
   assert.match(failing.stdout, /^FAIL {2}zzprobe/m, `precondition: the probe ran and failed\n${failing.stdout}${failing.stderr}`)
@@ -205,6 +219,16 @@ test("a skip does not hide a failure: the run still exits 1", () => {
   assert.match(skippingAndFailing.stdout, /^FAIL {2}zzprobe: fails — on purpose$/m)
   assert.match(skippingAndFailing.stdout, /^2\/3 passed$/m)
   assert.equal(skippingAndFailing.status, 1)
+})
+
+test("WebKit gives each file its own page; the other engines share one", () => {
+  assert.match(pages.stdout, /^PASS {2}zza: stores$/m, `precondition: the first file stored\n${pages.stdout}${pages.stderr}`)
+  assert.match(pages.stdout, engine === "webkit" ? /^PASS {2}zzb: finds null$/m : /^PASS {2}zzb: finds behind$/m)
+})
+
+test("a page one file closed does not stop the run before its results", () => {
+  assert.match(pages.stdout, engine === "webkit" ? /^PASS {2}zzc: runs$/m : /^FAIL {2}zzc: suite aborted/m, pages.stdout + pages.stderr)
+  assert.match(pages.stdout, engine === "webkit" ? /^3\/3 passed$/m : /^2\/3 passed$/m)
 })
 
 console.log(`runner: ${passed} passed, ${failed} failed`)
