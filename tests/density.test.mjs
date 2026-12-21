@@ -8,6 +8,8 @@
  * 4. Touch targets (checkbox, switch, button) stay >= 24px in compact.
  */
 
+import { openRoute } from "./route.mjs"
+
 export default async function run({ page, baseUrl, test, eq, near }) {
   /** Parse a CSS px value like "12px" to a number. */
   function px(v) { return parseFloat(v) }
@@ -107,9 +109,8 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     ["table", ".table-cell"],
     ["tabs", ".tabs-trigger"],
   ]) {
-    await page.goto(`${baseUrl}/#${slug}`)
+    await openRoute(page, baseUrl, slug)
     const scaled = page.locator('.pg-main [style*="--density-scale"]')
-    await scaled.first().waitFor()
 
     await test(`#${slug}: a custom scale resizes the padding of ${selector}`, async () => {
       const got = await scaled.evaluateAll((els, sel) =>
@@ -122,12 +123,12 @@ export default async function run({ page, baseUrl, test, eq, near }) {
           el.style.setProperty("--density-scale", scale)
           return { ratio: now / base, scale: Number(scale) }
         }), selector)
+      eq(got.length > 0, true, "precondition: a custom scale rendered")
       for (const { ratio, scale } of got) near(ratio, scale, 0.01)
     })
   }
 
-  await page.goto(`${baseUrl}/#density`)
-  await page.waitForSelector("[data-testid='density-outer']")
+  await openRoute(page, baseUrl, "density")
 
   for (const width of [1280, 320]) {
     await test(`at ${width}px no button is narrower than its label, and no demo row leaves its card`, async () => {
@@ -216,8 +217,7 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     ["accordion", ".accordion-trigger"],
     ["data-table", ".data-table-sort-btn"],
   ]) {
-    await page.goto(`${baseUrl}/#${slug}`)
-    await page.waitForSelector(`.pg-main ${selector}`)
+    await openRoute(page, baseUrl, slug)
 
     await test(`a full row squeezes ${selector} no further under a density mode`, async () => {
       const got = await page.locator(`.pg-main ${selector}`).first().evaluate((el) => {
@@ -242,8 +242,7 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     ["badge", ".badge-chip-remove"],
     ["radio-group", ".radio-group-item"],
   ]) {
-    await page.goto(`${baseUrl}/#${slug}`)
-    await page.waitForSelector(`.pg-main ${selector}`)
+    await openRoute(page, baseUrl, slug)
 
     await test(`${selector} stays >= 24px wide in compact mode`, async () => {
       const width = () =>
@@ -261,8 +260,7 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     ["button", ".btn--icon"],
     ["calendar", ".calendar-nav-button"],
   ]) {
-    await page.goto(`${baseUrl}/#${slug}`)
-    await page.waitForSelector(`.pg-main ${selector}`)
+    await openRoute(page, baseUrl, slug)
 
     await test(`a full row leaves ${selector} >= 24px wide in compact mode`, async () => {
       const got = await page.locator(`.pg-main ${selector}`).first().evaluate((el) => {
@@ -283,8 +281,7 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     })
   }
 
-  await page.goto(`${baseUrl}/#toggle`)
-  await page.waitForSelector(".toggle")
+  await openRoute(page, baseUrl, "toggle")
 
   await test("a density mode keeps a component's own minimum width", async () => {
     const min = () => page.evaluate(() => getComputedStyle(document.querySelector(".toggle")).minWidth)
