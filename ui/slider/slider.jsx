@@ -284,6 +284,7 @@ export function SliderInput({
   onChange,
   onBlur,
   onKeyDown,
+  onPointerDown,
   ...props
 }) {
   const fallbackId = useId()
@@ -291,14 +292,15 @@ export function SliderInput({
   const [draft, setDraft] = useState(null)
   const draftRef = useRef(draft)
   draftRef.current = draft
+  const [stepping, setStepping] = useState(false)
   const values = [].concat(value ?? min)
   const current = values[index]
   const steps = (current - min) / step
   const onGrid = Math.abs(steps - Math.round(steps)) < 1e-6
-  const gridMin = onGrid || draft !== null ? min : Number((current - Math.floor(steps) * step).toFixed(10))
   const named = props["aria-label"] || props["aria-labelledby"]
 
   function commit() {
+    setStepping(false)
     const text = draftRef.current
     if (text === null) return
     draftRef.current = null
@@ -318,13 +320,17 @@ export function SliderInput({
       id={inputId}
       type="number"
       className={cn("slider-input", className)}
-      min={gridMin}
+      min={min}
       max={max}
-      step={step}
+      step={onGrid || stepping ? step : "any"}
       value={draft ?? String(current)}
       onChange={(event) => {
         onChange?.(event)
         setDraft(event.target.value)
+      }}
+      onPointerDown={(event) => {
+        onPointerDown?.(event)
+        setStepping(true)
       }}
       onBlur={(event) => {
         onBlur?.(event)
@@ -333,6 +339,7 @@ export function SliderInput({
       onKeyDown={(event) => {
         onKeyDown?.(event)
         if (event.defaultPrevented) return
+        setStepping(true)
         if (event.key === "Enter") commit()
         else if (event.key === "Escape" && draft !== null) {
           event.preventDefault()

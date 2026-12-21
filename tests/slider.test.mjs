@@ -884,42 +884,40 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     eq(await now(thumb("arrows")), 0.4)
   })
 
-  await test("from an off-grid value the field's arrow keys land where the thumb's do", async () => {
-    for (const [id, start, slider, key, landing] of [
-      ["arrow-max", 100, { min: 1, step: 5 }, "ArrowDown", 96],
-      ["arrow-up", 33, { step: 10 }, "ArrowUp", 40],
-      ["arrow-down", 33, { step: 10 }, "ArrowDown", 20],
-      ["arrow-fraction", 0.32, { max: 1, step: 0.1 }, "ArrowUp", 0.4],
+  await test("from an off-grid value the field's arrow keys step along the grid to both ends", async () => {
+    for (const [id, start, slider, key, presses, landing] of [
+      ["arrow-max", 100, { min: 1, step: 5 }, "ArrowDown", 1, 96],
+      ["arrow-up", 33, { step: 10 }, "ArrowUp", 1, 40],
+      ["arrow-down", 33, { step: 10 }, "ArrowDown", 1, 30],
+      ["arrow-fraction", 0.32, { max: 1, step: 0.1 }, "ArrowUp", 1, 0.4],
+      ["arrow-to-max", 33, { step: 10 }, "ArrowUp", 7, 100],
+      ["arrow-to-min", 36, { step: 10 }, "ArrowDown", 4, 0],
+      ["arrow-last-up", 97, { step: 10 }, "ArrowUp", 1, 100],
+      ["arrow-last-down", 3, { step: 10 }, "ArrowDown", 1, 0],
     ]) {
       await renderBound(id, { value: [start], slider })
-      await thumb(id).focus()
-      await page.keyboard.press(key)
-      eq(await now(thumb(id)), landing, `${id}: the thumb`)
-      await page.evaluate((start) => window.__bound.set([start]), start)
-      await page.waitForFunction(([id, start]) => document.querySelector(`#${id} .slider-input`).value === start, [id, String(start)])
       await field(id).focus()
-      await page.keyboard.press(key)
+      for (let i = 0; i < presses; i++) await page.keyboard.press(key)
       await page.keyboard.press("Enter")
-      eq(await now(thumb(id)), landing, `${id}: the field`)
+      eq(await now(thumb(id)), landing, id)
     }
   })
 
-  await test("the field's arrow keys reach the ends from an off-grid value, as the thumb's do", async () => {
-    for (const [id, start, key, presses, end] of [
-      ["arrow-to-max", 33, "ArrowUp", 7, 100],
-      ["arrow-to-min", 36, "ArrowDown", 4, 0],
-    ]) {
-      await renderBound(id, { value: [start], slider: { step: 10 } })
-      await thumb(id).focus()
-      for (let i = 0; i < presses; i++) await page.keyboard.press(key)
-      eq(await now(thumb(id)), end, `${id}: the thumb`)
-      await page.evaluate((start) => window.__bound.set([start]), start)
-      await page.waitForFunction(([id, start]) => document.querySelector(`#${id} .slider-input`).value === start, [id, String(start)])
-      await field(id).focus()
-      for (let i = 0; i < presses; i++) await page.keyboard.press(key)
-      await page.keyboard.press("Enter")
-      eq(await now(thumb(id)), end, `${id}: the field`)
-    }
+  await test("after Enter on an off-grid max, an arrow key or the spinner still moves by the step", async () => {
+    await renderBound("again", { value: [1], slider: { min: 1, step: 5 } })
+    await type(field("again"), "100")
+    await page.keyboard.press("Enter")
+    eq(await now(thumb("again")), 100, "precondition: on the off-grid max")
+    await page.keyboard.press("ArrowDown")
+    eq(await field("again").inputValue(), "96")
+    await type(field("again"), "100")
+    await page.keyboard.press("Enter")
+    const box = await field("again").evaluate((el) => {
+      const { right, bottom, height } = el.getBoundingClientRect()
+      return { right: right - parseFloat(getComputedStyle(el).paddingRight), bottom, height }
+    })
+    await page.mouse.click(box.right - 6, box.bottom - box.height * 0.4)
+    eq(await field("again").inputValue(), "96", "the spinner")
   })
 
   await test("slider.css leaves an Input's own rules alone", async () => {
