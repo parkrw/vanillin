@@ -1450,6 +1450,59 @@ await test("setValue on a group updates, validates and submits the inputs inside
   eq((await submitted(control)).address.city, "New", "submit")
 })
 
+await test("an input a group setValue empties stays empty after a render", async () => {
+  for (const value of [{ city: "New" }, null]) {
+    const control = createFormControl({ defaultValues: { address: { city: "Old", zip: "1" } } })
+    const zip = { nodeName: "INPUT", type: "text", value: "" }
+    control.register("address.zip").ref(zip)
+    control.setValue("address", value)
+    eq(zip.value, "", "precondition: emptied")
+    control.register("address.zip").ref(zip)
+    eq(zip.value, "", "still empty after the next render")
+    eq((await submitted(control)).address.zip, "", "and submitted empty")
+  }
+})
+
+await test("a group setValue leaves the caller's object alone and no radio picked", async () => {
+  const control = createFormControl({ defaultValues: { pick: { color: "a", name: "x" } } })
+  const radio = { nodeName: "INPUT", type: "radio", value: "a", checked: false }
+  control.register("pick.color").ref(radio)
+  eq(radio.checked, true, "precondition: the default is picked")
+  const next = { name: "y" }
+  control.setValue("pick", next)
+  control.register("pick.color").ref(radio)
+  eq(radio.checked, false)
+  eq((await submitted(control)).pick.color, null)
+  eq(Object.keys(next).join(), "name")
+})
+
+await test("setValue on a list drops the rows it no longer has", async () => {
+  const control = createFormControl({ defaultValues: { rows: [{ n: "a" }, { n: "b" }] } })
+  for (const i of [0, 1]) control.register(`rows.${i}.n`).ref({ nodeName: "INPUT", type: "text", value: "" })
+  control.setValue("rows", [{ n: "c" }])
+  eq(JSON.stringify(control.getValues("rows")), '[{"n":"c"}]')
+})
+
+await test("valueAsNumber: a multiple select stores and submits numbers", async () => {
+  const control = createFormControl({ defaultValues: { ids: [1] } })
+  const options = ["1", "2", "3"].map((value) => ({ value, selected: false }))
+  const el = {
+    nodeName: "SELECT",
+    type: "select-multiple",
+    options,
+    get selectedOptions() {
+      return options.filter((o) => o.selected)
+    },
+  }
+  const reg = control.register("ids", { valueAsNumber: true })
+  reg.ref(el)
+  eq(options[0].selected, true, "a number default picks its option")
+  options[2].selected = true
+  await reg.onChange({ target: el })
+  eq(JSON.stringify(control.getValues("ids")), "[1,3]", "change")
+  eq(JSON.stringify((await submitted(control)).ids), "[1,3]", "submit")
+})
+
 await test("setValue leaves a field whose name only starts the same", () => {
   const control = createFormControl({ defaultValues: { a: "", ab: "keep" } })
   const el = { nodeName: "INPUT", type: "text", value: "" }

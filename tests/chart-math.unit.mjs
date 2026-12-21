@@ -599,6 +599,18 @@ test("ticks over a range of float noise stop, and the domain opens as for one va
   assert.ok(niceTicks(now, now + 1).length > 1, "a millisecond between timestamps is a range")
 })
 
+test("microsecond timestamps a few apart are a range, not float noise", () => {
+  const t = Date.UTC(2026, 11, 20) * 1000
+  assert.deepEqual(niceTicks(t, t + 10), [0, 2, 4, 6, 8, 10].map((d) => t + d))
+  assert.deepEqual([niceTicks(t, t + 1)[0], niceTicks(t, t + 1).at(-1)], [t, t + 1], "nor are neighbors")
+})
+
+test("a step too fine for its values gives distinct ticks and ends", () => {
+  const ticks = niceTicks(1, 1 + 4 * Number.EPSILON, 40)
+  assert.ok(ticks.length <= 6, `${ticks.length} ticks`)
+  assert.equal(new Set(ticks).size, ticks.length)
+})
+
 // --- summary ---
 
 console.log(`\nchart-math: ${passed} passed, ${failed} failed`)

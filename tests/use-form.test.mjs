@@ -1076,9 +1076,11 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
           tags: ["a", "c"],
           address: { city: "Old", zip: "1" },
           rows: [{ n: "" }, { n: "good" }, { n: "" }],
+          order: { items: [{ sku: "a" }] },
         },
       })
       const rows = useFieldArray({ control: form.control, name: "rows" })
+      const items = useFieldArray({ control: form.control, name: "order.items" })
       const { errors, touchedFields } = form.formState
       Object.assign(probe, { form, rows, rerender: () => setTick((n) => n + 1) })
       probe.submit = async () => {
@@ -1105,6 +1107,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
           control: form.control,
           render: ({ field }) => h("output", { "data-pg": "uf-in-zip" }, field.value),
         }),
+        h("output", { "data-pg": "uf-in-items" }, items.fields.map((item) => item.sku).join()),
         rows.fields.map((row, i) =>
           h(
             "p",
@@ -1188,6 +1191,9 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     await page.waitForTimeout(50)
     eq(await input("city").inputValue(), "New", "registered input")
     eq(await input("zip").textContent(), "2", "Controller")
+    await page.evaluate(() => window.__ufInputs.form.setValue("order", { items: [{ sku: "b" }, { sku: "c" }] }))
+    await page.waitForTimeout(50)
+    eq(await input("items").textContent(), "b,c", "field array below the group")
   })
 
   await test("a field array row keeps its own error and touched mark", async () => {

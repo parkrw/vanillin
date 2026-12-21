@@ -126,5 +126,40 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     eq(await place(100, 50, "bottom"), "bottom", "counter-precondition: one that fits stays")
   })
 
+  // A press the browser makes runs microtasks between listeners, so the inner
+  // layer is gone by the time the outer one hears the same press.
+  await test("one real press closes only the inner of two layers that mount open", async () => {
+    const closedBy = async (press) => {
+      await page.evaluate(async () => {
+        const reactModule = await import("/@id/react")
+        const { useState } = reactModule.default ?? reactModule
+        const { h, useRef, useDismissableLayer, mount } = window.__hooks
+        const log = (window.__hooks.log = [])
+        function Layer({ name, children }) {
+          const ref = useRef(null)
+          const [open, setOpen] = useState(true)
+          useDismissableLayer(ref, {
+            enabled: open,
+            onDismiss: () => {
+              log.push(name)
+              setOpen(false)
+            },
+          })
+          return open ? h("div", { ref }, children) : null
+        }
+        window.__hooks.unmount = await mount(h(Layer, { name: "outer" }, h(Layer, { name: "inner" })))
+      })
+      await press()
+      const first = await page.evaluate(() => window.__hooks.log.join())
+      await press()
+      return page.evaluate((first) => {
+        window.__hooks.unmount()
+        return `${first} then ${window.__hooks.log.join()}`
+      }, first)
+    }
+    eq(await closedBy(() => page.keyboard.press("Escape")), "inner then inner,outer", "Escape")
+    eq(await closedBy(() => page.mouse.click(2, 2)), "inner then inner,outer", "outside press")
+  })
+
   await page.evaluate(() => delete window.__hooks)
 }
