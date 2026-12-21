@@ -416,4 +416,38 @@ export default async function run({ page, baseUrl, test, eq, near, repoRoot }) {
       eq(after, "", "the canceled swipe let go")
     })
   })
+
+  await test("a drag inside a dialog nested in a drawer leaves the drawer where it is", async () => {
+    await mount(["ui/drawer/drawer.jsx", "ui/dialog/dialog.jsx"], ({ React, h, kit, log, probe }) => () => {
+      const [inner, setInner] = React.useState(false)
+      Object.assign(probe, { setInner })
+      return h(kit.Drawer, { defaultOpen: true, onOpenChange: (open) => log.push(open) },
+        h(kit.DrawerContent, { id: "around", "aria-label": "Around", style: { height: 240 } }, "Body",
+          h(kit.Dialog, { open: inner, onOpenChange: setInner },
+            h(kit.DialogContent, { id: "nested", "aria-label": "Nested" }, "Discard?"))))
+    }, async ({ log }) => {
+      const transform = () => page.locator("#around").evaluate((el) => el.style.transform)
+      const drag = async (x, y) => {
+        await page.mouse.move(x, y)
+        await page.mouse.down()
+        await page.mouse.move(x, y + 60, { steps: 6 })
+        const moved = await transform()
+        await page.mouse.move(x, y, { steps: 6 })
+        await page.waitForTimeout(150)
+        await page.mouse.up()
+        return moved
+      }
+      const settled = (id) => page.waitForFunction((id) => document.querySelector(id + "[open]")?.getAnimations().length === 0, id)
+      await settled("#around")
+      await page.evaluate(() => window.__probe.setInner(true))
+      await settled("#nested")
+      const nested = await page.locator("#nested").boundingBox()
+      eq(await drag(nested.x + nested.width / 2, nested.y + nested.height / 2), "", "the drawer did not follow")
+      await page.evaluate(() => window.__probe.setInner(false))
+      await page.waitForFunction(() => !document.querySelector("#nested[open]"))
+      const around = await page.locator("#around").boundingBox()
+      eq((await drag(around.x + around.width / 2, around.y + 40)) !== "", true, "its own drag still moves it")
+      eq(await log(), "[]", "neither drag asked it to close")
+    })
+  })
 }

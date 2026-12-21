@@ -2255,6 +2255,29 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     })
   })
 
+  await test("the footer never names a page past the count while a server count is 0", async () => {
+    await mountParts(["ui/data-table/data-table.jsx", "lib/use-data-table.js"], ({ React, h, kit, probe }) => () => {
+      const [rowCount, setRowCount] = React.useState(30)
+      const table = kit.useDataTable({ data: [], columns: [{ accessorKey: "a" }], manualPagination: true, rowCount })
+      Object.assign(probe, { table, setRowCount })
+      return h(kit.DataTablePagination, { table })
+    }, async ({ at }) => {
+      const info = async () => (await at(".data-table-page-info").textContent()).trim()
+      const previous = at('[aria-label="Previous page"]')
+      await page.evaluate(() => window.__probe.table.setPageIndex(2))
+      await page.waitForTimeout(50)
+      eq(await info(), "Page 3 of 3", "precondition: on the last page")
+      eq(await previous.isDisabled(), false, "precondition: there is a page to go back to")
+      await page.evaluate(() => window.__probe.setRowCount(0))
+      await page.waitForTimeout(50)
+      eq(await info(), "Page 1 of 1")
+      eq(await previous.isDisabled(), true, "nothing to go back to")
+      await page.evaluate(() => window.__probe.setRowCount(30))
+      await page.waitForTimeout(50)
+      eq(await info(), "Page 3 of 3", "the count coming back restores the page")
+    })
+  })
+
   await test("facet options count booleans and blanks, and sort numbers by size", async () => {
     await mountParts(["ui/data-table/data-table.jsx", "lib/use-data-table.js"], ({ h, kit }) => () => {
       const data = [[true, 10], [true, 2], [false, 1], [null, 10]].map(([active, size]) => ({ active, size }))
@@ -2272,16 +2295,17 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     })
   })
 
+  const fire = (type, clientX, target = "document", pointerId = 7) => page.evaluate(({ type, clientX, target, pointerId }) => {
+    const node = target === "document" ? document : document.querySelector(target)
+    node.dispatchEvent(new PointerEvent(type, { pointerId, button: 0, clientX, bubbles: true, cancelable: true }))
+  }, { type, clientX, target, pointerId })
+
   await test("a canceled column drag lets go of the pointer and keeps the last width", async () => {
     await mountParts(["ui/data-table/data-table.jsx", "lib/use-data-table.js"], ({ h, kit }) => () => {
       const table = kit.useDataTable({ data: [], columns: [{ accessorKey: "a", size: 150 }] })
       const column = table.getColumn("a")
       return h("table", null, h("thead", null, h("tr", null, h("th", { style: { position: "relative", height: 30 } }, h(kit.DataTableColumnResizer, { column }), h("output", null, column.getSize())))))
     }, async ({ at }) => {
-      const fire = (type, clientX, target = "document") => page.evaluate(({ type, clientX, target }) => {
-        const node = target === "document" ? document : document.querySelector(target)
-        node.dispatchEvent(new PointerEvent(type, { pointerId: 7, button: 0, clientX, bubbles: true, cancelable: true }))
-      }, { type, clientX, target })
       await fire("pointerdown", 100, "#probe .data-table-resizer")
       await fire("pointermove", 140)
       await fire("pointercancel", 0)
@@ -2289,6 +2313,29 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       eq(await at(".data-table-resizer").getAttribute("data-resizing"), null, "the handle is idle")
       await fire("pointermove", 300)
       eq(await at("table").evaluate((el) => el.style.getPropertyValue("--dt-size-a")), "190px", "a later move resizes nothing")
+    })
+  })
+
+  await test("a column drag ignores a second pointer and ends when the table unmounts", async () => {
+    await mountParts(["ui/data-table/data-table.jsx"], ({ React, h, kit, log, probe }) => () => {
+      const [shown, setShown] = React.useState(true)
+      Object.assign(probe, { setShown })
+      const column = { id: "a", columnDef: {}, getSize: () => 150, setSize: (size) => log.push(size) }
+      return shown && h("table", null, h("thead", null, h("tr", null, h("th", { style: { position: "relative", height: 30 } }, h(kit.DataTableColumnResizer, { column })))))
+    }, async ({ at, log }) => {
+      const width = () => at("table").evaluate((el) => el.style.getPropertyValue("--dt-size-a"))
+      await fire("pointerdown", 100, "#probe .data-table-resizer")
+      await fire("pointermove", 140)
+      await fire("pointermove", 300, "document", 8)
+      eq(await width(), "190px", "the second pointer resizes nothing")
+      await fire("pointerup", 300, "document", 8)
+      eq(await log(), "[]", "and commits nothing")
+      await fire("pointermove", 150)
+      eq(await width(), "200px", "the first one is still dragging")
+      await page.evaluate(() => window.__probe.setShown(false))
+      await at("table").waitFor({ state: "detached" })
+      await fire("pointerup", 150)
+      eq(await log(), "[]", "a release after the unmount commits nothing")
     })
   })
 }

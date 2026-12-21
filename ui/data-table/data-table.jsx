@@ -591,7 +591,7 @@ export function DataTablePagination({
           </div>
         )}
         <div className="data-table-page-info" aria-live="polite">
-          Page {pageIndex + 1} of {table.getPageCount()}
+          Page {Math.min(pageIndex + 1, table.getPageCount())} of {table.getPageCount()}
         </div>
         <div className="data-table-page-nav">
           {showFirstLast && (
