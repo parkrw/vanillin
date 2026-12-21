@@ -10,6 +10,7 @@ import { Autoplay } from "../../ui/carousel/plugins/autoplay.js"
 import "../../ui/carousel/carousel.css"
 import { Button } from "../../ui/button/button.jsx"
 import "../../ui/button/button.css"
+import { DirectionProvider } from "../../lib/direction.jsx"
 import { ComponentPreview } from "../code-example.jsx"
 import { InstallSnippet } from "../install-snippet.jsx"
 import { ApiReference } from "../api-reference.jsx"
@@ -38,6 +39,9 @@ export default function CarouselPage() {
 
       <section className="pg-section">
         <h3>Default</h3>
+        <p className="pg-prose">
+          Arrow key presses and button clicks add up while a slide is still scrolling: two quick presses move two slides.
+        </p>
         <ComponentPreview code={`<Carousel>
   <CarouselContent>
     {Array.from({ length: 5 }, (_, i) => (
@@ -226,6 +230,42 @@ import "./ui/carousel/carousel.css"
               <CarouselNext />
             </Carousel>
           </div>
+        </ComponentPreview>
+      </section>
+
+      <section className="pg-section">
+        <h3>Right to left</h3>
+        <p className="pg-prose">
+          Under <code>dir="rtl"</code> the slides run from the right, and ArrowLeft goes to the next one.
+        </p>
+        <ComponentPreview code={`<DirectionProvider dir="rtl">
+  <div dir="rtl">
+    <Carousel>
+      <CarouselContent>
+        {items.map((item, i) => (
+          <CarouselItem key={i}>{item}</CarouselItem>
+        ))}
+      </CarouselContent>
+      <CarouselPrevious />
+      <CarouselNext />
+    </Carousel>
+  </div>
+</DirectionProvider>`}>
+          <DirectionProvider dir="rtl">
+            <div dir="rtl" style={{ paddingInline: "4rem", maxInlineSize: "24rem" }}>
+              <Carousel data-pg="c-rtl">
+                <CarouselContent>
+                  {Array.from({ length: 5 }, (_, i) => (
+                    <CarouselItem key={i}>
+                      <div style={card()}>{(i + 1).toLocaleString("ar-EG")}</div>
+                    </CarouselItem>
+                  ))}
+                </CarouselContent>
+                <CarouselPrevious />
+                <CarouselNext />
+              </Carousel>
+            </div>
+          </DirectionProvider>
         </ComponentPreview>
       </section>
 

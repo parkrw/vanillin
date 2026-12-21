@@ -1,4 +1,4 @@
-export default async function run({ page, baseUrl, test, eq, near }) {
+export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
   await page.goto(`${baseUrl}/#carousel`)
 
   // Lazy-loaded page — wait for the carousel to mount
@@ -56,6 +56,102 @@ export default async function run({ page, baseUrl, test, eq, near }) {
         { polling: 16, timeout: 5000 }
       )
       .catch(() => {})
+
+  /** Index of the real (not cloned) slide at the start edge, or -1 mid-scroll. */
+  const realAtEdge = (pg) =>
+    page.evaluate((pg) => {
+      const content = document.querySelector(`[data-pg="${pg}"] .carousel-content`)
+      const reals = [...content.querySelectorAll(":scope > .carousel-item:not([data-carousel-clone])")]
+      const edge = content.getBoundingClientRect().left
+      return reals.findIndex((r) => Math.abs(r.getBoundingClientRect().left - edge) < 1)
+    }, pg)
+
+  /** Waits for real slide `index`, or any when null, to rest at the start edge; the caller's assertion reports a miss. */
+  const waitForRealAtEdge = async (pg, index = null) => {
+    // Left over from an earlier wait, the stay would count before this scroll starts.
+    await page.evaluate(() => { delete window.__edgeAt })
+    await page
+      .waitForFunction(
+        ({ pg, index }) => {
+          const content = document.querySelector(`[data-pg="${pg}"] .carousel-content`)
+          const reals = [...content.querySelectorAll(":scope > .carousel-item:not([data-carousel-clone])")]
+          const edge = content.getBoundingClientRect().left
+          const off = Math.min(...(index === null ? reals : [reals[index]]).map((r) => Math.abs(r.getBoundingClientRect().left - edge)))
+          const now = performance.now()
+          // A queued scroll passes over slides on its way: only a stay counts.
+          // Linux WebKit can stall for 250ms partway.
+          if (off >= 1 || window.__edgeAt !== content.scrollLeft) { window.__edgeAt = content.scrollLeft; window.__edgeSince = now; return false }
+          return now - window.__edgeSince > 400
+        },
+        { pg, index },
+        { polling: 16, timeout: 15000 }
+      )
+      .catch(() => {})
+  }
+
+  /** Puts real slide `index` at the start edge and lets the recentre finish. */
+  const startOnReal = async (pg, index) => {
+    await page.evaluate(({ pg, index }) => {
+      const content = document.querySelector(`[data-pg="${pg}"] .carousel-content`)
+      const real = content.querySelectorAll(":scope > .carousel-item:not([data-carousel-clone])")[index]
+      content.scrollLeft += real.getBoundingClientRect().left - content.getBoundingClientRect().left
+    }, { pg, index })
+    await waitForRealAtEdge(pg, index)
+    eq(await realAtEdge(pg), index, `starts on slide ${index + 1}`)
+  }
+
+  /**
+   * Presses every key in one task, so no frame, and no scroll, can come between
+   * them, and returns how far the track had moved at the last one.
+   */
+  const pressAll = (pg, keys) =>
+    page.evaluate(({ pg, keys }) => {
+      const root = document.querySelector(`[data-pg="${pg}"]`)
+      const content = root.querySelector(".carousel-content")
+      const at = () => content.scrollLeft + content.scrollTop
+      const start = at()
+      let moved = 0
+      for (const key of keys) {
+        moved = Math.abs(at() - start)
+        const taken = !root.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }))
+        if (!taken) throw new Error(`${pg} ignored ${key}`)
+      }
+      return moved
+    }, { pg, keys })
+  const times = (n, key) => Array(n).fill(key)
+
+  /**
+   * Plays a mouse swipe on `pg` without leaving the page, so each step falls in a
+   * known frame: "frame" waits for one, a number drags to that distance, "up"
+   * releases, any other string is a key. Returns how far the track stood from
+   * `onto`, or from its start, at the last key.
+   */
+  const playSwipe = (pg, steps, onto = null) =>
+    page.evaluate(async ({ pg, steps, onto }) => {
+      const root = document.querySelector(`[data-pg="${pg}"]`)
+      const track = root.querySelector(".carousel-content")
+      const items = track.querySelectorAll(":scope > .carousel-item")
+      if (onto !== null) track.scrollLeft += items[onto].getBoundingClientRect().left - track.getBoundingClientRect().left
+      const from = track.scrollLeft
+      let at = from
+      let x = 300
+      const send = (type, buttons) =>
+        track.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType: "mouse", button: 0, buttons, clientX: x, clientY: 0 }))
+      // A synthetic pointer has nothing to capture.
+      track.setPointerCapture = () => {}
+      send("pointerdown", 1)
+      for (const step of steps) {
+        if (step === "frame") await new Promise(requestAnimationFrame)
+        else if (step === "up") send("pointerup", 0)
+        else if (typeof step === "number") { x = 300 + step; send("pointermove", 1) }
+        else {
+          at = track.scrollLeft
+          root.dispatchEvent(new KeyboardEvent("keydown", { key: step, bubbles: true, cancelable: true }))
+        }
+      }
+      delete track.setPointerCapture
+      return at - from
+    }, { pg, steps, onto })
 
   /** Reset scroll position to the start. */
   const resetScroll = async (pg) => {
@@ -136,6 +232,196 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     await page.keyboard.press("ArrowLeft")
     await waitForScrollAt("c-basic", 0)
     near(await scrollLeftOf("c-basic"), 0, 2, "ArrowLeft returned to start")
+  })
+
+  // ---- Steps taken while a slide is still scrolling ----
+
+  await test("two quick ArrowRights reach the third slide", async () => {
+    await resetScroll("c-basic")
+    const [second, third] = [await slideOffset("c-basic", 1), await slideOffset("c-basic", 2)]
+    await el("c-basic").focus()
+    await page.evaluate(() => {
+      const content = document.querySelector('[data-pg="c-basic"] .carousel-content')
+      window.__pressedAt = []
+      window.__onPress = () => window.__pressedAt.push(content.scrollLeft)
+      document.addEventListener("keydown", window.__onPress)
+    })
+    await page.keyboard.press("ArrowRight")
+    await page.keyboard.press("ArrowRight")
+    const pressedAt = await page.evaluate(() => {
+      document.removeEventListener("keydown", window.__onPress)
+      return window.__pressedAt
+    })
+    eq(pressedAt.length, 2, "two presses")
+    eq(pressedAt[1] < second - 2, true, `the second press came before the first landed (scrollLeft=${pressedAt[1]})`)
+    await waitForScrollAt("c-basic", third)
+    near(await scrollLeftOf("c-basic"), third, 2, "on the third slide")
+  })
+
+  await test("quick steps back count from where the scroll is heading", async () => {
+    await resetScroll("c-basic")
+    const second = await slideOffset("c-basic", 1)
+    const moved = await pressAll("c-basic", ["ArrowRight", "ArrowRight", "ArrowLeft"])
+    eq(moved < second - 2, true, `the last press came before the first landed (moved ${moved})`)
+    await waitForScrollAt("c-basic", second)
+    await page.waitForTimeout(400)
+    near(await scrollLeftOf("c-basic"), second, 2, "on the second slide")
+  })
+
+  await test("presses past either end are not remembered", async () => {
+    await resetScroll("c-basic")
+    const [second, fourth] = [await slideOffset("c-basic", 1), await slideOffset("c-basic", 3)]
+    await pressAll("c-basic", ["ArrowLeft", "ArrowLeft", "ArrowRight"])
+    await waitForScrollAt("c-basic", second)
+    near(await scrollLeftOf("c-basic"), second, 2, "prev prev next from the first slide: on the second")
+
+    const moved = await pressAll("c-basic", [...times(6, "ArrowRight"), "ArrowLeft"])
+    eq(moved < second - 2, true, `the last press came before the first landed (moved ${moved})`)
+    await waitForScrollAt("c-basic", fourth)
+    await page.waitForTimeout(400)
+    near(await scrollLeftOf("c-basic"), fourth, 2, "three presses too many, then back one: on the fourth")
+  })
+
+  await test("multi: ArrowLeft after an ArrowRight with no room left steps back one slide", async () => {
+    await resetScroll("c-multi")
+    const end = await page.evaluate(() => {
+      const c = document.querySelector('[data-pg="c-multi"] .carousel-content')
+      return c.scrollWidth - c.clientWidth
+    })
+    const [fifth, sixth] = [await slideOffset("c-multi", 4), await slideOffset("c-multi", 5)]
+    near(sixth, end, 2, "the sixth of eight slides is the last that can reach the edge")
+    await pressAll("c-multi", times(9, "ArrowRight"))
+    await waitForScrollAt("c-multi", end)
+    near(await scrollLeftOf("c-multi"), end, 2, "nine quick presses stop at the end")
+    await pressAll("c-multi", ["ArrowRight", "ArrowLeft"])
+    await waitForScrollAt("c-multi", fifth)
+    near(await scrollLeftOf("c-multi"), fifth, 2, "ArrowLeft stepped back one slide")
+  })
+
+  await test("quick Next and Previous clicks all count", async () => {
+    await resetScroll("c-basic")
+    const [second, third] = [await slideOffset("c-basic", 1), await slideOffset("c-basic", 2)]
+    const clickTwice = (sel) =>
+      page.evaluate((sel) => {
+        const root = document.querySelector('[data-pg="c-basic"]')
+        const content = root.querySelector(".carousel-content")
+        const start = content.scrollLeft
+        root.querySelector(sel).click()
+        const moved = Math.abs(content.scrollLeft - start)
+        root.querySelector(sel).click()
+        return moved
+      }, sel)
+    eq((await clickTwice(".carousel-next")) < second - 2, true, "the second Next came before the first landed")
+    await waitForScrollAt("c-basic", third)
+    near(await scrollLeftOf("c-basic"), third, 2, "two Nexts: on the third slide")
+    eq((await clickTwice(".carousel-previous")) < second - 2, true, "the second Previous came before the first landed")
+    await waitForScrollAt("c-basic", 0)
+    near(await scrollLeftOf("c-basic"), 0, 2, "two Previouses: back at the start")
+  })
+
+  await test("rtl: two quick ArrowLefts reach the third slide", async () => {
+    await resetScroll("c-rtl")
+    const [second, third] = [await slideOffset("c-rtl", 1), await slideOffset("c-rtl", 2)]
+    eq(third < second && second < 0, true, "slides run right to left")
+    const moved = await pressAll("c-rtl", times(2, "ArrowLeft"))
+    eq(moved < -second - 2, true, `the last press came before the first landed (moved ${moved})`)
+    await waitForScrollAt("c-rtl", third)
+    near(await scrollLeftOf("c-rtl"), third, 2, "on the third slide")
+  })
+
+  await test("a step soon after another scroll took over counts from the visible slide", async () => {
+    const second = await slideOffset("c-basic", 1)
+    // Without scrollend the carousel learns of it once the track has stood still for a second.
+    const rest = (await page.evaluate(() => "onscrollend" in window)) ? 200 : 1100
+    // Taken over in its first pixels, then with most of the way behind it.
+    for (const far of [2, 200]) {
+      await resetScroll("c-basic")
+      const takenAt = await page.evaluate(async (far) => {
+        const root = document.querySelector('[data-pg="c-basic"]')
+        const content = root.querySelector(".carousel-content")
+        for (let i = 0; i < 3; i++) root.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }))
+        while (content.scrollLeft <= far) await new Promise(requestAnimationFrame)
+        const at = content.scrollLeft
+        content.scrollTo({ left: 0 })
+        return at
+      }, far)
+      eq(takenAt < (await slideOffset("c-basic", 3)) - 2, true, `the other scroll came mid-flight (scrollLeft=${takenAt})`)
+      await page.waitForTimeout(rest)
+      near(await scrollLeftOf("c-basic"), 0, 2, "the other scroll won")
+      await pressAll("c-basic", ["ArrowRight"])
+      await waitForScrollAt("c-basic", second)
+      await page.waitForTimeout(400)
+      near(await scrollLeftOf("c-basic"), second, 2, "one slide on from the first")
+    }
+  })
+
+  await test("a press as a swipe is released adds to it", async () => {
+    await resetScroll("c-basic")
+    const third = await slideOffset("c-basic", 2)
+    const content = el("c-basic", ".carousel-content")
+    await content.scrollIntoViewIfNeeded()
+    const box = await content.boundingBox()
+    const [cx, cy] = [box.x + box.width / 2, box.y + box.height / 2]
+    await page.mouse.move(cx, cy)
+    await page.mouse.down()
+    await page.mouse.move(cx - 60, cy, { steps: 5 })
+    // On window, so it runs after the carousel's own pointerup, in the same task.
+    await page.evaluate(() => {
+      const root = document.querySelector('[data-pg="c-basic"]')
+      window.addEventListener("pointerup", () => {
+        root.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }))
+      }, { once: true })
+    })
+    await page.mouse.up()
+    await waitForScrollAt("c-basic", third)
+    near(await scrollLeftOf("c-basic"), third, 2, "the swipe and the press each moved one slide")
+    await page.mouse.move(0, 0)
+  })
+
+  await test("a drag past the start does not keep a taken-over step alive", async () => {
+    await resetScroll("c-basic")
+    const second = await slideOffset("c-basic", 1)
+    const content = el("c-basic", ".carousel-content")
+    // Synthetic: a real mouse drag past the start stops Linux WebKit delivering pointer events to every later drag.
+    await playSwipe("c-basic", [80, "frame", "frame"])
+    eq(await content.getAttribute("data-dragging"), "", "the drag took hold")
+    await content.evaluate((c) =>
+      c.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerType: "mouse", button: 0, buttons: 0, clientX: 380, clientY: 0 })))
+    await page.waitForTimeout(200)
+    eq(await scrollLeftOf("c-basic"), 0, "the drag had nowhere to go")
+    await page.evaluate(async () => {
+      const root = document.querySelector('[data-pg="c-basic"]')
+      const track = root.querySelector(".carousel-content")
+      for (let i = 0; i < 3; i++) root.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }))
+      while (track.scrollLeft <= 2) await new Promise(requestAnimationFrame)
+      track.scrollTo({ left: 0 })
+    })
+    await page.waitForTimeout((await page.evaluate(() => "onscrollend" in window)) ? 200 : 1100)
+    near(await scrollLeftOf("c-basic"), 0, 2, "the other scroll won")
+    await pressAll("c-basic", ["ArrowRight"])
+    await waitForScrollAt("c-basic", second)
+    await page.waitForTimeout(400)
+    near(await scrollLeftOf("c-basic"), second, 2, "one slide on from the first")
+  })
+
+  await test("a jump away from a nearly landed step leaves nothing for the next press", async () => {
+    await resetScroll("c-basic")
+    const second = await slideOffset("c-basic", 1)
+    const { takenAt, end } = await page.evaluate(async () => {
+      const root = document.querySelector('[data-pg="c-basic"]')
+      const content = root.querySelector(".carousel-content")
+      const end = content.scrollWidth - content.clientWidth
+      for (let i = 0; i < 4; i++) root.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }))
+      while (content.scrollLeft < end - 60) await new Promise(requestAnimationFrame)
+      const takenAt = content.scrollLeft
+      content.scrollTo({ left: 0 })
+      return { takenAt, end }
+    })
+    eq(takenAt < end - 1, true, `the jump came before the step landed (scrollLeft=${takenAt})`)
+    await page.waitForTimeout(120)
+    await pressAll("c-basic", ["ArrowRight"])
+    await waitForScrollAt("c-basic", second)
+    near(await scrollLeftOf("c-basic"), second, 2, "one slide on from the first")
   })
 
   // ---- Pointer swipe ----
@@ -236,6 +522,29 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     near(await scrollTopOf("c-vertical"), 0, 2, "ArrowUp returned to start")
   })
 
+  await test("vertical: ArrowUp pressed while ArrowDown is still scrolling returns to the first slide", async () => {
+    await resetScroll("c-vertical")
+    const second = await slideOffset("c-vertical", 1, "scrollTop")
+    // Once before any frame, where the track has not moved at all, once partway.
+    eq(await pressAll("c-vertical", ["ArrowDown", "ArrowUp"]), 0, "ArrowUp came before the first frame")
+    await page.waitForTimeout(600)
+    near(await scrollTopOf("c-vertical"), 0, 2, "still at the start")
+
+    const turnedAt = await page.evaluate(async () => {
+      const root = document.querySelector('[data-pg="c-vertical"]')
+      const content = root.querySelector(".carousel-content")
+      const press = (key) => root.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }))
+      press("ArrowDown")
+      while (content.scrollTop <= 2) await new Promise(requestAnimationFrame)
+      press("ArrowUp")
+      return content.scrollTop
+    })
+    eq(turnedAt > 2 && turnedAt < second - 2, true, `ArrowUp came mid-scroll (scrollTop=${turnedAt})`)
+    await waitForScrollAt("c-vertical", 0, "scrollTop")
+    await page.waitForTimeout(400)
+    near(await scrollTopOf("c-vertical"), 0, 2, "back at the start")
+  })
+
   await test("vertical: prev disabled at start, next enabled", async () => {
     await resetScroll("c-vertical")
     eq(await el("c-vertical", ".carousel-previous").isDisabled(), true, "prev disabled")
@@ -266,6 +575,24 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     const item = el("c-basic", ".carousel-item").first()
     const snapAlign = await item.evaluate((el) => getComputedStyle(el).scrollSnapAlign)
     eq(snapAlign, "start", "scroll-snap-align is start")
+  })
+
+  await test("align: center counts quick steps too", async () => {
+    await resetScroll("c-align")
+    const centerOf = (index) => page.evaluate((index) => {
+      const content = document.querySelector('[data-pg="c-align"] .carousel-content')
+      const item = content.querySelectorAll(".carousel-item")[index]
+      const [c, i] = [content.getBoundingClientRect(), item.getBoundingClientRect()]
+      return content.scrollLeft + (i.left + i.width / 2) - (c.left + c.width / 2)
+    }, index)
+    const [second, third] = [await centerOf(1), await centerOf(2)]
+    const moved = await pressAll("c-align", times(2, "ArrowRight"))
+    eq(moved < second - 2, true, `the last press came before the first landed (moved ${moved})`)
+    await waitForScrollAt("c-align", third)
+    near(await scrollLeftOf("c-align"), third, 2, "the third slide is centered")
+    await pressAll("c-align", times(2, "ArrowLeft"))
+    await waitForScrollAt("c-align", 0)
+    near(await scrollLeftOf("c-align"), 0, 2, "and back to the first")
   })
 
   // ---- Loop ----
@@ -345,6 +672,233 @@ export default async function run({ page, baseUrl, test, eq, near }) {
       return best
     })
     eq(idx, 4, "wrapped to last slide")
+  })
+
+  /** Presses `keys` from real slide `from`, all before the track moves a slide, and checks where it rests. */
+  const loopPresses = async (pg, from, keys, want, label) => {
+    await startOnReal(pg, from)
+    const pitch = await slideOffset(pg, 1)
+    const moved = await pressAll(pg, keys)
+    eq(moved < pitch - 2, true, `${label}: the last press came before the first landed (moved ${moved})`)
+    await waitForRealAtEdge(pg, want)
+    eq(await realAtEdge(pg), want, label)
+  }
+
+  await test("loop: quick nexts wrap, outrun the trailing clones and run over a lap", async () => {
+    await loopPresses("c-loop", 4, times(2, "ArrowRight"), 1, "2 nexts from the last slide")
+    await loopPresses("c-loop", 4, times(4, "ArrowRight"), 3, "4 nexts, one more than the clones")
+    await loopPresses("c-loop", 0, times(13, "ArrowRight"), 3, "13 nexts over five slides")
+  })
+
+  await test("loop: quick prevs from the first slide wrap, outrun the leading clones and run over a lap", async () => {
+    await loopPresses("c-loop", 0, times(2, "ArrowLeft"), 3, "2 prevs")
+    await loopPresses("c-loop", 0, times(4, "ArrowLeft"), 1, "4 prevs, one more than the clones")
+    await loopPresses("c-loop", 0, times(13, "ArrowLeft"), 2, "13 prevs over five slides")
+  })
+
+  await test("loop: quick prevs then as many nexts end where they began", async () => {
+    await loopPresses("c-loop", 0, [...times(2, "ArrowLeft"), ...times(2, "ArrowRight")], 0, "prev prev next next")
+    await loopPresses("c-loop", 0, [...times(6, "ArrowLeft"), ...times(5, "ArrowRight")], 4, "6 prevs, 5 nexts")
+  })
+
+  await test("loop: several slides per view count quick steps past the clones", async () => {
+    await loopPresses("c-loop-narrow", 0, times(13, "ArrowRight"), 3, "13 nexts over ten slides")
+    await loopPresses("c-loop-narrow", 0, times(13, "ArrowLeft"), 7, "13 prevs over ten slides")
+  })
+
+  await test("loop: nexts pressed after the prevs have wrapped still net out", async () => {
+    await startOnReal("c-loop", 0)
+    const gap = await page.evaluate(async () => {
+      const root = document.querySelector('[data-pg="c-loop"]')
+      const content = root.querySelector(".carousel-content")
+      const press = (key) => root.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }))
+      for (let i = 0; i < 5; i++) press("ArrowLeft")
+      // The recentre is the one jump to the right in a run of prevs.
+      for (let last = content.scrollLeft; content.scrollLeft <= last + 1; ) {
+        last = content.scrollLeft
+        await new Promise(requestAnimationFrame)
+      }
+      const at = content.scrollLeft
+      for (let i = 0; i < 3; i++) press("ArrowRight")
+      return content.scrollLeft - at
+    })
+    near(gap, 0, 2, "the nexts came right after the jump")
+    await waitForRealAtEdge("c-loop", 3)
+    eq(await realAtEdge("c-loop"), 3, "5 prevs and 3 nexts: two slides back")
+  })
+
+  await test("loop: a recentre that fires mid-scroll keeps the steps still owed", async () => {
+    // Linux WebKit can stall a scroll for longer than the 120ms settle timer, so
+    // the recentre runs with the track partway over the clones. Running the
+    // timer's callback there gives that state in any engine.
+    await startOnReal("c-loop", 4)
+    const early = await page.evaluate(async () => {
+      const root = document.querySelector('[data-pg="c-loop"]')
+      const content = root.querySelector(".carousel-content")
+      const items = [...content.querySelectorAll(".carousel-item")]
+      const firstClone = items.findIndex((item, i) => i > 4 && item.hasAttribute("data-carousel-clone"))
+      const offset = (i) => items[i].offsetLeft - items[0].offsetLeft
+      const { setTimeout } = window
+      let settle
+      window.setTimeout = (fn, ms, ...rest) => {
+        if (ms === 120) settle = fn
+        return setTimeout.call(window, fn, ms, ...rest)
+      }
+      try {
+        for (let i = 0; i < 3; i++) {
+          root.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }))
+        }
+        while (content.scrollLeft < offset(firstClone) - 20) await new Promise(requestAnimationFrame)
+      } finally {
+        window.setTimeout = setTimeout
+      }
+      const at = content.scrollLeft
+      settle()
+      return { at, jumped: content.scrollLeft < at - 100, short: at < offset(firstClone + 2) - 2 }
+    })
+    eq(early.short, true, `the recentre came before the third step landed (scrollLeft=${early.at})`)
+    eq(early.jumped, true, "the track recentred")
+    await waitForRealAtEdge("c-loop", 2)
+    eq(await realAtEdge("c-loop"), 2, "three nexts from the last slide")
+  })
+
+  await test("loop: a wheel or a touch drops the steps still owed", async () => {
+    for (const type of ["wheel", "touchstart"]) {
+      await startOnReal("c-loop", 0)
+      await pressAll("c-loop", times(14, "ArrowRight"))
+      await page.evaluate((type) =>
+        document.querySelector('[data-pg="c-loop"] .carousel-content').dispatchEvent(new Event(type, { bubbles: true })), type)
+      // The scroll under way heads for the third trailing clone. Chrome lets it
+      // finish; WebKit can stop it sooner. All 14 steps end on slide 5.
+      await waitForRealAtEdge("c-loop")
+      const rest = await realAtEdge("c-loop")
+      eq(rest >= 0 && rest <= 2, true, `${type}: rests no further than the scroll under way (slide ${rest + 1})`)
+      await loopPresses("c-loop", rest, ["ArrowRight"], rest + 1, `${type}: the next press moves one slide`)
+    }
+  })
+
+  await test("loop: a drag drops the steps still owed", async () => {
+    await startOnReal("c-loop", 0)
+    const content = el("c-loop", ".carousel-content")
+    await content.scrollIntoViewIfNeeded()
+    const box = await content.boundingBox()
+    const [cx, cy] = [box.x + box.width / 2, box.y + box.height / 2]
+    await page.mouse.move(cx, cy)
+    await page.mouse.down()
+    await pressAll("c-loop", times(14, "ArrowRight"))
+    await page.mouse.move(cx - 20, cy, { steps: 3 })
+    eq(await content.getAttribute("data-dragging"), "", "the drag took hold")
+    await page.mouse.up()
+    await waitForRealAtEdge("c-loop", 0)
+    eq(await realAtEdge("c-loop"), 0, "a short drag snaps back to the slide it began on")
+    await page.mouse.move(0, 0)
+  })
+
+  await test("loop: a swipe wraps past either end", async () => {
+    const content = el("c-loop", ".carousel-content")
+    for (const [from, by, want] of [[4, -60, 0], [0, 60, 4]]) {
+      await startOnReal("c-loop", from)
+      await content.scrollIntoViewIfNeeded()
+      const box = await content.boundingBox()
+      const [cx, cy] = [box.x + box.width / 2, box.y + box.height / 2]
+      await page.mouse.move(cx, cy)
+      await page.mouse.down()
+      await page.mouse.move(cx + by, cy, { steps: 5 })
+      await page.mouse.up()
+      await page.mouse.move(0, 0)
+      await waitForRealAtEdge("c-loop", want)
+      eq(await realAtEdge("c-loop"), want, `from slide ${from + 1}`)
+    }
+  })
+
+  await test("loop: a press just after a moving swipe is released adds to it", async () => {
+    const half = (await slideOffset("c-loop", 1)) / 2
+    // Released as the drag moves, then after a pause: the scrollend still to come
+    // is that of the drag's last move, then that of the snap that release brings back.
+    for (const pause of [1, 4]) {
+      await startOnReal("c-loop", 0)
+      const at = await playSwipe("c-loop", [-60, ...times(3, "frame"), -62, ...times(pause, "frame"), "up", "frame", "ArrowRight"])
+      eq(at < half, true, `the press came mid-swipe (moved ${at})`)
+      await waitForRealAtEdge("c-loop", 2)
+      eq(await realAtEdge("c-loop"), 2, `${pause} frames: the swipe and the press each moved one slide`)
+    }
+  })
+
+  await test("loop: a swipe still advances when a key was pressed during the drag", async () => {
+    await startOnReal("c-loop", 0)
+    // The drag's move in the last frame cancels the key's scroll.
+    await playSwipe("c-loop", [-60, ...times(3, "frame"), "ArrowRight", -62, "frame", "up"])
+    await waitForRealAtEdge("c-loop", 1)
+    eq(await realAtEdge("c-loop"), 1, "one slide on")
+  })
+
+  await test("loop: quick prevs all count on a track with a border", async () => {
+    const track = el("c-loop", ".carousel-content")
+    const resting = () => track.evaluate((c) =>
+      [...c.querySelectorAll(".carousel-item:not([data-carousel-clone])")].findIndex((r) =>
+        Math.abs(r.getBoundingClientRect().left - c.getBoundingClientRect().left - c.clientLeft) < 1))
+    await startOnReal("c-loop", 0)
+    await track.evaluate((c) => { c.style.borderInlineStart = "4px solid" })
+    try {
+      await page.waitForTimeout(500)
+      eq(await resting(), 0, "starts on slide 1")
+      await pressAll("c-loop", times(4, "ArrowLeft"))
+      await page.waitForTimeout(3000)
+      eq(await resting(), 1, "4 prevs from slide 1: on slide 2")
+    } finally {
+      await track.evaluate((c) => { c.style.borderInlineStart = "" })
+    }
+  })
+
+  await test("loop: a swipe begun over a clone moves one slide from the slide it shows", async () => {
+    const { lead, reals } = await page.evaluate(() => {
+      const items = [...document.querySelectorAll('[data-pg="c-loop"] .carousel-item')]
+      return {
+        lead: items.findIndex((item) => !item.hasAttribute("data-carousel-clone")),
+        reals: items.filter((item) => !item.hasAttribute("data-carousel-clone")).length,
+      }
+    })
+    for (const [onto, by, want] of [[lead + reals, -60, 1], [lead - 1, 60, 3]]) {
+      await startOnReal("c-loop", 2)
+      await playSwipe("c-loop", [by, "frame", "frame", "up"], onto)
+      await waitForRealAtEdge("c-loop", want)
+      eq(await realAtEdge("c-loop"), want, by < 0 ? "forward from the first trailing clone" : "back from the last leading clone")
+    }
+  })
+
+  await test("loop: a held key stops adding steps once some are owed", async () => {
+    await startOnReal("c-loop", 0)
+    await page.evaluate(() => {
+      const root = document.querySelector('[data-pg="c-loop"]')
+      for (let i = 0; i < 40; i++) {
+        root.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", repeat: i > 0, bubbles: true, cancelable: true }))
+      }
+    })
+    // Seven steps reach the last clone and the eighth is owed; 40 end on slide 1.
+    await waitForRealAtEdge("c-loop", 3)
+    eq(await realAtEdge("c-loop"), 3, "eight slides on")
+  })
+
+  await test("loop: Enter held on Next stops adding steps once some are owed", async () => {
+    await startOnReal("c-loop", 0)
+    await el("c-loop", ".carousel-next").focus()
+    for (let i = 0; i < 41; i++) await page.keyboard.down("Enter")
+    await page.keyboard.up("Enter")
+    const slides = await page.evaluate(async () => {
+      const content = document.querySelector('[data-pg="c-loop"] .carousel-content')
+      const pitch = content.querySelector(".carousel-item").offsetWidth
+      let last = content.scrollLeft
+      let sum = 0
+      // The recentre jumps left, so only rightward travel is counted.
+      for (const end = performance.now() + 8000; performance.now() < end; ) {
+        await new Promise(requestAnimationFrame)
+        if (content.scrollLeft > last) sum += content.scrollLeft - last
+        last = content.scrollLeft
+      }
+      return sum / pitch
+    })
+    eq(slides > 1, true, `the presses moved the track (moved ${slides.toFixed(1)})`)
+    eq(slides <= 8.1, true, `stops within eight slides of the release (moved ${slides.toFixed(1)})`)
   })
 
   await test("loop: clones are aria-hidden and inert", async () => {
@@ -630,6 +1184,151 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     eq(await prev.isDisabled(), true, "prev disabled again once slides empty")
   })
 
+  await test("loop: quick steps with two, one and no slides", async () => {
+    const pick = (name) => page.locator('[data-pg="c-loop-changing"]').locator("xpath=..").getByRole("button", { name, exact: true })
+    const slides = (n) =>
+      page.waitForFunction((n) =>
+        document.querySelectorAll('[data-pg="c-loop-changing"] .carousel-item:not([data-carousel-clone])').length === n, n)
+    await pick("2 slides").click()
+    await slides(2)
+    await loopPresses("c-loop-changing", 0, times(5, "ArrowRight"), 1, "5 nexts over two slides")
+    await loopPresses("c-loop-changing", 0, times(3, "ArrowLeft"), 1, "3 prevs over two slides")
+
+    await pick("1 slide").click()
+    await slides(1)
+    await loopPresses("c-loop-changing", 0, times(3, "ArrowRight"), 0, "3 nexts over one slide")
+
+    await pick("None").click()
+    await slides(0)
+    eq(await pressAll("c-loop-changing", ["ArrowRight", "ArrowLeft"]), 0, "no slides: nothing moves")
+  })
+
+  /** Mounts a carousel outside the docs page; `window.__probe` holds its api and a `render(count)`. */
+  const mountProbe = (count, { dir = "ltr", style, ...opts } = {}) =>
+    page.evaluate(
+      async ({ url, directionUrl, count, dir, style, opts }) => {
+        const reactModule = await import("/@id/react")
+        const createElement = reactModule.createElement ?? reactModule.default.createElement
+        const domModule = await import("/@id/react-dom/client")
+        const createRoot = domModule.createRoot ?? domModule.default.createRoot
+        const { Carousel, CarouselContent, CarouselItem } = await import(url)
+        const { DirectionProvider } = await import(directionUrl)
+        const host = document.createElement("div")
+        host.dir = dir
+        host.style.width = "200px"
+        document.body.appendChild(host)
+        const root = createRoot(host)
+        const probe = { unmount() { root.unmount(); host.remove(); delete window.__probe } }
+        const setApi = (api) => { probe.api = api }
+        probe.render = (count) =>
+          root.render(
+            createElement(DirectionProvider, { dir },
+              createElement(Carousel, { setApi, opts, "data-pg": "c-probe" },
+                createElement(CarouselContent, null,
+                  Array.from({ length: count }, (_, i) => createElement(CarouselItem, { key: i, style }, i + 1))))),
+          )
+        window.__probe = probe
+        probe.render(count)
+        while (!probe.api) await new Promise(requestAnimationFrame)
+      },
+      {
+        url: `/@fs/${repoRoot.replace(/^\//, "")}ui/carousel/carousel.jsx`,
+        directionUrl: `/@fs/${repoRoot.replace(/^\//, "")}lib/direction.jsx`,
+        count, dir, style, opts,
+      },
+    )
+
+  await test("api.scrollNext() twice in a row moves two slides", async () => {
+    await mountProbe(5)
+    try {
+      const third = await slideOffset("c-probe", 2)
+      await page.evaluate(() => { window.__probe.api.scrollNext(); window.__probe.api.scrollNext() })
+      await waitForScrollAt("c-probe", third)
+      near(await scrollLeftOf("c-probe"), third, 2, "on the third slide")
+      await page.waitForFunction(() => window.__probe.api.selectedScrollSnap() === 2, null, { timeout: 2000 }).catch(() => {})
+      eq(await page.evaluate(() => window.__probe.api.selectedScrollSnap()), 2, "the api reports the third slide")
+    } finally {
+      await page.evaluate(() => window.__probe.unmount())
+    }
+  })
+
+  await test("loop: centered slides recentre on the slide in the middle", async () => {
+    await mountProbe(10, { loop: true, align: "center", style: { flex: "0 0 25%" } })
+    try {
+      /** Index of the real slide in the middle of the track, -1 for a clone or mid-scroll. */
+      const centerReal = () => page.evaluate(() => {
+        const content = document.querySelector('[data-pg="c-probe"] .carousel-content')
+        const middle = (n) => { const r = n.getBoundingClientRect(); return r.left + r.width / 2 }
+        return [...content.querySelectorAll(".carousel-item:not([data-carousel-clone])")]
+          .findIndex((n) => Math.abs(middle(n) - middle(content)) < 1)
+      })
+      await page.waitForFunction(() => document.querySelectorAll('[data-pg="c-probe"] [data-carousel-clone]').length > 2)
+      await page.waitForTimeout(400)
+      const from = await centerReal()
+      eq(from >= 0, true, "starts with a real slide in the middle")
+      await pressAll("c-probe", times(10 - from, "ArrowRight"))
+      await page.waitForTimeout(2000)
+      eq(await centerReal(), 0, "past the last slide: the real first one, not its clone")
+      await pressAll("c-probe", ["ArrowLeft"])
+      await page.waitForTimeout(1500)
+      eq(await centerReal(), 9, "back to the real last one")
+    } finally {
+      await page.evaluate(() => window.__probe.unmount())
+    }
+  })
+
+  await test("rtl loop: quick ArrowLefts over a lap all count", async () => {
+    await mountProbe(5, { dir: "rtl", loop: true })
+    try {
+      await page.waitForFunction(() => document.querySelectorAll('[data-pg="c-probe"] [data-carousel-clone]').length > 2)
+      await startOnReal("c-probe", 0)
+      const moved = await pressAll("c-probe", times(8, "ArrowLeft"))
+      eq(moved < 198, true, `the last press came before the first landed (moved ${moved})`)
+      await waitForRealAtEdge("c-probe", 3)
+      eq(await realAtEdge("c-probe"), 3, "8 nexts over five slides")
+    } finally {
+      await page.evaluate(() => window.__probe.unmount())
+    }
+  })
+
+  await test("a step after its target slide was removed counts from the nearest slide", async () => {
+    await mountProbe(6)
+    try {
+      const second = await slideOffset("c-probe", 1)
+      await pressAll("c-probe", times(5, "ArrowRight"))
+      await page.evaluate(async () => {
+        const content = document.querySelector('[data-pg="c-probe"] .carousel-content')
+        window.__probe.render(3)
+        while (content.children.length !== 3) await new Promise(requestAnimationFrame)
+        content.scrollTo({ left: 0 })
+      })
+      near(await scrollLeftOf("c-probe"), 0, 2, "held at the first slide")
+      await pressAll("c-probe", ["ArrowRight"])
+      await waitForScrollAt("c-probe", second)
+      await page.waitForTimeout(400)
+      near(await scrollLeftOf("c-probe"), second, 2, "on the second slide")
+    } finally {
+      await page.evaluate(() => window.__probe.unmount())
+    }
+  })
+
+  await test("reduced motion: each press moves one slide and leaves nothing over", async () => {
+    await page.emulateMedia({ reducedMotion: "reduce" })
+    try {
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+      await startOnReal("c-loop", 4)
+      for (const want of [0, 1]) {
+        await pressAll("c-loop", ["ArrowRight"])
+        await waitForRealAtEdge("c-loop", want)
+        eq(await realAtEdge("c-loop"), want, `one press: on slide ${want + 1}`)
+      }
+      await page.waitForTimeout(400)
+      eq(await realAtEdge("c-loop"), 1, "no step left over")
+    } finally {
+      await page.emulateMedia({ reducedMotion: "no-preference" })
+    }
+  })
+
   await test("Previous and Next inside a form leave it unsubmitted", async () => {
     // The form attribute ties each button to a form outside the React tree, so the docs page needs no form of its own.
     await page.evaluate(() => {
@@ -658,6 +1357,29 @@ export default async function run({ page, baseUrl, test, eq, near }) {
         delete window.__carouselSubmits
       })
       await resetScroll("c-basic")
+    }
+  })
+
+  await test("a drag frame still pending at unmount throws nothing", async () => {
+    await mountProbe(5)
+    const errors = []
+    const onError = (err) => errors.push(err.message)
+    page.on("pageerror", onError)
+    try {
+      await page.evaluate(async () => {
+        const track = document.querySelector('[data-pg="c-probe"] .carousel-content')
+        track.setPointerCapture = () => {}
+        const send = (type, clientX) =>
+          track.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType: "mouse", button: 0, buttons: 1, clientX, clientY: 0 }))
+        send("pointerdown", 300)
+        send("pointermove", 240)
+        window.__probe.unmount()
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+      })
+      await page.waitForTimeout(100)
+      eq(errors.join(" | "), "", "no uncaught error from the drag's frame")
+    } finally {
+      page.off("pageerror", onError)
     }
   })
 }
