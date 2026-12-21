@@ -308,8 +308,8 @@
 /* A 9rem label column would leave the links a sliver at phone widths, so the
    label stacks over its list under one hairline. */
 @media (max-width: 40rem) {
-  .pg-sd-flow { padding-inline: 0.5rem; }
-  .pg-sd-flow figcaption { padding-inline: 1rem; }
+  .pg-sd-flow { padding-inline: 0.25rem; }
+  .pg-sd-flow figcaption { padding-inline: 1.25rem; }
   .pg-ss-controls .pg-ss-control .radio-group { flex-wrap: nowrap; }
   .pg-ss-controls .radio-group > .radio-group-item { flex: 1 1 auto; padding-inline: var(--space-2); }
   .pg-ha-grid { grid-template-columns: minmax(0, 1fr); }
