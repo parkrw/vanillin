@@ -225,6 +225,7 @@
         "gauge.jsx",
         "heatmap.jsx",
         "sankey.jsx",
+        "seam.js",
         "treemap.jsx"
       ],
       "requires": [],
