@@ -1490,6 +1490,22 @@ await test("a field setValue cleared is not seeded again", () => {
   eq(el.value, "C", "and takes the next value")
 })
 
+await test("a registered group setValue clears stays cleared after a render", async () => {
+  const control = createFormControl({ defaultValues: { address: { city: "Old" } } })
+  const city = { nodeName: "INPUT", type: "text", value: "" }
+  const render = () => {
+    control.register("address")
+    control.register("address.city").ref(city)
+  }
+  render()
+  eq(city.value, "Old", "precondition: the default is shown")
+  control.setValue("address", undefined)
+  eq(city.value, "", "precondition: setValue emptied it")
+  render()
+  eq(city.value, "", "still empty after the next render")
+  eq((await submitted(control)).address.city, "", "and submitted empty")
+})
+
 await test("reset and late data still seed a registered field", async () => {
   const input = () => ({ nodeName: "INPUT", type: "text", value: "" })
   const control = createFormControl()
