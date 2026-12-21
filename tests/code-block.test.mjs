@@ -1,0 +1,112 @@
+export default async function run({ page, baseUrl, test, eq, near }) {
+  const studio = ".pg-ss-controls .pg-code-block"
+
+  // A docs page or the theme panel loads the sheet by hand, so only a new document that has opened neither shows
+  // whether CodeBlock brings its own.
+  const openHome = async (target) => {
+    await target.goto("about:blank")
+    await target.goto(`${baseUrl}/#home`)
+    await target.locator(studio).first().waitFor()
+    eq(await target.locator(".pg-theme-panel .pg-code-block").count(), 0, "precondition: the theme panel never opened")
+  }
+
+  const withTouch = async (width, fn) => {
+    const context = await page.context().browser().newContext({ hasTouch: true, viewport: { width, height: 800 } })
+    try {
+      const phone = await context.newPage()
+      await fn(phone)
+    } finally {
+      await context.close()
+    }
+  }
+
+  const corner = (target) =>
+    target.locator(studio).first().evaluate((block) => {
+      const button = block.querySelector(".pg-code-copy")
+      const outer = block.getBoundingClientRect()
+      const inner = button.getBoundingClientRect()
+      const rtl = getComputedStyle(block).direction === "rtl"
+      return {
+        border: getComputedStyle(block).borderTopWidth,
+        position: getComputedStyle(button).position,
+        top: inner.top - outer.top,
+        end: rtl ? inner.left - outer.left : outer.right - inner.right,
+      }
+    })
+
+  // Scrolled code is clipped at the pre's own edges, so only the part of each line inside them can meet the button.
+  const textUnderButton = (block) =>
+    block.evaluate((el) => {
+      const button = el.querySelector(".pg-code-copy").getBoundingClientRect()
+      const pre = el.querySelector("pre")
+      const range = document.createRange()
+      range.selectNodeContents(pre.querySelector("code"))
+      return [0, pre.scrollWidth].flatMap((left) => {
+        pre.scrollLeft = left
+        const clip = pre.getBoundingClientRect()
+        return [...range.getClientRects()].filter(
+          (line) =>
+            Math.min(line.right, clip.right) > button.left &&
+            Math.max(line.left, clip.left) < button.right &&
+            line.bottom > button.top &&
+            line.top < button.bottom,
+        )
+      }).length
+    })
+
+  await test("on a first visit to the home page the code block has its frame, and the copy button sits in its top end corner", async () => {
+    await openHome(page)
+    const ltr = await corner(page)
+    eq(ltr.border, "1px")
+    eq(ltr.position, "absolute")
+    near(ltr.top, 9, 0.5, "from the top")
+    near(ltr.end, 9, 0.5, "from the end")
+    await page.evaluate(() => (document.documentElement.dir = "rtl"))
+    const rtl = await corner(page)
+    near(rtl.top, 9, 0.5, "from the top in RTL")
+    near(rtl.end, 9, 0.5, "from the end in RTL")
+  })
+
+  await test("with a mouse the copy button shows on hover, and pressing it copies the block's text", async () => {
+    await openHome(page)
+    eq(await page.evaluate(() => matchMedia("(hover: hover)").matches), true, "precondition: a hovering pointer")
+    await page.evaluate(() => {
+      navigator.clipboard.writeText = async (text) => {
+        window.__copied = text
+      }
+    })
+    const block = page.locator(studio).first()
+    const button = block.locator(".pg-code-copy")
+    await page.mouse.move(0, 0)
+    await block.scrollIntoViewIfNeeded()
+    const opacity = (want) =>
+      page.waitForFunction(([css, want]) => getComputedStyle(document.querySelector(css)).opacity === want, [`${studio} .pg-code-copy`, want], { timeout: 5000 })
+    await opacity("0")
+    await block.hover()
+    await opacity("1")
+    await button.click()
+    await block.getByRole("button", { name: "Copied" }).waitFor({ timeout: 5000 })
+    eq(await page.evaluate(() => window.__copied), await block.locator("code").textContent())
+  })
+
+  await test("without hover the copy button shows unfocused, and no code runs under it at 320", async () => {
+    await withTouch(320, async (phone) => {
+      await openHome(phone)
+      eq(await phone.evaluate(() => matchMedia("(hover: none)").matches), true, "precondition: no hover")
+      const blocks = phone.locator(studio)
+      eq(await blocks.count(), 2, "the studio's config and command")
+      for (const block of await blocks.all()) {
+        const button = block.locator(".pg-code-copy")
+        eq(await button.evaluate((el) => el === document.activeElement), false, "precondition: unfocused")
+        eq(await button.evaluate((el) => getComputedStyle(el).opacity), "1")
+        eq(await textUnderButton(block), 0, "studio lines under the button")
+      }
+
+      await phone.goto(`${baseUrl}/#installation`)
+      await phone.waitForSelector('.pg-main > h2:text-is("Installation")')
+      const long = phone.locator(".pg-main .pg-code-block").first()
+      eq(await long.locator("pre").evaluate((el) => el.scrollWidth > el.clientWidth), true, "precondition: the command is wider than its block")
+      eq(await textUnderButton(long), 0, "scrolled lines under the button")
+    })
+  })
+}
