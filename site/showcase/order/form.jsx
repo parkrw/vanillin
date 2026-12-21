@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react"
 import { cn } from "../../../lib/cn.js"
 import { Alert, AlertDescription, AlertTitle } from "../../../ui/alert/alert.jsx"
 import { Button } from "../../../ui/button/button.jsx"
@@ -6,11 +5,10 @@ import { Checkbox } from "../../../ui/checkbox/checkbox.jsx"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "../../../ui/collapsible/collapsible.jsx"
 import { FieldError } from "../../../ui/field/field.jsx"
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "../../../ui/hover-card/hover-card.jsx"
-import { Input } from "../../../ui/input/input.jsx"
 import { Item, ItemContent, ItemControl, ItemDescription, ItemTitle } from "../../../ui/item/item.jsx"
 import { Label } from "../../../ui/label/label.jsx"
 import { RadioGroupItem } from "../../../ui/radio-group/radio-group.jsx"
-import { Slider } from "../../../ui/slider/slider.jsx"
+import { Slider, SliderInput } from "../../../ui/slider/slider.jsx"
 import { Switch } from "../../../ui/switch/switch.jsx"
 import { ORDER_COPY } from "../console-data.js"
 import { AlertCircleIcon, ArrowDownIcon, ChevronRightIcon, InfoIcon, RocketIcon, SparkleIcon } from "../icons.jsx"
@@ -21,7 +19,6 @@ import "../../../ui/checkbox/checkbox.css"
 import "../../../ui/collapsible/collapsible.css"
 import "../../../ui/field/field.css"
 import "../../../ui/hover-card/hover-card.css"
-import "../../../ui/input/input.css"
 import "../../../ui/item/item.css"
 import "../../../ui/label/label.css"
 import "../../../ui/radio-group/radio-group.css"
@@ -173,51 +170,25 @@ export function SpecCard({ title, rows, children }) {
   )
 }
 
-/* Snap a typed figure onto the slider's grid. */
-const snap = (raw, { min, max, step }, fallback) => {
-  const n = Number(raw)
-  if (raw === "" || !Number.isFinite(n)) return fallback
-  return Math.min(max, Math.max(min, min + Math.round((n - min) / step) * step))
-}
-
 /* Label, rate and price on one line, the track under it, then the ticks
    that make the range legible. The number input is bound to the track, so
-   the slider is never the only way in (ui/slider has no input of its own,
-   #42). */
+   the slider is never the only way in. */
 export function SliderRow({ name, label, unit, value, min, max, step, tickStep, onChange, price, rate, description, disabled, error, field }) {
-  const [text, setText] = useState(String(value))
-  const [editing, setEditing] = useState(false)
-  useEffect(() => {
-    if (!editing) setText(String(value))
-  }, [value, editing])
-  const commit = () => {
-    setEditing(false)
-    const next = snap(text, { min, max, step }, value)
-    setText(String(next))
-    if (next !== value) onChange(next)
-  }
   return (
     <div className="ck-slider-row" data-disabled={disabled || undefined} data-field={field}>
       <div className="ck-slider-head">
         <span className="ck-slider-label">{label ?? name}</span>
         <span className="ck-slider-rate">{rate}</span>
         <span className="ck-slider-value">
-          <Input
-            type="number"
-            inputMode="numeric"
+          <SliderInput
             className="ck-slider-input"
-            aria-label={`${name} value`}
-            value={text}
+            aria-label={name}
+            value={value}
             min={min}
             max={max}
             step={step}
             disabled={disabled}
-            onFocus={() => setEditing(true)}
-            onChange={(e) => setText(e.target.value)}
-            onBlur={commit}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") e.currentTarget.blur()
-            }}
+            onValueChange={onChange}
           />
           {unit && <span className="ck-slider-unit">{unit}</span>}
         </span>

@@ -1,3 +1,5 @@
+@import "../input/input.css";
+
 .slider {
   --slider-thumb-size: 1rem;
   position: relative;
@@ -179,4 +181,15 @@
     outline: 2px solid Highlight;
     outline-offset: 2px;
   }
+}
+
+.input-group .slider-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background-color: transparent;
+}
+
+.input-group .slider-input:focus-visible {
+  box-shadow: none;
 }

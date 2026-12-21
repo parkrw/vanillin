@@ -1,5 +1,7 @@
 import { useState } from "react"
-import { Slider } from "../../ui/slider/slider.jsx"
+import { InputGroup, InputGroupAddon, InputGroupText } from "../../ui/input-group/input-group.jsx"
+import { Slider, SliderInput } from "../../ui/slider/slider.jsx"
+import "../../ui/input-group/input-group.css"
 import "../../ui/slider/slider.css"
 import { ComponentPreview } from "../code-example.jsx"
 import { InstallSnippet } from "../install-snippet.jsx"
@@ -157,6 +159,41 @@ import "./ui/slider/slider.css"
       </section>
 
       <section className="pg-section">
+        <h3>With an input</h3>
+        <p>
+          <code>SliderInput</code> is a number input for typing an exact value.
+          Give it the same <code>value</code> and <code>onValueChange</code> as
+          the slider. A typed number moves the thumb on Enter or when the field
+          loses focus, rounded to <code>step</code> and kept between{" "}
+          <code>min</code> and <code>max</code>. Escape brings the current value
+          back.
+        </p>
+        <p>
+          On a range, <code>index</code> picks the thumb, and each input stops at
+          the other's value. Point the slider and its inputs at one label. An{" "}
+          <code>InputGroup</code> holds a unit beside the number.
+        </p>
+        <ComponentPreview code={`const [memory, setMemory] = useState([16])
+const [budget, setBudget] = useState([100, 400])
+
+<span id="memory-label">Memory</span>
+<Slider value={memory} onValueChange={setMemory} min={4} max={128} step={4} aria-labelledby="memory-label" />
+<InputGroup style={{ width: "7rem" }}>
+  <SliderInput value={memory} onValueChange={setMemory} min={4} max={128} step={4} aria-labelledby="memory-label" />
+  <InputGroupAddon align="inline-end">
+    <InputGroupText>GB</InputGroupText>
+  </InputGroupAddon>
+</InputGroup>
+
+<span id="budget-label">Budget</span>
+<SliderInput value={budget} onValueChange={setBudget} max={500} step={10} index={0} aria-labelledby="budget-label" />
+<Slider value={budget} onValueChange={setBudget} max={500} step={10} aria-labelledby="budget-label" />
+<SliderInput value={budget} onValueChange={setBudget} max={500} step={10} index={1} aria-labelledby="budget-label" />`}>
+          <WithInput />
+        </ComponentPreview>
+      </section>
+
+      <section className="pg-section">
         <h3>onValueCommit</h3>
         <p>
           <code>onValueChange</code> fires on every move (drag, click,
@@ -212,7 +249,7 @@ import "./ui/slider/slider.css"
         </ComponentPreview>
       </section>
 
-      <ApiReference props={[
+      <ApiReference title="Slider" props={[
         { name: "value", type: "number[]", description: "Controlled value. One entry per thumb." },
         { name: "defaultValue", type: "number[]", description: "Initial value (uncontrolled)" },
         { name: "onValueChange", type: "(value: number[]) => void", description: "Called on every value change (drag, click, key)" },
@@ -230,6 +267,18 @@ import "./ui/slider/slider.css"
         { name: "className", type: "string", description: "Additional CSS classes" },
       ]} />
 
+      <ApiReference title="SliderInput" props={[
+        { name: "value", type: "number | number[]", description: "The slider's current value" },
+        { name: "onValueChange", type: "(value: number | number[]) => void", description: "Called on Enter or blur when the typed number changes the value, in the form value has: a number, or the whole array" },
+        { name: "index", type: "number", default: "0", description: "The thumb this input sets" },
+        { name: "min", type: "number", default: "0", description: "Minimum value; pass the slider's" },
+        { name: "max", type: "number", default: "100", description: "Maximum value; pass the slider's" },
+        { name: "step", type: "number", default: "1", description: "Typed numbers round to this step; pass the slider's" },
+        { name: "aria-label", type: "string", description: "Names the input; on a range, \"minimum\" or \"maximum\" follows, as on the thumb" },
+        { name: "aria-labelledby", type: "string", description: "Names the input from the referenced element, with the same range suffix" },
+        { name: "...props", type: "InputProps", description: "Passed to the Input, className and disabled included" },
+      ]} />
+
       <section className="pg-section">
         <h3>Keyboard</h3>
         <p>
@@ -238,6 +287,36 @@ import "./ui/slider/slider.css"
         </p>
       </section>
     </>
+  )
+}
+
+function WithInput() {
+  const [memory, setMemory] = useState([16])
+  const [budget, setBudget] = useState([100, 400])
+  const row = { display: "flex", alignItems: "center", gap: "1rem" }
+  return (
+    <div style={{ width: "min(100%, 26rem)", display: "flex", flexDirection: "column", gap: "1.5rem" }}>
+      <div>
+        <span id="slider-memory-label">Memory</span>
+        <div style={row}>
+          <Slider value={memory} onValueChange={setMemory} min={4} max={128} step={4} aria-labelledby="slider-memory-label" />
+          <InputGroup style={{ width: "7rem", flexShrink: 0 }}>
+            <SliderInput value={memory} onValueChange={setMemory} min={4} max={128} step={4} aria-labelledby="slider-memory-label" />
+            <InputGroupAddon align="inline-end">
+              <InputGroupText>GB</InputGroupText>
+            </InputGroupAddon>
+          </InputGroup>
+        </div>
+      </div>
+      <div>
+        <span id="slider-budget-label">Budget</span>
+        <div style={row}>
+          <SliderInput value={budget} onValueChange={setBudget} max={500} step={10} index={0} aria-labelledby="slider-budget-label" style={{ width: "4rem", flexShrink: 0 }} />
+          <Slider value={budget} onValueChange={setBudget} max={500} step={10} aria-labelledby="slider-budget-label" />
+          <SliderInput value={budget} onValueChange={setBudget} max={500} step={10} index={1} aria-labelledby="slider-budget-label" style={{ width: "4rem", flexShrink: 0 }} />
+        </div>
+      </div>
+    </div>
   )
 }
 

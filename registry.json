@@ -1013,7 +1013,9 @@
         "slider.css",
         "slider.jsx"
       ],
-      "requires": [],
+      "requires": [
+        "input"
+      ],
       "lib": [
         "cn.js",
         "direction.jsx",

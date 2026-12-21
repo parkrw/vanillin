@@ -597,4 +597,275 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     if (tb.x + tb.width > rootBox.x + rootBox.width + 0.5)
       throw new Error("thumb overflows right")
   })
+
+  const renderBound = (id, { value, slider = {}, inputs = [{}], dir = "ltr", inGroup = false, tag = "div" }) =>
+    page.evaluate(
+      async ({ root, id, value, slider, inputs, dir, inGroup, tag }) => {
+        const reactModule = await import("/@id/react")
+        const { createElement, useState } = reactModule.createElement ? reactModule : reactModule.default
+        const domModule = await import("/@id/react-dom/client")
+        const createRoot = domModule.createRoot ?? domModule.default.createRoot
+        const { Slider, SliderInput } = await import(`${root}ui/slider/slider.jsx`)
+        const { DirectionProvider } = await import(`${root}lib/direction.jsx`)
+        const { InputGroup, InputGroupAddon } = await import(`${root}ui/input-group/input-group.jsx`)
+        const host = document.createElement(tag)
+        host.id = id
+        host.dir = dir
+        host.style.width = "300px"
+        document.body.append(host)
+        const bound = (window.__bound = { calls: [], events: [] })
+        const log = (name) => () => bound.events.push(name)
+        function Bound() {
+          const [current, setCurrent] = useState(value)
+          bound.set = setCurrent
+          const change = (next) => {
+            bound.calls.push(next)
+            setCurrent(next)
+          }
+          const shared = { value: current, onValueChange: change, "aria-label": id, ...slider }
+          return createElement(
+            DirectionProvider,
+            { dir },
+            createElement(Slider, shared),
+            inputs.map((props, key) => {
+              const input = createElement(SliderInput, {
+                key,
+                ...shared,
+                ...props,
+                onChange: log("change"),
+                onBlur: log("blur"),
+                onKeyDown: log("keydown"),
+              })
+              return inGroup
+                ? createElement(InputGroup, { key }, input, createElement(InputGroupAddon, { align: "inline-end" }, "GB"))
+                : input
+            }),
+          )
+        }
+        createRoot(host).render(createElement(Bound))
+        await new Promise((resolve) => setTimeout(resolve, 50))
+      },
+      { root: `/@fs/${repoRoot.replace(/^\//, "")}`, id, value, slider, inputs, dir, inGroup, tag },
+    )
+  const field = (id, index = 0) => page.locator(`#${id} .slider-input`).nth(index)
+  const calls = () => page.evaluate(() => JSON.stringify(window.__bound.calls))
+  const type = async (input, text) => {
+    await input.focus()
+    await input.selectText()
+    await page.keyboard.type(text)
+  }
+
+  await test("a typed number moves the thumb on Enter, never while typing", async () => {
+    await renderBound("typed", { value: [30], slider: { min: 10 } })
+    await type(field("typed"), "42")
+    eq(await field("typed").inputValue(), "42", "precondition: the text is in the field")
+    eq(await now(thumb("typed")), 30, "typing moves nothing")
+    eq(await calls(), "[]")
+    await page.keyboard.press("Enter")
+    eq(await now(thumb("typed")), 42)
+    eq(await field("typed").evaluate((el) => el === document.activeElement), true, "Enter keeps the focus")
+    await field("typed").blur()
+    eq(await calls(), "[[42]]", "the blur after Enter adds no second call")
+  })
+
+  await test("a typed number moves the thumb on blur", async () => {
+    await renderBound("blurred", { value: [30] })
+    await type(field("blurred"), "55")
+    eq(await now(thumb("blurred")), 30, "precondition: not yet")
+    await field("blurred").blur()
+    eq(await now(thumb("blurred")), 55)
+    eq(await calls(), "[[55]]")
+  })
+
+  await test("a number out of range clamps, and the field shows the clamp", async () => {
+    await renderBound("clamped", { value: [30], slider: { min: 10, max: 90 } })
+    for (const [typed, shown] of [["1", 10], ["500", 90], ["1e3", 90]]) {
+      await type(field("clamped"), typed)
+      await page.keyboard.press("Enter")
+      eq(await now(thumb("clamped")), shown, `${typed} on the slider`)
+      eq(await field("clamped").inputValue(), String(shown), `${typed} in the field`)
+    }
+    eq(await calls(), "[[10],[90]]", "a clamp to the value already there calls nothing")
+  })
+
+  await test("a typed number rounds to the step with no float noise", async () => {
+    await renderBound("stepped", { value: [0.5], slider: { max: 2, step: 0.1 } })
+    for (const [typed, shown] of [["0.30000000000000004", "0.3"], ["1.25", "1.3"], ["0.7000", "0.7"]]) {
+      await type(field("stepped"), typed)
+      await page.keyboard.press("Enter")
+      eq(await field("stepped").inputValue(), shown, typed)
+      eq(await now(thumb("stepped")), Number(shown), `${typed} on the slider`)
+    }
+  })
+
+  await test("text that is not a number brings the current value back", async () => {
+    await renderBound("invalid", { value: [30] })
+    for (const text of ["", "abc", "-"]) {
+      await field("invalid").fill("")
+      await page.keyboard.type(text)
+      eq(await field("invalid").inputValue(), "", `precondition: "${text}" has no number`)
+      await page.keyboard.press("Enter")
+      eq(await field("invalid").inputValue(), "30", `"${text}" on Enter`)
+      await field("invalid").fill("")
+      await page.keyboard.type(text)
+      await field("invalid").blur()
+      eq(await field("invalid").inputValue(), "30", `"${text}" on blur`)
+    }
+    eq(await calls(), "[]")
+  })
+
+  await test("the same number typed another way tidies the text and calls nothing", async () => {
+    await renderBound("same", { value: [30] })
+    await type(field("same"), "030.0")
+    eq(await field("same").inputValue(), "030.0", "precondition: the long form is in the field")
+    await page.keyboard.press("Enter")
+    eq(await field("same").inputValue(), "30")
+    eq(await calls(), "[]")
+  })
+
+  await test("Escape brings the value back and keeps the focus; a dialog closes on the next one", async () => {
+    await renderBound("escaped", { value: [30], tag: "dialog" })
+    await page.evaluate(() => document.getElementById("escaped").showModal())
+    const open = () => page.evaluate(() => document.getElementById("escaped").open)
+    await type(field("escaped"), "77")
+    await page.keyboard.press("Escape")
+    eq(await field("escaped").inputValue(), "30")
+    eq(await field("escaped").evaluate((el) => el === document.activeElement), true, "focus stays")
+    eq(await open(), true, "the dialog stays for the edit")
+    await page.keyboard.press("Escape")
+    await page.waitForFunction(() => !document.getElementById("escaped").open)
+    eq(await calls(), "[]")
+  })
+
+  await test("range inputs stop at each other and pass on the whole array", async () => {
+    await renderBound("ranged", { value: [20, 80], inputs: [{ index: 0 }, { index: 1 }] })
+    await type(field("ranged", 0), "95")
+    await page.keyboard.press("Enter")
+    eq(await field("ranged", 0).inputValue(), "80", "the lower stops at the upper")
+    await type(field("ranged", 0), "40")
+    await page.keyboard.press("Enter")
+    await type(field("ranged", 1), "5")
+    await page.keyboard.press("Enter")
+    eq(await field("ranged", 1).inputValue(), "40", "the upper stops at the lower")
+    eq(await calls(), "[[80,80],[40,80],[40,40]]")
+  })
+
+  await test("a number value comes back as a number", async () => {
+    await renderBound("single", { value: 30 })
+    await type(field("single"), "31")
+    await page.keyboard.press("Enter")
+    eq(await calls(), "[31]")
+  })
+
+  await test("the field follows a key or a drag on the thumb", async () => {
+    await renderBound("followed", { value: [30] })
+    await thumb("followed").focus()
+    await page.keyboard.press("ArrowRight")
+    eq(await field("followed").inputValue(), "31")
+    await drag("followed", 0.31, 0.7)
+    const dragged = await now(thumb("followed"))
+    near(dragged, 70, 2, "precondition: the drag moved the thumb")
+    eq(await field("followed").inputValue(), String(dragged))
+  })
+
+  await test("a change from outside waits for the edit to end", async () => {
+    await renderBound("outside", { value: [30] })
+    const set = (value) => page.evaluate((value) => window.__bound.set(value), value)
+    await field("outside").focus()
+    await set([35])
+    await page.waitForFunction(() => document.querySelector("#outside .slider-input").value === "35")
+    await type(field("outside"), "6")
+    await set([50])
+    await page.waitForFunction(() => document.querySelector("#outside .slider-thumb").getAttribute("aria-valuenow") === "50")
+    eq(await field("outside").inputValue(), "6", "the typed text stands")
+    await page.keyboard.press("Escape")
+    eq(await field("outside").inputValue(), "50", "then the field shows the new value")
+  })
+
+  await test("the owner's handlers run beside the input's own", async () => {
+    await renderBound("handled", { value: [30] })
+    await type(field("handled"), "4")
+    await page.keyboard.press("Enter")
+    await field("handled").blur()
+    eq(await page.evaluate(() => window.__bound.events.join()), "keydown,change,keydown,blur")
+    eq(await now(thumb("handled")), 4, "and the number still lands")
+  })
+
+  await test("Enter in a form submits the clamped number", async () => {
+    await renderBound("submitted", { value: [30], inputs: [{ name: "size" }], tag: "form" })
+    await page.evaluate(() =>
+      document.getElementById("submitted").addEventListener("submit", (event) => {
+        event.preventDefault()
+        window.__submitted = new FormData(event.target).get("size")
+      }),
+    )
+    await type(field("submitted"), "250")
+    await page.keyboard.press("Enter")
+    await page.waitForFunction(() => window.__submitted !== undefined)
+    eq(await page.evaluate(() => window.__submitted), "100")
+  })
+
+  await test("disabled takes no typing, and the keypad fits the numbers", async () => {
+    await renderBound("keypads", { value: [0], inputs: [{ disabled: true }, { step: 0.5 }, { min: -10 }] })
+    eq(await field("keypads", 0).isDisabled(), true)
+    eq(await field("keypads", 1).isDisabled(), false)
+    eq(await field("keypads", 0).getAttribute("inputmode"), "numeric")
+    eq(await field("keypads", 1).getAttribute("inputmode"), "decimal")
+    eq(await field("keypads", 2).getAttribute("inputmode"), null, "phone keypads for numeric and decimal lack a minus")
+  })
+
+  await test("a slider and its inputs share one label", async () => {
+    const named = (role, name) => page.getByRole(role, { name, exact: true })
+    eq(await named("slider", "Memory").getAttribute("aria-valuenow"), "16")
+    eq(await named("spinbutton", "Memory").inputValue(), "16")
+    eq(await named("slider", "Budget minimum").getAttribute("aria-valuenow"), "100")
+    eq(await named("spinbutton", "Budget minimum").inputValue(), "100")
+    eq(await named("spinbutton", "Budget maximum").inputValue(), "400")
+    await renderBound("Labeled", { value: [20, 80], inputs: [{ index: 0 }, { index: 1 }] })
+    eq(await named("spinbutton", "Labeled maximum").inputValue(), "80", "aria-label too")
+  })
+
+  await test("in an input group the group draws the one border and ring, in both schemes and RTL", async () => {
+    const paint = (id) =>
+      page.locator(`#${id} .input-group`).evaluate((group) => {
+        const input = group.querySelector(".slider-input")
+        const box = (el) => el.getBoundingClientRect()
+        const [outer, inner] = [getComputedStyle(group), getComputedStyle(input)]
+        return {
+          group: outer.borderTopStyle,
+          groupRing: outer.boxShadow,
+          input: inner.borderTopStyle,
+          inputRing: inner.boxShadow,
+          fill: inner.backgroundColor,
+          text: inner.color,
+          inputLeft: box(input).left,
+          unitLeft: box(group.querySelector(".input-group-addon")).left,
+        }
+      })
+    const settled = () => page.waitForFunction(() => !document.getAnimations().some((a) => a instanceof CSSTransition))
+    await renderBound("grouped", { value: [30], inGroup: true })
+    await renderBound("grouped-rtl", { value: [30], inGroup: true, dir: "rtl" })
+    const seen = {}
+    try {
+      for (const scheme of ["light", "dark"]) {
+        await page.evaluate((dark) => document.documentElement.classList.toggle("dark", dark), scheme === "dark")
+        await field("grouped").focus()
+        await page.keyboard.press("ArrowRight")
+        await settled()
+        const ltr = await paint("grouped")
+        eq(ltr.group, "solid", `${scheme}: the group has the border`)
+        eq(ltr.groupRing !== "none", true, `${scheme}: and the ring`)
+        eq(ltr.input, "none", `${scheme}: the input has no border`)
+        eq(ltr.inputRing, "none", `${scheme}: and no ring`)
+        eq(ltr.fill, "rgba(0, 0, 0, 0)", `${scheme}: the group's fill shows`)
+        eq(ltr.unitLeft > ltr.inputLeft, true, "the unit follows the number")
+        seen[scheme] = ltr.text
+      }
+    } finally {
+      await page.evaluate(() => document.documentElement.classList.remove("dark"))
+    }
+    eq(seen.light !== seen.dark, true, "the text takes each scheme's color")
+    const rtl = await paint("grouped-rtl")
+    eq(rtl.unitLeft < rtl.inputLeft, true, "RTL puts the unit on the left")
+  })
 }
