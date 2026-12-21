@@ -552,14 +552,18 @@ function writeComponent(project, registry, comp) {
   return written
 }
 
-/** Stop when the project was last written from a newer kit, whose changes this run would undo; --overwrite goes on. */
-function refuseOlderKit(project, registry, slugs) {
-  const release = (version) => String(version).split(/[-+]/)[0]
-  const dirs = [...slugs.map((slug) => `${project.paths.ui}/${slug}`), project.paths.lib, project.paths.styles]
+/** Whether a recorded kitVersion is a later release than the kit running now. */
+function isNewerKit(version, registry) {
+  const release = (v) => String(v).split(/[-+]/)[0]
+  return Boolean(version) && release(version).localeCompare(release(registry.kitVersion), "en", { numeric: true }) > 0
+}
+
+/** Stop when a newer kit wrote any of `dirs`, the ones this run writes, since it would undo that kit's changes; --overwrite goes on. */
+function refuseOlderKit(project, registry, dirs) {
   const newer = dirs
     .filter((d) => existsSync(join(project.root, d, ".van.json")))
     .map((dir) => ({ dir, version: readManifest(join(project.root, dir))?.kitVersion }))
-    .find(({ version }) => version && release(version).localeCompare(release(registry.kitVersion), "en", { numeric: true }) > 0)
+    .find(({ version }) => isNewerKit(version, registry))
   if (!newer) return
   const what = `${newer.dir} is from kit v${newer.version}, newer than this van (v${registry.kitVersion})`
   if (!flags.overwrite) {
@@ -1151,7 +1155,7 @@ function cmdAdd(project, slugs) {
   } catch (err) {
     fail(err.message)
   }
-  refuseOlderKit(project, registry, plan.components.map((c) => c.slug))
+  refuseOlderKit(project, registry, [...plan.components.map((c) => c.dir), ...(plan.lib.length ? [lib] : [])])
 
   const blocked = flags.overwrite ? [] : plan.components.filter((c) => c.edited.length)
   const blockedLib = flags.overwrite ? [] : plan.lib.filter((f) => f.state === "edited")
@@ -1386,7 +1390,7 @@ function updateSubstrate(project, registry, dirRel, files, contentsFor) {
     }
   }
 
-  if (!flags.dryRun && Object.keys(vouched).length) {
+  if (!flags.dryRun && (Object.keys(vouched).length || isNewerKit(readManifest(dir)?.kitVersion, registry))) {
     recordSubstrate(dir, vouched, { kitVersion: registry.kitVersion, source: registry.source })
   }
   return { updated, conflicted }
@@ -1546,7 +1550,7 @@ function kitChangelog(project) {
 async function cmdUpdate(project, slugs) {
   const registry = loadRegistry()
   const { targets, retired } = pickTargets(project, registry, slugs)
-  refuseOlderKit(project, registry, targets)
+  refuseOlderKit(project, registry, [...targets.map((slug) => `${project.paths.ui}/${slug}`), project.paths.lib, project.paths.styles])
   const findBase = baseFinder()
 
   let updated = 0
@@ -1741,7 +1745,8 @@ async function cmdUpdate(project, slugs) {
     // every file has, because it picks the merge base next time, and requires
     // moves with it.
     const newRequires = diff.tracked && resolved && String(diff.requires) !== String(entry.requires)
-    if (!flags.dryRun && (Object.keys(newHashes).length || dropped.length || newRequires)) {
+    const goesBack = resolved && isNewerKit(diff.kitVersion, registry)
+    if (!flags.dryRun && (Object.keys(newHashes).length || dropped.length || newRequires || goesBack)) {
       try {
         const manifest = readManifest(targetDir) || {}
         const files = { ...manifest.files, ...newHashes }
@@ -1857,7 +1862,7 @@ Flags
                             and lib/ and styles/ files that differ with no recorded
                             hash; a file only you edited is kept
                             (van add <slug> --overwrite resets a component)
-                            (add, update) go on when a newer kit wrote the project
+                            (add, update) go on over files from a newer kit
                             (init) replace ${CONFIG_FILE} and the kit's stylesheets
   --silent                  suppress non-error output
   --no-color                disable ANSI colour

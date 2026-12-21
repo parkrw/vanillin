@@ -2987,6 +2987,31 @@ test("add and update stop at a project a newer kit wrote, and --overwrite takes 
   }
 })
 
+test("once --overwrite took an older kit's copies, the same command runs without it", (dir) => {
+  const kit = makeKit("0.10.0", { widget: { "a.jsx": "new\n" } })
+  const same = { "b.jsx": 'import { x } from "../../lib/x.js"\n' }
+  const lib = { "x.js": "export const x = 1\n" }
+  for (const [i, command] of [["add", "widget", "same"], ["update"]].entries()) {
+    const app = join(dir, command[0])
+    mkdirSync(app)
+    kit.publish(`0.1${i}.1`, { widget: { "a.jsx": "new\n" }, same }, { lib })
+    assert.equal(kit.van(app, "init").code, 0)
+    assert.equal(kit.van(app, "add", "--all").code, 0)
+    assert.ok(existsSync(join(app, "styles/.van.json")), "init recorded no styles, so nothing there can stop the second run")
+
+    // Files the older kit ships unchanged, one of them edited, still carry the newer record.
+    if (command[0] === "update") writeFileSync(join(app, "components/lib/x.js"), "export const x = 2\n")
+    kit.publish(`0.${i + 1}.0`, { widget: { "a.jsx": "old\n" }, same }, { lib })
+    assert.equal(kit.van(app, ...command).code, 1, `${command[0]} did not stop at the newer kit`)
+    assert.equal(kit.van(app, ...command, "--overwrite").code, 0)
+    const again = kit.van(app, ...command)
+    assert.equal(again.code, 0, `${command[0]}: ${again.all}`)
+    assert.equal(again.err, "")
+    assert.equal(readFileSync(join(app, "components/ui/widget/a.jsx"), "utf8"), "old\n")
+  }
+  assert.equal(readFileSync(join(dir, "update/components/lib/x.js"), "utf8"), "export const x = 2\n", "a file only the consumer edited was replaced")
+})
+
 test("a plain file named styles does not stop add, which never reads styles/", (dir) => {
   writeFileSync(join(dir, "styles"), "../shared/styles")
   const r = van(dir, "add", "badge")
