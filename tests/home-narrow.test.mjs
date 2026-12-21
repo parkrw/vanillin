@@ -1,5 +1,5 @@
 const SECTIONS = [".pg-ha", ".pg-sb", ".pg-ss", ".pg-sd", ".pg-sl", ".pg-hd-all"]
-const WIDTHS = [390, 768, 1024, 1440]
+const WIDTHS = [320, 360, 390, 768, 1024, 1440]
 
 export default async function run({ page, baseUrl, test, eq }) {
   // Elements inside the home page whose right edge passes the viewport, outside
@@ -32,7 +32,7 @@ export default async function run({ page, baseUrl, test, eq }) {
         .map((el) => `${el.tagName.toLowerCase()}.${String(el.className?.baseVal ?? el.className).split(" ")[0]} "${el.textContent}"`),
     )
 
-  await test("#home: the page never scrolls sideways, and nothing passes the viewport or truncates, at 390, 768, 1024 and 1440", async () => {
+  await test("#home: the page never scrolls sideways, and nothing passes the viewport or truncates, from 320 to 1440", async () => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.goto(`${baseUrl}/#home`)
     for (const section of SECTIONS) await page.locator(section).waitFor()
@@ -139,7 +139,7 @@ export default async function run({ page, baseUrl, test, eq }) {
     await page.goto(`${baseUrl}/#home`)
     await page.locator(".pg-sl-keyboard").waitFor()
     if (wideText) await page.addStyleTag({ content: "* { letter-spacing: 0.06em !important; }" })
-    for (const width of WIDTHS) {
+    for (const width of [390, 768, 1024, 1440]) {
       await page.setViewportSize({ width, height: 900 })
       await page.waitForTimeout(150)
       const keys = await page.locator(".pg-sl-key--live").evaluateAll((els) =>
@@ -173,6 +173,48 @@ export default async function run({ page, baseUrl, test, eq }) {
   // CI's Linux fonts set "Command" wider than macOS's do; letter-spacing widens
   // every face alike, so a label that fits only on narrow metrics fails here too.
   await test("a shown key label stays inside its key when its text runs wider", () => liveKeysHold(true))
+
+  await test("at 320 and 360 the studio's cards stay inside its stage at every density and the largest radius, in both directions", async () => {
+    await page.setViewportSize({ width: 320, height: 900 })
+    await page.goto(`${baseUrl}/#home`)
+    await page.locator(".pg-ss-card").first().waitFor()
+    await page.locator('.pg-ss-controls [role="slider"]').focus()
+    await page.keyboard.press("End")
+    eq(await page.locator(".pg-ss-controls .pg-hd-num").textContent(), "20px", "precondition: largest radius")
+    try {
+      const found = []
+      for (const dir of ["ltr", "rtl"]) {
+        await page.evaluate((value) => { document.documentElement.dir = value }, dir)
+        for (const density of ["Compact", "Comfy", "Roomy"]) {
+          await page.locator('.pg-ss-controls [role="radiogroup"][aria-label="Density"]').getByText(density, { exact: true }).click()
+          for (const width of [320, 360]) {
+            await page.setViewportSize({ width, height: 900 })
+            await page.waitForTimeout(250)
+            const spills = await page.evaluate(() => {
+              const stage = document.querySelector(".pg-ss-stage").getBoundingClientRect()
+              const outside = (inner, outer) => inner.left < outer.left - 0.5 || inner.right > outer.right + 0.5
+              const cards = [...document.querySelectorAll(".pg-ss-card")]
+              const spilled = cards.flatMap((card, index) => {
+                const box = card.getBoundingClientRect()
+                const parts = [...card.querySelectorAll("button, input, [role=radiogroup], table")].filter((el) => el.getBoundingClientRect().width > 1)
+                return [
+                  ...(outside(box, stage) ? [`card ${index} ${Math.round(box.left)}-${Math.round(box.right)}`] : []),
+                  ...parts.filter((el) => outside(el.getBoundingClientRect(), box)).map((el) => `card ${index} ${el.tagName.toLowerCase()}`),
+                ]
+              })
+              if (outside(stage, { left: 0, right: document.documentElement.clientWidth })) spilled.push("stage")
+              return cards.length === 3 ? spilled : [`${cards.length} cards`]
+            })
+            for (const spill of spills) found.push(`${dir} ${density} ${width}: ${spill}`)
+          }
+        }
+      }
+      eq(found.join(" | "), "", "past the stage")
+    } finally {
+      await page.evaluate(() => document.documentElement.removeAttribute("dir"))
+      await page.goto("about:blank")
+    }
+  })
 
   await page.setViewportSize({ width: 1280, height: 720 })
 }
