@@ -1508,6 +1508,76 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     eq(shown.after, "|Required", "the error follows its row")
   })
 
+  await test("rows that move while a rule runs show their own errors once it answers", async () => {
+    const cases = {
+      field: { start: (form) => form.trigger("rows.0.n") },
+      form: { start: (form) => form.trigger() },
+      resolver: { start: (form) => form.trigger(), resolver: true },
+    }
+    for (const [name, { start, resolver }] of Object.entries(cases)) {
+      const got = await page.evaluate(async ({ url, start, resolver }) => {
+        const reactModule = await import("/@id/react")
+        const React = reactModule.default ?? reactModule
+        const domModule = await import("/@id/react-dom/client")
+        const createRoot = domModule.createRoot ?? domModule.default.createRoot
+        const { useForm, useFieldArray } = await import(url)
+        const h = React.createElement
+        const tick = () => new Promise((r) => setTimeout(r, 50))
+        const waiting = []
+        const judge = async (v) => {
+          await new Promise((r) => waiting.push(r))
+          return v === "taken" ? "Taken" : true
+        }
+        const answer = async () => {
+          while (waiting.length) {
+            waiting.splice(0).forEach((r) => r())
+            await tick()
+          }
+        }
+        const options = { defaultValues: { rows: [{ n: "taken" }, { n: "" }, { n: "ok" }] } }
+        if (resolver)
+          options.resolver = async (values) => {
+            const rows = []
+            for (const [i, { n }] of values.rows.entries()) {
+              const message = n === "" ? "Required" : await judge(n)
+              if (message !== true) rows[i] = { n: { type: "x", message } }
+            }
+            return { values, errors: rows.length ? { rows } : {} }
+          }
+        let form, rows
+        function List() {
+          form = useForm(options)
+          rows = useFieldArray({ control: form.control, name: "rows" })
+          const { errors } = form.formState
+          return h("div", null, rows.fields.map((row, i) =>
+            h("p", { key: row.id },
+              h("input", form.register(`rows.${i}.n`, { required: "Required", validate: judge })),
+              h("b", null, errors.rows?.[i]?.n?.message))))
+        }
+        const host = document.body.appendChild(document.createElement("div"))
+        const root = createRoot(host)
+        root.render(h(List))
+        await tick()
+        if (!resolver) await form.trigger("rows.1.n")
+        const run = (0, eval)(start)(form)
+        await tick()
+        const pending = waiting.length > 0
+        rows.swap(0, 1)
+        await tick()
+        await answer()
+        await run
+        await tick()
+        const shown = [...host.querySelectorAll("p")]
+          .map((p) => `${p.querySelector("input").value}:${p.querySelector("b").textContent}`).join()
+        root.unmount()
+        host.remove()
+        return { pending, shown }
+      }, { url: formUrl, start: String(start), resolver })
+      eq(got.pending, true, `${name}: precondition: a rule is running`)
+      eq(got.shown, ":Required,taken:Taken,ok:", name)
+    }
+  })
+
   await test("fixing the only failing row after a list edit leaves no errors behind", async () => {
     const edits = { append: [{ n: "x" }], prepend: [{ n: "x" }], insert: [1, { n: "x" }], swap: [0, 1], move: [0, 1] }
     for (const [name, args] of Object.entries(edits)) {
