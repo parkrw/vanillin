@@ -25,12 +25,13 @@ export default async function run({ page, baseUrl, test, eq, near }) {
       const button = block.querySelector(".pg-code-copy")
       const outer = block.getBoundingClientRect()
       const inner = button.getBoundingClientRect()
-      const rtl = getComputedStyle(block).direction === "rtl"
+      const direction = getComputedStyle(block).direction
       return {
+        direction,
         border: getComputedStyle(block).borderTopWidth,
         position: getComputedStyle(button).position,
         top: inner.top - outer.top,
-        end: rtl ? inner.left - outer.left : outer.right - inner.right,
+        end: direction === "rtl" ? inner.left - outer.left : outer.right - inner.right,
       }
     })
 
@@ -57,12 +58,14 @@ export default async function run({ page, baseUrl, test, eq, near }) {
   await test("on a first visit to the home page the code block has its frame, and the copy button sits in its top end corner", async () => {
     await openHome(page)
     const ltr = await corner(page)
+    eq(ltr.direction, "ltr", "precondition: left to right")
     eq(ltr.border, "1px")
     eq(ltr.position, "absolute")
     near(ltr.top, 9, 0.5, "from the top")
     near(ltr.end, 9, 0.5, "from the end")
     await page.evaluate(() => (document.documentElement.dir = "rtl"))
     const rtl = await corner(page)
+    eq(rtl.direction, "rtl", "precondition: the block reads right to left")
     near(rtl.top, 9, 0.5, "from the top in RTL")
     near(rtl.end, 9, 0.5, "from the end in RTL")
   })
@@ -101,6 +104,7 @@ export default async function run({ page, baseUrl, test, eq, near }) {
         eq(await button.evaluate((el) => getComputedStyle(el).opacity), "1")
         eq(await textUnderButton(block), 0, "studio lines under the button")
         await phone.evaluate(() => (document.documentElement.dir = "rtl"))
+        eq(await block.evaluate((el) => getComputedStyle(el).direction), "rtl", "precondition: the block reads right to left")
         eq(await textUnderButton(block), 0, "studio lines under the button in RTL")
         await phone.evaluate(() => (document.documentElement.dir = "ltr"))
       }
