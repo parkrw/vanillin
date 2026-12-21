@@ -1,5 +1,7 @@
 import { Label } from "../../ui/label/label.jsx"
 import "../../ui/label/label.css"
+import { Input } from "../../ui/input/input.jsx"
+import "../../ui/input/input.css"
 import { ComponentPreview } from "../code-example.jsx"
 import { InstallSnippet } from "../install-snippet.jsx"
 import { ApiReference } from "../api-reference.jsx"
@@ -35,10 +37,10 @@ import "./ui/label/label.css"
       <section className="pg-section">
         <h3>With Input</h3>
         <ComponentPreview code={`<Label htmlFor="email">Email address</Label>
-<input id="email" type="email" placeholder="you@example.com" />`}>
+<Input id="email" type="email" placeholder="you@example.com" />`}>
           <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
             <Label htmlFor="email-demo">Email address</Label>
-            <input id="email-demo" type="email" placeholder="you@example.com" style={{ padding: "0.375rem 0.75rem", border: "1px solid var(--input)", borderRadius: "var(--radius-md)", background: "transparent" }} />
+            <Input id="email-demo" type="email" placeholder="you@example.com" />
           </div>
         </ComponentPreview>
       </section>

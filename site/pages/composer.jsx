@@ -7,6 +7,8 @@ import { RichText } from "../../ui/rich-text/rich-text.jsx"
 import "../../ui/checkbox/checkbox.css"
 import "../../ui/composer/composer.css"
 import "../../ui/rich-text/rich-text.css"
+import { Label } from "../../ui/label/label.jsx"
+import "../../ui/label/label.css"
 import { ComponentPreview } from "../code-example.jsx"
 import { InstallSnippet } from "../install-snippet.jsx"
 import { ApiReference } from "../api-reference.jsx"
@@ -80,9 +82,10 @@ function Refusable() {
           return true
         }}
       >
-        <label style={{ display: "flex", gap: "0.375rem", alignItems: "center" }}>
-          <Checkbox checked={refuse} onCheckedChange={setRefuse} /> Refuse it
-        </label>
+        <Label className="pg-row">
+          <Checkbox checked={refuse} onCheckedChange={setRefuse} />
+          Refuse it
+        </Label>
       </Composer>
       <Sent message={sent} />
     </div>

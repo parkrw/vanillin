@@ -1,4 +1,4 @@
-import { memo, useRef, useState } from "react"
+import { memo, useId, useRef, useState } from "react"
 import {
   useForm,
   Controller,
@@ -7,16 +7,67 @@ import {
   useFormContextSafe,
   useFieldArray,
 } from "../../lib/use-form.js"
+import { Badge } from "../../ui/badge/badge.jsx"
 import { Button } from "../../ui/button/button.jsx"
+import { Facts } from "../../ui/facts/facts.jsx"
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+  FieldTitle,
+} from "../../ui/field/field.jsx"
+import { Input } from "../../ui/input/input.jsx"
+import { Slider } from "../../ui/slider/slider.jsx"
+import "../../ui/badge/badge.css"
 import "../../ui/button/button.css"
-import { ComponentPreview } from "../code-example.jsx"
+import "../../ui/facts/facts.css"
+import "../../ui/field/field.css"
+import "../../ui/input/input.css"
+import "../../ui/label/label.css"
+import "../../ui/slider/slider.css"
+import { CodeBlock, ComponentPreview } from "../code-example.jsx"
 import { ApiReference } from "../api-reference.jsx"
 import "../code-example.css"
 import "../api-reference.css"
 
+const narrow = { inlineSize: "100%", maxInlineSize: "28rem" }
+const json = (value) => JSON.stringify(value, null, 2)
+
+function InputField({ label, error, errorPg, ...props }) {
+  const id = useId()
+  return (
+    <Field data-invalid={error ? "" : undefined}>
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      <Input
+        id={id}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-error` : undefined}
+        {...props}
+      />
+      <FieldError id={`${id}-error`} data-pg={errorPg} errors={[error]} />
+    </Field>
+  )
+}
+
 /* ================================================================== */
 /*  Usage                                                              */
 /* ================================================================== */
+
+const USAGE = `const { register, handleSubmit } = useForm({
+  defaultValues: { email: "" },
+})
+
+<form onSubmit={handleSubmit((data) => console.log(data))}>
+  <FieldGroup>
+    <Field>
+      <FieldLabel htmlFor="email">Email</FieldLabel>
+      <Input id="email" placeholder="you@example.com" {...register("email")} />
+    </Field>
+    <Button type="submit">Send</Button>
+  </FieldGroup>
+</form>`
 
 function UsageDemo() {
   const { register, handleSubmit } = useForm({
@@ -24,12 +75,14 @@ function UsageDemo() {
   })
   const [result, setResult] = useState(null)
   return (
-    <div>
-      <form onSubmit={handleSubmit((data) => setResult(JSON.stringify(data)))}>
-        <input placeholder="Email" {...register("email")} />
-        <Button type="submit">Send</Button>
+    <div style={narrow}>
+      <form onSubmit={handleSubmit((data) => setResult(json(data)))}>
+        <FieldGroup>
+          <InputField label="Email" placeholder="you@example.com" {...register("email")} />
+          <Button type="submit">Send</Button>
+        </FieldGroup>
       </form>
-      {result && <pre>{result}</pre>}
+      {result && <CodeBlock className="pg-result" code={result} />}
     </div>
   )
 }
@@ -38,14 +91,15 @@ function UsageDemo() {
 /*  Section 1: Render-isolation test                                  */
 /* ================================================================== */
 
-const IsolatedField = memo(function IsolatedField({ name, register }) {
+const IsolatedField = memo(function IsolatedField({ name, label, register }) {
   const count = useRef(0)
   count.current++
   return (
-    <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-      <label>{name}</label>
-      <input data-pg={`uf-input-${name}`} {...register(name)} />
-      <span data-pg={`uf-renders-${name}`}>{count.current}</span>
+    <div>
+      <InputField label={label} data-pg={`uf-input-${name}`} {...register(name)} />
+      <Badge variant="secondary" style={{ marginBlockStart: "var(--space-2)" }}>
+        Renders:&nbsp;<span data-pg={`uf-renders-${name}`}>{count.current}</span>
+      </Badge>
     </div>
   )
 })
@@ -68,24 +122,30 @@ function RenderIsolation() {
 
 {/* Typing in one field does not re-render siblings */}
 <form onSubmit={handleSubmit((data) => setSubmitted(data))}>
-  <input {...register("fieldA")} />
-  <input {...register("fieldB")} />
-  <Button type="submit">Submit</Button>
+  <FieldGroup>
+    <Field>
+      <FieldLabel htmlFor="a">Field A</FieldLabel>
+      <Input id="a" {...register("fieldA")} />
+    </Field>
+    <Field>
+      <FieldLabel htmlFor="b">Field B</FieldLabel>
+      <Input id="b" {...register("fieldB")} />
+    </Field>
+    <Button type="submit">Submit</Button>
+  </FieldGroup>
 </form>`}>
-        <div>
-          <form
-            onSubmit={handleSubmit((data) => setSubmitted(data))}
-          >
-            <IsolatedField name="fieldA" register={register} />
-            <IsolatedField name="fieldB" register={register} />
-            <Button type="submit" data-pg="uf-isolation-submit">
-              Submit
-            </Button>
+        <div style={narrow}>
+          <form onSubmit={handleSubmit((data) => setSubmitted(data))}>
+            <FieldGroup>
+              <IsolatedField name="fieldA" label="Field A" register={register} />
+              <IsolatedField name="fieldB" label="Field B" register={register} />
+              <Button type="submit" data-pg="uf-isolation-submit">
+                Submit
+              </Button>
+            </FieldGroup>
           </form>
           {submitted && (
-            <pre data-pg="uf-isolation-result">
-              {JSON.stringify(submitted)}
-            </pre>
+            <CodeBlock className="pg-result" data-pg="uf-isolation-result" code={json(submitted)} />
           )}
         </div>
       </ComponentPreview>
@@ -122,105 +182,102 @@ function BuiltInValidation() {
 })
 
 <form onSubmit={handleSubmit(onValid, onInvalid)}>
-  <input placeholder="username" {...register("username", {
-    required: "Username is required",
-    minLength: { value: 3, message: "Min 3 chars" },
-  })} />
-  {errors.username && <span>{errors.username.message}</span>}
+  <FieldGroup>
+    <Field data-invalid={errors.username ? "" : undefined}>
+      <FieldLabel htmlFor="username">Username</FieldLabel>
+      <Input id="username" aria-invalid={!!errors.username} {...register("username", {
+        required: "Username is required",
+        minLength: { value: 3, message: "Min 3 chars" },
+      })} />
+      <FieldError errors={[errors.username]} />
+    </Field>
 
-  <input type="number" placeholder="age" {...register("age", {
-    required: "Age is required",
-    min: { value: 1, message: "Min 1" },
-  })} />
-  {errors.age && <span>{errors.age.message}</span>}
+    <Field data-invalid={errors.age ? "" : undefined}>
+      <FieldLabel htmlFor="age">Age</FieldLabel>
+      <Input id="age" type="number" aria-invalid={!!errors.age} {...register("age", {
+        required: "Age is required",
+        min: { value: 1, message: "Min 1" },
+        max: { value: 150, message: "Max 150" },
+      })} />
+      <FieldError errors={[errors.age]} />
+    </Field>
 
-  <Button type="submit">Submit</Button>
-  <Button onClick={() => setError("username", { type: "manual", message: "Already taken" })}>
-    Set error
-  </Button>
-  <Button onClick={() => clearErrors("username")}>Clear error</Button>
-  <Button onClick={() => trigger("username")}>Trigger</Button>
+    <Button type="submit">Submit</Button>
+    <Button type="button" variant="outline"
+      onClick={() => setError("username", { type: "manual", message: "Already taken" })}>
+      Set error
+    </Button>
+    <Button type="button" variant="outline" onClick={() => clearErrors("username")}>Clear error</Button>
+    <Button type="button" variant="outline" onClick={() => trigger("username")}>Trigger</Button>
+  </FieldGroup>
 </form>`}>
-        <div>
+        <div style={narrow}>
           <form
             onSubmit={handleSubmit(
-              (data) => setResult(JSON.stringify(data)),
-              (errs) => setResult("invalid:" + JSON.stringify(errs))
+              (data) => setResult(json(data)),
+              (errs) => setResult("invalid:" + json(errs))
             )}
           >
-            <div>
-              <input
+            <FieldGroup>
+              <InputField
+                label="Username"
                 data-pg="uf-builtin-username"
-                placeholder="username"
+                error={errors.username}
+                errorPg="uf-builtin-err-username"
                 {...register("username", {
                   required: "Username is required",
                   minLength: { value: 3, message: "Min 3 chars" },
                 })}
               />
-              {errors.username && (
-                <span data-pg="uf-builtin-err-username">
-                  {errors.username.message}
-                </span>
-              )}
-            </div>
-            <div>
-              <input
-                data-pg="uf-builtin-age"
-                placeholder="age"
+              <InputField
+                label="Age"
                 type="number"
+                data-pg="uf-builtin-age"
+                error={errors.age}
+                errorPg="uf-builtin-err-age"
                 {...register("age", {
                   required: "Age is required",
                   min: { value: 1, message: "Min 1" },
                   max: { value: 150, message: "Max 150" },
                 })}
               />
-              {errors.age && (
-                <span data-pg="uf-builtin-err-age">{errors.age.message}</span>
-              )}
-            </div>
-            <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", marginBlockStart: "0.5rem" }}>
-              <Button type="submit" data-pg="uf-builtin-submit">
-                Submit
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                data-pg="uf-builtin-set-error"
-                onClick={() =>
-                  setError("username", {
-                    type: "manual",
-                    message: "Already taken",
-                  })
-                }
-              >
-                Set error
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                data-pg="uf-builtin-clear"
-                onClick={() => clearErrors("username")}
-              >
-                Clear error
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                data-pg="uf-builtin-trigger"
-                onClick={() => trigger("username")}
-              >
-                Trigger
-              </Button>
-            </div>
+              <div className="pg-row">
+                <Button type="submit" data-pg="uf-builtin-submit">
+                  Submit
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  data-pg="uf-builtin-set-error"
+                  onClick={() =>
+                    setError("username", {
+                      type: "manual",
+                      message: "Already taken",
+                    })
+                  }
+                >
+                  Set error
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  data-pg="uf-builtin-clear"
+                  onClick={() => clearErrors("username")}
+                >
+                  Clear error
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  data-pg="uf-builtin-trigger"
+                  onClick={() => trigger("username")}
+                >
+                  Trigger
+                </Button>
+              </div>
+            </FieldGroup>
           </form>
-          {result && (
-            <pre data-pg="uf-builtin-result" style={{ whiteSpace: "pre-wrap", wordBreak: "break-all" }}>
-              {result}
-            </pre>
-          )}
+          {result && <CodeBlock className="pg-result" data-pg="uf-builtin-result" code={result} />}
         </div>
       </ComponentPreview>
     </section>
@@ -236,6 +293,7 @@ function WatchDemo() {
     defaultValues: { first: "Jane", last: "Doe" },
   })
   const first = watch("first")
+  const [read, setRead] = useState("not read yet")
   return (
     <section className="pg-section" data-pg="uf-watch">
       <h3>Watch / setValue / reset</h3>
@@ -250,26 +308,29 @@ function WatchDemo() {
 })
 const first = watch("first")
 
-<input {...register("first")} />
-<input {...register("last")} />
-<span>watched: {first}</span>
+<Field>
+  <FieldLabel htmlFor="first">First name</FieldLabel>
+  <Input id="first" {...register("first")} />
+</Field>
+<Field>
+  <FieldLabel htmlFor="last">Last name</FieldLabel>
+  <Input id="last" {...register("last")} />
+</Field>
 
-<Button onClick={() => setValue("first", "Updated", { shouldDirty: true })}>
+<Button variant="outline" onClick={() => setValue("first", "Updated", { shouldDirty: true })}>
   setValue
 </Button>
-<Button onClick={() => reset()}>Reset</Button>
-<Button onClick={() => console.log(getValues())}>getValues</Button>`}>
-        <div>
-          <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", alignItems: "center" }}>
-            <input data-pg="uf-watch-first" {...register("first")} />
-            <input data-pg="uf-watch-last" {...register("last")} />
-            <span>watched: </span><span data-pg="uf-watch-value">{first}</span>
-          </div>
-          <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", marginBlockStart: "0.5rem" }}>
+<Button variant="outline" onClick={() => reset()}>Reset</Button>
+<Button variant="outline" onClick={() => console.log(getValues())}>getValues</Button>
+
+<Facts verbatim ruled={false} items={[{ label: 'watch("first")', value: first }]} />`}>
+        <FieldGroup style={narrow}>
+          <InputField label="First name" data-pg="uf-watch-first" {...register("first")} />
+          <InputField label="Last name" data-pg="uf-watch-last" {...register("last")} />
+          <div className="pg-row">
             <Button
               type="button"
               variant="outline"
-              size="sm"
               data-pg="uf-watch-setval"
               onClick={() =>
                 setValue("first", "Updated", { shouldDirty: true })
@@ -280,7 +341,6 @@ const first = watch("first")
             <Button
               type="button"
               variant="outline"
-              size="sm"
               data-pg="uf-watch-reset"
               onClick={() => reset()}
             >
@@ -289,25 +349,28 @@ const first = watch("first")
             <Button
               type="button"
               variant="outline"
-              size="sm"
               data-pg="uf-watch-getvals"
-              onClick={() => {
-                const v = getValues()
-                document.querySelector('[data-pg="uf-watch-getvals-out"]').textContent = JSON.stringify(v)
-              }}
+              onClick={() => setRead(JSON.stringify(getValues()))}
             >
               getValues
             </Button>
-            <span data-pg="uf-watch-getvals-out"></span>
           </div>
-        </div>
+          <Facts
+            verbatim
+            ruled={false}
+            items={[
+              { label: 'watch("first")', value: <span data-pg="uf-watch-value">{first}</span> },
+              { label: "getValues()", value: <span data-pg="uf-watch-getvals-out">{read}</span> },
+            ]}
+          />
+        </FieldGroup>
       </ComponentPreview>
     </section>
   )
 }
 
 /* ================================================================== */
-/*  Section 4: formState (dirty / touched), C7 fix: labeled lines    */
+/*  Section 4: formState (dirty / touched)                             */
 /* ================================================================== */
 
 function FormStateDemo() {
@@ -321,28 +384,31 @@ function FormStateDemo() {
       <ComponentPreview code={`const { register, formState: { isDirty, dirtyFields, touchedFields } } =
   useForm({ defaultValues: { color: "red" } })
 
-<input {...register("color")} />
-<div>isDirty: {String(isDirty)}</div>
-<div>dirtyFields: {JSON.stringify(dirtyFields)}</div>
-<div>touchedFields: {JSON.stringify(touchedFields)}</div>`}>
-        <div>
-          <input data-pg="uf-formstate-color" {...register("color")} />
-          <div style={{ marginBlockStart: "0.5rem" }}>
-            isDirty: <span data-pg="uf-formstate-dirty">{String(isDirty)}</span>
-          </div>
-          <div>
-            dirtyFields:{" "}
-            <span data-pg="uf-formstate-dirtyfields">
-              {JSON.stringify(dirtyFields)}
-            </span>
-          </div>
-          <div>
-            touchedFields:{" "}
-            <span data-pg="uf-formstate-touched">
-              {JSON.stringify(touchedFields)}
-            </span>
-          </div>
-        </div>
+<Field>
+  <FieldLabel htmlFor="color">Color</FieldLabel>
+  <Input id="color" {...register("color")} />
+</Field>
+<Facts
+  verbatim
+  ruled={false}
+  items={[
+    { label: "isDirty", value: String(isDirty) },
+    { label: "dirtyFields", value: JSON.stringify(dirtyFields) },
+    { label: "touchedFields", value: JSON.stringify(touchedFields) },
+  ]}
+/>`}>
+        <FieldGroup style={narrow}>
+          <InputField label="Color" data-pg="uf-formstate-color" {...register("color")} />
+          <Facts
+            verbatim
+            ruled={false}
+            items={[
+              { label: "isDirty", value: <span data-pg="uf-formstate-dirty">{String(isDirty)}</span> },
+              { label: "dirtyFields", value: <span data-pg="uf-formstate-dirtyfields">{JSON.stringify(dirtyFields)}</span> },
+              { label: "touchedFields", value: <span data-pg="uf-formstate-touched">{JSON.stringify(touchedFields)}</span> },
+            ]}
+          />
+        </FieldGroup>
       </ComponentPreview>
     </section>
   )
@@ -357,6 +423,7 @@ function ControllerDemo() {
     defaultValues: { rating: 3 },
   })
   const [result, setResult] = useState(null)
+  const labelId = useId()
   return (
     <section className="pg-section" data-pg="uf-controller">
       <h3>Controller</h3>
@@ -369,44 +436,58 @@ function ControllerDemo() {
 })
 
 <form onSubmit={handleSubmit(onSubmit)}>
-  <Controller
-    name="rating"
-    control={control}
-    render={({ field }) => (
-      <input
-        type="range" min="1" max="5"
-        value={field.value}
-        onChange={(e) => field.onChange(Number(e.target.value))}
-        onBlur={field.onBlur}
-        ref={field.ref}
-      />
-    )}
-  />
-  <Button type="submit">Submit</Button>
+  <FieldGroup>
+    <Controller
+      name="rating"
+      control={control}
+      render={({ field }) => (
+        <Field>
+          <FieldTitle id="rating">Rating</FieldTitle>
+          <Slider
+            aria-labelledby="rating"
+            min={1}
+            max={5}
+            tickStep={1}
+            tickLabels
+            value={[field.value]}
+            onValueChange={([next]) => field.onChange(next)}
+            onBlur={field.onBlur}
+          />
+        </Field>
+      )}
+    />
+    <Button type="submit">Submit</Button>
+  </FieldGroup>
 </form>`}>
-        <div>
-          <form onSubmit={handleSubmit((d) => setResult(JSON.stringify(d)))}>
-            <Controller
-              name="rating"
-              control={control}
-              render={({ field }) => (
-                <input
-                  data-pg="uf-controller-rating"
-                  type="range"
-                  min="1"
-                  max="5"
-                  value={field.value}
-                  onChange={(e) => field.onChange(Number(e.target.value))}
-                  onBlur={field.onBlur}
-                  ref={field.ref}
-                />
-              )}
-            />
-            <Button type="submit" data-pg="uf-controller-submit">
-              Submit
-            </Button>
+        <div style={narrow}>
+          <form onSubmit={handleSubmit((d) => setResult(json(d)))}>
+            <FieldGroup>
+              <Controller
+                name="rating"
+                control={control}
+                render={({ field }) => (
+                  <Field>
+                    <FieldTitle id={labelId}>Rating</FieldTitle>
+                    <Slider
+                      data-pg="uf-controller-rating"
+                      aria-labelledby={labelId}
+                      min={1}
+                      max={5}
+                      tickStep={1}
+                      tickLabels
+                      value={[field.value]}
+                      onValueChange={([next]) => field.onChange(next)}
+                      onBlur={field.onBlur}
+                    />
+                  </Field>
+                )}
+              />
+              <Button type="submit" data-pg="uf-controller-submit">
+                Submit
+              </Button>
+            </FieldGroup>
           </form>
-          {result && <pre data-pg="uf-controller-result">{result}</pre>}
+          {result && <CodeBlock className="pg-result" data-pg="uf-controller-result" code={result} />}
         </div>
       </ComponentPreview>
     </section>
@@ -420,16 +501,19 @@ function ControllerDemo() {
 function ContextChild() {
   const { register, formState: { errors } } = useFormContext()
   return (
-    <div>
-      <input data-pg="uf-ctx-email" {...register("email", { required: "Email required" })} />
-      {errors.email && <span data-pg="uf-ctx-err">{errors.email.message}</span>}
-    </div>
+    <InputField
+      label="Email"
+      data-pg="uf-ctx-email"
+      error={errors.email}
+      errorPg="uf-ctx-err"
+      {...register("email", { required: "Email required" })}
+    />
   )
 }
 
 function SafeContextProbe({ hook }) {
   const ctx = useFormContextSafe()
-  return <span data-pg={hook}>{ctx === null ? "null" : "methods"}</span>
+  return <Badge variant="secondary" data-pg={hook}>{ctx === null ? "null" : "methods"}</Badge>
 }
 
 function ContextDemo() {
@@ -447,33 +531,41 @@ function ContextDemo() {
 
 <FormProvider {...methods}>
   <form onSubmit={methods.handleSubmit(onSubmit)}>
-    <ContextChild />
-    <Button type="submit">Submit</Button>
+    <FieldGroup>
+      <ContextChild />
+      <Button type="submit">Submit</Button>
+    </FieldGroup>
   </form>
 </FormProvider>
 
 function ContextChild() {
   const { register, formState: { errors } } = useFormContext()
   return (
-    <div>
-      <input {...register("email", { required: "Email required" })} />
-      {errors.email && <span>{errors.email.message}</span>}
-    </div>
+    <Field data-invalid={errors.email ? "" : undefined}>
+      <FieldLabel htmlFor="email">Email</FieldLabel>
+      <Input id="email" aria-invalid={!!errors.email} {...register("email", { required: "Email required" })} />
+      <FieldError errors={[errors.email]} />
+    </Field>
   )
 }`}>
-        <div>
+        <div style={narrow}>
           <FormProvider {...methods}>
-            <form onSubmit={methods.handleSubmit((d) => setResult(JSON.stringify(d)))}>
-              <ContextChild />
-              <SafeContextProbe hook="uf-ctx-safe-inside" />
-              <Button type="submit" data-pg="uf-ctx-submit">Submit</Button>
+            <form onSubmit={methods.handleSubmit((d) => setResult(json(d)))}>
+              <FieldGroup>
+                <ContextChild />
+                <Button type="submit" data-pg="uf-ctx-submit">Submit</Button>
+                <FieldDescription>
+                  <code>useFormContextSafe</code> inside the provider:{" "}
+                  <SafeContextProbe hook="uf-ctx-safe-inside" />
+                </FieldDescription>
+              </FieldGroup>
             </form>
           </FormProvider>
-          {result && <pre data-pg="uf-ctx-result">{result}</pre>}
-          <p style={{ margin: 0 }}>
+          <FieldDescription style={{ marginBlockStart: "var(--space-2)" }}>
             <code>useFormContextSafe</code> outside any provider:{" "}
             <SafeContextProbe hook="uf-ctx-safe-outside" />
-          </p>
+          </FieldDescription>
+          {result && <CodeBlock className="pg-result" data-pg="uf-ctx-result" code={result} />}
         </div>
       </ComponentPreview>
     </section>
@@ -501,79 +593,90 @@ const { fields, append, remove, swap, move, prepend } =
   useFieldArray({ control, name: "items" })
 
 <form onSubmit={handleSubmit(onSubmit)}>
-  {fields.map((f, i) => (
-    <div key={f.id}>
-      <input {...register(\`items.\${i}.name\`)} />
-      <Button onClick={() => remove(i)}>X</Button>
-    </div>
-  ))}
-  <Button onClick={() => append({ name: "" })}>Append</Button>
-  <Button onClick={() => prepend({ name: "prepended" })}>Prepend</Button>
-  <Button type="submit">Submit</Button>
+  <FieldGroup>
+    {fields.map((f, i) => (
+      <Field key={f.id} orientation="horizontal">
+        <Input aria-label={\`Item \${i + 1}\`} {...register(\`items.\${i}.name\`)} />
+        <Button type="button" variant="outline" onClick={() => remove(i)}>Remove</Button>
+      </Field>
+    ))}
+    <Button type="button" variant="outline" onClick={() => append({ name: "" })}>Append</Button>
+    <Button type="button" variant="outline" onClick={() => prepend({ name: "prepended" })}>Prepend</Button>
+    <Button type="button" variant="outline" disabled={fields.length < 2} onClick={() => swap(0, 1)}>
+      Swap first two
+    </Button>
+    <Button type="button" variant="outline" disabled={fields.length < 2} onClick={() => move(0, fields.length - 1)}>
+      First to end
+    </Button>
+    <Button type="submit">Submit</Button>
+  </FieldGroup>
 </form>`}>
-        <div>
-          <form onSubmit={handleSubmit((d) => setResult(JSON.stringify(d)))}>
-            {fields.map((f, i) => (
-              <div key={f.id} style={{ display: "flex", gap: 4 }}>
-                <input
-                  data-pg={`uf-fa-item-${i}`}
-                  {...register(`items.${i}.name`)}
-                />
+        <div style={narrow}>
+          <form onSubmit={handleSubmit((d) => setResult(json(d)))}>
+            <FieldGroup>
+              {fields.map((f, i) => (
+                <Field key={f.id} orientation="horizontal">
+                  <Input
+                    aria-label={`Item ${i + 1}`}
+                    data-pg={`uf-fa-item-${i}`}
+                    {...register(`items.${i}.name`)}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    aria-label={`Remove item ${i + 1}`}
+                    data-pg={`uf-fa-remove-${i}`}
+                    onClick={() => remove(i)}
+                  >
+                    Remove
+                  </Button>
+                </Field>
+              ))}
+              <FieldDescription>
+                Items: <span data-pg="uf-fa-count">{fields.length}</span>
+              </FieldDescription>
+              <div className="pg-row">
                 <Button
                   type="button"
                   variant="outline"
-                  size="sm"
-                  data-pg={`uf-fa-remove-${i}`}
-                  onClick={() => remove(i)}
+                  data-pg="uf-fa-append"
+                  onClick={() => append({ name: "" })}
                 >
-                  X
+                  Append
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  data-pg="uf-fa-prepend"
+                  onClick={() => prepend({ name: "prepended" })}
+                >
+                  Prepend
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  data-pg="uf-fa-swap"
+                  disabled={fields.length < 2}
+                  onClick={() => swap(0, 1)}
+                >
+                  Swap first two
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  data-pg="uf-fa-move"
+                  disabled={fields.length < 2}
+                  onClick={() => move(0, fields.length - 1)}
+                >
+                  First to end
                 </Button>
               </div>
-            ))}
-            <span data-pg="uf-fa-count">{fields.length}</span>
-            <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", marginBlockStart: "0.5rem" }}>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                data-pg="uf-fa-append"
-                onClick={() => append({ name: "" })}
-              >
-                Append
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                data-pg="uf-fa-prepend"
-                onClick={() => prepend({ name: "prepended" })}
-              >
-                Prepend
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                data-pg="uf-fa-swap"
-                onClick={() => { if (fields.length >= 2) swap(0, 1) }}
-              >
-                Swap 0,1
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                data-pg="uf-fa-move"
-                onClick={() => { if (fields.length >= 2) move(0, fields.length - 1) }}
-              >
-                Move 0→end
-              </Button>
               <Button type="submit" data-pg="uf-fa-submit">
                 Submit
               </Button>
-            </div>
+            </FieldGroup>
           </form>
-          {result && <pre data-pg="uf-fa-result">{result}</pre>}
+          {result && <CodeBlock className="pg-result" data-pg="uf-fa-result" code={result} />}
         </div>
       </ComponentPreview>
     </section>
@@ -601,43 +704,47 @@ function NestedPaths() {
 })
 
 <form onSubmit={handleSubmit(onSubmit)}>
-  <input {...register("user.address.city")} />
-  <input {...register("user.address.zip")} />
-  <Button type="submit">Submit</Button>
-  <Button onClick={() => setValue("user.address.city", "Seattle", { shouldDirty: true })}>
-    Set city
-  </Button>
+  <FieldGroup>
+    <Field>
+      <FieldLabel htmlFor="city">City</FieldLabel>
+      <Input id="city" {...register("user.address.city")} />
+    </Field>
+    <Field>
+      <FieldLabel htmlFor="zip">ZIP code</FieldLabel>
+      <Input id="zip" {...register("user.address.zip")} />
+    </Field>
+    <Button type="submit">Submit</Button>
+    <Button type="button" variant="outline"
+      onClick={() => setValue("user.address.city", "Seattle", { shouldDirty: true })}>
+      Set city
+    </Button>
+  </FieldGroup>
 </form>`}>
-        <div>
-          <form onSubmit={handleSubmit((d) => setResult(JSON.stringify(d)))}>
-            <input
-              data-pg="uf-nested-city"
-              {...register("user.address.city")}
-            />
-            <input
-              data-pg="uf-nested-zip"
-              {...register("user.address.zip")}
-            />
-            <div style={{ display: "flex", gap: "0.5rem", marginBlockStart: "0.5rem" }}>
-              <Button type="submit" data-pg="uf-nested-submit">
-                Submit
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                data-pg="uf-nested-setval"
-                onClick={() =>
-                  setValue("user.address.city", "Seattle", {
-                    shouldDirty: true,
-                  })
-                }
-              >
-                Set city
-              </Button>
-            </div>
+        <div style={narrow}>
+          <form onSubmit={handleSubmit((d) => setResult(json(d)))}>
+            <FieldGroup>
+              <InputField label="City" data-pg="uf-nested-city" {...register("user.address.city")} />
+              <InputField label="ZIP code" data-pg="uf-nested-zip" {...register("user.address.zip")} />
+              <div className="pg-row">
+                <Button type="submit" data-pg="uf-nested-submit">
+                  Submit
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  data-pg="uf-nested-setval"
+                  onClick={() =>
+                    setValue("user.address.city", "Seattle", {
+                      shouldDirty: true,
+                    })
+                  }
+                >
+                  Set city
+                </Button>
+              </div>
+            </FieldGroup>
           </form>
-          {result && <pre data-pg="uf-nested-result">{result}</pre>}
+          {result && <CodeBlock className="pg-result" data-pg="uf-nested-result" code={result} />}
         </div>
       </ComponentPreview>
     </section>
@@ -705,38 +812,56 @@ const { register, handleSubmit, formState: { errors } } = useForm({
 })
 
 <form onSubmit={handleSubmit(onValid, onInvalid)}>
-  <input placeholder="email" {...register("email")} />
-  {errors.email && <span>{errors.email.message}</span>}
-  <input placeholder="age" {...register("age")} />
-  <input placeholder="city" {...register("address.city")} />
-  <Button type="submit">Submit</Button>
+  <FieldGroup>
+    <Field data-invalid={errors.email ? "" : undefined}>
+      <FieldLabel htmlFor="email">Email</FieldLabel>
+      <Input id="email" aria-invalid={!!errors.email} {...register("email")} />
+      <FieldError errors={[errors.email]} />
+    </Field>
+    <Field>
+      <FieldLabel htmlFor="age">Age</FieldLabel>
+      <Input id="age" {...register("age")} />
+    </Field>
+    <Field>
+      <FieldLabel htmlFor="city">City</FieldLabel>
+      <Input id="city" {...register("address.city")} />
+    </Field>
+    <Button type="submit">Submit</Button>
+  </FieldGroup>
 </form>`}>
-        <div>
+        <div style={narrow}>
           <form
             onSubmit={handleSubmit(
-              (data) => setResult("ok:" + JSON.stringify(data)),
-              (errs) => setResult("invalid:" + JSON.stringify(errs))
+              (data) => setResult("ok:" + json(data)),
+              (errs) => setResult("invalid:" + json(errs))
             )}
           >
-            <input data-pg="uf-resolver-email" placeholder="email" {...register("email")} />
-            {errors.email && (
-              <span data-pg="uf-resolver-err-email">{errors.email.message}</span>
-            )}
-            <input data-pg="uf-resolver-age" placeholder="age" {...register("age")} />
-            {errors.age && (
-              <span data-pg="uf-resolver-err-age">{errors.age.message}</span>
-            )}
-            <input
-              data-pg="uf-resolver-city"
-              placeholder="city"
-              {...register("address.city")}
-            />
-            {errors.address?.city && (
-              <span data-pg="uf-resolver-err-city">{errors.address.city.message}</span>
-            )}
-            <Button type="submit" data-pg="uf-resolver-submit">Submit</Button>
+            <FieldGroup>
+              <InputField
+                label="Email"
+                data-pg="uf-resolver-email"
+                error={errors.email}
+                errorPg="uf-resolver-err-email"
+                {...register("email")}
+              />
+              <InputField
+                label="Age"
+                data-pg="uf-resolver-age"
+                error={errors.age}
+                errorPg="uf-resolver-err-age"
+                {...register("age")}
+              />
+              <InputField
+                label="City"
+                data-pg="uf-resolver-city"
+                error={errors.address?.city}
+                errorPg="uf-resolver-err-city"
+                {...register("address.city")}
+              />
+              <Button type="submit" data-pg="uf-resolver-submit">Submit</Button>
+            </FieldGroup>
           </form>
-          {result && <pre data-pg="uf-resolver-result">{result}</pre>}
+          {result && <CodeBlock className="pg-result" data-pg="uf-resolver-result" code={result} />}
           <pre data-pg="uf-resolver-opts" style={{ display: "none" }}>
             {lastResolverOptions ? JSON.stringify({
               hasFields: typeof lastResolverOptions.fields === "object",
@@ -752,7 +877,7 @@ const { register, handleSubmit, formState: { errors } } = useForm({
 }
 
 /* ================================================================== */
-/*  Section 10: Validation modes, C7 fix: labeled lines              */
+/*  Section 10: Validation modes                                      */
 /* ================================================================== */
 
 function ValidationModes() {
@@ -776,34 +901,45 @@ function ValidationModes() {
   })
 
 <form onSubmit={handleSubmit(() => {})}>
-  <input {...register("field", { required: "Required" })} />
-  {errors.field && <span>{errors.field.message}</span>}
-  <div>isSubmitted: {String(isSubmitted)}</div>
-  <div>isValid: {String(isValid)}</div>
-  <Button type="submit">Submit</Button>
+  <FieldGroup>
+    <Field data-invalid={errors.field ? "" : undefined}>
+      <FieldLabel htmlFor="field">Name</FieldLabel>
+      <Input id="field" aria-invalid={!!errors.field} {...register("field", { required: "Required" })} />
+      <FieldError errors={[errors.field]} />
+    </Field>
+    <Facts
+      verbatim
+      ruled={false}
+      items={[
+        { label: "isSubmitted", value: String(isSubmitted) },
+        { label: "isValid", value: String(isValid) },
+      ]}
+    />
+    <Button type="submit">Submit</Button>
+  </FieldGroup>
 </form>`}>
-        <div>
-          <form onSubmit={handleSubmit(() => {})}>
-            <input
+        <form style={narrow} onSubmit={handleSubmit(() => {})}>
+          <FieldGroup>
+            <InputField
+              label="Name"
               data-pg="uf-modes-field"
+              error={errors.field}
+              errorPg="uf-modes-err"
               {...register("field", { required: "Required" })}
             />
-            {errors.field && (
-              <span data-pg="uf-modes-err">{errors.field.message}</span>
-            )}
-            <div style={{ marginBlockStart: "0.5rem" }}>
-              isSubmitted:{" "}
-              <span data-pg="uf-modes-submitted">{String(isSubmitted)}</span>
-            </div>
-            <div>
-              isValid:{" "}
-              <span data-pg="uf-modes-valid">{String(isValid)}</span>
-            </div>
-            <Button type="submit" data-pg="uf-modes-submit" style={{ marginBlockStart: "0.5rem" }}>
+            <Facts
+              verbatim
+              ruled={false}
+              items={[
+                { label: "isSubmitted", value: <span data-pg="uf-modes-submitted">{String(isSubmitted)}</span> },
+                { label: "isValid", value: <span data-pg="uf-modes-valid">{String(isValid)}</span> },
+              ]}
+            />
+            <Button type="submit" data-pg="uf-modes-submit">
               Submit
             </Button>
-          </form>
-        </div>
+          </FieldGroup>
+        </form>
       </ComponentPreview>
     </section>
   )
@@ -823,7 +959,7 @@ function GatedSubmit() {
   return (
     <section className="pg-section" data-pg="uf-gated">
       <h3>Submit gated on isValid</h3>
-      <p style={{ margin: 0 }}>
+      <p className="pg-desc">
         The button stays disabled until every rule passes, so filling one
         field leaves it disabled while the other is empty. Reset checks the
         restored values against the rules, so empty required fields keep the
@@ -833,35 +969,37 @@ function GatedSubmit() {
   useForm({ defaultValues: { name: "", email: "" }, mode: "onChange" })
 
 <form onSubmit={handleSubmit(() => {})}>
-  <input {...register("name", { required: "Required" })} />
-  <input {...register("email", { required: "Required" })} />
-  <Button type="submit" disabled={!isValid}>Submit</Button>
-  <Button type="button" variant="outline" onClick={() => reset()}>Reset</Button>
+  <FieldGroup>
+    <Field>
+      <FieldLabel htmlFor="name">Name</FieldLabel>
+      <Input id="name" {...register("name", { required: "Required" })} />
+    </Field>
+    <Field>
+      <FieldLabel htmlFor="email">Email</FieldLabel>
+      <Input id="email" {...register("email", { required: "Required" })} />
+    </Field>
+    <Button type="submit" disabled={!isValid}>Submit</Button>
+    <Button type="button" variant="outline" onClick={() => reset()}>Reset</Button>
+  </FieldGroup>
 </form>`}>
-        <form onSubmit={handleSubmit(() => {})}>
-          <input
-            data-pg="uf-gated-field"
-            aria-label="Name"
-            {...register("name", { required: "Required" })}
-          />
-          <input
-            data-pg="uf-gated-email"
-            aria-label="Email"
-            {...register("email", { required: "Required" })}
-          />
-          <div style={{ display: "flex", gap: "0.5rem", marginBlockStart: "0.5rem" }}>
-            <Button type="submit" data-pg="uf-gated-submit" disabled={!isValid}>
-              Submit
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              data-pg="uf-gated-reset"
-              onClick={() => reset()}
-            >
-              Reset
-            </Button>
-          </div>
+        <form style={narrow} onSubmit={handleSubmit(() => {})}>
+          <FieldGroup>
+            <InputField label="Name" data-pg="uf-gated-field" {...register("name", { required: "Required" })} />
+            <InputField label="Email" data-pg="uf-gated-email" {...register("email", { required: "Required" })} />
+            <div className="pg-row">
+              <Button type="submit" data-pg="uf-gated-submit" disabled={!isValid}>
+                Submit
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                data-pg="uf-gated-reset"
+                onClick={() => reset()}
+              >
+                Reset
+              </Button>
+            </div>
+          </FieldGroup>
         </form>
       </ComponentPreview>
     </section>
@@ -874,75 +1012,75 @@ function GatedSubmit() {
 
 function Docs() {
   return (
-    <section className="pg-section" style={{ maxWidth: 720, lineHeight: 1.6 }}>
-      <p>
-        <code>lib/use-form.js</code> is a zero-dependency form engine shaped
-        like <strong>react-hook-form</strong>. It replaces RHF the same way{" "}
-        <code>lib/use-data-table.js</code> replaces <code>@tanstack/react-table</code>:
-        matching the public API so consumers can swap in either engine without
-        changing their form components.
-      </p>
+    <>
+      <section className="pg-section">
+        <h3>Supported API surface</h3>
+        <p>
+          <code>{"useForm({ defaultValues, mode, reValidateMode, resolver })"}</code>{" "}
+          returns: <code>register</code>, <code>handleSubmit</code>,{" "}
+          <code>watch</code>, <code>getValues</code>, <code>setValue</code>,{" "}
+          <code>reset</code>, <code>setError</code>, <code>clearErrors</code>,{" "}
+          <code>trigger</code>, <code>control</code>, <code>formState</code>.
+        </p>
+        <p>
+          <code>formState</code> exposes: <code>errors</code>,{" "}
+          <code>isDirty</code>, <code>dirtyFields</code>,{" "}
+          <code>touchedFields</code>, <code>isSubmitting</code>,{" "}
+          <code>isSubmitted</code>, <code>isValid</code>,{" "}
+          <code>submitCount</code>.
+        </p>
+        <p>
+          Additional exports: <code>Controller</code>, <code>FormProvider</code>,{" "}
+          <code>useFormContext</code>, <code>useFormContextSafe</code>,{" "}
+          <code>useFieldArray</code>, and the <code>FormContext</code> object
+          itself.
+        </p>
+      </section>
 
-      <h3>Supported API surface</h3>
-      <p>
-        <code>{"useForm({ defaultValues, mode, reValidateMode, resolver })"}</code>{" "}
-        returns: <code>register</code>, <code>handleSubmit</code>,{" "}
-        <code>watch</code>, <code>getValues</code>, <code>setValue</code>,{" "}
-        <code>reset</code>, <code>setError</code>, <code>clearErrors</code>,{" "}
-        <code>trigger</code>, <code>control</code>, <code>formState</code>.
-      </p>
-      <p>
-        <code>formState</code> exposes: <code>errors</code>,{" "}
-        <code>isDirty</code>, <code>dirtyFields</code>,{" "}
-        <code>touchedFields</code>, <code>isSubmitting</code>,{" "}
-        <code>isSubmitted</code>, <code>isValid</code>,{" "}
-        <code>submitCount</code>.
-      </p>
-      <p>
-        Additional exports: <code>Controller</code>, <code>FormProvider</code>,{" "}
-        <code>useFormContext</code>, <code>useFormContextSafe</code>,{" "}
-        <code>useFieldArray</code>, and the <code>FormContext</code> object
-        itself.
-      </p>
+      <section className="pg-section">
+        <h3>register vs Controller</h3>
+        <p>
+          <code>register</code> returns <code>{"{ name, ref, onChange, onBlur }"}</code>{" "}
+          and reads values from the DOM element; typing in one registered field
+          does <strong>not</strong> re-render siblings.{" "}
+          <code>Controller</code> is the escape hatch for controlled components
+          that own their state and don't expose a DOM node. Its{" "}
+          <code>defaultValue</code> becomes the field's value when the form has
+          none, so validation and submit see what the control shows.
+        </p>
+        <p>
+          A field registered either way stops being validated when its input
+          unmounts, such as a removed field array item or a hidden conditional
+          field, and its error goes with it. Its value stays until a{" "}
+          <code>reset</code> or a field array change removes it.
+        </p>
+        <p>
+          <code>isValid</code> covers the whole form. Validating one field, by
+          typing, blurring or <code>trigger(name)</code>, writes that field's
+          error and checks the rest silently, so a submit gated on{" "}
+          <code>isValid</code> stays disabled while any field fails.
+        </p>
+      </section>
 
-      <h3>register vs Controller</h3>
-      <p>
-        <code>register</code> returns <code>{"{ name, ref, onChange, onBlur }"}</code>{" "}
-        and reads values from the DOM element; typing in one registered field
-        does <strong>not</strong> re-render siblings.{" "}
-        <code>Controller</code> is the escape hatch for controlled components
-        that own their state and don't expose a DOM node. Its{" "}
-        <code>defaultValue</code> becomes the field's value when the form has
-        none, so validation and submit see what the control shows.
-      </p>
-      <p>
-        A field registered either way stops being validated when its input
-        unmounts, such as a removed field array item or a hidden conditional
-        field, and its error goes with it. Its value stays until a{" "}
-        <code>reset</code> or a field array change removes it.
-      </p>
-      <p>
-        <code>isValid</code> covers the whole form. Validating one field, by
-        typing, blurring or <code>trigger(name)</code>, writes that field's
-        error and checks the rest silently, so a submit gated on{" "}
-        <code>isValid</code> stays disabled while any field fails.
-      </p>
+      <section className="pg-section">
+        <h3>Resolver contract</h3>
+        <p>
+          <code>{"async (values, context, options) => { values, errors }"}</code>.{" "}
+          <code>options</code> includes <code>fields</code>, <code>names</code>,{" "}
+          <code>criteriaMode</code>, <code>shouldUseNativeValidation</code>.
+        </p>
+      </section>
 
-      <h3>Resolver contract</h3>
-      <p>
-        <code>{"async (values, context, options) => { values, errors }"}</code>.{" "}
-        <code>options</code> includes <code>fields</code>, <code>names</code>,{" "}
-        <code>criteriaMode</code>, <code>shouldUseNativeValidation</code>.
-      </p>
-
-      <h3>useFieldArray</h3>
-      <p>
-        <code>{"useFieldArray({ control, name })"}</code> returns{" "}
-        <code>fields</code>, <code>append</code>, <code>prepend</code>,{" "}
-        <code>remove</code>, <code>insert</code>, <code>swap</code>,{" "}
-        <code>move</code>, <code>update</code>, <code>replace</code>.
-      </p>
-    </section>
+      <section className="pg-section">
+        <h3>useFieldArray</h3>
+        <p>
+          <code>{"useFieldArray({ control, name })"}</code> returns{" "}
+          <code>fields</code>, <code>append</code>, <code>prepend</code>,{" "}
+          <code>remove</code>, <code>insert</code>, <code>swap</code>,{" "}
+          <code>move</code>, <code>update</code>, <code>replace</code>.
+        </p>
+      </section>
+    </>
   )
 }
 
@@ -955,17 +1093,16 @@ export default function UseFormPage() {
     <>
       <h2>useForm</h2>
       <p>Zero-dependency form engine shaped like react-hook-form: <code>register</code> for DOM inputs, <code>Controller</code> for controlled components, validation, field arrays, and nested paths.</p>
+      <p>
+        <code>lib/use-form.js</code> matches the <strong>react-hook-form</strong>{" "}
+        API the way <code>lib/use-data-table.js</code> matches{" "}
+        <code>@tanstack/react-table</code>, so you can swap in either engine
+        without changing your form components.
+      </p>
 
       <section className="pg-section">
         <h3>Default</h3>
-        <ComponentPreview code={`const { register, handleSubmit } = useForm({
-  defaultValues: { email: "" },
-})
-
-<form onSubmit={handleSubmit((data) => console.log(data))}>
-  <input placeholder="Email" {...register("email")} />
-  <Button type="submit">Send</Button>
-</form>`}>
+        <ComponentPreview code={USAGE}>
           <UsageDemo />
         </ComponentPreview>
       </section>
@@ -973,15 +1110,15 @@ export default function UseFormPage() {
       <section className="pg-section">
         <h3>Usage</h3>
         <ComponentPreview defaultTab="code" code={`import { useForm } from "./lib/use-form"
+import { Field, FieldGroup, FieldLabel } from "./ui/field/field"
+import { Input } from "./ui/input/input"
+import { Button } from "./ui/button/button"
+import "./ui/field/field.css"
+import "./ui/label/label.css"
+import "./ui/input/input.css"
+import "./ui/button/button.css"
 
-const { register, handleSubmit } = useForm({
-  defaultValues: { email: "" },
-})
-
-<form onSubmit={handleSubmit((data) => console.log(data))}>
-  <input placeholder="Email" {...register("email")} />
-  <Button type="submit">Send</Button>
-</form>`}>
+${USAGE}`}>
           <UsageDemo />
         </ComponentPreview>
       </section>

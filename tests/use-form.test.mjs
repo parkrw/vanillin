@@ -3,6 +3,18 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
   await page.goto(`${baseUrl}/#use-form`)
   await page.waitForSelector('[data-pg="uf-isolation"]')
 
+  await test("every field on the page paints a border and has a name", async () => {
+    const fields = await page.locator(".pg-main input").evaluateAll((els) =>
+      els.map((el) => ({
+        hook: el.dataset.pg ?? el.name,
+        border: parseFloat(getComputedStyle(el).borderTopWidth),
+        name: el.labels[0]?.textContent || el.getAttribute("aria-label"),
+      }))
+    )
+    eq(fields.length > 10, true, `precondition: the demos rendered, got ${fields.length} fields`)
+    eq(fields.filter((f) => !(f.border > 0) || !f.name).map((f) => f.hook).join(), "")
+  })
+
   // ── Render isolation ───────────────────────────────────────────────
 
   await test("typing in one field does not re-render siblings", async () => {
@@ -52,6 +64,15 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
       .locator('[data-pg="uf-builtin-err-age"]')
       .textContent()
     eq(errAge, "Age is required", "age required error")
+
+    const input = page.locator('[data-pg="uf-builtin-username"]')
+    eq(await input.getAttribute("aria-invalid"), "true", "the field is marked invalid")
+    const describedBy = await input.getAttribute("aria-describedby")
+    eq(
+      await page.locator(`[id="${describedBy}"]`).textContent(),
+      "Username is required",
+      "the field is described by its error"
+    )
   })
 
   await test("minLength validation", async () => {
@@ -196,9 +217,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
   // ── Controller ────────────────────────────────────────────────────
 
   await test("Controller renders controlled value and submits", async () => {
-    const slider = page.locator('[data-pg="uf-controller-rating"]')
-    // Change slider value via JavaScript (range inputs are hard to drag)
-    await slider.fill("5")
+    await page.locator('[data-pg="uf-controller-rating"] [role="slider"]').press("End")
     await page.waitForTimeout(50)
     await page.locator('[data-pg="uf-controller-submit"]').click()
     await page.waitForTimeout(50)

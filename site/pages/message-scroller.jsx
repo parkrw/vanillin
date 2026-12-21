@@ -219,6 +219,7 @@ import "./ui/message-scroller/message-scroller.css"
   useMessageScrollerScrollable,
   useMessageScroller,
 } from "./ui/message-scroller/message-scroller"
+import { Button } from "./ui/button/button"
 
 function StatusBar() {
   const { currentAnchorId, visibleMessageIds } = useMessageScrollerVisibility()
@@ -230,8 +231,8 @@ function StatusBar() {
       <p>Anchor: {currentAnchorId}</p>
       <p>Visible: {visibleMessageIds.join(", ")}</p>
       <p>Can scroll: start={String(start)}, end={String(end)}</p>
-      <button onClick={scrollToEnd}>Jump to latest</button>
-      <button onClick={scrollToStart}>Jump to oldest</button>
+      <Button variant="outline" onClick={scrollToEnd}>Jump to latest</Button>
+      <Button variant="outline" onClick={scrollToStart}>Jump to oldest</Button>
     </div>
   )
 }`} />

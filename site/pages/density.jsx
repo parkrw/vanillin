@@ -13,6 +13,8 @@ import "../../ui/badge/badge.css"
 import "../../ui/card/card.css"
 import "../../ui/table/table.css"
 import "../../ui/label/label.css"
+import { NativeSelect } from "../../ui/native-select/native-select.jsx"
+import "../../ui/native-select/native-select.css"
 import { ComponentPreview } from "../code-example.jsx"
 import "../code-example.css"
 
@@ -161,18 +163,18 @@ export default function DensityPage() {
 </Density>`}>
           <div>
             <div style={{ display: "flex", gap: "var(--space-3)", marginBottom: "var(--space-3)" }}>
-              <label style={{ display: "flex", gap: "var(--space-1)", alignItems: "center" }}>
-                Outer:
-                <select value={nestedOuter} onChange={(e) => setNestedOuter(e.target.value)}>
+              <Label className="pg-row">
+                Outer
+                <NativeSelect value={nestedOuter} onChange={(e) => setNestedOuter(e.target.value)} style={{ inlineSize: "auto" }}>
                   {MODES.map((m) => <option key={m} value={m}>{m}</option>)}
-                </select>
-              </label>
-              <label style={{ display: "flex", gap: "var(--space-1)", alignItems: "center" }}>
-                Inner:
-                <select value={nestedInner} onChange={(e) => setNestedInner(e.target.value)}>
+                </NativeSelect>
+              </Label>
+              <Label className="pg-row">
+                Inner
+                <NativeSelect value={nestedInner} onChange={(e) => setNestedInner(e.target.value)} style={{ inlineSize: "auto" }}>
                   {MODES.map((m) => <option key={m} value={m}>{m}</option>)}
-                </select>
-              </label>
+                </NativeSelect>
+              </Label>
             </div>
             <Density mode={nestedOuter} data-testid="density-outer">
               <Card>

@@ -11,6 +11,7 @@ import { useReturnFocus } from "../../lib/use-return-focus.js"
 import { useRovingFocus } from "../../lib/use-roving-focus.js"
 import { useSafeTriangle } from "../../lib/use-safe-triangle.js"
 import { Button } from "../../ui/button/button.jsx"
+import { Input } from "../../ui/input/input.jsx"
 import {
   Table,
   TableHeader,
@@ -20,6 +21,7 @@ import {
   TableCell,
 } from "../../ui/table/table.jsx"
 import "../../ui/button/button.css"
+import "../../ui/input/input.css"
 import "../../ui/table/table.css"
 import { ComponentPreview } from "../code-example.jsx"
 import "../code-example.css"
@@ -75,14 +77,15 @@ function DemoRoving() {
     <div>
       <div ref={ref} role="toolbar" aria-label="Roving focus demo" data-pg="roving" className="pg-row">
         {labels.map((label, index) => (
-          <button
+          <Button
             key={label}
+            variant="outline"
             data-roving
             data-pg={`roving-${label}`}
             aria-disabled={index === 0 && firstDisabled ? "true" : undefined}
           >
             {label}
-          </button>
+          </Button>
         ))}
       </div>
       <div className="pg-row" style={{ marginTop: "var(--space-3)" }}>
@@ -132,9 +135,9 @@ function DemoRovingRtl() {
     <div dir="rtl">
       <div ref={ref} role="toolbar" aria-label="Roving focus RTL demo" data-pg="roving-rtl" className="pg-row">
         {["one", "two", "three"].map((label) => (
-          <button key={label} data-roving data-pg={`roving-rtl-${label}`}>
+          <Button key={label} variant="outline" data-roving data-pg={`roving-rtl-${label}`}>
             {label}
-          </button>
+          </Button>
         ))}
       </div>
     </div>
@@ -174,14 +177,6 @@ const trapFieldStyle = {
   borderRadius: "var(--radius-sm)",
   background: "var(--input-background)",
   color: "var(--foreground)",
-}
-
-const trapButtonStyle = {
-  padding: "var(--space-2) var(--space-4)",
-  border: "1px solid var(--border)",
-  borderRadius: "var(--radius-sm)",
-  background: "var(--secondary)",
-  color: "var(--secondary-foreground)",
 }
 
 function DemoFocusTrap() {
@@ -237,36 +232,32 @@ function DemoFocusTrap() {
           {/* First focusable child on purpose, though it paints in the corner:
               the backward wrap only lands here when the hook counts a
               viewport-fixed element as focusable. */}
-          <button
+          <Button
+            variant="secondary"
             data-pg="trap-fixed"
             style={{
-              ...trapButtonStyle,
               position: "fixed",
               insetBlockEnd: "var(--space-4)",
               insetInlineEnd: "var(--space-4)",
             }}
           >
             Fixed button (first tab stop)
-          </button>
+          </Button>
           {firstField && (
-            <input data-pg="trap-first" placeholder="First field" style={trapFieldStyle} />
+            <Input data-pg="trap-first" placeholder="First field" />
           )}
-          <input
-            ref={secondRef}
-            data-pg="trap-second"
-            placeholder="Second field"
-            style={trapFieldStyle}
-          />
+          <Input ref={secondRef} data-pg="trap-second" placeholder="Second field" />
           {/* Rendered under document.body, so node.contains() is false for it.
               The trap must leave its Tab handling alone. */}
           {portalled && (
             <Portal>
-              <button
+              <Button
+                variant="secondary"
                 data-pg="trap-portalled"
-                style={{ ...trapButtonStyle, position: "fixed", insetBlockEnd: "var(--space-4)", insetInlineStart: "var(--space-4)" }}
+                style={{ position: "fixed", insetBlockEnd: "var(--space-4)", insetInlineStart: "var(--space-4)" }}
               >
                 Portalled child
-              </button>
+              </Button>
             </Portal>
           )}
           <div
@@ -278,7 +269,7 @@ function DemoFocusTrap() {
             Editable region — focusable without a tabindex, and the last tab stop
           </div>
           <span data-pg="trap-invisible" style={{ visibility: "hidden" }}>
-            <button style={trapButtonStyle}>Invisible button</button>
+            <Button variant="secondary">Invisible button</Button>
           </span>
           <a data-pg="trap-untabbable-link" href="#primitives" tabIndex="-1">
             Link held out of the tab order with tabindex=&quot;-1&quot;
@@ -346,20 +337,14 @@ function DemoSafeTriangle() {
   return (
     <div>
       <div style={{ display: "flex", gap: "3rem", alignItems: "start" }}>
-        <button
+        <Button
           ref={triggerRef}
+          variant="outline"
           onPointerEnter={() => { cancelClose(); setOpen(true) }}
           onPointerLeave={() => { if (open) scheduleClose() }}
-          style={{
-            padding: "var(--space-3) var(--space-4)",
-            border: "1px solid var(--border)",
-            borderRadius: "var(--radius)",
-            background: "var(--card)",
-            color: "var(--card-foreground)",
-          }}
         >
           Hover trigger
-        </button>
+        </Button>
         {open && (
           <div
             ref={contentRef}
@@ -490,9 +475,9 @@ const ref = useRef(null)
 useRovingFocus(ref, { orientation: "horizontal" })
 
 <div ref={ref} role="toolbar">
-  <button data-roving>One</button>
-  <button data-roving>Two</button>
-  <button data-roving>Three</button>
+  <Button variant="outline" data-roving>One</Button>
+  <Button variant="outline" data-roving>Two</Button>
+  <Button variant="outline" data-roving>Three</Button>
 </div>`}>
           <DemoRoving />
         </ComponentPreview>
@@ -501,9 +486,9 @@ useRovingFocus(ref, { orientation: "horizontal" })
         </p>
         <ComponentPreview code={`<div dir="rtl">
   <div ref={ref} role="toolbar">
-    <button data-roving>One</button>
-    <button data-roving>Two</button>
-    <button data-roving>Three</button>
+    <Button variant="outline" data-roving>One</Button>
+    <Button variant="outline" data-roving>Two</Button>
+    <Button variant="outline" data-roving>Three</Button>
   </div>
 </div>`}>
           <DemoRovingRtl />
@@ -552,9 +537,9 @@ useFocusTrap(ref, active, { initialFocus: firstRef })
 
 {active && (
   <div ref={ref} tabIndex="-1">
-    <input ref={firstRef} placeholder="First field" />
-    <input placeholder="Second field" />
-    <button>Trapped button</button>
+    <Input ref={firstRef} placeholder="First field" />
+    <Input placeholder="Second field" />
+    <Button>Trapped button</Button>
   </div>
 )}`}>
           <DemoFocusTrap />

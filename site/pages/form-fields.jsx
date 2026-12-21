@@ -35,7 +35,7 @@ import "../../ui/radio-group/radio-group.css"
 import "../../ui/slider/slider.css"
 import { Button } from "../../ui/button/button.jsx"
 import "../../ui/button/button.css"
-import { ComponentPreview } from "../code-example.jsx"
+import { CodeBlock, ComponentPreview } from "../code-example.jsx"
 import { InstallSnippet } from "../install-snippet.jsx"
 import { ApiReference } from "../api-reference.jsx"
 import "../code-example.css"
@@ -94,7 +94,7 @@ function UsageDemo() {
         />
         <Button type="submit">Save</Button>
       </Form>
-      {result && <pre>{result}</pre>}
+      {result && <CodeBlock className="pg-result" code={result} />}
     </div>
   )
 }
@@ -272,11 +272,7 @@ function ReplacesLiveDemo() {
           Pick a role
         </Button>
       </Form>
-      {result && (
-        <pre data-pg="ff-replaces-result" style={{ marginTop: "1rem" }}>
-          {result}
-        </pre>
-      )}
+      {result && <CodeBlock className="pg-result" data-pg="ff-replaces-result" code={result} />}
     </div>
   )
 }
@@ -382,11 +378,7 @@ function ProviderPathDemo() {
             </Form>
           </FormProvider>
 
-          {result && (
-            <pre data-pg="ff-provider-result" style={{ marginTop: "1rem" }}>
-              {result}
-            </pre>
-          )}
+          {result && <CodeBlock className="pg-result" data-pg="ff-provider-result" code={result} />}
         </div>
       </ComponentPreview>
     </section>
@@ -468,11 +460,7 @@ function EscapeHatchDemo() {
             </Button>
           </Form>
 
-          {result && (
-            <pre data-pg="ff-hatch-result" style={{ marginTop: "1rem" }}>
-              {result}
-            </pre>
-          )}
+          {result && <CodeBlock className="pg-result" data-pg="ff-hatch-result" code={result} />}
         </div>
       </ComponentPreview>
     </section>
@@ -624,21 +612,7 @@ function BoundFormDemo() {
             </div>
           </Form>
 
-          {result && (
-            <pre
-              data-pg="ff-result"
-              className="pg-detail"
-              style={{
-                marginTop: "1rem",
-                padding: "0.75rem",
-                borderRadius: "var(--radius)",
-                background: "var(--muted)",
-                overflow: "auto",
-              }}
-            >
-              {result}
-            </pre>
-          )}
+          {result && <CodeBlock className="pg-result" data-pg="ff-result" code={result} />}
         </div>
       </ComponentPreview>
     </section>
@@ -761,7 +735,7 @@ function TextFieldDemo() {
             />
             <Button type="submit">Submit email</Button>
           </Form>
-          {result && <pre style={{ marginTop: "1rem" }}>{result}</pre>}
+          {result && <CodeBlock className="pg-result" code={result} />}
         </div>
       </ComponentPreview>
     </section>
@@ -805,7 +779,7 @@ function CheckboxSwitchDemo() {
             />
             <Button type="submit">Confirm preferences</Button>
           </Form>
-          {result && <pre style={{ marginTop: "1rem" }}>{result}</pre>}
+          {result && <CodeBlock className="pg-result" code={result} />}
         </div>
       </ComponentPreview>
     </section>

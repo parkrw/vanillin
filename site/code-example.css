@@ -27,6 +27,10 @@
   white-space: pre;
 }
 
+.pg-result {
+  margin-block-start: 1rem;
+}
+
 .pg-code-copy {
   position: absolute;
   top: 0.5rem;

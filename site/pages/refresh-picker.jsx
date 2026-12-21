@@ -4,6 +4,10 @@ import "../../ui/refresh-picker/refresh-picker.css"
 import { DirectionProvider } from "../../lib/direction.jsx"
 import { Button } from "../../ui/button/button.jsx"
 import "../../ui/button/button.css"
+import { Checkbox } from "../../ui/checkbox/checkbox.jsx"
+import "../../ui/checkbox/checkbox.css"
+import { Label } from "../../ui/label/label.jsx"
+import "../../ui/label/label.css"
 import { ComponentPreview } from "../code-example.jsx"
 import { InstallSnippet } from "../install-snippet.jsx"
 import { ApiReference } from "../api-reference.jsx"
@@ -104,10 +108,10 @@ export default function RefreshPickerPage() {
         <ComponentPreview code={`<RefreshPicker value={every} onValueChange={setEvery} failedAt={failedAt} />`}>
           <LiveDemo storageKey="vanillin-demo:refresh-failing" takesMs={800} pg="rp-failing">
             {({ fail, setFail }) => (
-              <label className="pg-prose">
-                <input type="checkbox" checked={fail} onChange={(e) => setFail(e.target.checked)} data-pg="rp-fail-toggle" />{" "}
+              <Label className="pg-row">
+                <Checkbox checked={fail} onCheckedChange={setFail} data-pg="rp-fail-toggle" />
                 Reads fail
-              </label>
+              </Label>
             )}
           </LiveDemo>
         </ComponentPreview>

@@ -46,6 +46,12 @@ function test(name, fn) {
 
 // ── Allowlists ──────────────────────────────────────────────────────
 
+// Native controls a component page may name, keyed "<file> <tag>".
+const NATIVE_CONTROL_ALLOWLIST = {
+  "combobox.jsx select": "API prose names the hidden native select",
+  "view-transitions.jsx button": "the card is the shared element that morphs; .pg-vt-card styles it",
+}
+
 // Components whose CSS block class intentionally differs from the dir slug.
 // Each uses a subpart naming scheme (slug-part) or re-exports another component.
 const BLOCK_CLASS_ALLOWLIST = {
@@ -1044,6 +1050,21 @@ test("naming: CSS defines a block class matching the dir slug", () => {
 })
 
 // ── Rule 4: Demo page + registry ────────────────────────────────────
+
+test("demo-page: component pages use kit controls, not native ones", () => {
+  const errors = []
+  for (const file of readdirSync(sitePagesDir).filter((name) => name.endsWith(".jsx"))) {
+    const source = readFileSync(join(sitePagesDir, file), "utf8")
+    for (const [, tag] of source.matchAll(/<(button|input|kbd|select|textarea)\b/g)) {
+      if (NATIVE_CONTROL_ALLOWLIST[`${file} ${tag}`]) continue
+      errors.push(
+        `site/pages/${file} — <${tag}>. Use the ui/ component, in the demo and in its code sample, ` +
+          `or add "${file} ${tag}" to NATIVE_CONTROL_ALLOWLIST with a reason.`
+      )
+    }
+  }
+  assert.equal(errors.length, 0, "demo-page (native controls):\n  " + errors.join("\n  "))
+})
 
 test("demo-page: every ui/ slug has site/pages/<slug>.jsx", () => {
   const errors = []

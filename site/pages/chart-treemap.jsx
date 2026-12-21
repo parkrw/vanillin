@@ -1,5 +1,7 @@
 import { ChartContainer, ChartLegend, ChartTooltip, ChartTooltipContent, TreemapChart } from "../../ui/chart/chart.jsx"
 import "../../ui/chart/chart.css"
+import { Kbd } from "../../ui/kbd/kbd.jsx"
+import "../../ui/kbd/kbd.css"
 import { ComponentPreview } from "../code-example.jsx"
 import { InstallSnippet } from "../install-snippet.jsx"
 import { ApiReference } from "../api-reference.jsx"
@@ -82,8 +84,8 @@ export default function ChartTreemapPage() {
       <section className="pg-section">
         <h3>Zoom into a group</h3>
         <p>
-          With a group focused, <kbd>Enter</kbd> makes it the whole chart, so its contents get the room. The header
-          then shows the path from the top, and <kbd>Escape</kbd> climbs back out one level, keeping the group you left
+          With a group focused, <Kbd>Enter</Kbd> makes it the whole chart, so its contents get the room. The header
+          then shows the path from the top, and <Kbd>Escape</Kbd> climbs back out one level, keeping the group you left
           focused. With a pointer, double-click a group to zoom in and double-click the header of the zoomed group to
           climb out.
         </p>

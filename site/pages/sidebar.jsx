@@ -26,6 +26,12 @@ import {
   useSidebar,
 } from "../../ui/sidebar/sidebar.jsx"
 import "../../ui/sidebar/sidebar.css"
+import { Kbd } from "../../ui/kbd/kbd.jsx"
+import "../../ui/kbd/kbd.css"
+import { Label } from "../../ui/label/label.jsx"
+import "../../ui/label/label.css"
+import { NativeSelect } from "../../ui/native-select/native-select.jsx"
+import "../../ui/native-select/native-select.css"
 import { ComponentPreview } from "../code-example.jsx"
 import { InstallSnippet } from "../install-snippet.jsx"
 import { ApiReference } from "../api-reference.jsx"
@@ -61,7 +67,7 @@ function SidebarStateDisplay() {
       <p>isMobile: <strong>{String(isMobile)}</strong></p>
       <p>openMobile: <strong>{String(openMobile)}</strong></p>
       <p style={{ marginTop: "0.5rem" }}>
-        Toggle with <kbd style={{ fontSize: "0.75rem", padding: "0.125rem 0.25rem", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", background: "var(--muted)" }}>Cmd+B</kbd>
+        Toggle with <Kbd>Cmd+B</Kbd>
       </p>
     </div>
   )
@@ -188,29 +194,29 @@ export default function SidebarPage() {
   return (
     <>
       <h2>Sidebar</h2>
-      <p>A collapsible navigation panel with icon-only, offcanvas, and floating modes. Swaps to a sheet on mobile via <code>matchMedia</code>, persists state in a cookie, and toggles with <kbd>Cmd+B</kbd>.</p>
+      <p>A collapsible navigation panel with icon-only, offcanvas, and floating modes. Swaps to a sheet on mobile via <code>matchMedia</code>, persists state in a cookie, and toggles with <Kbd>Cmd+B</Kbd>.</p>
 
       <InstallSnippet slug="sidebar" />
 
       <section className="pg-section" data-pg="sb-main">
         <h3>Default</h3>
-        <div style={{ display: "flex", gap: "1rem", flexWrap: "wrap", marginBottom: "1rem" }}>
-          <label style={{ fontSize: "0.8125rem" }}>
-            variant:{" "}
-            <select value={variant} onChange={(e) => setVariant(e.target.value)} style={{ fontSize: "0.8125rem" }}>
+        <div className="pg-row" style={{ marginBottom: "1rem" }}>
+          <Label className="pg-row">
+            Variant
+            <NativeSelect value={variant} onChange={(e) => setVariant(e.target.value)} style={{ inlineSize: "auto" }}>
               <option>sidebar</option>
               <option>floating</option>
               <option>inset</option>
-            </select>
-          </label>
-          <label style={{ fontSize: "0.8125rem" }}>
-            collapsible:{" "}
-            <select value={collapsible} onChange={(e) => setCollapsible(e.target.value)} style={{ fontSize: "0.8125rem" }}>
+            </NativeSelect>
+          </Label>
+          <Label className="pg-row">
+            Collapsible
+            <NativeSelect value={collapsible} onChange={(e) => setCollapsible(e.target.value)} style={{ inlineSize: "auto" }}>
               <option>offcanvas</option>
               <option>icon</option>
               <option>none</option>
-            </select>
-          </label>
+            </NativeSelect>
+          </Label>
         </div>
         <div
           className="sidebar-demo-frame"
