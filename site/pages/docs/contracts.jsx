@@ -124,8 +124,8 @@ export default function ContractsPage() {
           <strong>missing</strong>: the file does not exist locally.
         </li>
         <li>
-          <strong>identical</strong>: your file matches the current kit
-          byte-for-byte. Nothing to do.
+          <strong>identical</strong>: your file matches the current kit,
+          line endings aside. Nothing to do.
         </li>
         <li>
           <strong>unmodified</strong>: your file matches the recorded hash

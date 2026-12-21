@@ -386,16 +386,15 @@ export function detectFramework(root) {
  */
 const CLIENT_ONLY = /\buse[A-Z]\w*\s*\(|\bcreateContext\s*\(|\bextends\s+(?:React\.)?(?:Pure)?Component\b|\bon[A-Z]\w*=\{(?!on[A-Z])/
 
-const toLF = (bytes) => Buffer.from(bytes.toString("latin1").replaceAll("\r\n", "\n"), "latin1")
+const withEol = (bytes, eol) => Buffer.from(bytes.toString("latin1").replace(/\r?\n/g, eol), "latin1")
+const toLF = (bytes) => withEol(bytes, "\n")
 
 const readKit = (...path) => toLF(readFileSync(join(kitRoot, ...path)))
 
-/** The hash of an installed file, with CRLF read as LF unless the record was taken with it. */
-function localHash(path, recordedHash) {
-  const bytes = readFileSync(path)
-  const hash = hashBytes(bytes)
-  return hash === recordedHash ? hash : hashBytes(toLF(bytes))
-}
+const readLocal = (path) => toLF(readFileSync(path))
+
+/** True when `recordedHash` was taken of these bytes, in whichever line endings they had then. */
+const isRecorded = (bytes, recordedHash) => [bytes, toLF(bytes), withEol(bytes, "\r\n")].some((b) => hashBytes(b) === recordedHash)
 
 /**
  * Bytes to write for one kit file in this project.
@@ -696,7 +695,7 @@ function baseFinder() {
     const matching = (bytes) => {
       for (const rsc of new Set([project.config?.rsc, false, true])) {
         const base = injectClient({ ...project, config: { ...project.config, rsc } }, bytes, kitPath)
-        if (hashBytes(base) === hash) return base
+        if (isRecorded(base, hash)) return toLF(base)
       }
       return null
     }
@@ -859,7 +858,7 @@ function cmdInit(project) {
     if (existsSync(to) && !flags.overwrite) {
       say(`  ${dim("=")} ${layout.styles}/${name} ${dim("exists, left alone")}`)
       // Only vouch for a left-alone file when it already matches the kit.
-      if (localHash(to) === hashBytes(contents)) vouchedStyles[name] = hashBytes(contents)
+      if (readLocal(to).equals(contents)) vouchedStyles[name] = hashBytes(contents)
       continue
     }
     writeFileAtomic(to, contents)
@@ -908,7 +907,7 @@ function refreshConfigSchema(project) {
   const to = join(project.root, SCHEMA_FILE)
   const contents = configSchemaText()
   const present = existsSync(to)
-  if (present && localHash(to) === hashBytes(contents)) return 0
+  if (present && readLocal(to).toString() === contents) return 0
   if (!flags.dryRun) writeFileAtomic(to, contents)
   say(`${green(present ? "~" : "+")} ${SCHEMA_FILE} ${dim(present ? "updated" : "new")}`)
   return 1
@@ -1183,7 +1182,10 @@ function cmdAdd(project, slugs) {
       source: registry.source,
     })
   }
-  for (const comp of writable) written += writeComponent(project, registry, comp)
+  // Installed ones first: `--all` picks what is missing, so while an update to
+  // a dependency is unfinished, whatever needs it must still count as missing.
+  const isNew = (comp) => !existsSync(join(project.root, comp.dir))
+  for (const comp of [...writable.filter((c) => !isNew(c)), ...writable.filter(isNew)]) written += writeComponent(project, registry, comp)
 
   say("")
   say(`${green("✓")} ${written} file${written === 1 ? "" : "s"} written`)
@@ -1224,7 +1226,7 @@ export function diffComponent(project, registry, slug) {
     const was = recorded[rel] || null
     if (!existsSync(join(kitDir, rel))) {
       const gone = !existsSync(localPath)
-      files.push({ rel, state: "removed", edited: !gone && localHash(localPath, was) !== was, gone })
+      files.push({ rel, state: "removed", edited: !gone && !isRecorded(readFileSync(localPath), was), gone })
       continue
     }
     // The kit side is what `add` would write here, RSC transform included.
@@ -1268,12 +1270,11 @@ function libFilesFor(project, registry, targets, installs = new Map()) {
  */
 export function substrateState(kitBytes, localPath, recordedHash) {
   if (!existsSync(localPath)) return recordedHash ? "deleted" : "absent"
-  const local = localHash(localPath, recordedHash)
-  const kit = hashBytes(kitBytes)
-  if (local === kit) return "current"
+  const local = readFileSync(localPath)
+  if (toLF(local).equals(kitBytes)) return "current"
   if (!recordedHash) return "untracked"
-  if (local === recordedHash) return "upstream-changed"
-  if (kit === recordedHash) return "edited"
+  if (isRecorded(local, recordedHash)) return "upstream-changed"
+  if (isRecorded(kitBytes, recordedHash)) return "edited"
   return "diverged"
 }
 

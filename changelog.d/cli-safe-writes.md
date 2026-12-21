@@ -1,6 +1,6 @@
 fix(cli): van writes only where you meant it to
 
-Breaking: a flag or name a command does not use now exits 1, such as `van init --dry-run`, `van init my-app` or `van update --all`. So does `--cwd` with an empty value or a directory that does not exist, and any command but `init` run below the directory that holds `van.config.json`.
+Breaking: a flag or name a command does not use now exits 1, such as `van init --dry-run`, `van init my-app` or `van update --all`. So does `--cwd` with an empty value or a directory that does not exist, and any command but `init` run below the directory that holds `van.config.json`. Drop the flag or name the error quotes, create the project directory first, and run `van` where the config is or point `--cwd` at it.
 
 `van build` refuses to replace a stylesheet it did not generate, and `van init` stops at a `van.css` that is yours. `van add` refuses a `paths.lib` that copied components cannot import from. `add` and `update` warn when the project was last written by a newer kit.
 

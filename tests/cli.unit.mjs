@@ -2985,6 +2985,35 @@ test("files checked out with CRLF are not edits, and merge without a conflict", 
   assert.ok(!existsSync(at("old.jsx")), "an unedited file the kit dropped was kept as an edit")
 })
 
+test("an edit to a file recorded with CRLF is still only an edit, and merges when the kit moves", (dir) => {
+  const kit = makeKit("0.1.0", { widget: { "a.jsx": lines(10) } })
+  project(dir)
+  assert.equal(kit.van(dir, "add", "widget").code, 0)
+  const given = lines(10).replaceAll("\n", "\r\n")
+  recordHash(dir, "ui/widget", "a.jsx", hashBytes(Buffer.from(given)))
+  const file = join(dir, "ui/widget/a.jsx")
+  const mine = given.replace("line 1\r\n", "mine 1\r\n")
+  writeFileSync(file, mine)
+
+  const r = kit.van(dir, "update")
+  assert.equal(r.code, 0, r.all)
+  assert.equal(readFileSync(file, "utf8"), mine)
+
+  kit.publish("0.2.0", { widget: { "a.jsx": lines(10).replace("line 10\n", "kit 10\n") } })
+  const merged = kit.van(dir, "update")
+  assert.equal(merged.code, 0, merged.all)
+  assert.equal(readFileSync(file, "utf8"), lines(10).replace("line 1\n", "mine 1\n").replace("line 10\n", "kit 10\n"))
+})
+
+test("init records a stylesheet it left alone as the kit's, whatever its line endings", (dir) => {
+  mkdirSync(join(dir, "styles"))
+  const kit = readFileSync(join(repoRoot, "styles/typeset.css"), "utf8")
+  writeFileSync(join(dir, "styles/typeset.css"), kit.replaceAll("\n", "\r\n"))
+  const r = van(dir, "init")
+  assert.match(r.out, /typeset\.css exists, left alone/)
+  assert.equal(readManifest(join(dir, "styles")).files["typeset.css"], hashBytes(Buffer.from(kit)))
+})
+
 test("under rsc a component with an event handler of its own is a client component", (dir) => {
   project(dir, { rsc: true })
   assert.equal(van(dir, "add", "skip-link", "badge").code, 0)
@@ -3060,6 +3089,21 @@ test("an add --all whose lib/ cannot be written installs no component, so a reru
   assert.ok(!existsSync(join(dir, "ui/alert")))
   assert.equal(kit.van(dir, "add", "--all").code, 0)
   assert.ok(existsSync(join(dir, "lib/cn.js")))
+})
+
+test("an add --all that fails inside an installed dependency finishes on a rerun", (dir) => {
+  const big = "x".repeat(1 << 20)
+  const kit = makeKit("0.1.0", { badge: { "a.jsx": "a\n", "badge.jsx": "old\n" } })
+  project(dir)
+  assert.equal(kit.van(dir, "add", "badge").code, 0)
+  kit.publish("0.2.0", { alert: { "alert.jsx": imports("badge") }, badge: { "a.jsx": "b\n", "badge.jsx": big } })
+
+  assert.equal(vanCutOff(kit, dir, "add", "--all").code, 1)
+  assert.equal(readFileSync(join(dir, "ui/badge/a.jsx"), "utf8"), "b\n", "fixture: badge was not half written")
+
+  const rerun = kit.van(dir, "add", "--all")
+  assert.equal(rerun.code, 0, rerun.all)
+  assert.equal(readFileSync(join(dir, "ui/badge/badge.jsx"), "utf8"), big)
 })
 
 test("conflict markers name whose side is whose", () => {
