@@ -302,7 +302,7 @@ import "./ui/tooltip/tooltip.css"
         <h3>Table tools</h3>
         <p>
           <code>PanelTools</code> moves its children into the nearest panel's head, after the action. Wrap a data
-          table's toolbar in it. An untitled panel draws a head for the tools alone, and drops it when they unmount. Outside a panel, PanelTools renders its children where it stands.
+          table's toolbar in it. An untitled panel draws a head for the tools alone, and drops it when they unmount. In a <code>GlanceRow</code> view the nearest home is the row's tab line. With neither around them, the children render where they stand.
         </p>
         <ComponentPreview code={`<Panel title="Servers" action={<Button size="sm">New server</Button>}>
   <PanelTools>
@@ -361,7 +361,7 @@ import "./ui/tooltip/tooltip.css"
         { name: "className", type: "string", description: "Additional CSS classes on the card" },
       ]} />
       <ApiReference title="PanelTools" props={[
-        { name: "children", type: "ReactNode", description: "Moved into the nearest panel's head, unless a dialog, popover, details, table cell or header cell, hidden or stateful container (data-state) stands between them and the panel's body; mounted once, where it ends up" },
+        { name: "children", type: "ReactNode", description: "Moved into the head of the nearest panel, or the tab line of the nearest GlanceRow, unless a dialog, popover, details, table cell or header cell, hidden or stateful container (data-state) stands between them and its body; mounted once, where it ends up" },
       ]} />
     </>
   )

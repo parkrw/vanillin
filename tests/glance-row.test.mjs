@@ -69,6 +69,10 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       eq(await selected("gr-controlled"), "Spend")
       await pg("gr-show-usage").click()
       eq(await selected("gr-controlled"), "Usage")
+      const stop = pg("gr-controlled").locator('[role="tab"][tabindex="0"]')
+      eq(await stop.textContent(), "Usage", "Tab lands on the shown view")
+      await stop.focus()
+      eq(await selected("gr-controlled"), "Usage")
       await show("gr-controlled", "Spend")
       eq(await stored(), was)
     })
@@ -359,6 +363,63 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       }, { html, kitUrl, key: KEY })
       eq(json(out.errors), "[]")
       eq(out.text, "view b")
+    })
+
+    await test("after hydration the tab stop is on the stored view, and focusing it keeps the choice", async () => {
+      const { createServer } = await import("vite")
+      const { default: react } = await import("@vitejs/plugin-react")
+      const { renderToString } = await import("react-dom/server")
+      const { createElement } = await import("react")
+      const views = ["a", "b"].map((value) => ({ value, label: value, render: () => `view ${value}` }))
+      const vite = await createServer({ root: repoRoot, configFile: false, plugins: [react()], appType: "custom", logLevel: "silent", server: { middlewareMode: true, hmr: false } })
+      let html
+      try {
+        const { GlanceRow } = await vite.ssrLoadModule("/ui/glance-row/glance-row.jsx")
+        html = renderToString(createElement(GlanceRow, { views, label: "Views", storageKey: KEY }))
+      } finally {
+        await vite.close()
+      }
+      const out = await page.evaluate(async ({ html, kitUrl, key }) => {
+        const react = await import("/@id/react")
+        const { createElement } = react.createElement ? react : react.default
+        const dom = await import("/@id/react-dom/client")
+        const { hydrateRoot } = dom.hydrateRoot ? dom : dom.default
+        const { GlanceRow } = await import(kitUrl)
+        const views = ["a", "b"].map((value) => ({ value, label: value, render: () => `view ${value}` }))
+        const wait = () => new Promise((r) => setTimeout(r, 100))
+        localStorage.setItem(key, "b")
+        const host = document.createElement("div")
+        host.innerHTML = html
+        document.body.append(host)
+        const root = hydrateRoot(host, createElement(GlanceRow, { views, label: "Views", storageKey: key }))
+        await wait()
+        const shown = () => host.querySelector('[role="tabpanel"]').textContent
+        const before = shown()
+        const stop = host.querySelector('[role="tab"][tabindex="0"]')
+        const stopOn = stop.textContent
+        stop.focus()
+        await wait()
+        const result = { before, stopOn, after: shown(), stored: localStorage.getItem(key) }
+        root.unmount()
+        host.remove()
+        localStorage.removeItem(key)
+        return result
+      }, { html, kitUrl, key: KEY })
+      eq(out.before, "view b", "precondition: the stored view shows after hydration")
+      eq(out.stopOn, "b")
+      eq(out.after, "view b")
+      eq(out.stored, "b")
+    })
+
+    await test("a tabbed row keeps its gap when tabs.css loads after it", async () => {
+      const { readFile } = await import("node:fs/promises")
+      const gap = (id) => pg(id).evaluate((el) => getComputedStyle(el).rowGap)
+      const sheet = await page.addStyleTag({ content: await readFile(`${repoRoot}ui/tabs/tabs.css`, "utf8") })
+      const tabbed = await gap("gr-default")
+      const single = await gap("gr-one")
+      await sheet.evaluate((el) => el.remove())
+      eq(single, "16px", "precondition: a row without tabs has the row's own gap")
+      eq(tabbed, single)
     })
   } finally {
     await clear()

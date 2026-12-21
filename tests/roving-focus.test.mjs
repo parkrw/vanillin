@@ -2,7 +2,7 @@
 // mount, so every assertion held as long as no item ever mounted, unmounted or
 // changed eligibility. Each case below re-establishes the list and the tab stop
 // it needs, so one failure cannot cascade into misleading downstream failures.
-export default async function run({ page, baseUrl, test, eq }) {
+export default async function run({ page, baseUrl, repoRoot, test, eq }) {
   await page.goto(`${baseUrl}/#primitives`)
   await page.waitForSelector('[data-pg="roving"] [data-roving]', { timeout: 5000 })
 
@@ -98,5 +98,43 @@ export default async function run({ page, baseUrl, test, eq }) {
     eq(await focused(), "roving-rtl-one")
     await page.keyboard.press("ArrowLeft")
     eq(await focused(), "roving-rtl-two")
+  })
+
+  await test("a selection its owner changes takes the tab stop with it, in tabs and a radio group", async () => {
+    const kit = `/@fs/${repoRoot.replace(/^\//, "")}ui`
+    const got = await page.evaluate(async (kit) => {
+      const react = await import("/@id/react")
+      const { createElement: h } = react.createElement ? react : react.default
+      const dom = await import("/@id/react-dom/client")
+      const { createRoot } = dom.createRoot ? dom : dom.default
+      const { Tabs, TabsList, TabsTrigger } = await import(`${kit}/tabs/tabs.jsx`)
+      const { RadioGroup, RadioGroupItem } = await import(`${kit}/radio-group/radio-group.jsx`)
+      const frames = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+      const values = ["a", "b", "c"]
+      const host = document.createElement("div")
+      document.body.append(host)
+      const root = createRoot(host)
+      const calls = []
+      const draw = (value) =>
+        root.render(
+          h("div", null,
+            h(Tabs, { value, onValueChange: (v) => calls.push(v) }, h(TabsList, null, values.map((v) => h(TabsTrigger, { key: v, value: v }, v)))),
+            h(RadioGroup, { value, onValueChange: (v) => calls.push(v) }, values.map((v) => h(RadioGroupItem, { key: v, value: v, "aria-label": v }))),
+          ),
+        )
+      const stops = (role) => [...host.querySelectorAll(`[role="${role}"]`)].map((el) => el.tabIndex).join()
+      draw("a")
+      await frames()
+      const before = [stops("tab"), stops("radio")]
+      draw("c")
+      await frames()
+      const after = [stops("tab"), stops("radio")]
+      root.unmount()
+      host.remove()
+      return { before, after, calls }
+    }, kit)
+    eq(got.before.join(" "), "0,-1,-1 0,-1,-1", "precondition: the first selection holds the stop")
+    eq(got.after.join(" "), "-1,-1,0 -1,-1,0")
+    eq(got.calls.length, 0)
   })
 }

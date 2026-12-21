@@ -968,7 +968,8 @@
       "glance-row-ranges",
       "glance-row-tools",
       "glance-row-view",
-      "panel-tools"
+      "panel-tools",
+      "tabs"
     ],
     "data": {}
   },

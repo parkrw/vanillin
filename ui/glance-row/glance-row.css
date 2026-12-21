@@ -7,6 +7,10 @@
   container: vanillin-glance-row / inline-size;
   display: flex;
   flex-direction: column;
+}
+
+.glance-row,
+.tabs.glance-row {
   gap: var(--space-4);
 }
 
