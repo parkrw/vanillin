@@ -161,6 +161,8 @@ try {
   // injected tags and resets modality; clearing emulateMedia covers the rest.
   const resetPage = async () => {
     await page.goto("about:blank")
+    // A pointer left over the top nav opens its menu over the next file's page.
+    await page.mouse.move(0, 0)
     // colorScheme is pinned, not reset to null (= "inherit the host's"): the
     // site seeds its initial theme from prefers-color-scheme, so leaving this
     // to the machine makes every suite pass or fail depending on whether the

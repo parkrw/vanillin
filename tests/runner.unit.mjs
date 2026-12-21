@@ -7,8 +7,8 @@
  * of tests/run.mjs over a sandbox holding one probe suite.
  *
  * The sandbox links only the two packages the runner loads, so vite's
- * dependency cache lands in the sandbox rather than in the node_modules the
- * outer run's dev server is using.
+ * dependency cache lands in the sandbox rather than in the node_modules it
+ * links from.
  */
 
 import assert from "node:assert/strict"
@@ -130,6 +130,18 @@ const skippingAndFailing = await runProbe({
   "zzprobe.test.mjs": skipProbe('  await test("fails", async () => { throw new Error("on purpose") })\n'),
 })
 
+const hoverProbe = (act) => `export default async ({ page, test }) => {
+  await page.setContent('<!doctype html><button style="position: fixed; inset: 50px">box</button>')
+  ${act}
+  await page.waitForTimeout(300)
+  await test("box hovered: " + (await page.locator("button:hover").count()), async () => {})
+}
+`
+const parked = await runProbe({
+  "probe-a.test.mjs": hoverProbe("await page.mouse.move(100, 100)"),
+  "probe-b.test.mjs": hoverProbe(""),
+})
+
 test("a failing suite makes the runner exit 1", () => {
   assert.match(failing.stdout, /^FAIL {2}zzprobe/m, `precondition: the probe ran and failed\n${failing.stdout}${failing.stderr}`)
   assert.match(failing.stdout, /^0\/1 passed$/m)
@@ -177,6 +189,11 @@ test("an installed WebKit that fails to start keeps the browser's own reason", (
   assert.equal(crashedBuild.status, 1, crashedBuild.stdout + crashedBuild.stderr)
   assert.match(crashedBuild.stderr, /libprobe\.so\.1: cannot open shared object file/)
   assert.doesNotMatch(crashedBuild.stderr, /fetch it with: npx playwright-core install webkit/)
+})
+
+test("a pointer one file leaves on the page hovers nothing in the next", () => {
+  assert.match(parked.stdout, /^PASS {2}probe-a: box hovered: 1$/m, `precondition: the first file hovered\n${parked.stdout}${parked.stderr}`)
+  assert.match(parked.stdout, /^PASS {2}probe-b: box hovered: 0$/m, parked.stdout)
 })
 
 test("a timed run writes each file's seconds to the weights file", () => {
