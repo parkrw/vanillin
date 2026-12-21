@@ -10,7 +10,7 @@ import {
   useActiveIndex,
   useChart,
   useElementSize,
-} from "./chart.jsx"
+} from "./seam.js"
 
 /*
  * One candle or OHLC mark per datum on the Chart shell, with an optional

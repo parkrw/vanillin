@@ -11,7 +11,7 @@ import {
   useActiveIndex,
   useChart,
   useElementSize,
-} from "./chart.jsx"
+} from "./seam.js"
 
 /*
  * One box per datum on the Chart shell: a datum carries raw samples under

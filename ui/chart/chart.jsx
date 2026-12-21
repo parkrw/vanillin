@@ -1,6 +1,5 @@
 import {
   Children,
-  Fragment,
   cloneElement,
   createContext,
   isValidElement,
@@ -37,6 +36,17 @@ import {
   radarPath,
   polarGridPath,
 } from "../../lib/chart-math.js"
+import {
+  ActiveIndexContext,
+  ChartContext,
+  LayoutContext,
+  PointerContext,
+  collect,
+  surfaceA11y,
+  useActiveIndex,
+  useChart,
+  useElementSize,
+} from "./seam.js"
 
 /*
  * Upstream's shell (ChartContainer, ChartStyle, ChartTooltipContent,
@@ -58,19 +68,9 @@ const PALETTE_SIZE = 5
 const TOOLTIP_GAP = 12
 const SAFE_IDENT = /^[\w-]+$/
 
-const ChartContext = createContext(null)
-const LayoutContext = createContext(null)
-const ActiveIndexContext = createContext(null)
 const ActiveSeriesContext = createContext(null)
-const PointerContext = createContext(null)
 const SeriesContext = createContext(null)
 const VisibilityContext = createContext(null)
-
-function useChart() {
-  const context = useContext(ChartContext)
-  if (!context) throw new Error("useChart must be used within a <ChartContainer />")
-  return context
-}
 
 // ── Shell ───────────────────────────────────────────────────────────
 
@@ -335,28 +335,6 @@ const POLAR_PARTS = {
   first: ["polargrid", "tooltip", "legend", "datatable"],
 }
 
-function collect(children, parts, out = { series: [], references: [], passthrough: [], unknown: [], stray: [], duplicates: [] }) {
-  for (const child of Children.toArray(children)) {
-    if (!isValidElement(child)) continue
-    if (child.type === Fragment) {
-      collect(child.props.children, parts, out)
-      continue
-    }
-    const role = child.type?.chartRole
-    if (parts.series.has(role)) out.series.push(child)
-    else if (parts.references?.has(role)) out.references.push(child)
-    else if (parts.unique.includes(role)) {
-      if (out[role]) out.duplicates.push(child)
-      else out[role] = child
-    } else if (parts.first.includes(role)) {
-      if (!out[role]) out[role] = child
-    } else if (role === "label") out.stray.push(child)
-    else if (typeof child.type === "string") out.passthrough.push(child)
-    else out.unknown.push(child)
-  }
-  return out
-}
-
 const componentName = (el) => el.type?.displayName ?? el.type?.name ?? "component"
 
 /*
@@ -407,25 +385,6 @@ function indexEntries(entries) {
     else byKey.set(entry.key, entry)
   }
   return { byKey, duplicateKeys }
-}
-
-function useElementSize(ref, initial) {
-  const [size, setSize] = useState(initial)
-  useLayoutEffect(() => {
-    const el = ref.current
-    if (!el || typeof ResizeObserver === "undefined") return
-    const measure = () => {
-      const width = el.clientWidth
-      const height = el.clientHeight
-      if (!width || !height) return
-      setSize((prev) => (prev.width === width && prev.height === height ? prev : { width, height }))
-    }
-    const observer = new ResizeObserver(measure)
-    observer.observe(el)
-    measure()
-    return () => observer.disconnect()
-  }, [ref])
-  return size
 }
 
 const finite = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null)
@@ -787,165 +746,6 @@ function seriesNav(layout) {
         .map((entry) => entry.index),
     countOf: () => layout.category.count,
   }
-}
-
-/* syncId → the charts sharing it, each a function taking the active index or null. */
-const syncChannels = new Map()
-
-function broadcast(syncId, from, index) {
-  for (const listener of syncChannels.get(syncId) ?? []) {
-    if (listener !== from) listener(index)
-  }
-}
-
-/*
- * The active category: set by the pointer (the surface's own coordinates
- * travel with it so the tooltip can follow), by the keyboard, or by a
- * tooltip's defaultIndex. A touch tooltip has no leave event: it stays
- * until a press lands outside the chart. trigger="click" treats every
- * pointer the same way: a press toggles, movement is ignored.
- *
- * Charts sharing a syncId share the index, by position as Recharts'
- * syncMethod="index" does. A synced chart takes the index with no point:
- * the point is in the other chart's coordinates, so its tooltip anchors on
- * its own layout. It clears only an index it was handed, never its own.
- */
-function useActiveIndex({ count, defaultIndex, indexAt, trigger = "hover", syncId, nav }) {
-  const [activeIndex, setActiveIndex] = useState(() => (Number.isInteger(defaultIndex) ? defaultIndex : null))
-  const [activeSeries, setActiveSeries] = useState(null)
-  const [pointer, setPointer] = useState({ source: "default", point: null })
-  const layoutRef = useRef(null)
-  // Read by document and sync listeners, which outlive the render they closed over.
-  const sourceRef = useRef(pointer.source)
-  const listenerRef = useRef(null)
-
-  const set = (index, source, point) => {
-    sourceRef.current = source
-    // Only the keyboard picks a series: a pointer or a synced chart moves the category alone.
-    if (source !== "keyboard") setActiveSeries(null)
-    setActiveIndex(index)
-    setPointer((prev) => (prev.source === source && prev.point === point ? prev : { source, point }))
-  }
-  const activate = (index, source, point = null) => {
-    set(index, source, point)
-    if (syncId != null) broadcast(syncId, listenerRef.current, index)
-  }
-  const clear = () => {
-    set(null, "default", null)
-    if (syncId != null) broadcast(syncId, listenerRef.current, null)
-  }
-
-  useEffect(() => {
-    if (syncId == null) return
-    const listener = (index) => {
-      if (index != null) set(index, "sync", null)
-      else if (sourceRef.current === "sync") set(null, "default", null)
-    }
-    listenerRef.current = listener
-    if (!syncChannels.has(syncId)) syncChannels.set(syncId, new Set())
-    const channel = syncChannels.get(syncId)
-    channel.add(listener)
-    return () => {
-      channel.delete(listener)
-      if (!channel.size) syncChannels.delete(syncId)
-    }
-  }, [syncId])
-
-  const hit = (event) => {
-    const rect = event.currentTarget.getBoundingClientRect()
-    const point = { x: event.clientX - rect.left, y: event.clientY - rect.top }
-    return { point, index: indexAt(point) }
-  }
-  const locate = (event) => {
-    const { point, index } = hit(event)
-    if (index < 0) clear()
-    else activate(index, "pointer", point)
-  }
-  const toggle = (event) => {
-    const { point, index } = hit(event)
-    if (index < 0 || (index === activeIndex && pointer.source === "pointer")) clear()
-    else activate(index, "pointer", point)
-  }
-  const onPointerLeave = (event) => {
-    if (event.pointerType === "touch") return
-    clear()
-  }
-
-  useEffect(() => {
-    if (activeIndex == null || pointer.source !== "pointer") return
-    const onDown = (event) => {
-      if (sourceRef.current === "pointer" && !layoutRef.current?.contains(event.target)) clear()
-    }
-    document.addEventListener("pointerdown", onDown)
-    return () => document.removeEventListener("pointerdown", onDown)
-  }, [activeIndex, pointer.source])
-
-  const onKeyDown = (event) => {
-    const current = activeSeries ?? nav?.implicit
-    const total = nav && current != null ? nav.countOf(current) : count
-    // Up and Down pick a series, and a pie or scatter whose leading series is empty can still have another.
-    if (!total && event.key !== "ArrowUp" && event.key !== "ArrowDown") return
-    const rtl = getComputedStyle(event.currentTarget).direction === "rtl"
-    const forward = rtl ? "ArrowLeft" : "ArrowRight"
-    const back = rtl ? "ArrowRight" : "ArrowLeft"
-    let next
-    switch (event.key) {
-      case forward:
-        next = Math.min(total - 1, (activeIndex ?? -1) + 1)
-        break
-      case back:
-        next = Math.max(0, (activeIndex ?? total) - 1)
-        break
-      case "Home":
-        next = 0
-        break
-      case "End":
-        next = total - 1
-        break
-      case "ArrowUp":
-      case "ArrowDown": {
-        const order = nav ? nav.order(activeIndex ?? 0) : []
-        if (!order.length) return
-        const down = event.key === "ArrowDown"
-        const at = order.indexOf(current)
-        const target = at < 0 ? order[down ? 0 : order.length - 1] : order[Math.max(0, Math.min(order.length - 1, at + (down ? 1 : -1)))]
-        event.preventDefault()
-        setActiveSeries(target)
-        // A scatter's index is a point of its series, so it follows to the new series' length.
-        activate(Math.min(activeIndex ?? 0, nav.countOf(target) - 1), "keyboard")
-        return
-      }
-      case "Escape":
-        event.preventDefault()
-        clear()
-        return
-      default:
-        return
-    }
-    event.preventDefault()
-    activate(next, "keyboard")
-  }
-  const onFocus = () => {
-    if (activeIndex == null && count) activate(0, "keyboard")
-  }
-  const onBlur = () => {
-    if (pointer.source === "keyboard") clear()
-  }
-
-  return {
-    activeIndex,
-    activeSeries,
-    pointer,
-    layoutRef,
-    activate,
-    surface: trigger === "click" ? { onPointerDown: toggle } : { onPointerMove: locate, onPointerDown: locate, onPointerLeave },
-    keyboard: { onKeyDown, onFocus, onBlur },
-  }
-}
-
-function surfaceA11y(accessibilityLayer, labelled, keyboard) {
-  if (accessibilityLayer) return { tabIndex: 0, role: "application", "aria-roledescription": "chart", ...keyboard }
-  return labelled ? { role: "img" } : {}
 }
 
 /*
@@ -3107,29 +2907,9 @@ export function ChartDataTable({ open = false, caption = "Chart data", formatter
 }
 ChartDataTable.chartRole = "datatable"
 
-/*
- * What a family file beside this one (funnel.jsx, sankey.jsx, …) imports to
- * reuse the shell, the tooltip host and the keyboard layer. Listed apart from
- * the declarations so the props-rest conformance rule, which reads
- * `export function X({`, does not mistake a hook for a component.
- */
-export {
-  useChart,
-  useElementSize,
-  useActiveIndex,
-  collect,
-  surfaceA11y,
-  LayoutContext,
-  ActiveIndexContext,
-  PointerContext,
-}
+export { ActiveIndexContext, LayoutContext, PointerContext, collect, surfaceA11y, useActiveIndex, useChart, useElementSize } from "./seam.js"
 
-/*
- * The families, so one import covers every chart. Each imports the seam above
- * from this file, a cycle ES modules resolve: the seam is function
- * declarations, hoisted before either file evaluates, and the contexts are
- * read in render, never at load.
- */
+// The families, so one import covers every chart.
 export { BoxPlot } from "./boxplot.jsx"
 export { CandlestickChart, CandlestickVolume } from "./candlestick.jsx"
 export { FunnelChart } from "./funnel.jsx"
