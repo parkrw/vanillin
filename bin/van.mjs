@@ -493,19 +493,19 @@ export function fileState(expected, targetPath, recordedHash) {
  * existing entry survives even when the file now differs, because that stale
  * hash is exactly what makes `diverged` detectable.
  *
- * One kitVersion covers the directory, so a newer kit's stays while this kit
- * would take back any recorded file: lowering it would let the next run do that
- * unasked.
+ * One kitVersion covers the directory, so a newer kit's stays while a recorded
+ * file on disk is not this kit's copy: lowering it would let a later run take
+ * that file back unasked.
  */
 export function recordSubstrate(project, registry, rel, vouched) {
   const dir = join(project.root, rel)
   const existing = readManifest(dir) || {}
   const files = { ...existing.files, ...vouched }
+  const kits = substrateDirs(project).filter((s) => joinRel(s.rel) === joinRel(rel))
+  const isKitCopy = (file) =>
+    kits.some((s) => (s.files || Object.keys(registry.lib)).includes(file) && isRecorded(s.contentsFor(file), files[file]))
   const staysNewer =
-    newerKit(existing, registry) &&
-    substrateDirs(project).some(
-      (s) => joinRel(s.rel) === joinRel(rel) && takesBack(dir, s.files || Object.keys(registry.lib), files, s.contentsFor),
-    )
+    newerKit(existing, registry) && Object.keys(files).some((file) => existsSync(join(dir, file)) && !isKitCopy(file))
   const { kitVersion, source } = staysNewer ? existing : registry
   mkdirSync(dir, { recursive: true })
   writeManifest(dir, { ...existing, schemaVersion: MANIFEST_SCHEMA_VERSION, kitVersion, source, files })
@@ -1574,9 +1574,14 @@ function kitChangelog(project) {
 async function cmdUpdate(project, slugs) {
   const registry = loadRegistry()
   const { targets, retired } = pickTargets(project, registry, slugs)
-  const missing = targets.flatMap((slug) => diffComponent(project, registry, slug).missing)
-  const toInstall = resolveClosure(registry, missing).components.filter((slug) => !existsSync(join(project.root, project.paths.ui, slug)))
-  const libFiles = libFilesFor(project, registry, targets, new Map(toInstall.map((slug) => [slug, true])))
+  const toInstall = new Map()
+  const willInstall = (slug) => {
+    if (toInstall.has(slug) || existsSync(join(project.root, project.paths.ui, slug))) return
+    toInstall.set(slug, true)
+    registry.components[slug].requires.forEach(willInstall)
+  }
+  for (const slug of targets) diffComponent(project, registry, slug).missing.forEach(willInstall)
+  const libFiles = libFilesFor(project, registry, targets, toInstall)
   refuseOlderKit(project, registry, targets, substrateDirs(project).map((s) => ({ ...s, files: s.files || [...libFiles] })))
   const findBase = baseFinder()
 

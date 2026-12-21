@@ -3141,6 +3141,46 @@ test("lib/ keeps one version, so a kit older than any of it stops until it catch
   assert.equal(readFileSync(join(dir, "lib/x.js"), "utf8"), "export const x = 4\n")
 })
 
+test("going back to a kit without a lib file leaves that file guarded", (dir) => {
+  const useX = { "a.jsx": 'import { x } from "../../lib/x.js"\n' }
+  const useZ = { "b.jsx": 'import { z } from "../../lib/z.js"\n' }
+  const kit = makeKit("0.1.0", { seed: { "s.jsx": "s\n" } })
+  project(dir)
+  kit.publish("0.10.0", { widget: useX, gadget: useZ }, { lib: { "x.js": "export const x = 3\n", "z.js": "export const z = 3\n" } })
+  assert.equal(kit.van(dir, "add", "--all").code, 0)
+
+  rmSync(join(kit.root, "lib/z.js"))
+  kit.publish("0.8.0", { widget: useX, gadget: { "b.jsx": "old\n" } }, { lib: { "x.js": "export const x = 1\n" } })
+  assert.equal(kit.van(dir, "update", "widget", "--overwrite").code, 0)
+
+  kit.publish("0.9.0", { widget: useX, gadget: useZ, extra: useZ }, { lib: { "x.js": "export const x = 2\n", "z.js": "export const z = 2\n" } })
+  const r = kit.van(dir, "add", "extra")
+  assert.equal(readFileSync(join(dir, "lib/z.js"), "utf8"), "export const z = 3\n", "the older kit took z.js back")
+  assert.equal(r.code, 1, r.all)
+  assert.match(r.err, /lib is from kit v0\.10\.0/)
+})
+
+test("a dependency you deleted does not stop an update that will not reinstall it", (dir) => {
+  const helper = { "h.jsx": 'import { y } from "../../lib/y.js"\n' }
+  const gadget = { "b.jsx": 'import { H } from "../helper/h.jsx"\n' }
+  const lib = (n) => ({ lib: { "y.js": `export const y = ${n}\n` } })
+  const kit = makeKit("0.1.0", { seed: { "s.jsx": "s\n" } })
+  project(dir)
+  kit.publish("0.10.0", { widget: { "a.jsx": "new\n" }, gadget, helper }, lib(2))
+  assert.equal(kit.van(dir, "add", "--all").code, 0)
+  rmSync(join(dir, "ui/helper"), { recursive: true })
+  kit.publish("0.8.0", { widget: { "a.jsx": "old\n" }, gadget, helper }, lib(1))
+  assert.equal(kit.van(dir, "update", "--overwrite").code, 0)
+
+  const panel = { "p.jsx": 'import { G } from "../gadget/b.jsx"\n' }
+  kit.publish("0.9.0", { widget: { "a.jsx": 'import { P } from "../panel/p.jsx"\n' }, panel, gadget, helper }, lib(1))
+  const r = kit.van(dir, "update")
+  assert.equal(r.code, 0, r.all)
+  assert.ok(existsSync(join(dir, "ui/panel/p.jsx")))
+  assert.ok(!existsSync(join(dir, "ui/helper")), "the deleted dependency came back")
+  assert.equal(readFileSync(join(dir, "lib/y.js"), "utf8"), "export const y = 2\n")
+})
+
 test("init from an older kit leaves the record of newer stylesheets it left alone", (dir) => {
   const kit = makeKit("0.1.0", { widget: { "a.jsx": "a\n" } })
   const sheet = join(kit.root, "styles/typeset.css")
