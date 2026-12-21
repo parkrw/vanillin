@@ -3,6 +3,7 @@ import { cn } from "../../lib/cn.js"
 import { useDirection } from "../../lib/direction.jsx"
 import { positionAnchored } from "../../lib/anchor-position.js"
 import { useAnchorPosition } from "../../lib/use-anchor-position.js"
+import { useComposedRefs } from "../../lib/compose-refs.js"
 import { Button } from "../button/button.jsx"
 
 const subscribeNever = () => () => {}
@@ -74,6 +75,7 @@ export function TourCallout({
   ...props
 }) {
   const ref = useRef(null)
+  const refs = useComposedRefs(ref, props.ref)
   const notchRef = useRef(null)
   const id = useId()
   const direction = useDirection()
@@ -134,13 +136,13 @@ export function TourCallout({
 
   return (
     <div
-      ref={ref}
       popover="manual"
       role="dialog"
       aria-labelledby={`${id}-step ${id}-title`}
       data-state="open"
       className={cn("tour-callout", className)}
       {...props}
+      ref={refs}
     >
       <span ref={notchRef} className="tour-callout-notch" aria-hidden="true" />
       <div className="tour-callout-eyebrow">
@@ -167,12 +169,12 @@ export function TourCallout({
       )}
       <div className="tour-callout-footer">
         {(!last || waiting) && (
-          <Button variant="ghost" size="sm" onClick={onSkip}>
+          <Button type="button" variant="ghost" size="sm" onClick={onSkip}>
             Skip
           </Button>
         )}
         {!waiting && (
-          <Button size="sm" onClick={onNext}>
+          <Button type="button" size="sm" onClick={onNext}>
             {last ? "Done" : "Next"}
           </Button>
         )}

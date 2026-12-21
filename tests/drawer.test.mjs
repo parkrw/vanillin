@@ -1,4 +1,7 @@
-export default async function run({ page, baseUrl, test, eq, near }) {
+import { mounter } from "./helpers/mount.mjs"
+import { openRoute } from "./route.mjs"
+
+export default async function run({ page, baseUrl, test, eq, near, repoRoot }) {
   await page.goto(`${baseUrl}/#drawer`)
 
   const drawer = page.locator(".drawer")
@@ -365,4 +368,27 @@ export default async function run({ page, baseUrl, test, eq, near }) {
   })
 
   await cdp?.detach()
+
+  await openRoute(page, baseUrl, "drawer")
+  const mount = mounter({ page, repoRoot })
+
+  await test("a drawer whose owner refuses the swipe comes back into view", async () => {
+    await mount(["ui/drawer/drawer.jsx"], ({ h, kit, log }) => () =>
+      h(kit.Drawer, { open: true, onOpenChange: (open) => log.push(open) },
+        h(kit.DrawerContent, { id: "kept", "aria-label": "Kept", style: { height: 240 } }, "Unsaved")),
+    async ({ log }) => {
+      const top = () => page.locator("#kept").evaluate((el) => el.getBoundingClientRect().top)
+      await page.waitForFunction(() => document.querySelector("#kept").getAnimations().length === 0)
+      const before = await top()
+      const box = await page.locator("#kept").boundingBox()
+      await page.mouse.move(box.x + box.width / 2, box.y + 40)
+      await page.mouse.down()
+      await page.mouse.move(box.x + box.width / 2, box.y + 200, { steps: 10 })
+      eq((await top()) > before + 60, true, "precondition: the swipe moved it")
+      await page.mouse.up()
+      await page.waitForFunction((top) => Math.abs(document.querySelector("#kept").getBoundingClientRect().top - top) < 1, before)
+      eq(await log(), "[false]", "the owner was asked once")
+      eq(await page.locator("#kept").getAttribute("data-state"), "open")
+    })
+  })
 }

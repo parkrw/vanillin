@@ -1991,7 +1991,7 @@ const fullDay = (value) =>
         <h3>Accessibility layer</h3>
         <p>
           <code>accessibilityLayer</code> makes the surface focusable (<code>role="application"</code>). Focus opens
-          the tooltip on the first category; ArrowLeft and ArrowRight step (flipped under <code>dir="rtl"</code>),
+          the tooltip on the first category; ArrowLeft and ArrowRight step the way they point (no plot mirrors under <code>dir="rtl"</code>),
           Home and End jump, Escape closes. ArrowDown and ArrowUp move between series at that category, and the
           tooltip row and the dot of the focused series are marked. Lines, areas and bars are taken top of the screen
           first (by value or stack top, or by the bar's place in its band when <code>layout="vertical"</code>); scatter,

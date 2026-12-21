@@ -2,6 +2,7 @@ import { createContext, useContext, useId, useRef } from "react"
 import { cn } from "../../lib/cn.js"
 import { useControllableState } from "../../lib/use-controllable-state.js"
 import { useRovingFocus } from "../../lib/use-roving-focus.js"
+import { useComposedRefs } from "../../lib/compose-refs.js"
 
 const TabsContext = createContext(null)
 
@@ -16,8 +17,11 @@ export function Tabs({ value, defaultValue, onValueChange, className, ...props }
     defaultValue,
     onChange: onValueChange,
   })
+  const select = (next) => {
+    if (next !== current) setValue(next)
+  }
   return (
-    <TabsContext.Provider value={{ current, setValue, baseId }}>
+    <TabsContext.Provider value={{ current, select, baseId }}>
       <div className={cn("tabs", className)} {...props} />
     </TabsContext.Provider>
   )
@@ -28,19 +32,20 @@ export function Tabs({ value, defaultValue, onValueChange, className, ...props }
  */
 export function TabsList({ variant = "default", className, ...props }) {
   const ref = useRef(null)
+  const refs = useComposedRefs(ref, props.ref)
   useRovingFocus(ref, { orientation: "horizontal", selector: '[role="tab"]' })
   return (
     <div
-      ref={ref}
       role="tablist"
       className={cn("tabs-list", variant !== "default" && `tabs-list--${variant}`, className)}
       {...props}
+      ref={refs}
     />
   )
 }
 
 export function TabsTrigger({ value, className, onClick, onFocus, ...props }) {
-  const { current, setValue, baseId } = useContext(TabsContext)
+  const { current, select, baseId } = useContext(TabsContext)
   const active = current === value
   return (
     <button
@@ -53,11 +58,11 @@ export function TabsTrigger({ value, className, onClick, onFocus, ...props }) {
       className={cn("tabs-trigger", className)}
       onClick={(event) => {
         onClick?.(event)
-        if (!event.defaultPrevented) setValue(value)
+        if (!event.defaultPrevented) select(value)
       }}
       onFocus={(event) => {
         onFocus?.(event)
-        setValue(value)
+        select(value)
       }}
       {...props}
     />

@@ -99,6 +99,12 @@ test("resolveDomain: a numeric end the data overshoots rounds nice, unless allow
   assert.deepEqual(resolveDomain([0, "auto"], [12, 42]), [0, 50])
 })
 
+test("resolveDomain: a numeric end the data never reaches is still on the axis", () => {
+  assert.deepEqual(resolveDomain([0, "auto"], [-5, -1]), [-5, 0])
+  assert.deepEqual(resolveDomain(["auto", 0], [12, 42]), [0, 50])
+  assert.deepEqual(resolveDomain([0, 50], [60, 90]), [0, 100])
+})
+
 test("resolveDomain: a function receives the exact end", () => {
   assert.deepEqual(resolveDomain([0, (max) => max * 2], [12, 50]), [0, 100])
 })

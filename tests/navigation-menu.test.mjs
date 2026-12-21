@@ -1,6 +1,8 @@
 import { firstFrame } from "./helpers/first-frame.mjs"
+import { mounter } from "./helpers/mount.mjs"
+import { openRoute } from "./route.mjs"
 
-export default async function run({ page, baseUrl, test, eq, near }) {
+export default async function run({ page, baseUrl, test, eq, near, repoRoot }) {
   await page.goto(`${baseUrl}/#navigation-menu`)
   const { armFirstFrame, expectFirstFrameInPlace, nearViewportBottom } = firstFrame({ page, eq, near })
 
@@ -569,6 +571,48 @@ export default async function run({ page, baseUrl, test, eq, near }) {
       const steady = await expectFirstFrameInPlace('[data-pg="nm-content-learn"]')
       eq(steady.side, "top", "flipped above the trigger")
       await cleanup()
+    })
+  })
+
+  await openRoute(page, baseUrl, "navigation-menu")
+  const mount = mounter({ page, repoRoot })
+
+  const siteMenu = ({ h, kit }) => () => [
+    h(kit.NavigationMenu, { key: 1, delayDuration: 0 },
+      h(kit.NavigationMenuList, null, ["one", "two"].map((id) =>
+        h(kit.NavigationMenuItem, { key: id, value: id }, h(kit.NavigationMenuTrigger, { id }, id),
+          h(kit.NavigationMenuContent, null, h(kit.NavigationMenuLink, { href: "#navigation-menu", id: `${id}-link` }, "Link"))))),
+      h(kit.NavigationMenuViewport)),
+    h("button", { key: 2, id: "after" }, "After"),
+  ]
+  const active = () => page.evaluate(() => document.activeElement.id)
+
+  await test("a panel closes when focus moves past the menu", async () => {
+    await mount(["ui/navigation-menu/navigation-menu.jsx"], siteMenu, async ({ at }) => {
+      await at("#one").focus()
+      await page.keyboard.press("Enter")
+      eq(await at("#one").getAttribute("aria-expanded"), "true", "precondition: open")
+      await at("#one-link").focus()
+      eq(await at("#one").getAttribute("aria-expanded"), "true", "focus inside keeps it")
+      await at("#after").focus()
+      eq(await at("#one").getAttribute("aria-expanded"), "false", "focus outside closes it")
+      eq(await active(), "after", "and focus stays where it went")
+    })
+  })
+
+  await test("ArrowDown on an open trigger enters its panel, and a later hover takes no focus", async () => {
+    await mount(["ui/navigation-menu/navigation-menu.jsx"], siteMenu, async ({ at }) => {
+      await at("#one").focus()
+      await page.keyboard.press("Enter")
+      await page.keyboard.press("ArrowDown")
+      eq(await active(), "one-link")
+      await page.keyboard.press("Escape")
+      await at("#after").focus()
+      await at("#one").hover()
+      await page.waitForFunction(() => document.querySelector("#one").getAttribute("aria-expanded") === "true")
+      await page.waitForTimeout(60)
+      eq(await active(), "after")
+      await page.mouse.move(0, 0)
     })
   })
 }

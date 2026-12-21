@@ -12,6 +12,8 @@ import {
 } from "react"
 import { cn } from "../../lib/cn.js"
 import { useDirection } from "../../lib/direction.jsx"
+import { composeHandlers } from "../../lib/compose-handlers.js"
+import { useComposedRefs } from "../../lib/compose-refs.js"
 
 /** Keyboard resize step in percentage points. */
 const STEP = 5
@@ -558,6 +560,7 @@ export function ResizableHandle({
   ...props
 }) {
   const elRef = useRef(null)
+  const refs = useComposedRefs(elRef, props.ref)
   const ctx = useContext(GroupContext)
   const [dragState, setDragState] = useState("inactive")
   const [focused, setFocused] = useState(false)
@@ -782,7 +785,6 @@ export function ResizableHandle({
 
   return (
     <div
-      ref={elRef}
       role="separator"
       aria-orientation={ariaOrientation}
       aria-valuenow={ariaValueNow}
@@ -795,20 +797,21 @@ export function ResizableHandle({
       data-hit-area={hitMargin > 0 ? "" : undefined}
       className={cn("resizable-handle", className)}
       style={hitStyle}
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={endDrag}
-      onPointerCancel={endDrag}
-      onPointerEnter={() => {
-        if (!dragRef.current) setDragState("hover")
-      }}
-      onPointerLeave={() => {
-        if (!dragRef.current) setDragState("inactive")
-      }}
-      onFocus={() => setFocused(true)}
-      onBlur={() => setFocused(false)}
-      onKeyDown={onKeyDown}
       {...props}
+      ref={refs}
+      onPointerDown={composeHandlers(props.onPointerDown, onPointerDown)}
+      onPointerMove={composeHandlers(props.onPointerMove, onPointerMove)}
+      onPointerUp={composeHandlers(props.onPointerUp, endDrag)}
+      onPointerCancel={composeHandlers(props.onPointerCancel, endDrag)}
+      onPointerEnter={composeHandlers(props.onPointerEnter, () => {
+        if (!dragRef.current) setDragState("hover")
+      })}
+      onPointerLeave={composeHandlers(props.onPointerLeave, () => {
+        if (!dragRef.current) setDragState("inactive")
+      })}
+      onFocus={composeHandlers(props.onFocus, () => setFocused(true))}
+      onBlur={composeHandlers(props.onBlur, () => setFocused(false))}
+      onKeyDown={composeHandlers(props.onKeyDown, onKeyDown)}
     >
       {withHandle && (
         <div className="resizable-handle-icon" aria-hidden="true">

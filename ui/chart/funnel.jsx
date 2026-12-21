@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef } from "react"
 import { cn } from "../../lib/cn.js"
+import { useComposedRefs } from "../../lib/compose-refs.js"
 import {
   ActiveIndexContext,
   LayoutContext,
@@ -178,6 +179,7 @@ export function FunnelChart({
     indexAt: model.indexAt,
     syncId,
   })
+  const refs = useComposedRefs(layoutRef, props.ref)
   // Stages run down the screen, so Up and Down step as well as Left and Right.
   // An index with no stage here (one a larger synced chart handed over) counts
   // as none: forward lands on the first stage, back on the last.
@@ -202,7 +204,7 @@ export function FunnelChart({
     <LayoutContext.Provider value={model}>
       <ActiveIndexContext.Provider value={activeIndex}>
         <PointerContext.Provider value={pointer}>
-          <div ref={layoutRef} className={cn("chart-layout chart-funnel", className)} {...props}>
+          <div className={cn("chart-layout chart-funnel", className)} {...props} ref={refs}>
             {legendTop ? legendEl : null}
             <div className="chart-plot" ref={plotRef}>
               <svg

@@ -2,6 +2,8 @@ import { useRef, useState, useId } from "react"
 import { cn } from "../../lib/cn.js"
 import { useControllableState } from "../../lib/use-controllable-state.js"
 import { parseDate, formatDateLocale } from "../../lib/parse-date.js"
+import { composeHandlers } from "../../lib/compose-handlers.js"
+import { useComposedRefs } from "../../lib/compose-refs.js"
 
 /**
  * DateInput — a typeable date field that parses natural language and
@@ -45,6 +47,7 @@ export function DateInput({
   const [announcement, setAnnouncement] = useState("")
   const [syncedShown, setSyncedShown] = useState(shown)
   const inputRef = useRef(null)
+  const refs = useComposedRefs(inputRef, rest.ref)
 
   if (shown !== syncedShown) {
     setSyncedShown(shown)
@@ -63,6 +66,10 @@ export function DateInput({
 
   function handleBlur() {
     const trimmed = text.trim()
+    if (trimmed === shown) {
+      setAnnouncement(shown && `Date set to ${shown}`)
+      return
+    }
     if (!trimmed) {
       // Clearing the field
       setDate(null)
@@ -82,14 +89,14 @@ export function DateInput({
       setAnnouncement(`Date set to ${formatted}`)
     } else {
       // Keep the text as-is, mark invalid
-      setDate(null)
+      if (date) setDate(null)
       setError("Unrecognised date format")
       setAnnouncement("Unrecognised date format")
     }
   }
 
   function handleKeyDown(e) {
-    if (e.key === "Enter") {
+    if (e.key === "Enter" && !e.nativeEvent.isComposing && e.keyCode !== 229) {
       // Parse on Enter as well
       inputRef.current?.blur()
     }
@@ -98,20 +105,20 @@ export function DateInput({
   return (
     <div className={cn("date-input", className)}>
       <input
-        ref={inputRef}
         type="text"
         inputMode="text"
         className="date-input-field"
         value={text}
         onChange={handleChange}
-        onBlur={handleBlur}
-        onKeyDown={handleKeyDown}
         placeholder={placeholder}
         disabled={disabled}
         aria-invalid={error ? "true" : undefined}
         aria-describedby={error ? liveId : undefined}
         id={idProp}
         {...rest}
+        ref={refs}
+        onBlur={composeHandlers(rest.onBlur, handleBlur)}
+        onKeyDown={composeHandlers(rest.onKeyDown, handleKeyDown)}
       />
       {/* Live region: announces parsed result or error */}
       <div

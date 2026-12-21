@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from "react"
 import { cn } from "../../lib/cn.js"
 import { bandScale, extent, linearScale, niceTicks, resolveDomain, thinTicks } from "../../lib/chart-math.js"
+import { useComposedRefs } from "../../lib/compose-refs.js"
 import {
   ActiveIndexContext,
   LayoutContext,
@@ -172,6 +173,7 @@ function optionsFor({ openKey, highKey, lowKey, closeKey, categoryKey, domain, t
 }
 
 function Pane({ model, parts, shared, className, pane, ariaLabel, ariaLabelledBy, ariaDescribedBy, options, plotRef, props, children }) {
+  const refs = useComposedRefs(shared.layoutRef, props.ref)
   const { plot, band } = model
   const legendEl = parts.legend
   const legendTop = legendEl && legendEl.props.verticalAlign === "top"
@@ -184,7 +186,7 @@ function Pane({ model, parts, shared, className, pane, ariaLabel, ariaLabelledBy
     <LayoutContext.Provider value={model}>
       <ActiveIndexContext.Provider value={shared.activeIndex}>
         <PointerContext.Provider value={shared.pointer}>
-          <div ref={shared.layoutRef} className={cn("chart-layout chart-candlestick", className)} data-pane={pane} {...props}>
+          <div className={cn("chart-layout chart-candlestick", className)} data-pane={pane} {...props} ref={refs}>
             {legendTop ? legendEl : null}
             <div className="chart-plot" ref={plotRef}>
               <svg

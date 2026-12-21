@@ -1,4 +1,7 @@
-export default async function run({ page, baseUrl, test, eq, near }) {
+import { mounter } from "./helpers/mount.mjs"
+import { openRoute } from "./route.mjs"
+
+export default async function run({ page, baseUrl, test, eq, near, repoRoot }) {
   await page.goto(`${baseUrl}/#progress`)
   await page.waitForSelector(".progress")
 
@@ -418,5 +421,26 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     await page.waitForFunction(
       () => document.querySelectorAll(".progress")[0]?.getAttribute("aria-valuenow") === "66",
     )
+  })
+
+  await openRoute(page, baseUrl, "progress")
+  const mount = mounter({ page, repoRoot })
+
+  await test("a value past max fills the bar", async () => {
+    await mount(["ui/progress/progress.jsx"], ({ React, h, kit, probe }) => () => {
+      const [value, setValue] = React.useState(50)
+      probe.setValue = setValue
+      return h(kit.Progress, { value, "aria-label": "Upload" })
+    }, async ({ at }) => {
+      const gap = () => at(".progress").evaluate((el) => {
+        el.firstChild.style.transition = "none"
+        return Math.round(el.getBoundingClientRect().right - el.firstChild.getBoundingClientRect().right)
+      })
+      eq((await gap()) > 50, true, "precondition: half full")
+      await page.evaluate(() => window.__probe.setValue(101))
+      await page.waitForTimeout(50)
+      eq(await gap(), 0)
+      eq(await at(".progress").getAttribute("aria-valuenow"), "100", "and says so")
+    })
   })
 }

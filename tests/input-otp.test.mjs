@@ -1,4 +1,7 @@
-export default async function run({ page, baseUrl, test, eq }) {
+import { mounter } from "./helpers/mount.mjs"
+import { openRoute } from "./route.mjs"
+
+export default async function run({ page, baseUrl, test, eq, repoRoot }) {
   await page.goto(`${baseUrl}/#input-otp`)
 
   const input = page.locator('[data-pg="otp-input"]')
@@ -130,5 +133,22 @@ export default async function run({ page, baseUrl, test, eq }) {
     eq(sel.start, sel.len, "selectionStart is at value end")
     eq(sel.end, sel.len, "selectionEnd is at value end")
     await input.evaluate((el) => { el.value = ""; el.dispatchEvent(new Event("input", { bubbles: true })) })
+  })
+
+  await openRoute(page, baseUrl, "input-otp")
+  const mount = mounter({ page, repoRoot })
+
+  await test("a caller's onBlur and ref leave the slots their own focus tracking", async () => {
+    await mount(["ui/input-otp/input-otp.jsx"], ({ React, h, kit, log, probe }) => () => {
+      probe.ref = React.useRef(null)
+      return h(kit.InputOTP, { maxLength: 2, ref: probe.ref, onBlur: () => log.push("blur") }, h(kit.InputOTPGroup, null, [0, 1].map((index) => h(kit.InputOTPSlot, { key: index, index }))))
+    }, async ({ at, log }) => {
+      await at("input").focus()
+      eq(await at(".input-otp-slot[data-active]").count(), 1, "precondition: one slot is active")
+      await at("input").blur()
+      eq(await at(".input-otp-slot[data-active]").count(), 0, "none after blur")
+      eq(await log(), '["blur"]')
+      eq(await page.evaluate(() => window.__probe.ref.current.tagName), "INPUT")
+    })
   })
 }

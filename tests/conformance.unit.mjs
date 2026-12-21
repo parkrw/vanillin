@@ -1490,6 +1490,56 @@ test("props-rest: exported function components destructure with ...rest", () => 
   assert.equal(errors.length, 0, "props-rest:\n  " + errors.join("\n  "))
 })
 
+// A consumer's `ref` or handler arrives in the rest props. Written before the
+// spread, the component's own is replaced by it: a popover that never opens, a
+// field that stops saving. Compose the two after the spread, or destructure it.
+const OVERRIDABLE = {
+  "sidebar/Sidebar onOpenChange": "with `open`, the consumer takes over the mobile sheet's state",
+  "topology-chart/Target onClick": "internal: only the chart renders it, and passes no onClick",
+}
+
+/** `Name attribute` for each ref or on* attribute a later `{...props}` can replace. */
+function overriddenByRest(src) {
+  const found = []
+  for (const [, name, params, body] of src.matchAll(/^(?:export )?function (\w+)\((.*|\{\n[\s\S]*?\n\})\) \{\n([\s\S]*?)^\}/gm)) {
+    for (const spread of body.matchAll(/\{\.\.\.(?:props|rest)\}/g)) {
+      let depth = 0
+      let at = spread.index - 1
+      for (; at > 0; at--) {
+        if (body[at] === "}") depth++
+        else if (body[at] === "{") depth--
+        else if (depth === 0 && body[at] === "<" && /[A-Za-z]/.test(body[at + 1])) break
+      }
+      depth = 0
+      for (let i = at; i < spread.index; i++) {
+        if (body[i] === "{") depth++
+        else if (body[i] === "}") depth--
+        const attribute = depth === 0 && /^\s(ref|on[A-Z]\w*)=/.exec(body.slice(i, spread.index))?.[1]
+        if (attribute && !new RegExp(`\\b${attribute}\\b`).test(params)) found.push(`${name} ${attribute}`)
+      }
+    }
+  }
+  return found
+}
+
+test("props-rest: the scan sees an attribute the rest can replace, and not one after it or destructured", () => {
+  const part = (params, attributes) => `export function Part(${params}) {\n  return (\n    <div\n      ${attributes}\n    />\n  )\n}\n`
+  assert.deepEqual(overriddenByRest(part("{ className, ...props }", "ref={ref}\n      onBlur={() => { a < b }}\n      {...props}")), ["Part ref", "Part onBlur"])
+  assert.deepEqual(overriddenByRest(part("{ className, ...props }", "{...props}\n      ref={refs}\n      onBlur={both}")), [])
+  assert.deepEqual(overriddenByRest(part("{ onBlur, ...props }", "onBlur={(event) => onBlur?.(event)}\n      {...props}")), [])
+})
+
+test("props-rest: a consumer's ref or handler never replaces the component's own", () => {
+  const errors = []
+  for (const slug of listUiSlugs()) {
+    for (const file of readdirSync(join(uiDir, slug)).filter((f) => f.endsWith(".jsx"))) {
+      for (const hit of overriddenByRest(readFileSync(join(uiDir, slug, file), "utf8")))
+        if (!(`${slug}/${hit}` in OVERRIDABLE)) errors.push(`${slug}/${file}: ${hit} sits before the rest spread`)
+    }
+  }
+  assert.equal(errors.length, 0, "props-rest:\n  " + errors.join("\n  "))
+})
+
 // ── Rule 8: The covered surface (docs/COMPAT.md) ────────────────────
 
 test("inventory: every class and data-* value ui/ ships is in the snapshot, and none has left it", () => {

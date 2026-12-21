@@ -19,6 +19,8 @@ import { ScrollArea, ScrollBar } from "../scroll-area/scroll-area.jsx"
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent } from "../dropdown-menu/dropdown-menu.jsx"
 import { useHighlight } from "../../lib/use-highlight.js"
 import { useDirection } from "../../lib/direction.jsx"
+import { composeHandlers } from "../../lib/compose-handlers.js"
+import { useComposedRefs } from "../../lib/compose-refs.js"
 import { useShortcuts } from "../shortcuts/shortcuts.jsx"
 
 // ── Inline SVG sort icons ───────────────────────────────────────────
@@ -79,10 +81,10 @@ export function DataTableColumnHeader({ column, title, className, ...props }) {
     <button
       type="button"
       className={cn("data-table-sort-btn", className)}
-      onClick={(e) => column.toggleSorting(sorted === "asc", e.shiftKey)}
       aria-label={ariaLabel}
       {...(sorted ? { "data-sorted": sorted } : {})}
       {...props}
+      onClick={composeHandlers(props.onClick, (e) => column.toggleSorting(sorted === "asc", e.shiftKey))}
     >
       {title}
       <SortIcon sorted={sorted} />
@@ -108,6 +110,12 @@ function CheckIcon() {
       <path d="M20 6 9 17l-5-5" />
     </svg>
   )
+}
+
+function byValue(a, b) {
+  if (typeof a === "number" && typeof b === "number") return a - b
+  const [left, right] = [String(a), String(b)]
+  return left < right ? -1 : left > right ? 1 : 0
 }
 
 /**
@@ -142,13 +150,15 @@ export function DataTableFacetedFilter({ column, title, options: optionsProp, ..
     if (next) setQuery("")
   }
 
-  const facets = column.getFacetedUniqueValues()
+  const raw = column.getFacetedUniqueValues()
+  const facets = new Map()
+  for (const [value, count] of raw) facets.set(String(value), (facets.get(String(value)) ?? 0) + count)
   const filterValue = column.getFilterValue()
   const selected = new Set(Array.isArray(filterValue) ? filterValue : [])
 
   // Derive options from the faceted values if none provided
   const options = optionsProp ??
-    [...facets.keys()].sort().map((v) => ({ label: String(v), value: String(v) }))
+    [...new Set([...raw.keys()].sort(byValue).map(String))].map((v) => ({ label: v, value: v }))
 
   const toggle = (value) => {
     const next = new Set(selected)
@@ -195,7 +205,7 @@ export function DataTableFacetedFilter({ column, title, options: optionsProp, ..
             <CommandGroup>
               {options.map((opt) => {
                 const isSelected = selected.has(opt.value)
-                const count = facets.get(opt.value) ?? facets.get(Number(opt.value)) ?? 0
+                const count = facets.get(String(opt.value)) ?? 0
                 return (
                   <CommandItem
                     key={opt.value}
@@ -421,6 +431,9 @@ export function DataTableScroller({ className, children, ...props }) {
  */
 export function DataTableColumnResizer({ column, ...props }) {
   const handleRef = useRef(null)
+  const refs = useComposedRefs(handleRef, props.ref)
+  const dragRef = useRef(null)
+  useEffect(() => () => dragRef.current?.abort(), [])
 
   const min = column.columnDef?.minSize ?? 40
   const max = column.columnDef?.maxSize ?? 800
@@ -432,26 +445,33 @@ export function DataTableColumnResizer({ column, ...props }) {
     const tableEl = el.closest("table")
     const isRtl = getComputedStyle(el).direction === "rtl"
     const startX = e.clientX
-    const startSize = column.getSize()
+    let size = column.getSize()
+    const startSize = size
+    const { pointerId } = e
 
+    dragRef.current?.abort()
+    const drag = new AbortController()
+    dragRef.current = drag
     el.setAttribute("data-resizing", "")
 
     const onMove = (ev) => {
+      if (ev.pointerId !== pointerId) return
       const delta = (ev.clientX - startX) * (isRtl ? -1 : 1)
-      const clamped = Math.min(max, Math.max(min, startSize + delta))
-      tableEl.style.setProperty(`--dt-size-${column.id}`, `${clamped}px`)
+      size = Math.min(max, Math.max(min, startSize + delta))
+      tableEl.style.setProperty(`--dt-size-${column.id}`, `${size}px`)
     }
 
-    const onUp = (ev) => {
+    const onEnd = (ev) => {
+      if (ev.pointerId !== pointerId) return
+      if (ev.type === "pointerup") onMove(ev)
+      drag.abort()
       el.removeAttribute("data-resizing")
-      document.removeEventListener("pointermove", onMove)
-      document.removeEventListener("pointerup", onUp)
-      const delta = (ev.clientX - startX) * (isRtl ? -1 : 1)
-      column.setSize(Math.min(max, Math.max(min, startSize + delta)))
+      column.setSize(size)
     }
 
-    document.addEventListener("pointermove", onMove)
-    document.addEventListener("pointerup", onUp)
+    document.addEventListener("pointermove", onMove, { signal: drag.signal })
+    document.addEventListener("pointerup", onEnd, { signal: drag.signal })
+    document.addEventListener("pointercancel", onEnd, { signal: drag.signal })
   }
 
   const onKeyDown = (e) => {
@@ -472,7 +492,6 @@ export function DataTableColumnResizer({ column, ...props }) {
 
   return (
     <div
-      ref={handleRef}
       className="data-table-resizer"
       role="separator"
       aria-orientation="vertical"
@@ -480,10 +499,11 @@ export function DataTableColumnResizer({ column, ...props }) {
       aria-valuemin={min}
       aria-valuemax={max}
       tabIndex={0}
-      onPointerDown={onPointerDown}
-      onDoubleClick={() => column.resetSize()}
-      onKeyDown={onKeyDown}
       {...props}
+      ref={refs}
+      onPointerDown={composeHandlers(props.onPointerDown, onPointerDown)}
+      onDoubleClick={composeHandlers(props.onDoubleClick, () => column.resetSize())}
+      onKeyDown={composeHandlers(props.onKeyDown, onKeyDown)}
     />
   )
 }

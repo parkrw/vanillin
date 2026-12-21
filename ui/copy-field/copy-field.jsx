@@ -136,6 +136,7 @@ export function CopyField({
 export async function writeClipboard(text) {
   if (navigator.clipboard?.writeText) return navigator.clipboard.writeText(text)
 
+  const focused = document.activeElement
   const area = document.createElement("textarea")
   area.value = text
   area.setAttribute("readonly", "")
@@ -148,6 +149,7 @@ export async function writeClipboard(text) {
     ok = document.execCommand("copy")
   } finally {
     area.remove()
+    focused?.focus({ preventScroll: true })
   }
   if (!ok) throw new Error("copy-field: clipboard write refused")
 }

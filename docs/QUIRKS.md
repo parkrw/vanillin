@@ -21,6 +21,11 @@ Traps that cost someone a debugging session. Rules and commands live in `AGENTS.
 - **A `box-shadow` whose colour is `color-mix(… currentColor …)` animates discretely in Chrome** (verified on 151): the whole shadow, spread and blur included, snaps from one keyframe to the next at the midpoint instead of interpolating. The same shadow with `var(--token)` in the mix interpolates smoothly. `ui/status-dot`'s ring stepped 3px → 5px once a cycle for this reason while `ui/badge`'s glow, on `var(--badge-glow)`, breathed. Carry a halo's hue in a custom property, never in `currentColor`.
 - Hit-testing cannot show one cell's text painting over the next: a later `position: relative` sibling hit-tests on top of the earlier one's overflow, so `elementFromPoint` answers with the neighbour either way. Sample pixels instead (ISSUES C12, the C5 technique).
 
+- **A form's `reset` event fires before the browser restores the controls**, and React flushes state set in the listener before it too, so a controlled hidden `<select>` re-rendered there is overwritten straight after. `lib/use-form-reset.js` waits for a task, then renders again even when the value did not change.
+- **A file input's `cancel` event bubbles**, so a `<dialog>` around it receives one when the picker is dismissed. A dialog also hears every press inside a dialog nested in it. `ui/dialog` acts only on events whose target is itself.
+- **`getAnimations()` in the effect that sets a class through state sees nothing**: the class is not on the element yet. `ui/toast` derives its exit class from the store, so the effect that waits for the exit runs with the animation already started.
+- **`blur` never fires for a focused node that is removed**, so a flag set on `focus` sticks. `ui/toast` rechecks `document.activeElement` whenever its queue changes.
+
 ## Tests
 
 - `resetPage()` pins `colorScheme: "light"`. Keep it pinned: the site seeds its theme from `prefers-color-scheme`, so resetting to `null` makes every suite depend on whether the developer's OS is in dark mode.

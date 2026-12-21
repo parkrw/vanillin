@@ -2,6 +2,7 @@ import { createContext, useContext, useRef } from "react"
 import { cn } from "../../lib/cn.js"
 import { useControllableState } from "../../lib/use-controllable-state.js"
 import { useRovingFocus } from "../../lib/use-roving-focus.js"
+import { useComposedRefs } from "../../lib/compose-refs.js"
 
 const ToggleGroupContext = createContext(null)
 
@@ -24,6 +25,7 @@ export function ToggleGroup({
   ...props
 }) {
   const ref = useRef(null)
+  const refs = useComposedRefs(ref, props.ref)
   const [current, setValue] = useControllableState({
     value,
     defaultValue: defaultValue ?? (type === "multiple" ? [] : ""),
@@ -32,7 +34,7 @@ export function ToggleGroup({
   useRovingFocus(ref, { selector: ".toggle-group-item" })
   return (
     <ToggleGroupContext.Provider value={{ type, current, setValue, variant, size, disabled }}>
-      <div ref={ref} role="group" className={cn("toggle-group", className)} {...props} />
+      <div role="group" className={cn("toggle-group", className)} {...props} ref={refs} />
     </ToggleGroupContext.Provider>
   )
 }

@@ -1,4 +1,7 @@
-export default async function run({ page, baseUrl, test, eq, near }) {
+import { mounter } from "./helpers/mount.mjs"
+import { openRoute } from "./route.mjs"
+
+export default async function run({ page, baseUrl, test, eq, near, repoRoot }) {
   const open = async () => {
     await page.goto(`${baseUrl}/#chart`)
     await page.waitForSelector('[data-pg="chart-default"] .chart-bar')
@@ -2239,5 +2242,77 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     } finally {
       await page.emulateMedia({ forcedColors: null })
     }
+  })
+
+  await openRoute(page, baseUrl, "chart")
+  const mount = mounter({ page, repoRoot })
+
+  const barChart = (data, axis = "null", chart = "{}") => ({ toString: () => `({ h, kit }) => () =>
+    h(kit.ChartContainer, { config: {}, style: { width: 400, height: 200 } },
+      h(kit.BarChart, { data: ${JSON.stringify(data)}, accessibilityLayer: true, ...${chart} },
+        h(kit.XAxis, { dataKey: "n" }), h(kit.YAxis, ${axis}), h(kit.Bar, { dataKey: "v" }), h(kit.ChartTooltip)))` })
+  const chartPath = ["ui/chart/chart.jsx", "ui/dialog/dialog.jsx"]
+  const rows = (...values) => values.map((v, i) => ({ n: String.fromCharCode(97 + i), v }))
+  const barBoxes = (at) => at(".chart-bar").evaluateAll((els) => els.map((el) => { const box = el.getBoundingClientRect(); return { top: box.top, bottom: box.bottom, height: box.height } }))
+
+  await test("bars stay inside the plot when zero is off the axis, and negatives alone reach up to zero", async () => {
+    for (const [name, data, axis] of [["all negative", rows(-5, -3, -1), "null"], ["an axis from 50", rows(60, 75, 90), "{ domain: [50, 100] }"], ["dataMin", rows(60, 75, 90), '{ domain: ["dataMin", "dataMax"] }']]) {
+      await mount(chartPath, barChart(data, axis), async ({ at }) => {
+        const plot = await at(".chart-grid, .chart-axis").count()
+        eq(plot > 0, true, "precondition: the chart drew")
+        const svg = await at(".chart-surface").evaluate((el) => { const box = el.getBoundingClientRect(); return { top: box.top, bottom: box.bottom } })
+        const labels = await at('.chart-axis[data-axis="x"] .chart-tick-text').first().evaluate((el) => el.getBoundingClientRect().top)
+        for (const bar of await barBoxes(at)) {
+          eq(bar.top >= svg.top - 1, true, `${name}: a bar starts at ${bar.top}, above ${svg.top}`)
+          eq(bar.bottom <= labels + 1, true, `${name}: a bar ends at ${bar.bottom}, over the labels at ${labels}`)
+        }
+        if (name === "all negative") {
+          const heights = (await barBoxes(at)).map((bar) => bar.height)
+          near(heights[0] / heights[2], 5, 0.2, "-5 is five times as long as -1")
+        }
+      })
+    }
+  })
+
+  await test("an RTL page keeps the axis labels beside the plot, and ArrowRight moves right", async () => {
+    await page.evaluate(() => document.documentElement.setAttribute("dir", "rtl"))
+    try {
+      await mount(chartPath, barChart(rows(5, 3, 4)), async ({ at }) => {
+        const label = await at('.chart-axis[data-axis="y"] .chart-tick-text').first().evaluate((el) => el.getBoundingClientRect().right)
+        const bar = await at(".chart-bar").first().evaluate((el) => el.getBoundingClientRect().left)
+        eq(label < bar, true, `the label ends at ${label}, before the first bar at ${bar}`)
+        await at(".chart-surface").focus()
+        const tip = () => at(".chart-tooltip").textContent()
+        const first = await tip()
+        await page.keyboard.press("ArrowRight")
+        await page.waitForFunction((first) => document.querySelector("#probe .chart-tooltip")?.textContent !== first, first)
+        eq((await tip()).includes("3"), true, "the second bar's value")
+      })
+    } finally {
+      await page.evaluate(() => document.documentElement.removeAttribute("dir"))
+    }
+  })
+
+  await test("Escape clears a focused chart once, then closes the dialog around it", async () => {
+    const inner = barChart(rows(5, 3, 4)).toString()
+    await mount(chartPath, { toString: () => `(tools) => () => { const { h, kit } = tools; const Chart = (${inner})(tools)
+      return h(kit.Dialog, { defaultOpen: true }, h(kit.DialogContent, { id: "around", "aria-label": "Chart" }, h(Chart))) }` }, async () => {
+      await page.locator("#around .chart-surface").focus()
+      await page.waitForSelector("#around .chart-tooltip")
+      await page.keyboard.press("Escape")
+      await page.waitForFunction(() => !document.querySelector("#around .chart-tooltip"))
+      eq(await page.locator("#around[open]").getAttribute("data-state"), "open", "the first press is the chart's")
+      await page.keyboard.press("Escape")
+      await page.waitForFunction(() => !document.querySelector("#around"))
+    })
+  })
+
+  await test("a legend toggle with no configured label is named by its series", async () => {
+    await mount(chartPath, ({ h, kit }) => () =>
+      h(kit.ChartContainer, { config: {}, style: { width: 400, height: 200 } },
+        h(kit.BarChart, { data: [{ n: "a", v: 1 }] }, h(kit.Bar, { dataKey: "v", name: "Visits" }), h(kit.ChartLegend, { content: h(kit.ChartLegendContent, { toggle: true }) }))),
+    async ({ at }) => {
+      eq(await at("button.chart-legend-item").textContent(), "Visits")
+    })
   })
 }

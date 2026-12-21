@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react"
 import { flushSync } from "react-dom"
 import { cn } from "../../lib/cn.js"
+import { useComposedRefs } from "../../lib/compose-refs.js"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -63,6 +64,7 @@ export function ContextMenuTrigger({
   ...props
 }) {
   const { open, setOpen, triggerRef, contentRef } = useDropdownMenu()
+  const refs = useComposedRefs(triggerRef, props.ref)
   const { setPoint } = useContext(ContextMenuContext)
   const longPressTimer = useRef(null)
   const cancelPendingOpen = useRef(null)
@@ -162,7 +164,6 @@ export function ContextMenuTrigger({
 
   return (
     <Comp
-      ref={triggerRef}
       data-state={open ? "open" : "closed"}
       className={className}
       onContextMenu={handleContextMenu}
@@ -172,6 +173,7 @@ export function ContextMenuTrigger({
       onPointerCancel={clearLongPress(onPointerCancel)}
       {...(disabled ? { "data-disabled": "" } : {})}
       {...props}
+      ref={refs}
     />
   )
 }

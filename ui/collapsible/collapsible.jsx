@@ -2,6 +2,7 @@ import { createContext, useContext, useId, useLayoutEffect, useRef } from "react
 import { cn } from "../../lib/cn.js"
 import { useControllableState } from "../../lib/use-controllable-state.js"
 import { usePresence } from "../../lib/use-presence.js"
+import { useComposedRefs } from "../../lib/compose-refs.js"
 
 const CollapsibleContext = createContext(null)
 
@@ -55,6 +56,7 @@ export function CollapsibleTrigger({ as: Comp = "button", className, onClick, ..
 export function CollapsibleContent({ className, ...props }) {
   const { open, contentId } = useContext(CollapsibleContext)
   const ref = useRef(null)
+  const refs = useComposedRefs(ref, props.ref)
   const present = usePresence(open, ref)
   // Content open on its first render is open at first paint: only a toggle
   // animates it. Cleared on the first unmount rather than after one effect run,
@@ -86,11 +88,11 @@ export function CollapsibleContent({ className, ...props }) {
   if (!present) return null
   return (
     <div
-      ref={ref}
       id={contentId}
       data-state={open ? "open" : "closed"}
       className={cn("collapsible-content", className)}
       {...props}
+      ref={refs}
     />
   )
 }

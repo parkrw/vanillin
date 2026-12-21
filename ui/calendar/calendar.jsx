@@ -2,6 +2,8 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { cn } from "../../lib/cn.js"
 import { useControllableState } from "../../lib/use-controllable-state.js"
 import { useDirection } from "../../lib/direction.jsx"
+import { composeHandlers } from "../../lib/compose-handlers.js"
+import { useComposedRefs } from "../../lib/compose-refs.js"
 
 /* ---------- dates: native Date at local midnight, no library ---------- */
 
@@ -106,6 +108,7 @@ export function Calendar({
   ...props
 }) {
   const rootRef = useRef(null)
+  const refs = useComposedRefs(rootRef, props.ref)
   const pendingFocusRef = useRef(null)
   const captionId = useId()
   const direction = useDirection()
@@ -212,11 +215,12 @@ export function Calendar({
 
   const goToMonth = useCallback(
     (next) => {
-      const target = startOfMonth(next)
-      if (outOfBounds(target)) return
+      let target = startOfMonth(next)
+      if (startMonth !== undefined && monthKey(target) < monthKey(startMonth)) target = startOfMonth(startMonth)
+      if (endMonth !== undefined && monthKey(target) > monthKey(endMonth)) target = startOfMonth(endMonth)
       setDisplayed(target)
     },
-    [outOfBounds, setDisplayed]
+    [endMonth, setDisplayed, startMonth]
   )
 
   const moveFocus = useCallback(
@@ -301,11 +305,11 @@ export function Calendar({
 
   return (
     <div
-      ref={rootRef}
       data-slot="calendar"
       className={cn("calendar", className)}
-      onKeyDown={onKeyDown}
       {...props}
+      ref={refs}
+      onKeyDown={composeHandlers(props.onKeyDown, onKeyDown)}
     >
       <div className="calendar-nav">
         <button

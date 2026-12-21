@@ -1,7 +1,7 @@
 import { useCallback, useId, useLayoutEffect, useMemo, useState } from "react"
 import { TOPOLOGY_FONTS, topologyLayout, topologySummary } from "../../lib/chart-topology.js"
 import { cn } from "../../lib/cn.js"
-import { composeRefs } from "../../lib/compose-refs.js"
+import { useComposedRefs } from "../../lib/compose-refs.js"
 import { useDirection } from "../../lib/direction.jsx"
 import { Portal } from "../../lib/portal.jsx"
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "../hover-card/hover-card.jsx"
@@ -161,7 +161,7 @@ export function TopologyChart({ graph, label, list, dir, className, ref, ...prop
   const summaryId = useId()
   const inherited = useDirection()
   const [root, setRoot] = useState(null)
-  const refs = useMemo(() => composeRefs(setRoot, ref), [ref])
+  const refs = useComposedRefs(setRoot, ref)
   const [box, setBox] = useState({ width: undefined, rtl: (dir ?? inherited) === "rtl", scrolls: false })
 
   const measure = useCallback(() => {

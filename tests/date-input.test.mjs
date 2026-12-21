@@ -1,3 +1,6 @@
+import { mounter } from "./helpers/mount.mjs"
+import { openRoute } from "./route.mjs"
+
 export default async function run({ page, baseUrl, repoRoot, test, eq }) {
   await page.goto(`${baseUrl}/#date-input`)
   await page.locator('[data-pg="dp-typed-input"]').waitFor()
@@ -300,5 +303,33 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     eq(await field.getAttribute("aria-invalid"), null, "aria-invalid removed")
     eq(await page.locator('[data-pg="dp-ptbr-same"] + .date-input-live').textContent(), "", "error announcement cleared")
     await page.evaluate(() => window.__ptbrSameTeardown())
+  })
+
+  await openRoute(page, baseUrl, "date-input")
+  const mount = mounter({ page, repoRoot })
+
+  await test("a relative date past the calendar's end is rejected, and the page survives", async () => {
+    await mount(["ui/date-input/date-input.jsx"], ({ h, kit }) => () => h(kit.DateInput, {}), async ({ at }) => {
+      await at("input").fill("in 99999999999 days")
+      await at("input").blur()
+      eq(await at("input").getAttribute("aria-invalid"), "true", "marked invalid")
+      eq(await at("input").inputValue(), "in 99999999999 days", "the text is kept")
+    })
+  })
+
+  await test("a field left without an edit reports no change", async () => {
+    await mount(["ui/date-input/date-input.jsx"], ({ h, kit, log }) => () => [
+      h(kit.DateInput, { key: 1, className: "set", defaultValue: new Date(2026, 0, 15, 14, 30), onChange: (date) => log.push(date) }),
+      h(kit.DateInput, { key: 2, className: "bare", value: null, onChange: (date) => log.push(date) }),
+    ], async ({ at, log }) => {
+      for (const field of [".set input", ".bare input"]) {
+        await at(field).focus()
+        await at(field).blur()
+      }
+      eq(await log(), "[]", "tabbing through is not a change")
+      await at(".set input").fill("")
+      await at(".set input").blur()
+      eq(await log(), "[null]", "clearing is")
+    })
   })
 }

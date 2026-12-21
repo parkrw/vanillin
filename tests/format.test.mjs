@@ -1,3 +1,6 @@
+import { mounter } from "./helpers/mount.mjs"
+import { openRoute } from "./route.mjs"
+
 export default async function run({ page, baseUrl, test, eq, repoRoot }) {
   await page.goto(`${baseUrl}/#format`)
   await page.locator('[data-pg="rt-5m"]').waitFor()
@@ -288,5 +291,59 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
       false,
       "counter-precondition: the clock gives a different answer for this date"
     )
+  })
+
+  await openRoute(page, baseUrl, "format")
+  const mount = mounter({ page, repoRoot })
+
+  await test("Cost takes either digit bound alone", async () => {
+    await mount(["ui/format/format.jsx"], ({ h, kit }) => () => [
+      h(kit.Cost, { key: 1, value: 12, maximumFractionDigits: 0 }),
+      h(kit.Cost, { key: 2, value: 5, minimumFractionDigits: 3 }),
+      h(kit.Cost, { key: 3, value: 5 }),
+    ], async ({ at }) => {
+      eq((await at(".format-cost").allTextContents()).join(" "), "$12 $5.000 $5.00")
+    })
+  })
+
+  await test("RelativeTime shows nothing for a date it cannot read, and clears when its date goes", async () => {
+    await mount(["ui/format/format.jsx"], ({ React, h, kit, probe }) => () => {
+      const [date, setDate] = React.useState(() => Date.now() - 120000)
+      probe.setDate = setDate
+      return [h(kit.RelativeTime, { key: 1, date: new Date("bad"), live: true }), h(kit.RelativeTime, { key: 2, date: NaN }), h(kit.RelativeTime, { key: 3, id: "gone", date })]
+    }, async ({ at }) => {
+      const shown = await at("time").evaluateAll((els) => els.map((el) => [el.textContent, el.getAttribute("datetime"), el.getAttribute("title")]))
+      eq(JSON.stringify(shown.slice(0, 2)), '[["",null,null],["",null,null]]', "no text and no machine date")
+      eq(shown[2][0], "2 minutes ago", "precondition: a good date reads")
+      await page.evaluate(() => window.__probe.setDate(null))
+      await page.waitForFunction(() => document.querySelector("#gone").textContent === "")
+    })
+  })
+
+  await test("a fresh live time ticks within seconds beside hours-old ones", async () => {
+    await openRoute(page, baseUrl, "separator")
+    await page.evaluate(() => {
+      const real = { set: window.setInterval.bind(window), clear: window.clearInterval.bind(window) }
+      const timers = new Map()
+      window.setInterval = (fn, ms) => { const id = real.set(() => {}, 1e8); timers.set(id, { fn, ms }); return id }
+      window.clearInterval = (id) => { timers.delete(id); real.clear(id) }
+      window.__timers = { list: () => [...timers.values()], restore: () => { window.setInterval = real.set; window.clearInterval = real.clear; delete window.__timers } }
+    })
+    try {
+      await mount(["ui/format/format.jsx"], ({ React, h, kit, probe }) => () => {
+        const [fresh, setFresh] = React.useState(false)
+        probe.join = () => setFresh(true)
+        return [h(kit.RelativeTime, { key: 1, live: true, date: Date.now() - 5 * 3600000 }), fresh && h(kit.RelativeTime, { key: 2, live: true, date: Date.now() })]
+      }, async () => {
+        const waits = () => page.evaluate(() => window.__timers.list().map((timer) => timer.ms).join())
+        await page.evaluate(() => window.__timers.list()[0].fn())
+        eq(await waits(), "300000", "precondition: old items alone wait five minutes")
+        await page.evaluate(() => window.__probe.join())
+        await page.waitForTimeout(50)
+        eq(await waits(), "5000", "one timer, at the fresh item's pace")
+      })
+    } finally {
+      await page.evaluate(() => window.__timers.restore())
+    }
   })
 }

@@ -2,6 +2,7 @@ import { createContext, useContext, useRef } from "react"
 import { cn } from "../../lib/cn.js"
 import { useControllableState } from "../../lib/use-controllable-state.js"
 import { useRovingFocus } from "../../lib/use-roving-focus.js"
+import { useComposedRefs } from "../../lib/compose-refs.js"
 
 const RadioGroupContext = createContext(null)
 
@@ -21,6 +22,7 @@ export function RadioGroup({
   ...props
 }) {
   const ref = useRef(null)
+  const refs = useComposedRefs(ref, props.ref)
   const keydown = useRef(null)
   const [current, setValue] = useControllableState({
     value,
@@ -31,7 +33,6 @@ export function RadioGroup({
   return (
     <RadioGroupContext.Provider value={{ current, setValue, variant, keydown }}>
       <div
-        ref={ref}
         role="radiogroup"
         className={cn("radio-group", variant === "segmented" && "radio-group--segmented", className)}
         onKeyDownCapture={(event) => {
@@ -39,6 +40,7 @@ export function RadioGroup({
           keydown.current = event.nativeEvent
         }}
         {...props}
+        ref={refs}
       />
     </RadioGroupContext.Provider>
   )

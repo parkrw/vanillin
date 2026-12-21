@@ -120,7 +120,7 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     await search.click()
     await palette.waitFor()
     eq(
-      await console_.locator(".toast").filter({ hasText: "vanillin site" }).count(),
+      await console_.locator(".toast:not([data-dismissed])").filter({ hasText: "vanillin site" }).count(),
       1,
       "a repeated click replaces the hint instead of stacking one",
     )

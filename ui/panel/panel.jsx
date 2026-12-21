@@ -1,6 +1,7 @@
 import { Children, createContext, useCallback, useContext, useLayoutEffect, useMemo, useState } from "react"
 import { createPortal } from "react-dom"
 import { cn } from "../../lib/cn.js"
+import { useComposedRefs } from "../../lib/compose-refs.js"
 import { Card } from "../card/card.jsx"
 import { Truncate } from "../truncate/truncate.jsx"
 
@@ -72,6 +73,7 @@ export function Panel({ title, note, subtitle, action, level = 2, flush = false,
 export function PanelTools({ className, children, ...props }) {
   const slot = useContext(PanelSlot)
   const [anchor, setAnchor] = useState(null)
+  const refs = useComposedRefs(setAnchor, props.ref)
   const [hoisted, setHoisted] = useState(null)
   const body = slot?.body
   const claim = slot?.claim
@@ -87,7 +89,7 @@ export function PanelTools({ className, children, ...props }) {
 
   const target = hoisted ? slot?.tools : hoisted === false ? anchor : null
   return (
-    <div ref={setAnchor} className={cn("panel-tools-anchor", className)} {...props}>
+    <div className={cn("panel-tools-anchor", className)} {...props} ref={refs}>
       {target && createPortal(children, target)}
     </div>
   )

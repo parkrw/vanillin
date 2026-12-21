@@ -9,6 +9,7 @@ import {
 } from "react"
 import { cn } from "../../lib/cn.js"
 import { useControllableState } from "../../lib/use-controllable-state.js"
+import { composeHandlers } from "../../lib/compose-handlers.js"
 import { Input } from "../input/input.jsx"
 import { Separator } from "../separator/separator.jsx"
 import { Skeleton } from "../skeleton/skeleton.jsx"
@@ -285,10 +286,10 @@ export function SidebarRail({ className, ...props }) {
       data-sidebar="rail"
       aria-label="Toggle Sidebar"
       tabIndex={-1}
-      onClick={toggleSidebar}
       title="Toggle Sidebar"
       className={cn("sidebar-rail", className)}
       {...props}
+      onClick={composeHandlers(props.onClick, toggleSidebar)}
     />
   )
 }

@@ -1,4 +1,5 @@
 import { cn } from "../../lib/cn.js"
+import { composeRefs } from "../../lib/compose-refs.js"
 import { Controller, useFormContextSafe } from "../../lib/use-form.js"
 import {
   FormControl,
@@ -22,6 +23,19 @@ import {
 } from "../select/select.jsx"
 import { Switch } from "../switch/switch.jsx"
 import { Textarea } from "../textarea/textarea.jsx"
+
+const both = (ours, theirs) => (arg) => {
+  ours(arg)
+  theirs?.(arg)
+}
+
+const registered = (field, props) => ({
+  ...props,
+  ...field,
+  ref: composeRefs(field.ref, props.ref),
+  onChange: both(field.onChange, props.onChange),
+  onBlur: both(field.onBlur, props.onBlur),
+})
 
 /* ── control resolution ───────────────────────────────────────────── */
 
@@ -139,7 +153,7 @@ export function TextField({
       label={label}
       description={description}
       rules={rules}
-      render={({ field }) => <FormControl as={Input} {...props} {...field} />}
+      render={({ field }) => <FormControl as={Input} {...registered(field, props)} />}
     />
   )
 }
@@ -159,7 +173,7 @@ export function TextareaField({
       label={label}
       description={description}
       rules={rules}
-      render={({ field }) => <FormControl as={Textarea} {...props} {...field} />}
+      render={({ field }) => <FormControl as={Textarea} {...registered(field, props)} />}
     />
   )
 }
@@ -189,6 +203,7 @@ export function SelectField({
   placeholder,
   items,
   children,
+  onValueChange,
   ...props
 }) {
   return (
@@ -203,7 +218,7 @@ export function SelectField({
       render={({ field, formItemId }) => (
         <Select
           value={field.value ?? ""}
-          onValueChange={field.onChange}
+          onValueChange={both(field.onChange, onValueChange)}
           onOpenChange={(open) => {
             // The trigger's blur, as the listbox takes focus, is what touches
             // the field, so that onTouched revalidates the pick. A click does
@@ -213,7 +228,7 @@ export function SelectField({
             if (open && document.activeElement?.id !== triggerId) field.onBlur()
           }}
         >
-          <FormControl as={SelectTrigger} onBlur={field.onBlur} {...props}>
+          <FormControl as={SelectTrigger} {...props} onBlur={both(field.onBlur, props.onBlur)}>
             <SelectValue placeholder={placeholder} />
           </FormControl>
           <SelectContent>
@@ -257,9 +272,9 @@ export function CheckboxField({
         <FormControl
           as={Checkbox}
           checked={field.value ?? false}
-          onCheckedChange={field.onChange}
-          onBlur={field.onBlur}
           {...props}
+          onCheckedChange={both(field.onChange, props.onCheckedChange)}
+          onBlur={both(field.onBlur, props.onBlur)}
         />
       )}
     />
@@ -289,9 +304,9 @@ export function SwitchField({
         <FormControl
           as={Switch}
           checked={field.value ?? false}
-          onCheckedChange={field.onChange}
-          onBlur={field.onBlur}
           {...props}
+          onCheckedChange={both(field.onChange, props.onCheckedChange)}
+          onBlur={both(field.onBlur, props.onBlur)}
         />
       )}
     />
@@ -329,10 +344,10 @@ export function RadioGroupField({
         <FormControl
           as={RadioGroup}
           value={field.value ?? ""}
-          onValueChange={field.onChange}
-          onBlur={field.onBlur}
           aria-labelledby={labelId}
           {...props}
+          onValueChange={both(field.onChange, props.onValueChange)}
+          onBlur={both(field.onBlur, props.onBlur)}
         >
           {items.map((item) => {
             const itemId = `${formItemId}-${item.value}`

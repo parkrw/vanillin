@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs"
 import { openRoute } from "./route.mjs"
+import { mounter } from "./helpers/mount.mjs"
 
 export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
   await openRoute(page, baseUrl, "attachment-viewer")
@@ -568,5 +569,23 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     `)
     eq(result.alert, "This file could not be loaded.")
     eq(result.meta, "Dana K")
+  })
+
+  await openRoute(page, baseUrl, "attachment-viewer")
+  const mount = mounter({ page, repoRoot })
+
+  await test("no button in the viewer submits a form around it", async () => {
+    await mount(["ui/attachment-viewer/attachment-viewer.jsx"], ({ h, kit, log }) => () => {
+      const files = [{ id: 1, name: "a.txt", type: "text/plain" }, { id: 2, name: "b.txt", type: "text/plain" }]
+      return h("form", { onSubmit: (event) => { event.preventDefault(); log.push("submit") } },
+        h(kit.AttachmentViewer, { attachments: files, start: files[0], load: async () => new Blob(["x"]), onClose() {} }))
+    }, async ({ at, log }) => {
+      const buttons = at("dialog button")
+      eq((await buttons.count()) >= 4, true, "precondition: Download, Close, Previous and Next are there")
+      await at("dialog").getByRole("button", { name: "Next file" }).click()
+      await at("dialog").getByRole("button", { name: "Previous file" }).click()
+      await at("dialog").getByRole("button", { name: "Download" }).click()
+      eq(await log(), "[]", "nothing was submitted")
+    })
   })
 }

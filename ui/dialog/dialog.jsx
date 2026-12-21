@@ -12,6 +12,8 @@ import { useControllableState } from "../../lib/use-controllable-state.js"
 import { usePresence } from "../../lib/use-presence.js"
 import { useReturnFocus } from "../../lib/use-return-focus.js"
 import { useScrollLock } from "../../lib/scroll-lock.js"
+import { composeHandlers } from "../../lib/compose-handlers.js"
+import { useComposedRefs } from "../../lib/compose-refs.js"
 
 const DialogContext = createContext(null)
 const DialogContentContext = createContext(null)
@@ -88,6 +90,7 @@ export function DialogContent({
   const titleId = `${baseId}-title`
   const descriptionId = `${baseId}-description`
   const ref = useRef(null)
+  const refs = useComposedRefs(ref, props.ref)
   const present = usePresence(open, ref)
   useScrollLock(present)
   useReturnFocus(present, openerRef)
@@ -149,28 +152,23 @@ export function DialogContent({
   if (!present) return null
   return (
     <dialog
-      ref={ref}
       aria-labelledby={wired.title ? titleId : undefined}
       aria-describedby={wired.description ? descriptionId : undefined}
       data-state={open ? "open" : "closed"}
       className={cn("dialog", className)}
-      onCancel={(event) => {
+      {...props}
+      ref={refs}
+      onCancel={composeHandlers(props.onCancel, (event) => {
+        if (event.target !== event.currentTarget) return
         event.preventDefault()
         setOpen(false)
-      }}
-      onClose={() => setOpen(false)}
-      onPointerDown={(event) => {
-        // Clicks on ::backdrop target the <dialog> itself; a coordinate
-        // check keeps padding clicks from counting as outside.
-        const rect = event.currentTarget.getBoundingClientRect()
-        const outside =
-          event.clientX < rect.left ||
-          event.clientX > rect.right ||
-          event.clientY < rect.top ||
-          event.clientY > rect.bottom
-        if (outside && dismissible) setOpen(false)
-      }}
-      {...props}
+      })}
+      onClose={composeHandlers(props.onClose, (event) => {
+        if (event.target === event.currentTarget) setOpen(false)
+      })}
+      onPointerDown={composeHandlers(props.onPointerDown, (event) => {
+        if (dismissible && isBackdropPress(event)) setOpen(false)
+      })}
     >
       <DialogContentContext.Provider value={{ titleId, descriptionId }}>
         {children}
@@ -197,6 +195,17 @@ export function DialogContent({
         )}
       </DialogContentContext.Provider>
     </dialog>
+  )
+}
+
+export function isBackdropPress(event) {
+  if (event.target !== event.currentTarget) return false
+  const rect = event.currentTarget.getBoundingClientRect()
+  return (
+    event.clientX < rect.left ||
+    event.clientX > rect.right ||
+    event.clientY < rect.top ||
+    event.clientY > rect.bottom
   )
 }
 

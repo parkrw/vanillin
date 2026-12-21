@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef } from "react"
 import { cn } from "../../lib/cn.js"
 import { sankeyLayout } from "../../lib/chart-sankey.js"
+import { useComposedRefs } from "../../lib/compose-refs.js"
 import {
   ActiveIndexContext,
   LayoutContext,
@@ -245,6 +246,7 @@ export function SankeyChart({
     indexAt: model.indexAt,
     syncId,
   })
+  const refs = useComposedRefs(layoutRef, props.ref)
   // An index with no stop here (one a larger synced chart handed over) counts as none, so a first arrow lands on the first stop or the last.
   const current = activeIndex != null && activeIndex < count ? activeIndex : null
   const onKeyDown = (event) => {
@@ -286,7 +288,7 @@ export function SankeyChart({
     <LayoutContext.Provider value={model}>
       <ActiveIndexContext.Provider value={activeIndex}>
         <PointerContext.Provider value={pointer}>
-          <div ref={layoutRef} className={cn("chart-layout chart-sankey", className)} data-link-color={options.linkColor} {...props}>
+          <div className={cn("chart-layout chart-sankey", className)} data-link-color={options.linkColor} {...props} ref={refs}>
             {legendTop ? legendEl : null}
             <div className="chart-plot" ref={plotRef}>
               <svg

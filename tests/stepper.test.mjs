@@ -1,6 +1,7 @@
 import { openRoute } from "./route.mjs"
+import { mounter } from "./helpers/mount.mjs"
 
-export default async function run({ page, baseUrl, test, eq, near }) {
+export default async function run({ page, baseUrl, test, eq, near, repoRoot }) {
   await openRoute(page, baseUrl, "stepper")
 
   const settle = () =>
@@ -322,4 +323,20 @@ export default async function run({ page, baseUrl, test, eq, near }) {
       }
     })
   }
+
+  await openRoute(page, baseUrl, "stepper")
+  const mount = mounter({ page, repoRoot })
+
+  await test("a missing step leaves no gap, and the others report their own index", async () => {
+    await mount(["ui/stepper/stepper.jsx"], ({ h, kit, log }) => () => [
+      h(kit.Stepper, { key: 1, steps: [null, { label: "Plan", status: "done" }, false, { label: "Pay", status: "current" }], onStep: (index) => log.push(index) }),
+      h(kit.Stepper, { key: 2, steps: [null] }),
+    ], async ({ at, log }) => {
+      eq(await at(".stepper").count(), 1, "a list of nothing draws nothing")
+      eq((await at("button").allTextContents()).join(), "1Plan,2Pay")
+      eq(await at(".stepper-rule").count(), 1, "one rule between two steps")
+      await at("button").nth(1).click()
+      eq(await log(), "[3]")
+    })
+  })
 }

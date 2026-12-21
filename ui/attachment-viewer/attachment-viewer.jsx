@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { cn } from "../../lib/cn.js"
+import { composeHandlers } from "../../lib/compose-handlers.js"
 import { formatBytes } from "../../lib/format.js"
 import { Button } from "../button/button.jsx"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "../dialog/dialog.jsx"
@@ -174,7 +175,7 @@ export function AttachmentViewer({ attachments = [], start, load, onClose, class
 
   return (
     <Dialog open onOpenChange={(open) => open || onClose?.()}>
-      <DialogContent showCloseButton={false} className={cn("attachment-viewer", className)} onKeyDown={onKeyDown} {...props}>
+      <DialogContent showCloseButton={false} className={cn("attachment-viewer", className)} {...props} onKeyDown={composeHandlers(props.onKeyDown, onKeyDown)}>
         <div className="attachment-viewer-bar">
           <div className="attachment-viewer-heading">
             <DialogTitle className="attachment-viewer-name">
@@ -197,7 +198,7 @@ export function AttachmentViewer({ attachments = [], start, load, onClose, class
                 <ToggleGroupItem value="actual">100%</ToggleGroupItem>
               </ToggleGroup>
             )}
-            <Button variant="outline" size="sm" onClick={download}>
+            <Button type="button" variant="outline" size="sm" onClick={download}>
               Download
             </Button>
             <DialogClose as={Button} variant="ghost" size="sm" className="attachment-viewer-square" aria-label="Close">
@@ -219,6 +220,7 @@ export function AttachmentViewer({ attachments = [], start, load, onClose, class
           {multiple && (
             <>
               <Button
+                type="button"
                 variant="outline"
                 size="sm"
                 className="attachment-viewer-square attachment-viewer-nav attachment-viewer-nav--prev"
@@ -229,6 +231,7 @@ export function AttachmentViewer({ attachments = [], start, load, onClose, class
                 <Chevron back />
               </Button>
               <Button
+                type="button"
                 variant="outline"
                 size="sm"
                 className="attachment-viewer-square attachment-viewer-nav attachment-viewer-nav--next"

@@ -1,4 +1,7 @@
-export default async function run({ page, baseUrl, test, eq, near }) {
+import { mounter } from "./helpers/mount.mjs"
+import { openRoute } from "./route.mjs"
+
+export default async function run({ page, baseUrl, test, eq, near, repoRoot }) {
   await page.goto(`${baseUrl}/#tabs`)
   await page.waitForSelector(".tabs")
 
@@ -253,5 +256,21 @@ export default async function run({ page, baseUrl, test, eq, near }) {
         if (token === "--control-scale") eq(h !== normal, true, "precondition: the scale applies")
       }
     }
+  })
+
+  await openRoute(page, baseUrl, "tabs")
+  const mount = mounter({ page, repoRoot })
+
+  await test("one click on a controlled tab reports one change", async () => {
+    await mount(["ui/tabs/tabs.jsx"], ({ React, h, kit, log }) => () => {
+      const [value, setValue] = React.useState("a")
+      return h(kit.Tabs, { value, onValueChange: (next) => { log.push(next); setValue(next) } },
+        h(kit.TabsList, null, ["a", "b"].map((v) => h(kit.TabsTrigger, { key: v, value: v }, v))))
+    }, async ({ at, log }) => {
+      await at("[role=tab]").nth(1).click()
+      eq(await log(), '["b"]')
+      await page.keyboard.press("ArrowLeft")
+      eq(await log(), '["b","a"]', "arrows still activate")
+    })
   })
 }

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { cn } from "../../lib/cn.js"
 import { useSwipe } from "../../lib/use-swipe.js"
+import { composeHandlers } from "../../lib/compose-handlers.js"
+import { useComposedRefs } from "../../lib/compose-refs.js"
 
 /* ------------------------------------------------------------------ */
 /*  Module-level toast store — usable outside React                   */
@@ -297,6 +299,7 @@ export function Toaster({
   const [heights, setHeights] = useState({})
   const [hovered, setHovered] = useState(false)
   const [blurred, setBlurred] = useState(false)
+  const [focused, setFocused] = useState(false)
 
   // How many toasts are on screen. Every consumer of that idea reads this one
   // value — the collapsed class, the announcement slice and the queue cap — so
@@ -311,6 +314,7 @@ export function Toaster({
   // reaches 0: `presented === 0` hides every toast without discarding it.
   const queueCap = Math.max(1, presented) * QUEUE_MULTIPLE
   const listRef = useRef(null)
+  const refs = useComposedRefs(listRef, props.ref)
   const tokenRef = useRef(null)
   if (tokenRef.current === null) tokenRef.current = {}
 
@@ -320,9 +324,9 @@ export function Toaster({
   const announcer = useSyncExternalStore(announcerSubscribe, announcerSnapshot, announcerSnapshot)
   const announces = announcer === tokenRef.current
 
-  // Two independent pause sources: unhovering a toast while the window is
-  // still in the background must not restart its timer.
-  const paused = hovered || blurred
+  // Independent pause sources: unhovering a toast while the window is still in
+  // the background must not restart its timer.
+  const paused = hovered || blurred || focused
 
   // Sync expand prop
   useEffect(() => {
@@ -368,6 +372,10 @@ export function Toaster({
     if (allToasts.length === 0) setHovered(false)
   }, [allToasts.length])
 
+  useEffect(() => {
+    if (!listRef.current?.contains(document.activeElement)) setFocused(false)
+  }, [allToasts])
+
   // Pause all timers while the window is in the background
   useEffect(() => {
     const onBlur = () => setBlurred(true)
@@ -406,7 +414,6 @@ export function Toaster({
 
   return (
     <section
-      ref={listRef}
       aria-label="Notifications"
       tabIndex={-1}
       className={cn(
@@ -415,9 +422,14 @@ export function Toaster({
         richColors && "toaster--rich",
         className
       )}
-      onMouseEnter={() => { setExpanded(true); setHovered(true) }}
-      onMouseLeave={() => { if (!expandProp) setExpanded(false); setHovered(false) }}
       {...props}
+      ref={refs}
+      onMouseEnter={composeHandlers(props.onMouseEnter, () => { setExpanded(true); setHovered(true) })}
+      onMouseLeave={composeHandlers(props.onMouseLeave, () => { if (!expandProp) setExpanded(false); setHovered(false) })}
+      onFocus={composeHandlers(props.onFocus, (event) => setFocused(event.target.matches(":focus-visible")))}
+      onBlur={composeHandlers(props.onBlur, (event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false)
+      })}
     >
       {/* Announcement is the regions' job, not the toast's. Assistive tech
           watches live regions that existed before the mutation, so these two
@@ -486,7 +498,7 @@ function ToastItem({
 }) {
   const ref = useRef(null)
   const [mounted, setMounted] = useState(false)
-  const [exiting, setExiting] = useState(false)
+  const exiting = Boolean(t.dismissed)
   const remainingRef = useRef(null)
   const mountedTypeRef = useRef(true)
 
@@ -595,7 +607,6 @@ function ToastItem({
   // Exit: play animation, then remove from store
   useEffect(() => {
     if (!t.dismissed) return
-    setExiting(true)
     const node = ref.current
     if (!node) { onRemove(); return }
 

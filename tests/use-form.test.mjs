@@ -1,3 +1,6 @@
+import { mounter } from "./helpers/mount.mjs"
+import { openRoute } from "./route.mjs"
+
 export default async function run({ page, baseUrl, repoRoot, test, eq }) {
   await page.mouse.move(0, 0)
   await page.goto(`${baseUrl}/#use-form`)
@@ -1057,4 +1060,66 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     eq(after.isDirty, false, "and the form is clean")
   })
 
+  await openRoute(page, baseUrl, "use-form")
+  const mount = mounter({ page, repoRoot })
+
+  const rowsForm = ({ h, kit, probe }) => () => {
+    const form = kit.useForm({ defaultValues: { items: [{ name: "" }, { name: "ok" }, { name: "fine" }] } })
+    const list = kit.useFieldArray({ control: form.control, name: "items" })
+    Object.assign(probe, { list, submit: form.handleSubmit(() => {}) })
+    const { errors, touchedFields } = form.formState
+    return list.fields.map((row, i) =>
+      h("p", { key: row.id },
+        h("input", { ...form.register(`items.${i}.name`, { required: "required" }) }),
+        h("b", null, errors.items?.[i]?.name?.message ?? ""),
+        h("i", null, touchedFields.items?.[i]?.name ? "touched" : "")))
+  }
+  const formLib = ["lib/use-form.js"]
+  const rowsShown = (at) => at("p").evaluateAll((rows) => rows.map((p) => [p.querySelector("input").value, p.querySelector("b").textContent, p.querySelector("i").textContent].join("/")).join(" "))
+  const arrange = async (call) => {
+    await page.evaluate((call) => { new Function("list", call)(window.__probe.list) }, call)
+    await page.waitForTimeout(60)
+  }
+
+  await test("a field array's errors and touched marks follow their rows", async () => {
+    const cases = [
+      ["list.remove(0)", "ok// fine//"],
+      ["list.remove(1)", "/required/touched fine//"],
+      ["list.remove([0, 2])", "ok//"],
+      ["list.move(0, 2)", "ok// fine// /required/touched"],
+      ["list.swap(0, 1)", "ok// /required/touched fine//"],
+      ['list.prepend({ name: "new" })', "new// /required/touched ok// fine//"],
+      ['list.insert(1, [{ name: "x" }, { name: "y" }])', "/required/touched x// y// ok// fine//"],
+      ['list.append({ name: "last" })', "/required/touched ok// fine// last//"],
+      ['list.replace([{ name: "p" }, { name: "q" }])', "p// q//"],
+      ["list.remove()", ""],
+    ]
+    for (const [call, shown] of cases) {
+      await mount(formLib, rowsForm, async ({ at }) => {
+        await at("input").first().focus()
+        await at("input").first().blur()
+        await page.evaluate(() => window.__probe.submit())
+        await page.waitForTimeout(60)
+        eq(await rowsShown(at), "/required/touched ok// fine//", "precondition: the first row fails")
+        await arrange(call)
+        eq(await rowsShown(at), shown, call)
+      })
+    }
+  })
+
+  await test("a Controller's change marks the form dirty at once", async () => {
+    await mount(formLib, ({ h, kit }) => () => {
+      const form = kit.useForm({ defaultValues: { agree: false } })
+      return [
+        h(kit.Controller, { key: 1, name: "agree", control: form.control, render: ({ field }) => h("button", { id: "agree", onMouseDown: (event) => event.preventDefault(), onClick: () => field.onChange(!field.value) }, String(field.value)) }),
+        h("button", { key: 2, id: "save", disabled: !form.formState.isDirty }, "Save"),
+      ]
+    }, async ({ at }) => {
+      eq(await at("#save").isDisabled(), true, "precondition: clean")
+      await at("#agree").click()
+      eq(await at("#save").isDisabled(), false, "enabled before any blur")
+      await at("#agree").click()
+      eq(await at("#save").isDisabled(), true, "and clean again when put back")
+    })
+  })
 }

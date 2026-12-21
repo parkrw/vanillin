@@ -837,4 +837,53 @@ export default async function run({ page, baseUrl, test, eq }) {
     eq(await allToasts().count() > 0, true, "not dismissed")
     await clearAll()
   })
+
+  await test("a toast stays while the keyboard is on its button, and leaves after", async () => {
+    await clearAll()
+    await page.evaluate(() => window.__toast("Deleted", { duration: 700, action: { label: "Undo", onClick() {} } }))
+    const undo = page.locator(".toast-action")
+    await undo.waitFor()
+    await page.keyboard.press("Tab")
+    await undo.focus()
+    await page.waitForTimeout(1500)
+    eq(await undo.evaluate((el) => document.activeElement === el), true, "focus is still on Undo past the toast's lifetime")
+    await undo.blur()
+    await page.waitForFunction(() => !document.querySelector(".toast"))
+    await clearAll()
+  })
+
+  await test("a toast dismissed under focus leaves later toasts their timers", async () => {
+    await page.evaluate(() => window.__toast("First", { duration: 60000, action: { label: "Undo", onClick() {} } }))
+    await page.locator(".toast-action").waitFor()
+    await page.keyboard.press("Tab")
+    await page.locator(".toast-action").focus()
+    await page.keyboard.press("Enter")
+    await page.waitForFunction(() => !document.querySelector(".toast"))
+    await page.evaluate(() => window.__toast("Second", { duration: 500 }))
+    await page.waitForSelector(".toast")
+    await page.waitForFunction(() => !document.querySelector(".toast"), null, { timeout: 4000 })
+  })
+
+  await test("a dismissed toast plays its exit before it goes", async () => {
+    await page.evaluate(() => document.documentElement.style.setProperty("--motion-scale", "4"))
+    try {
+      const seen = await page.evaluate(async () => {
+        const id = window.__toast("Bye", { duration: 60000 })
+        const frame = () => new Promise(requestAnimationFrame)
+        while (!document.querySelector(".toast--mounted")) await frame()
+        const el = document.querySelector(".toast")
+        await Promise.all(el.getAnimations().map((animation) => animation.finished))
+        window.__toast.dismiss(id)
+        let lowest = 1
+        while (el.isConnected) {
+          lowest = Math.min(lowest, Number(getComputedStyle(el).opacity))
+          await frame()
+        }
+        return lowest
+      })
+      eq(seen < 0.3, true, `opacity fell to ${seen} before removal`)
+    } finally {
+      await page.evaluate(() => document.documentElement.style.removeProperty("--motion-scale"))
+    }
+  })
 }

@@ -213,4 +213,23 @@ async function suite({ page, baseUrl, test, eq }) {
     // Counter-precondition: without a label the name is copyLabel alone.
     eq(await copyBtn("cf-default").getAttribute("aria-label"), "Copy")
   })
+
+  await test("a copy without the async clipboard gives focus back to the button", async () => {
+    await page.evaluate(() => Object.defineProperty(navigator, "clipboard", { configurable: true, get: () => undefined }))
+    await page.evaluate(() => {
+      window.__exec = document.execCommand
+      document.execCommand = () => true
+    })
+    try {
+      await copyBtn("cf-default").focus()
+      await page.keyboard.press("Enter")
+      await named("cf-default", "Copied")
+      eq(await copyBtn("cf-default").evaluate((el) => document.activeElement === el), true)
+    } finally {
+      await page.evaluate(() => {
+        document.execCommand = window.__exec
+        delete window.__exec
+      })
+    }
+  })
 }

@@ -12,6 +12,9 @@ import {
 import { cn } from "../../lib/cn.js"
 import { useControllableState } from "../../lib/use-controllable-state.js"
 import { useAnchorPosition } from "../../lib/use-anchor-position.js"
+import { composeHandlers } from "../../lib/compose-handlers.js"
+import { useComposedRefs } from "../../lib/compose-refs.js"
+import { useFormReset } from "../../lib/use-form-reset.js"
 
 const SelectContext = createContext(null)
 const SelectContentContext = createContext(null)
@@ -120,6 +123,9 @@ export function Select({
   }), [])
 
   const hasFormBinding = name != null || required
+  useFormReset(nativeSelectRef, () => {
+    if (value === undefined) setValue(defaultValue)
+  })
 
   return (
     <SelectContext.Provider
@@ -186,6 +192,7 @@ export function SelectTrigger({
     appendTypeahead,
     rootProps,
   } = useContext(SelectContext)
+  const refs = useComposedRefs(triggerRef, props.ref)
 
   // Pointerdown light-dismisses the open popover; the queued toggle may sync
   // state to closed before the click arrives. Snapshot "was open" so the
@@ -235,7 +242,6 @@ export function SelectTrigger({
   return (
     <Comp
       {...rootProps}
-      ref={triggerRef}
       type={typeof Comp === "string" && Comp !== "button" ? undefined : "button"}
       role="combobox"
       aria-haspopup="listbox"
@@ -250,6 +256,7 @@ export function SelectTrigger({
       onKeyDown={handleKeyDown}
       onPointerDown={handlePointerDown}
       {...props}
+      ref={refs}
     >
       {children}
       <svg
@@ -303,6 +310,7 @@ export function SelectContent({
     typeaheadRef,
     appendTypeahead,
   } = useContext(SelectContext)
+  const refs = useComposedRefs(contentRef, props.ref)
 
   const [canScrollUp, setCanScrollUp] = useState(false)
   const [canScrollDown, setCanScrollDown] = useState(false)
@@ -528,7 +536,6 @@ export function SelectContent({
   return (
     <SelectContentContext.Provider value={{ canScrollUp, canScrollDown }}>
       <div
-        ref={contentRef}
         id={contentId}
         popover="auto"
         role="listbox"
@@ -537,6 +544,7 @@ export function SelectContent({
         className={cn("select-content", className)}
         onKeyDown={handleKeyDown}
         {...props}
+        ref={refs}
       >
         <div ref={topSentinelRef} className="select-sentinel" aria-hidden="true" />
         {children}
@@ -560,6 +568,7 @@ export function SelectItem({
 }) {
   const { value, registerLabel, selectValue, typeaheadRef } = useContext(SelectContext)
   const itemRef = useRef(null)
+  const refs = useComposedRefs(itemRef, props.ref)
   const selected = value === itemValue
 
   // Register this option's label for SelectValue (trigger renders it
@@ -603,7 +612,6 @@ export function SelectItem({
 
   return (
     <div
-      ref={itemRef}
       role="option"
       tabIndex={-1}
       aria-selected={selected ? "true" : "false"}
@@ -617,6 +625,7 @@ export function SelectItem({
       onPointerLeave={handlePointerLeave}
       {...(disabled ? { "aria-disabled": "true", "data-disabled": "" } : {})}
       {...props}
+      ref={refs}
     >
       <span className="select-item-text">{children}</span>
       <span className="select-item-indicator">
@@ -688,9 +697,9 @@ export function SelectScrollUpButton({ className, children, ...props }) {
       className={cn("select-scroll-button select-scroll-up-button", className)}
       aria-hidden="true"
       data-state={canScrollUp ? "visible" : "hidden"}
-      onPointerEnter={startScroll}
-      onPointerLeave={stopScroll}
       {...props}
+      onPointerEnter={composeHandlers(props.onPointerEnter, startScroll)}
+      onPointerLeave={composeHandlers(props.onPointerLeave, stopScroll)}
     >
       {children ?? (
         <svg
@@ -740,9 +749,9 @@ export function SelectScrollDownButton({ className, children, ...props }) {
       className={cn("select-scroll-button select-scroll-down-button", className)}
       aria-hidden="true"
       data-state={canScrollDown ? "visible" : "hidden"}
-      onPointerEnter={startScroll}
-      onPointerLeave={stopScroll}
       {...props}
+      onPointerEnter={composeHandlers(props.onPointerEnter, startScroll)}
+      onPointerLeave={composeHandlers(props.onPointerLeave, stopScroll)}
     >
       {children ?? (
         <svg
