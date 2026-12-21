@@ -127,8 +127,8 @@ van diff button       # one component and its dependencies
 van diff --all        # include unchanged files in output`} />
 
       <p>
-        File states: <strong>edited locally</strong> (your hash differs
-        from recorded), <strong>upstream changed</strong> (kit moved
+        File states: <strong>edited locally</strong> (your file
+        differs from the recorded hash, line endings aside), <strong>upstream changed</strong> (kit moved
         on, you haven't touched it), <strong>diverged</strong> (both
         sides changed), <strong>removed upstream</strong> (the kit no
         longer ships the file), <strong>new upstream file</strong> (the
@@ -213,7 +213,9 @@ van update --overwrite  # take the kit's copy where both sides changed`} />
         Regenerate <code>van.css</code>{" "}
         from <code>van.config.json</code>. Run this after editing the
         config. The whole file is replaced, so <code>build</code> refuses
-        when <code>paths.css</code> names a file with CSS of your own in it.
+        when <code>paths.css</code> names a file that does not start with the
+        line <code>van</code> writes at the top. Rules you add below that
+        line are lost.
       </p>
 
       <CodeBlock language="bash" code="van build" />

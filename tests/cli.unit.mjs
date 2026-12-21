@@ -2965,6 +2965,13 @@ test("a kit older than the project's record warns, on stderr, before it takes fi
   assert.equal(kit.van(dir, "update").err, "", "a newer kit warns")
 })
 
+test("a plain file named styles does not stop add, which never reads styles/", (dir) => {
+  writeFileSync(join(dir, "styles"), "../shared/styles")
+  const r = van(dir, "add", "badge")
+  assert.equal(r.code, 0, r.all)
+  assert.ok(existsSync(join(dir, "ui/badge/badge.jsx")))
+})
+
 test("files checked out with CRLF are not edits, and merge without a conflict", (dir) => {
   const kit = makeKit("0.1.0", { widget: { "a.jsx": lines(10), "b.jsx": lines(3), "old.jsx": "old\n" } })
   project(dir)

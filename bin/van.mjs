@@ -556,7 +556,7 @@ function writeComponent(project, registry, comp) {
 function warnOlderKit(project, registry, slugs) {
   const release = (version) => String(version).split(/[-+]/)[0]
   const dirs = [...slugs.map((slug) => `${project.paths.ui}/${slug}`), project.paths.lib, project.paths.styles]
-  for (const dir of dirs) {
+  for (const dir of dirs.filter((d) => existsSync(join(project.root, d, ".van.json")))) {
     const version = readManifest(join(project.root, dir))?.kitVersion
     if (version && release(version).localeCompare(release(registry.kitVersion), "en", { numeric: true }) > 0) {
       console.error(`${red("warning")} ${dir} is from kit v${version}, newer than this van (v${registry.kitVersion}): files you have not edited go back to the older copy. Update the kit first: ${KIT_INSTALL}`)
