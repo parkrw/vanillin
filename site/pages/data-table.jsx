@@ -28,6 +28,8 @@ import {
   DataTableScroller,
   DataTablePagination,
   DataTableRowActions,
+  DataTableSearch,
+  DataTableToolButton,
   useDataTableHighlight,
   useDataTableRowKeys,
 } from "../../ui/data-table/data-table.jsx"
@@ -48,6 +50,7 @@ import "../../ui/command/command.css"
 import "../../ui/badge/badge.css"
 import "../../ui/separator/separator.css"
 import "../../ui/data-table/data-table.css"
+import { Columns3Icon } from "../showcase/icons.jsx"
 import { ComponentPreview } from "../code-example.jsx"
 import { InstallSnippet } from "../install-snippet.jsx"
 import { ApiReference } from "../api-reference.jsx"
@@ -993,6 +996,74 @@ function FilterDemo() {
   )
 }
 
+function IconToolbarDemo({ pgId }) {
+  const table = useDataTable({
+    data: sampleContacts,
+    columns: [
+      { accessorKey: "name", header: "Name", enableHiding: false },
+      { accessorKey: "role", header: "Role" },
+      { accessorKey: "dept", header: "Department" },
+    ],
+    initialPageSize: 3,
+  })
+  const { rows } = table.getRowModel()
+  return (
+    <div data-pg={pgId}>
+      <div className="data-table-toolbar data-table-toolbar--icons">
+        <DataTableSearch
+          label="Search contacts"
+          value={table.getState().globalFilter}
+          onValueChange={table.setGlobalFilter}
+        />
+        <DropdownMenu>
+          <DropdownMenuTrigger as={DataTableToolButton} label="Columns">
+            <Columns3Icon />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {table.getAllColumns().filter((col) => col.getCanHide()).map((col) => (
+              <DropdownMenuCheckboxItem
+                key={col.id}
+                checked={col.getIsVisible()}
+                onCheckedChange={(on) => col.toggleVisibility(!!on)}
+              >
+                {col.columnDef.header}
+              </DropdownMenuCheckboxItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+      <Table>
+        <TableHeader>
+          {table.getHeaderGroups().map((hg) => (
+            <TableRow key={hg.id}>
+              {hg.headers.map((header) => (
+                <TableHead key={header.id}>{flexRender(header.column.columnDef.header, header.getContext())}</TableHead>
+              ))}
+            </TableRow>
+          ))}
+        </TableHeader>
+        <TableBody>
+          {rows.map((row) => (
+            <TableRow key={row.id}>
+              {row.getVisibleCells().map((cell) => (
+                <TableCell key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</TableCell>
+              ))}
+            </TableRow>
+          ))}
+          {rows.length === 0 && (
+            <TableRow>
+              <TableCell colSpan={3}>No results.</TableCell>
+            </TableRow>
+          )}
+        </TableBody>
+      </Table>
+      <DataTablePagination table={table} pageSizeOptions={[3, 5, 8]}>
+        {table.getRowCount()} of {sampleContacts.length} contacts
+      </DataTablePagination>
+    </div>
+  )
+}
+
 function SelectionDemo() {
   const selectCols = [
     {
@@ -1732,8 +1803,8 @@ cell: ({ row }) => (
           <PaginationDemo />
         </ComponentPreview>
         <p>
-          The select always includes the table's current page size. A table
-          that starts on 4 with sizes <code>[3, 5, 8]</code> shows 4 until the
+          The menu always includes the table's current page size. A table
+          that starts on 4 with sizes <code>[3, 5, 8]</code> lists 4 until the
           user picks another size; list 4 in <code>pageSizeOptions</code> if
           it should stay reachable.
         </p>
@@ -1743,14 +1814,16 @@ cell: ({ row }) => (
           <PaginationDemo initialPageSize={4} pagerId="dt-unlisted-pager" />
         </ComponentPreview>
         <p>
-          <code>DataTablePagination</code> takes the table and renders a
-          rows-per-page select, <code>Page X of Y</code> and previous, next
-          and (with <code>showFirstLast</code>) first and last buttons that
-          disable at the ends. Pass <code>initialPageSize</code> to set the
+          <code>DataTablePagination</code> takes the table and renders one
+          line: previous, next and (with <code>showFirstLast</code>) first and
+          last buttons that disable at the ends, around text such as{" "}
+          <code>1 / 3 · 5 rows</code>. That text opens the rows-per-page menu;
+          with an empty <code>pageSizeOptions</code> it is plain text. Pass <code>initialPageSize</code> to set the
           default page size. Under <code>manualPagination</code> the page
           count comes from <code>pageCount</code> or <code>rowCount</code>, so the same footer pages
           server data. Content passed as children fills the leading slot,
-          for a selection count or a loading message. The engine exposes <code>previousPage()</code>,{" "}
+          for a selection count or a loading message, and is cut to two lines
+          before the buttons give up any room. The engine exposes <code>previousPage()</code>,{" "}
           <code>nextPage()</code>, <code>setPageSize(n)</code>,{" "}
           <code>setPageIndex(i)</code>, <code>getCanPreviousPage()</code>,{" "}
           <code>getCanNextPage()</code>, and <code>getPageCount()</code>.
@@ -1962,6 +2035,53 @@ cell: ({ row }) => (
         </DataTablePagination>
       </section>
 
+      <section className="pg-section">
+        <h3>Icon toolbar</h3>
+        <ComponentPreview code={`import { DataTableSearch, DataTableToolButton } from "./ui/data-table/data-table"
+
+<div className="data-table-toolbar data-table-toolbar--icons">
+  <DataTableSearch
+    label="Search contacts"
+    value={table.getState().globalFilter}
+    onValueChange={table.setGlobalFilter}
+  />
+  <DropdownMenu>
+    <DropdownMenuTrigger as={DataTableToolButton} label="Columns">
+      <Columns3Icon />
+    </DropdownMenuTrigger>
+    <DropdownMenuContent align="end">…</DropdownMenuContent>
+  </DropdownMenu>
+</div>`}>
+          <IconToolbarDemo pgId="dt-icons" />
+        </ComponentPreview>
+        <p>
+          Add <code>data-table-toolbar--icons</code> to the toolbar for one row
+          of icon buttons at the table's end edge. <code>DataTableSearch</code>{" "}
+          opens a field from its icon and closes it when focus leaves with
+          nothing typed. The first <Kbd>Esc</Kbd> clears the text and the next
+          one closes the field. In a toolbar too narrow for the field, it takes
+          its own row under the icons. <code>DataTableToolButton</code> is one
+          icon button, named by <code>label</code>, which is also its tooltip;
+          a menu or popover trigger takes the look with{" "}
+          <code>as={"{DataTableToolButton}"}</code>. Import{" "}
+          <code>input.css</code> and <code>button.css</code> beside{" "}
+          <code>data-table.css</code>.
+        </p>
+        <p>
+          <code>{'<DataTableFacetedFilter column={column} title="Role" iconOnly />'}</code>{" "}
+          adds a filter to the row: a funnel icon with a dot while values are
+          picked, whose name lists them, or counts them past two. The table on
+          the <a href="#home">home page</a> has one.
+        </p>
+        <ComponentPreview code={`<DirectionProvider dir="rtl">
+  {/* the toolbar and table above, unchanged */}
+</DirectionProvider>`}>
+          <DirectionProvider dir="rtl">
+            <IconToolbarDemo pgId="dt-icons-rtl" />
+          </DirectionProvider>
+        </ComponentPreview>
+      </section>
+
       <SizedPinnedDemo />
 
       <section className="pg-section">
@@ -2091,16 +2211,24 @@ cell: ({ row }) => (
         { name: "DataTableColumnHeader: column", type: "Column", description: "Column proxy from the table engine" },
         { name: "DataTableColumnHeader: title", type: "string", description: "Display text for the header" },
         { name: "DataTableFacetedFilter: column", type: "Column", description: "Column proxy to filter on" },
-        { name: "DataTableFacetedFilter: title", type: "string", description: "Label shown on the trigger and as placeholder" },
+        { name: "DataTableFacetedFilter: title", type: "string", description: "Label on the trigger, or in its name with iconOnly, and the placeholder in its list" },
         { name: "DataTableFacetedFilter: options", type: "{ label, value, icon }[]", description: "Optional explicit options; derived from faceted values when omitted" },
+        { name: "DataTableFacetedFilter: iconOnly", type: "boolean", default: "false", description: "Funnel icon button for a data-table-toolbar--icons row; a dot marks picked values and the button's name says what is picked" },
+        { name: "DataTableSearch: defaultValue", type: "string", default: '""', description: "Starting text when value is not passed" },
+        { name: "DataTableSearch: value", type: "string", description: "Search text. The field stays open while it holds any, wherever it was set" },
+        { name: "DataTableSearch: onValueChange", type: "(value) => void", description: "Fires with the new text on typing, on Clear search and on the Escape that clears" },
+        { name: "DataTableSearch: label", type: "string", default: '"Search"', description: "Accessible name of the icon and the field, and the icon's tooltip" },
+        { name: "DataTableSearch: placeholder", type: "string", default: "label", description: "Text shown in the empty field. Any other prop goes to the input; className goes to the root" },
+        { name: "DataTableToolButton: label", type: "string", description: "Required. Accessible name and tooltip of the icon button; a development build warns once when it has no name. Any other prop goes to the button" },
+        { name: "DataTableToolButton: children", type: "ReactNode", description: "The icon, drawn at 1rem" },
         { name: "DataTableGroupRow: row", type: "GroupRow", description: "Group row from the engine (row.isGrouped === true)" },
         { name: "DataTableGroupRow: colSpan", type: "number", description: "Number of visible columns (spans the full table width)" },
         { name: "DataTableGroupRow: label", type: "string", description: "Optional display label; defaults to the group value" },
         { name: "DataTableColumnResizer: column", type: "Column", description: "Column proxy; drag resizes, double-click resets, arrows +/- 8px" },
         { name: "DataTablePagination: table", type: "useDataTable instance", description: "Table the footer reads and drives" },
-        { name: "DataTablePagination: pageSizeOptions", type: "number[]", default: "[10, 20, 30, 40, 50]", description: "Rows-per-page choices; an empty array hides the select. The current page size is added when it is not listed" },
+        { name: "DataTablePagination: pageSizeOptions", type: "number[]", default: "[10, 20, 30, 40, 50]", description: "Rows-per-page choices in the pager's menu; an empty array leaves the page and size as plain text. The current page size is added when it is not listed" },
         { name: "DataTablePagination: showFirstLast", type: "boolean", default: "false", description: "Add first-page and last-page buttons" },
-        { name: "DataTablePagination: children", type: "ReactNode", description: "Leading slot, such as a selection count or loading status" },
+        { name: "DataTablePagination: children", type: "ReactNode", description: "Leading slot, such as a selection count or loading status; cut to two lines when the row is short" },
         { name: "DataTableRowActions: label", type: "string", description: "Required. Accessible name of the row's trigger, such as \"Actions for Alice Chen\". A development build warns once per trigger left with no non-blank label, aria-label or aria-labelledby" },
         { name: "DataTableRowActions: align", type: '"start" | "center" | "end"', default: '"end"', description: "Which edge of the trigger the menu lines up with, in reading direction" },
         { name: "DataTableRowActions: children", type: "ReactNode", description: "The menu's items: DropdownMenuItem, DropdownMenuSeparator, DropdownMenuLabel" },

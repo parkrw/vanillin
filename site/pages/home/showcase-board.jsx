@@ -8,7 +8,7 @@ import { ChartContainer, ChartTooltip, ChartTooltipContent, CandlestickChart } f
 import { Combobox, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxList } from "../../../ui/combobox/combobox.jsx"
 import { Composer } from "../../../ui/composer/composer.jsx"
 import { ContextMenu, ContextMenuContent, ContextMenuLabel, ContextMenuSeparator, ContextMenuTrigger } from "../../../ui/context-menu/context-menu.jsx"
-import { DataTableColumnHeader, DataTableColumnResizer, DataTableFacetedFilter, DataTablePagination, DataTableRowActions, DataTableScroller, useDataTableHighlight } from "../../../ui/data-table/data-table.jsx"
+import { DataTableColumnHeader, DataTableColumnResizer, DataTableFacetedFilter, DataTablePagination, DataTableRowActions, DataTableScroller, DataTableSearch, DataTableToolButton, useDataTableHighlight } from "../../../ui/data-table/data-table.jsx"
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "../../../ui/dropdown-menu/dropdown-menu.jsx"
 import { Field, FieldLabel } from "../../../ui/field/field.jsx"
 import { FieldList } from "../../../ui/field-list/field-list.jsx"
@@ -21,7 +21,7 @@ import { Timeline } from "../../../ui/timeline/timeline.jsx"
 import { TopologyChart } from "../../../ui/topology-chart/topology-chart.jsx"
 import { TourCallout } from "../../../ui/tour-callout/tour-callout.jsx"
 import { Wizard, WizardPanel } from "../../../ui/wizard/wizard.jsx"
-import { ChevronRightIcon, ColumnsIcon, RowsExpandIcon } from "../../showcase/icons.jsx"
+import { ChevronRightIcon, Columns3Icon, RowsCollapseIcon, RowsExpandIcon } from "../../showcase/icons.jsx"
 
 import "../../../ui/alert-dialog/alert-dialog.css"
 import "../../../ui/attachment/attachment.css"
@@ -61,6 +61,7 @@ import "../../../ui/table/table.css"
 import "../../../ui/timeline/timeline.css"
 import "../../../ui/toggle/toggle.css"
 import "../../../ui/toggle-group/toggle-group.css"
+import "../../../ui/tooltip/tooltip.css"
 import "../../../ui/topology-chart/topology-chart.css"
 import "../../../ui/tour-callout/tour-callout.css"
 import "../../../ui/wizard/wizard.css"
@@ -140,6 +141,7 @@ function DataTableDemo() {
   const [data, setData] = useState(SERVICES)
   const [open, setOpen] = useState(() => new Set())
   const [contextId, setContextId] = useState(null)
+  const coarse = useMedia("(pointer: coarse)")
   const tableRef = useRef(null)
   const bodyRef = useMemo(() => ({ get current() { return tableRef.current?.tBodies[0] ?? null } }), [])
 
@@ -175,42 +177,32 @@ function DataTableDemo() {
 
   return (
     <div className="pg-sb-fill pg-sb-dt">
-      <div className="data-table-toolbar">
-        <div className="data-table-toolbar-filters">
-          <Input
-            className="data-table-filter"
-            placeholder="Search services..."
-            aria-label="Search services"
-            value={query}
-            onChange={(e) => table.setGlobalFilter(e.target.value)}
-          />
-          <DataTableFacetedFilter column={table.getColumn("status")} title="Status" />
-        </div>
-        <div className="data-table-toolbar-actions pg-sb-dt-tools">
-          <DropdownMenu>
-            <DropdownMenuTrigger as={Button} variant="outline" size="sm">
-              <ColumnsIcon />
-              Columns
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuLabel>Show</DropdownMenuLabel>
-              {table.getAllColumns().filter((c) => c.getCanHide()).map((c) => (
-                <DropdownMenuCheckboxItem key={c.id} checked={c.getIsVisible()} onCheckedChange={(on) => c.toggleVisibility(!!on)}>
-                  {typeof c.columnDef.header === "string" ? c.columnDef.header : c.id}
-                </DropdownMenuCheckboxItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <Button
-            variant="outline"
-            size="sm"
-            aria-pressed={allOpen}
-            onClick={() => setOpen(allOpen ? new Set() : new Set([...open, ...rows.map((r) => r.id)]))}
-          >
-            <RowsExpandIcon />
-            {allOpen ? "Collapse" : "Expand"}
-          </Button>
-        </div>
+      <div className="data-table-toolbar data-table-toolbar--icons">
+        <DataTableSearch
+          label="Search services"
+          value={query}
+          onValueChange={table.setGlobalFilter}
+        />
+        <DataTableFacetedFilter column={table.getColumn("status")} title="Status" iconOnly />
+        <DataTableToolButton
+          label={allOpen ? "Collapse all rows" : "Expand all rows"}
+          onClick={() => setOpen(allOpen ? new Set() : new Set([...open, ...rows.map((r) => r.id)]))}
+        >
+          {allOpen ? <RowsCollapseIcon /> : <RowsExpandIcon />}
+        </DataTableToolButton>
+        <DropdownMenu>
+          <DropdownMenuTrigger as={DataTableToolButton} label="Columns">
+            <Columns3Icon />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuLabel>Show</DropdownMenuLabel>
+            {table.getAllColumns().filter((c) => c.getCanHide()).map((c) => (
+              <DropdownMenuCheckboxItem key={c.id} checked={c.getIsVisible()} onCheckedChange={(on) => c.toggleVisibility(!!on)}>
+                {typeof c.columnDef.header === "string" ? c.columnDef.header : c.id}
+              </DropdownMenuCheckboxItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
       <ContextMenu>
         <DataTableScroller>
@@ -276,7 +268,7 @@ function DataTableDemo() {
         </ContextMenuContent>
       </ContextMenu>
       <DataTablePagination table={table} pageSizeOptions={[5, 10]}>
-        Right-click a row for its actions.
+        {coarse ? "Press and hold a row for its actions." : "Right-click a row for its actions."}
       </DataTablePagination>
     </div>
   )
@@ -513,7 +505,7 @@ function BubbleDemo() {
 }
 
 const PARTS = [
-  { slug: "data-table", tag: "<DataTable />", title: "Data Table", blurb: "Search, filter, sort, resize and page. Expand a row or right-click it for actions.", Demo: DataTableDemo },
+  { slug: "data-table", tag: "<DataTable />", title: "Data Table", blurb: "Search, filter, sort, resize and page. Expand a row, or right-click or press and hold it for actions.", Demo: DataTableDemo },
   { slug: "composer", tag: "<Composer />", title: "Composer", blurb: "A message editor with formatting, a length limit and drafts.", Demo: ComposerDemo },
   { slug: "topology-chart", tag: "<TopologyChart />", title: "Topology Chart", blurb: "Nodes in lanes with routed edges, laid out to the width it is given.", Demo: TopologyDemo },
   { slug: "wizard", tag: "<Wizard />", title: "Wizard", blurb: "A multi-step form that holds you at a step until it passes.", Demo: WizardDemo },
@@ -548,18 +540,15 @@ function Wires({ side, active }) {
   )
 }
 
-// Matches the 64rem breakpoint in home.css, where the chip columns become rows.
-const ROW_LAYOUT = "(max-width: 64rem)"
-
-function useRowLayout() {
-  const [row, setRow] = useState(() => window.matchMedia(ROW_LAYOUT).matches)
+function useMedia(media) {
+  const [matches, setMatches] = useState(() => window.matchMedia(media).matches)
   useEffect(() => {
-    const query = window.matchMedia(ROW_LAYOUT)
-    const sync = () => setRow(query.matches)
+    const query = window.matchMedia(media)
+    const sync = () => setMatches(query.matches)
     query.addEventListener("change", sync)
     return () => query.removeEventListener("change", sync)
-  }, [])
-  return row
+  }, [media])
+  return matches
 }
 
 function Chips({ side, active, onPick, stageId, orientation }) {
@@ -601,7 +590,8 @@ export function ShowcaseBoard() {
   const [active, setActive] = useState(0)
   const part = PARTS[active]
   const stageId = useId()
-  const orientation = useRowLayout() ? "horizontal" : "vertical"
+  // Matches the 64rem breakpoint in home.css, where the chip columns become rows.
+  const orientation = useMedia("(max-width: 64rem)") ? "horizontal" : "vertical"
   return (
     <section className="pg-sb">
       <header className="pg-sc-head">

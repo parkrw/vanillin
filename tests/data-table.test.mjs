@@ -29,6 +29,33 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
   const pageInfo = () =>
     page.locator('[data-pg="dt-pager"] .data-table-page-info').textContent()
 
+  // The text between the arrows, which is what a sighted reader gets.
+  const pageTextIn = (root) => root.locator(".data-table-page-size").textContent()
+  const pageText = (pager) => pageTextIn(page.locator(`[data-pg="${pager}"]`))
+
+  const shownMenu = page.locator('.dropdown-menu[role="menu"]:popover-open')
+
+  const openPageSizes = async (pager) => {
+    await page.locator(`[data-pg="${pager}"] .data-table-page-size`).click()
+    await shownMenu.waitFor()
+  }
+
+  const listPageSizes = async (pager) => {
+    await openPageSizes(pager)
+    const items = await shownMenu.getByRole("menuitemradio").evaluateAll((els) =>
+      els.map((el) => ({ size: el.textContent.trim(), checked: el.getAttribute("aria-checked") === "true" }))
+    )
+    await page.keyboard.press("Escape")
+    await shownMenu.waitFor({ state: "hidden" })
+    return { sizes: items.map((i) => i.size).join(","), checked: items.filter((i) => i.checked).map((i) => i.size).join(",") }
+  }
+
+  const pickPageSize = async (pager, size) => {
+    await openPageSizes(pager)
+    await shownMenu.getByRole("menuitemradio", { name: String(size), exact: true }).click()
+    await shownMenu.waitFor({ state: "hidden" })
+  }
+
   // ── Sorting ────────────────────────────────────────────────────────
 
   await test("sort toggle on email changes row order + aria-sort", async () => {
@@ -242,6 +269,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
   await test("pagination next/prev with page-size math", async () => {
     // Default: 10 per page, 20 items => 2 pages
     eq(await pageInfo(), "Page 1 of 2", "starts on page 1 of 2")
+    eq(await pageText("dt-pager"), "1 / 2 · 10 rows", "the same page and the size, between the arrows")
 
     // Previous should be disabled
     eq(
@@ -264,7 +292,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     eq(await pageInfo(), "Page 1 of 2", "back to page 1")
 
     // Change page size to 5 => 4 pages
-    await page.locator('[data-pg="dt-pager"] select').selectOption("5")
+    await pickPageSize("dt-pager", 5)
     eq(await pageInfo(), "Page 1 of 4", "5 per page = 4 pages")
 
     // Navigate to last page
@@ -272,26 +300,26 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     await page.locator('[data-pg="dt-pager"] [aria-label="Next page"]').click()
     await page.locator('[data-pg="dt-pager"] [aria-label="Next page"]').click()
     eq(await pageInfo(), "Page 4 of 4", "on last page")
+    eq(await pageText("dt-pager"), "4 / 4 · 5 rows", "the text between the arrows follows")
 
     const rowCount = await dt.locator(".table-body .table-row").count()
     eq(rowCount, 5, "last page has 5 rows")
 
     // Reset to 10 per page
-    await page.locator('[data-pg="dt-pager"] select').selectOption("10")
+    await pickPageSize("dt-pager", 10)
     eq(await pageInfo(), "Page 1 of 2", "reset to 10 per page")
   })
 
-  await test("pager controls carry accessible names and a labelled page-size select", async () => {
+  await test("pager controls carry accessible names, and the page text opens a menu named Rows per page", async () => {
     const pager = page.locator('[data-pg="dt-pager"]')
     const names = await pager
       .locator("button")
       .evaluateAll((els) => els.map((b) => b.getAttribute("aria-label")))
-    eq(names.join("|"), "Previous page|Next page", "buttons are named, no first/last by default")
-    eq(
-      await pager.getByLabel("Rows per page").evaluate((el) => el.tagName),
-      "SELECT",
-      "the select is reachable by its visible label"
-    )
+    eq(names.join("|"), "Previous page|Page 1 / 2 · 10 rows per page|Next page", "buttons are named, no first/last by default")
+    await openPageSizes("dt-pager")
+    eq(await shownMenu.getAttribute("aria-label"), "Rows per page", "the menu's name")
+    await page.keyboard.press("Escape")
+    await shownMenu.waitFor({ state: "hidden" })
     eq(
       await pager.locator(".data-table-page-info").getAttribute("aria-live"),
       "polite",
@@ -301,65 +329,68 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
 
   await test("page-size change from a later page returns to page 1", async () => {
     const pager = page.locator('[data-pg="dt-pager"]')
-    await pager.locator("select").selectOption("5")
+    await pickPageSize("dt-pager", 5)
     await pager.getByLabel("Next page").click()
     await pager.getByLabel("Next page").click()
     eq(await pageInfo(), "Page 3 of 4", "moved two pages in")
-    await pager.locator("select").selectOption("10")
+    await pickPageSize("dt-pager", 10)
     // Keeping the top row (row 10) in view would land on page 2 of 2.
     eq(await pageInfo(), "Page 1 of 2", "size change resets the index")
   })
 
-  await test("page-size select lists exactly the offered sizes and follows the table", async () => {
-    const select = page.locator('[data-pg="dt-demo-pager"] select')
-    await select.waitFor()
-    const options = () =>
-      select.evaluate((el) => [...el.options].map((o) => o.value).join(","))
-    eq(await options(), "3,5,8", "the offered sizes, nothing added")
-    eq(await select.inputValue(), "3", "the select shows the size the table pages by")
-    await select.selectOption("5")
-    eq(await select.inputValue(), "5", "the select follows the table")
-    await select.selectOption("3")
+  await test("picking the page size already in use keeps the page", async () => {
+    const pager = page.locator('[data-pg="dt-pager"]')
+    await pager.getByLabel("Next page").click()
+    eq(await pageInfo(), "Page 2 of 2", "precondition: on page 2")
+    try {
+      await pickPageSize("dt-pager", 10)
+      eq(await pageInfo(), "Page 2 of 2", "the size did not change, so the page holds")
+    } finally {
+      const previous = pager.getByLabel("Previous page")
+      if (await previous.isEnabled()) await previous.click()
+    }
   })
 
-  await test("an unlisted current page size is added to the select until another is picked", async () => {
-    const select = page.locator('[data-pg="dt-unlisted-pager"] select')
-    await select.waitFor()
-    const options = () =>
-      select.evaluate((el) => [...el.options].map((o) => o.value).join(","))
-    eq(await options(), "3,4,5,8", "4 joins the listed sizes, in order")
-    eq(await select.inputValue(), "4", "the select shows the size the table pages by")
-    await select.selectOption("5")
-    eq(await options(), "3,5,8", "the offered sizes return once another is picked")
+  await test("page-size menu lists exactly the offered sizes and follows the table", async () => {
+    await page.locator('[data-pg="dt-demo-pager"]').waitFor()
+    const before = await listPageSizes("dt-demo-pager")
+    eq(before.sizes, "3,5,8", "the offered sizes, nothing added")
+    eq(before.checked, "3", "the menu checks the size the table pages by")
+    await pickPageSize("dt-demo-pager", 5)
+    eq((await listPageSizes("dt-demo-pager")).checked, "5", "the check follows the table")
+    await pickPageSize("dt-demo-pager", 3)
   })
 
-  await test("a forced-colors focus rule names the pager select and matches it", async () => {
-    const select = page.locator('[data-pg="dt-pager"] select')
-    // A generic :focus-visible rule and .native-select:focus-visible paint the
-    // same outline, so the computed outline cannot tell whether the
-    // data-table selector matches. Read the rules instead.
-    const result = await select.evaluate((el) => {
-      const hits = []
+  await test("an unlisted current page size is added to the menu until another is picked", async () => {
+    await page.locator('[data-pg="dt-unlisted-pager"]').waitFor()
+    const before = await listPageSizes("dt-unlisted-pager")
+    eq(before.sizes, "3,4,5,8", "4 joins the listed sizes, in order")
+    eq(before.checked, "4", "the menu checks the size the table pages by")
+    await pickPageSize("dt-unlisted-pager", 5)
+    eq((await listPageSizes("dt-unlisted-pager")).sizes, "3,5,8", "the offered sizes return once another is picked")
+  })
+
+  await test("a forced-colors focus rule reaches every control in the pager", async () => {
+    // The focus ring is a box-shadow, which forced colors drop. The outline
+    // that replaces it needs a rule whose selector matches the control.
+    const reached = await page.locator('[data-pg="dt-pager"] button').evaluateAll((els) => {
+      const selectors = []
       const walk = (rules, inForcedColors) => {
         for (const rule of rules) {
           if (rule.cssRules && rule.media) {
             walk(rule.cssRules, inForcedColors || rule.media.mediaText.includes("forced-colors"))
-          } else if (rule.selectorText && inForcedColors) {
-            for (const sel of rule.selectorText.split(",").map((x) => x.trim())) {
-              if (sel.includes(".data-table-page-size") && el.matches(sel.replace(/:focus-visible$/, ""))) {
-                hits.push(sel)
-              }
-            }
+          } else if (rule.selectorText && inForcedColors && rule.style.outlineStyle === "solid") {
+            selectors.push(...rule.selectorText.split(",").map((x) => x.trim()))
           }
         }
       }
       for (const sheet of document.styleSheets) {
         try { walk(sheet.cssRules, false) } catch { /* cross-origin sheet */ }
       }
-      return { hits, direct: el.matches(".data-table-page-size > select") }
+      const focus = selectors.filter((sel) => sel.endsWith(":focus-visible") && sel !== ":focus-visible")
+      return els.map((el) => focus.some((sel) => el.matches(sel.replace(/:focus-visible$/, ""))))
     })
-    eq(result.direct, false, "the select is not a direct child of .data-table-page-size")
-    eq(result.hits.length > 0, true, `a forced-colors focus selector reaches the nested select, got ${JSON.stringify(result.hits)}`)
+    eq(reached.join(","), "true,true,true", "previous, rows per page and next")
   })
 
   await test("pager arrows flip under dir=rtl and not under ltr", async () => {
@@ -1650,7 +1681,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
 
   await test("pagination applies to the flattened result", async () => {
     // All expanded from the previous test: 24 flattened rows
-    await page.locator('[data-pg="dt-grouped-pager"] select').selectOption("10")
+    await pickPageSize("dt-grouped-pager", 10)
     await page.waitForTimeout(50)
     eq(await groupedPageInfo(), "Page 1 of 3", "24 flattened rows = 3 pages of 10")
     eq(await dtGrouped.locator(".table-body .table-row").count(), 10, "page 1 has 10 rows")
@@ -1667,7 +1698,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     )
 
     // Restore: one page again, everything collapsed
-    await page.locator('[data-pg="dt-grouped-pager"] select').selectOption("30")
+    await pickPageSize("dt-grouped-pager", 30)
     await page.waitForTimeout(50)
     await page.locator('[data-pg="dt-grouped-expand-all"]').click()
     await page.waitForTimeout(50)
@@ -1731,9 +1762,10 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     eq((await serverOrders()).join(","), "1,2,3,4,5,6,7,8,9,10", "first server page")
   })
 
-  await test("manual pager hides the select when no sizes are offered and gates prev on page 1", async () => {
+  await test("manual pager shows plain text when no sizes are offered and gates prev on page 1", async () => {
     const pager = page.locator('[data-pg="dt-server-pager"]')
-    eq(await pager.locator("select").count(), 0, "no page-size select")
+    eq(await pager.locator("button.data-table-page-size").count(), 0, "no rows-per-page trigger")
+    eq(await pageText("dt-server-pager"), "1 / 50 · 10 rows", "the page and size as text")
     eq(await pager.getByLabel("Previous page").isDisabled(), true, "prev disabled on page 1")
     eq(await pager.getByLabel("Next page").isDisabled(), false, "next enabled with 49 more pages")
   })
@@ -1771,27 +1803,30 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
 
   // ── Narrow column ─────────────────────────────────────────────────
 
-  await test("toolbar and pagination wrap inside a narrow column instead of overflowing it", async () => {
+  await test("in a narrow column the toolbar wraps, and the pager stays one line while its leading text gives way", async () => {
     const measure = () =>
       dt.evaluate((root) => {
         const rect = (el) => el.getBoundingClientRect()
-        const controls = root.querySelector(".data-table-page-controls")
-        const parts = [...controls.children]
-        const gap = parseFloat(getComputedStyle(controls).columnGap)
-        const centres = parts.map((el) => rect(el).top + rect(el).height / 2)
+        const count = root.querySelector(".data-table-selection-count")
+        const buttons = [...root.querySelectorAll(".data-table-page-nav button")]
+        const middles = buttons.map((el) => rect(el).top + rect(el).height / 2)
+        const range = document.createRange()
+        range.selectNodeContents(count)
         return {
           sectionRight: Math.round(rect(root).right),
           paginationRight: Math.round(rect(root.querySelector(".data-table-pagination")).right),
+          navRight: Math.round(rect(buttons.at(-1)).right),
           actionsRight: Math.round(rect(root.querySelector(".data-table-toolbar-actions")).right),
-          controlsWidth: rect(controls).width,
-          controlsNeed: parts.reduce((sum, el) => sum + rect(el).width, 0) + gap * (parts.length - 1),
-          rowSpread: Math.max(...centres) - Math.min(...centres),
+          toolbar: rect(root.querySelector(".data-table-toolbar")).height,
+          controls: rect(root.querySelector(".data-table-page-nav")).width,
+          rowSpread: Math.max(...middles) - Math.min(...middles),
+          countLines: new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size,
         }
       })
 
     const original = page.viewportSize()
     const wide = await measure()
-    await page.setViewportSize({ width: 390, height: original.height })
+    await page.setViewportSize({ width: 320, height: original.height })
     await page.waitForTimeout(200)
     let narrow
     try {
@@ -1801,26 +1836,860 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       await page.waitForTimeout(100)
     }
 
-    // Counter-precondition: at the default width the controls fit one row.
-    eq(wide.controlsNeed <= wide.controlsWidth + 1, true, `controls fit at ${original.width}px`)
-    eq(wide.rowSpread < 4, true, `one row of page controls at the default width (spread ${wide.rowSpread})`)
-    // Precondition: the narrow column cannot hold the controls in one row.
-    eq(
-      narrow.controlsNeed > narrow.controlsWidth,
-      true,
-      `controls need ${narrow.controlsNeed}px, the column gives ${narrow.controlsWidth}px`
-    )
-    eq(narrow.rowSpread > 20, true, `page controls wrapped onto more rows (spread ${narrow.rowSpread})`)
+    // Counter-precondition: with room, the leading text keeps one line.
+    eq(wide.countLines, 1, `leading text on one line at ${original.width}px`)
+    eq(narrow.countLines > 1, true, `the narrow column is too short for the text (${narrow.countLines} lines)`)
+    eq(narrow.controls, wide.controls, "the controls gave up no width")
+    eq(narrow.rowSpread < 1, true, `one row of page controls (spread ${narrow.rowSpread})`)
+    eq(narrow.navRight <= narrow.paginationRight, true, `controls end inside the pager (${narrow.navRight} vs ${narrow.paginationRight})`)
     eq(
       narrow.paginationRight <= narrow.sectionRight,
       true,
       `pagination stays inside its section (${narrow.paginationRight} vs ${narrow.sectionRight})`
     )
+    eq(narrow.toolbar > wide.toolbar, true, `the toolbar wrapped (${narrow.toolbar} vs ${wide.toolbar})`)
     eq(
       narrow.actionsRight <= narrow.sectionRight,
       true,
       `toolbar actions stay inside their section (${narrow.actionsRight} vs ${narrow.sectionRight})`
     )
+  })
+
+  // ── Icon toolbar ───────────────────────────────────────────────────
+
+  const kit = (path) => `/@fs/${repoRoot.replace(/^\//, "")}${path}`
+
+  const icons = page.locator('[data-pg="dt-icons"]')
+  const searchIcon = icons.getByRole("button", { name: "Search contacts" })
+  const searchField = icons.locator(".data-table-search-field")
+  const searchInput = icons.getByRole("searchbox", { name: "Search contacts" })
+  const iconRows = () => icons.locator("tbody tr")
+  const focusName = () => page.evaluate(() => {
+    const el = document.activeElement
+    return el === document.body ? "body" : `${el.tagName} ${el.getAttribute("aria-label")}`
+  })
+  const closeSearch = async () => {
+    if ((await searchField.count()) === 0) return
+    if ((await searchInput.count()) > 0) await searchInput.fill("")
+    await page.evaluate(() => document.activeElement?.blur())
+    await searchField.waitFor({ state: "detached" })
+  }
+  // Two frames, so a MediaQueryList the page holds has refreshed in WebKit.
+  const emulate = async (media) => {
+    await page.emulateMedia(media)
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+  }
+  // Every frame of the field's box from `act` until it rests or goes.
+  const sampleField = (pg, act) =>
+    page.evaluate(async ({ pg, act }) => {
+      const root = document.querySelector(`[data-pg="${pg}"]`)
+      const box = (el) => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, width: r.width } }
+      // WebKit scrolls to a field focused off screen, which would read as every icon moving.
+      root.scrollIntoView({ block: "center" })
+      const button = box(root.querySelector(".data-table-search .data-table-tool"))
+      const others = () => JSON.stringify([...root.querySelectorAll(".data-table-toolbar > :not(.data-table-search) .data-table-tool")].map(box))
+      const before = others()
+      if (act === "open") root.querySelector(".data-table-search .data-table-tool").click()
+      else root.querySelector(".data-table-search input").blur()
+      const frames = []
+      let moved = false
+      let still = 0
+      while (still < 10) {
+        await new Promise(requestAnimationFrame)
+        const field = root.querySelector(".data-table-search-field")
+        moved ||= others() !== before
+        if (!field) break
+        const frame = { ...box(field), opacity: Number(getComputedStyle(field).opacity) }
+        still = frames.length && Math.abs(frames.at(-1).width - frame.width) < 0.01 && field.dataset.state === "open" && frame.opacity === 1 ? still + 1 : 0
+        frames.push(frame)
+      }
+      return { button, frames, moved, mounted: !!root.querySelector(".data-table-search-field") }
+    }, { pg, act })
+
+  await test("icon search: a click opens it focused, typing filters from page 1, and it closes on blur once empty", async () => {
+    await icons.waitFor()
+    eq(await searchField.count(), 0, "precondition: no field before the click")
+    eq(await searchIcon.getAttribute("aria-expanded"), "false")
+    await icons.getByRole("button", { name: "Next page" }).click()
+    eq(await pageTextIn(icons), "2 / 3 · 3 rows", "precondition: on page 2")
+
+    await searchIcon.click()
+    // Typed at once: the field holds focus by the time the click returns.
+    await page.keyboard.type("carol")
+    await page.waitForFunction(() => document.querySelectorAll('[data-pg="dt-icons"] tbody tr').length === 1)
+    eq(await searchInput.inputValue(), "carol")
+    eq((await iconRows().first().textContent()).startsWith("Carol Diaz"), true, "the matching row")
+    eq(await pageTextIn(icons), "1 / 1 · 3 rows", "back on page 1")
+    eq(await icons.locator(".data-table-search .data-table-tool").getAttribute("aria-expanded"), "true")
+
+    await page.evaluate(() => document.activeElement.blur())
+    await page.waitForTimeout(400)
+    eq(await searchInput.isVisible(), true, "a field holding text stays through a blur")
+    await searchInput.fill("")
+    await page.evaluate(() => document.activeElement.blur())
+    await searchField.waitFor({ state: "detached" })
+    eq(await searchIcon.isVisible(), true, "the icon is back")
+  })
+
+  for (const { pg, dir } of [{ pg: "dt-icons", dir: "ltr" }, { pg: "dt-icons-rtl", dir: "rtl" }]) {
+    await test(`icon search: ${dir}: the field grows out of the button toward the inline start, shrinks back the same way, and no icon moves`, async () => {
+      await emulate({ reducedMotion: "no-preference" })
+      // Slowed, so both runs cross many frames on a loaded machine.
+      const slow = await page.addStyleTag({ content: ".data-table-search-field { --motion-medium: 600ms }" })
+      try {
+        const start = dir === "ltr" ? "left" : "right"
+        const end = dir === "ltr" ? "right" : "left"
+        const check = (run, name) => {
+          const widths = run.frames.map((f) => f.width)
+          const between = run.frames.filter((f) => f.width > run.button.width + 5 && f.width < 185)
+          eq(between.length >= 3, true, `${name}: frames between the button's ${run.button.width}px and 192px: ${widths.map(Math.round)}`)
+          eq(between.every((f) => f.opacity > 0.4 && f.opacity < 1), true, `${name}: fading, ${between.map((f) => f.opacity)}`)
+          eq(run.frames.every((f) => Math.abs(f[end] - run.button[end]) < 0.6), true, `${name}: the end edge stays on the button's`)
+          eq(run.moved, false, `${name}: the other icons held still`)
+        }
+        const opening = await sampleField(pg, "open")
+        check(opening, "open")
+        near(opening.frames.at(-1).width, 192, 0.5, "12rem when open")
+        eq(Math.sign(opening.frames.at(-1)[start] - opening.button[start]), dir === "ltr" ? -1 : 1, "grown toward the inline start")
+
+        const closing = await sampleField(pg, "close")
+        check(closing, "close")
+        eq(closing.mounted, false, "gone once closed")
+      } finally {
+        await slow.evaluate((el) => el.remove())
+        await emulate({ reducedMotion: null })
+      }
+    })
+  }
+
+  await test("icon search: reopened partway through closing, one field settles open, and closed partway through opening, none is left", async () => {
+    await emulate({ reducedMotion: "no-preference" })
+    const slow = await page.addStyleTag({ content: ".data-table-search-field { --motion-medium: 2000ms }" })
+    const width = () => searchField.evaluate((el) => el.getBoundingClientRect().width)
+    const fullWidth = () => page.waitForFunction(() => document.querySelector('[data-pg="dt-icons"] .data-table-search-field')?.getBoundingClientRect().width > 191.9)
+    try {
+      await searchIcon.click()
+      await fullWidth()
+      await page.keyboard.press("Escape")
+      await page.waitForTimeout(150)
+      eq(await searchField.getAttribute("data-state"), "closed", "precondition: still closing")
+      await page.keyboard.press("Enter")
+      await fullWidth()
+      await page.waitForTimeout(300)
+      eq(await searchField.count(), 1, "one field")
+      eq(await searchField.getAttribute("data-state"), "open")
+      eq(await focusName(), "INPUT Search contacts")
+      await page.keyboard.press("Escape")
+      await searchField.waitFor({ state: "detached" })
+
+      await page.keyboard.press("Enter")
+      eq((await width()) < 191, true, "precondition: still opening")
+      await page.keyboard.press("Escape")
+      await searchField.waitFor({ state: "detached" })
+      eq(await focusName(), "BUTTON Search contacts")
+    } finally {
+      await slow.evaluate((el) => el.remove())
+      await emulate({ reducedMotion: null })
+      await closeSearch()
+    }
+  })
+
+  await test("icon search: Escape clears the text, a second Escape closes it and returns focus to the icon", async () => {
+    await searchIcon.click()
+    await page.keyboard.type("bob")
+    await page.keyboard.press("Escape")
+    eq(await searchInput.inputValue(), "", "cleared")
+    eq(await searchField.getAttribute("data-state"), "open", "still open")
+    eq(await focusName(), "INPUT Search contacts")
+    await page.keyboard.press("Escape")
+    await searchField.waitFor({ state: "detached" })
+    eq(await focusName(), "BUTTON Search contacts")
+    await closeSearch()
+  })
+
+  await test("icon search: the clear button shows only over text, and pressing it empties the field and keeps focus there", async () => {
+    await searchIcon.click()
+    const clear = icons.getByRole("button", { name: "Clear search" })
+    eq(await clear.count(), 0, "none over an empty field")
+    await page.keyboard.type("bob")
+    await clear.click()
+    await clear.waitFor({ state: "detached" })
+    await page.waitForTimeout(400)
+    eq(await searchInput.inputValue(), "")
+    eq(await searchField.getAttribute("data-state"), "open", "the press did not close it")
+    eq(await focusName(), "INPUT Search contacts")
+
+    await page.keyboard.type("bob")
+    await clear.focus()
+    await page.keyboard.press("Escape")
+    eq(await searchInput.inputValue(), "", "Escape on the clear button clears too")
+    eq(await focusName(), "INPUT Search contacts")
+    await closeSearch()
+  })
+
+  await test("icon search: with reduced motion it opens at full width and unmounts at once", async () => {
+    await emulate({ reducedMotion: "reduce" })
+    try {
+      const opened = await sampleField("dt-icons", "open")
+      near(opened.frames[0].width, 192, 0.5, "full width in the first frame")
+      eq(opened.frames[0].opacity, 1)
+      const closed = await sampleField("dt-icons", "close")
+      eq(closed.frames.length <= 1, true, `${closed.frames.length} frames after closing`)
+      eq(closed.mounted, false)
+    } finally {
+      await emulate({ reducedMotion: null })
+    }
+  })
+
+  await test("icon search: text set from outside opens it without taking focus, clearing it closes it, a kept value stays, and Escape leaves a dialog open", async () => {
+    const seen = await page.evaluate(async ({ tableUrl, dialogUrl }) => {
+      const reactModule = await import("/@id/react")
+      const React = reactModule.default ?? reactModule
+      const h = React.createElement
+      const domModule = await import("/@id/react-dom/client")
+      const createRoot = domModule.createRoot ?? domModule.default.createRoot
+      const { DataTableSearch } = await import(tableUrl)
+      const { Dialog, DialogContent, DialogTitle } = await import(dialogUrl)
+      const host = document.createElement("div")
+      host.id = "dt-search-probe"
+      document.body.appendChild(host)
+      const root = createRoot(host, { identifierPrefix: "dt-search-probe-" })
+      const settle = () => new Promise((resolve) => setTimeout(resolve, 450))
+      const state = () => host.querySelector(".data-table-search-field")?.dataset.state ?? "none"
+      const out = {}
+
+      root.render(h(DataTableSearch, { value: "", onValueChange() {} }))
+      await settle()
+      out.empty = state()
+      root.render(h(DataTableSearch, { value: "api", onValueChange() {} }))
+      await settle()
+      out.set = state()
+      out.focusTaken = host.contains(document.activeElement)
+      const input = host.querySelector("input")
+      input.focus()
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }))
+      input.blur()
+      await settle()
+      out.kept = `${state()} ${host.querySelector("input")?.value}`
+      root.render(h(DataTableSearch, { value: "", onValueChange() {} }))
+      await settle()
+      out.cleared = state()
+
+      function InDialog() {
+        const [query, setQuery] = React.useState("")
+        return h(Dialog, { defaultOpen: true }, h(DialogContent, null, h(DialogTitle, null, "Probe"), h(DataTableSearch, { value: query, onValueChange: setQuery, label: "Probe search" })))
+      }
+      root.render(h(InDialog))
+      await settle()
+      window.__searchProbe = () => { root.unmount(); host.remove() }
+      return out
+    }, { tableUrl: kit("ui/data-table/data-table.jsx"), dialogUrl: kit("ui/dialog/dialog.jsx") })
+    try {
+      eq(JSON.stringify(seen), JSON.stringify({ empty: "none", set: "open", focusTaken: false, kept: "open api", cleared: "none" }))
+      const dialogs = page.locator("dialog[open]")
+      await dialogs.getByRole("button", { name: "Probe search" }).click()
+      await page.keyboard.type("x")
+      await page.keyboard.press("Escape")
+      await page.keyboard.press("Escape")
+      await dialogs.locator(".data-table-search-field").waitFor({ state: "detached" })
+      eq(await dialogs.count(), 1, "the dialog is open after the search took two Escapes")
+      await page.keyboard.press("Escape")
+      await dialogs.waitFor({ state: "detached" })
+    } finally {
+      await page.evaluate(() => window.__searchProbe())
+    }
+  })
+
+  await test("icon search: a cramped empty search closes when a drag handle takes focus", async () => {
+    await page.evaluate(async ({ tableUrl, dragUrl }) => {
+      const reactModule = await import("/@id/react")
+      const React = reactModule.default ?? reactModule
+      const h = React.createElement
+      const domModule = await import("/@id/react-dom/client")
+      const createRoot = domModule.createRoot ?? domModule.default.createRoot
+      const { DataTableSearch } = await import(tableUrl)
+      const { useDragResize } = await import(dragUrl)
+      const host = document.createElement("div")
+      host.id = "dt-drag-probe"
+      document.querySelector("main").prepend(host)
+      function Probe() {
+        const [query, setQuery] = React.useState("")
+        const { handleProps } = useDragResize({ defaultSize: 100, min: 50, max: 300 })
+        return h("div", null,
+          h("div", { className: "data-table-toolbar data-table-toolbar--icons", style: { inlineSize: "100px" } },
+            h(DataTableSearch, { value: query, onValueChange: setQuery, label: "Probe search" })),
+          h("div", { ...handleProps, id: "dt-drag-handle", "aria-label": "Resize", style: { inlineSize: "40px", blockSize: "40px", touchAction: "none" } }))
+      }
+      const root = createRoot(host, { identifierPrefix: "dt-drag-probe-" })
+      root.render(h(Probe))
+      window.__dragProbe = () => { root.unmount(); host.remove() }
+    }, { tableUrl: kit("ui/data-table/data-table.jsx"), dragUrl: kit("lib/use-drag-resize.js") })
+    const probe = page.locator("#dt-drag-probe")
+    try {
+      await probe.getByRole("button", { name: "Probe search" }).click()
+      await probe.locator(".data-table-search[data-cramped] input:focus").waitFor()
+      const at = await probe.locator("#dt-drag-handle").evaluate((el) => {
+        el.scrollIntoView({ block: "center", behavior: "instant" })
+        const r = el.getBoundingClientRect()
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+      })
+      await page.mouse.move(at.x, at.y)
+      await page.mouse.down()
+      await page.mouse.up()
+      eq(await page.evaluate(() => document.activeElement.id), "dt-drag-handle", "precondition: the handle took focus")
+      await probe.locator(".data-table-search-field").waitFor({ state: "detached", timeout: 3000 })
+    } finally {
+      await page.evaluate(() => window.__dragProbe())
+    }
+  })
+
+  await test("icon search: a ref and an onChange passed to it reach the input", async () => {
+    const seen = await page.evaluate(async (tableUrl) => {
+      const reactModule = await import("/@id/react")
+      const h = reactModule.createElement ?? reactModule.default.createElement
+      const domModule = await import("/@id/react-dom/client")
+      const createRoot = domModule.createRoot ?? domModule.default.createRoot
+      const { DataTableSearch } = await import(tableUrl)
+      const host = document.createElement("div")
+      document.body.appendChild(host)
+      const root = createRoot(host, { identifierPrefix: "dt-ref-probe-" })
+      const ref = { current: null }
+      let heard = "nothing"
+      try {
+        root.render(h(DataTableSearch, { value: "x", onValueChange() {}, ref, onChange: (event) => { heard = event.target.value } }))
+        await new Promise((resolve) => setTimeout(resolve, 100))
+        const input = host.querySelector("input")
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, "xy")
+        input.dispatchEvent(new Event("input", { bubbles: true }))
+        return { ref: ref.current?.tagName ?? "none", heard }
+      } finally {
+        root.unmount()
+        host.remove()
+      }
+    }, kit("ui/data-table/data-table.jsx"))
+    eq(JSON.stringify(seen), JSON.stringify({ ref: "INPUT", heard: "xy" }))
+  })
+
+  await test("icon search: with no value it keeps its own text, and defaultValue seeds it", async () => {
+    await page.evaluate(async (tableUrl) => {
+      const reactModule = await import("/@id/react")
+      const h = reactModule.createElement ?? reactModule.default.createElement
+      const domModule = await import("/@id/react-dom/client")
+      const createRoot = domModule.createRoot ?? domModule.default.createRoot
+      const { DataTableSearch } = await import(tableUrl)
+      const host = document.createElement("div")
+      host.id = "dt-uncontrolled-probe"
+      document.querySelector("main").prepend(host)
+      const heard = []
+      const bar = "data-table-toolbar data-table-toolbar--icons"
+      const root = createRoot(host, { identifierPrefix: "dt-uncontrolled-probe-" })
+      root.render(h("div", null,
+        h("div", { className: bar }, h(DataTableSearch, { label: "Probe search", onValueChange: (q) => heard.push(q) })),
+        h("div", { className: bar }, h(DataTableSearch, { label: "Seeded search", defaultValue: "bob" }))))
+      window.__uncontrolledProbe = { heard, done: () => { root.unmount(); host.remove() } }
+    }, kit("ui/data-table/data-table.jsx"))
+    const probe = page.locator("#dt-uncontrolled-probe")
+    try {
+      await probe.getByRole("button", { name: "Probe search" }).click()
+      await page.keyboard.type("bob")
+      eq(await probe.getByRole("searchbox", { name: "Probe search" }).inputValue(), "bob")
+      await page.keyboard.press("Escape")
+      eq(await probe.getByRole("searchbox", { name: "Probe search" }).inputValue(), "")
+      eq(await page.evaluate(() => window.__uncontrolledProbe.heard.join(",")), "b,bo,bob,")
+      const seeded = probe.getByRole("searchbox", { name: "Seeded search" })
+      eq(await seeded.count(), 1, "defaultValue opens the field")
+      eq(await seeded.inputValue(), "bob")
+    } finally {
+      await page.evaluate(() => window.__uncontrolledProbe.done())
+    }
+  })
+
+  await test("icon search: disabled, its clear button changes nothing and its icon opens no field", async () => {
+    await page.evaluate(async (tableUrl) => {
+      const reactModule = await import("/@id/react")
+      const h = reactModule.createElement ?? reactModule.default.createElement
+      const domModule = await import("/@id/react-dom/client")
+      const createRoot = domModule.createRoot ?? domModule.default.createRoot
+      const { DataTableSearch } = await import(tableUrl)
+      const host = document.createElement("div")
+      host.id = "dt-disabled-probe"
+      document.querySelector("main").prepend(host)
+      const heard = []
+      const bar = "data-table-toolbar data-table-toolbar--icons"
+      const root = createRoot(host, { identifierPrefix: "dt-disabled-probe-" })
+      const render = (disabled) => root.render(h("div", null,
+        h("div", { className: bar, id: "dt-disabled-seeded" }, h(DataTableSearch, { label: "Seeded search", defaultValue: "bob", disabled: true, onValueChange: (q) => heard.push(q) })),
+        h("div", { className: bar, id: "dt-disabled-empty" }, h(DataTableSearch, { label: "Empty search", disabled }))))
+      render(true)
+      window.__disabledProbe = { heard, render, done: () => { root.unmount(); host.remove() } }
+    }, kit("ui/data-table/data-table.jsx"))
+    try {
+      const seeded = page.locator("#dt-disabled-seeded")
+      await seeded.locator("input:disabled").waitFor()
+      await seeded.locator(".data-table-search-clear").evaluate((el) => el.click())
+      await page.waitForTimeout(450)
+      eq(await page.evaluate(() => window.__disabledProbe.heard.length), 0, "a disabled search keeps its text")
+
+      const empty = page.locator("#dt-disabled-empty")
+      const field = empty.locator(".data-table-search-field")
+      await empty.locator(".data-table-tool").evaluate((el) => el.click())
+      await page.waitForTimeout(450)
+      eq(await field.count(), 0, "no field opens")
+
+      await page.evaluate(() => window.__disabledProbe.render(false))
+      await empty.getByRole("button", { name: "Empty search" }).click()
+      await field.waitFor()
+      await page.evaluate(() => window.__disabledProbe.render(true))
+      await field.waitFor({ state: "detached", timeout: 3000 })
+    } finally {
+      await page.evaluate(() => window.__disabledProbe.done())
+    }
+  })
+
+  await test("icon filter: the picks are in its name and in a dot that forced colors keep, past two it counts them, and axe passes", async () => {
+    await page.evaluate(async ({ tableUrl, hookUrl }) => {
+      const reactModule = await import("/@id/react")
+      const h = reactModule.createElement ?? reactModule.default.createElement
+      const domModule = await import("/@id/react-dom/client")
+      const createRoot = domModule.createRoot ?? domModule.default.createRoot
+      const { DataTableFacetedFilter } = await import(tableUrl)
+      const { useDataTable } = await import(hookUrl)
+      const host = document.createElement("div")
+      host.id = "dt-filter-probe"
+      host.style.padding = "2rem"
+      document.querySelector("main").prepend(host)
+      const data = ["Designer", "Engineer", "PM"].map((role) => ({ role }))
+      const options = data.map(({ role }) => ({ value: role, label: role === "Designer" ? h("em", null, role) : role }))
+      const columns = [{ accessorKey: "role", header: "Role" }]
+      const Probe = () => h("div", { className: "data-table-toolbar data-table-toolbar--icons" },
+        h(DataTableFacetedFilter, { column: useDataTable({ data, columns }).getColumn("role"), title: "Role", iconOnly: true, options }))
+      const root = createRoot(host, { identifierPrefix: "dt-filter-probe-" })
+      root.render(h(Probe))
+      window.__filterProbe = () => { root.unmount(); host.remove() }
+    }, { tableUrl: kit("ui/data-table/data-table.jsx"), hookUrl: kit("lib/use-data-table.js") })
+    const probe = page.locator("#dt-filter-probe")
+    const trigger = probe.locator(".data-table-facet-trigger")
+    try {
+      await trigger.waitFor()
+      const dot = trigger.locator(".data-table-facet-dot")
+      const pick = async (...names) => {
+        await trigger.click()
+        for (const name of names) await probe.getByRole("option", { name }).click()
+        await page.keyboard.press("Escape")
+        await probe.locator(".data-table-facet-content:popover-open").waitFor({ state: "hidden" })
+      }
+      eq(await trigger.getAttribute("aria-label"), "Filter by Role")
+      eq(await dot.count(), 0, "no dot while nothing is picked")
+      await pick(/Designer/)
+      eq(await trigger.getAttribute("aria-label"), "Filter by Role: Designer", "an element label is named by its value")
+      const painted = () => dot.evaluate((el) => {
+        const r = el.getBoundingClientRect()
+        const s = getComputedStyle(el)
+        return { size: r.width, style: s.borderTopStyle, seen: s.borderTopColor !== getComputedStyle(document.body).backgroundColor }
+      })
+      eq(JSON.stringify(await painted()), JSON.stringify({ size: 8, style: "solid", seen: true }))
+      await emulate({ forcedColors: "active" })
+      try {
+        eq(JSON.stringify(await painted()), JSON.stringify({ size: 8, style: "solid", seen: true }), "under forced colors")
+      } finally {
+        await emulate({ forcedColors: null })
+      }
+      await pick(/Engineer/, /PM/)
+      eq(await trigger.getAttribute("aria-label"), "Filter by Role: 3 selected")
+      await page.evaluate(readFileSync(join(repoRoot, "node_modules/axe-core/axe.min.js"), "utf-8"))
+      const violations = await page.evaluate(async () =>
+        (await window.axe.run(document.querySelector("#dt-filter-probe .data-table-tool-anchor"))).violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.html).join(" ")}`)
+      )
+      eq(violations.join("\n"), "", "axe with picks")
+      await trigger.click()
+      await probe.getByRole("option", { name: "Clear filters" }).click()
+      await page.keyboard.press("Escape")
+      eq(await trigger.getAttribute("aria-label"), "Filter by Role")
+    } finally {
+      await page.evaluate(() => window.__filterProbe())
+    }
+  })
+
+  await test("icon buttons: hover and keyboard focus show the name in a tooltip, a click puts it away, and a tap shows none", async () => {
+    const button = icons.getByRole("button", { name: "Columns" })
+    const shown = icons.locator(".tooltip:popover-open:visible")
+    await page.mouse.move(0, 0)
+    await button.hover()
+    await shown.waitFor()
+    eq(await shown.textContent(), "Columns")
+    await button.click()
+    await shownMenu.waitFor()
+    eq(await shown.count(), 0, "after the click")
+    await page.keyboard.press("Escape")
+    await shownMenu.waitFor({ state: "hidden" })
+    await page.mouse.move(0, 0)
+    await page.evaluate(() => document.activeElement?.blur())
+
+    await searchIcon.focus()
+    await page.keyboard.press("Tab")
+    await shown.waitFor()
+    eq(await shown.textContent(), "Columns", "after Tab from the search")
+    await page.evaluate(() => document.activeElement.blur())
+    await shown.waitFor({ state: "detached" })
+
+    await page.mouse.click(1, 1)
+    await button.evaluate((el) => {
+      const touch = { bubbles: true, cancelable: true, pointerId: 9, pointerType: "touch", isPrimary: true }
+      el.dispatchEvent(new PointerEvent("pointerover", touch))
+      el.focus({ focusVisible: false })
+    })
+    await page.waitForTimeout(100)
+    eq(await focusName(), "BUTTON Columns", "precondition: the tap focused the button")
+    eq(await shown.count(), 0, "after a tap")
+    await page.evaluate(() => document.activeElement.blur())
+  })
+
+  await test("icon buttons: a click inside the provider's delay keeps the tooltip away, and one named by aria-label shows that name", async () => {
+    await page.evaluate(async ({ tableUrl, tooltipUrl }) => {
+      const reactModule = await import("/@id/react")
+      const h = reactModule.createElement ?? reactModule.default.createElement
+      const domModule = await import("/@id/react-dom/client")
+      const createRoot = domModule.createRoot ?? domModule.default.createRoot
+      const { DataTableToolButton } = await import(tableUrl)
+      const { TooltipProvider } = await import(tooltipUrl)
+      const host = document.createElement("div")
+      host.id = "dt-delay-probe"
+      host.style.padding = "4rem"
+      document.querySelector("main").prepend(host)
+      const root = createRoot(host, { identifierPrefix: "dt-delay-probe-" })
+      root.render(h(TooltipProvider, { delayDuration: 500 },
+        h(DataTableToolButton, { label: "Sort" }),
+        h(DataTableToolButton, { "aria-label": "Group" }),
+        h("span", { id: "dt-delay-name" }, "Pin"),
+        h(DataTableToolButton, { "aria-labelledby": "dt-delay-name" })))
+      window.__delayProbe = () => { root.unmount(); host.remove() }
+    }, { tableUrl: kit("ui/data-table/data-table.jsx"), tooltipUrl: kit("ui/tooltip/tooltip.jsx") })
+    const probe = page.locator("#dt-delay-probe")
+    const shown = probe.locator(".tooltip:popover-open:visible")
+    try {
+      const sort = probe.getByRole("button", { name: "Sort" })
+      await page.mouse.move(0, 0)
+      await sort.click()
+      await page.waitForTimeout(900)
+      eq(await shown.count(), 0, "tooltips open after the click")
+      await page.mouse.move(0, 0)
+      await page.waitForTimeout(400)
+      await sort.hover()
+      await shown.waitFor()
+      eq(await shown.textContent(), "Sort", "the next hover shows it again")
+      await probe.getByRole("button", { name: "Group" }).hover()
+      await page.waitForFunction(() => document.querySelector("#dt-delay-probe .tooltip:popover-open")?.textContent === "Group")
+      await probe.getByRole("button", { name: "Pin" }).hover()
+      await page.waitForTimeout(900)
+      eq((await shown.allTextContents()).join("|"), "", "no blank tooltip")
+      eq(await shown.count(), 0)
+    } finally {
+      await page.mouse.move(0, 0)
+      await page.evaluate(() => window.__delayProbe())
+    }
+  })
+
+  await test("icon buttons: leaving one before its tooltip opened does not skip the next one's delay", async () => {
+    await page.evaluate(async ({ tableUrl, tooltipUrl }) => {
+      const reactModule = await import("/@id/react")
+      const h = reactModule.createElement ?? reactModule.default.createElement
+      const domModule = await import("/@id/react-dom/client")
+      const createRoot = domModule.createRoot ?? domModule.default.createRoot
+      const { DataTableToolButton } = await import(tableUrl)
+      const { TooltipProvider } = await import(tooltipUrl)
+      const host = document.createElement("div")
+      host.id = "dt-sweep-probe"
+      host.style.padding = "4rem"
+      document.querySelector("main").prepend(host)
+      const root = createRoot(host, { identifierPrefix: "dt-sweep-probe-" })
+      root.render(h(TooltipProvider, { delayDuration: 1000 },
+        h(DataTableToolButton, { label: "One" }),
+        h(DataTableToolButton, { label: "Two" })))
+      window.__sweepProbe = () => { root.unmount(); host.remove() }
+    }, { tableUrl: kit("ui/data-table/data-table.jsx"), tooltipUrl: kit("ui/tooltip/tooltip.jsx") })
+    const probe = page.locator("#dt-sweep-probe")
+    const shown = probe.locator(".tooltip:popover-open:visible")
+    try {
+      await page.mouse.move(0, 0)
+      await page.waitForTimeout(400)
+      await probe.getByRole("button", { name: "One" }).hover()
+      await page.waitForTimeout(100)
+      eq(await shown.count(), 0, "precondition: the first tooltip has not opened")
+      await probe.getByRole("button", { name: "Two" }).hover()
+      await page.waitForTimeout(200)
+      eq(await shown.count(), 0, "the second button waits out its own delay")
+    } finally {
+      await page.mouse.move(0, 0)
+      await page.evaluate(() => window.__sweepProbe())
+    }
+  })
+
+  await test("icon buttons: a blank or undefined aria-label leaves label as the name", async () => {
+    const names = await page.evaluate(async (tableUrl) => {
+      const reactModule = await import("/@id/react")
+      const h = reactModule.createElement ?? reactModule.default.createElement
+      const domModule = await import("/@id/react-dom/client")
+      const createRoot = domModule.createRoot ?? domModule.default.createRoot
+      const { DataTableToolButton } = await import(tableUrl)
+      const host = document.createElement("div")
+      document.body.appendChild(host)
+      const root = createRoot(host, { identifierPrefix: "dt-name-probe-" })
+      try {
+        root.render(h("div", null,
+          h(DataTableToolButton, { label: "Sort", "aria-label": undefined }),
+          h(DataTableToolButton, { label: "Sort", "aria-label": "" })))
+        await new Promise((resolve) => setTimeout(resolve, 100))
+        return [...host.querySelectorAll("button")].map((b) => b.getAttribute("aria-label") || "none").join(",")
+      } finally {
+        root.unmount()
+        host.remove()
+      }
+    }, kit("ui/data-table/data-table.jsx"))
+    eq(names, "Sort,Sort")
+  })
+
+  await test("icon search: leaving the window keeps an empty field open, and an Escape that ends a composition keeps the text", async () => {
+    await searchIcon.click()
+    await searchInput.evaluate((el) => el.dispatchEvent(new FocusEvent("focusout", { bubbles: true })))
+    await page.waitForTimeout(400)
+    eq(await focusName(), "INPUT Search contacts", "precondition: the input is still the active element")
+    eq(await searchField.getAttribute("data-state"), "open", "open after the window's blur")
+    await page.keyboard.type("bob")
+    await searchInput.evaluate((el) => el.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", isComposing: true, bubbles: true, cancelable: true })))
+    await page.waitForTimeout(100)
+    eq(await searchInput.inputValue(), "bob", "the composing Escape left the text")
+    await closeSearch()
+  })
+
+  await test("icon search: an Escape that ends a composition keeps the text when only keyCode 229 marks it", async () => {
+    await searchIcon.click()
+    try {
+      await page.keyboard.type("bob")
+      eq(await searchInput.inputValue(), "bob", "precondition: the field holds text")
+      await searchInput.evaluate((el) => el.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", keyCode: 229, bubbles: true, cancelable: true })))
+      await page.waitForTimeout(100)
+      eq(await searchInput.inputValue(), "bob", "the composing Escape left the text")
+      await page.keyboard.press("Escape")
+      eq(await searchInput.inputValue(), "", "a plain Escape clears it")
+    } finally {
+      await closeSearch()
+    }
+  })
+
+  await test("icon buttons: they are square and at least 24px at the smallest control scale and density", async () => {
+    const sizes = () => icons.locator(".data-table-tool").evaluateAll((els) => els.map((el) => { const r = el.getBoundingClientRect(); return [r.width, r.height] }))
+    eq((await sizes()).every(([w, h]) => w === 32 && h === 32), true, "2rem at the default scale")
+    const style = await page.addStyleTag({ content: ":root { --control-scale: 0.5; --density-scale: 0.5 }" })
+    try {
+      const small = await sizes()
+      eq(small.every(([w, h]) => w === 24 && h === 24), true, JSON.stringify(small))
+    } finally {
+      await style.evaluate((el) => el.remove())
+    }
+  })
+
+  await test("icon toolbar: axe passes with text in the search, in light and dark", async () => {
+    await page.evaluate(readFileSync(join(repoRoot, "node_modules/axe-core/axe.min.js"), "utf-8"))
+    await searchIcon.click()
+    await page.keyboard.type("e")
+    try {
+      for (const dark of [false, true]) {
+        await page.evaluate((dark) => document.documentElement.classList.toggle("dark", dark), dark)
+        await page.waitForFunction(() => !document.getAnimations().some((a) => a instanceof CSSTransition))
+        const violations = await page.evaluate(async () => {
+          const results = await window.axe.run(document.querySelector('[data-pg="dt-icons"]'))
+          return results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.html).join(" ")}`)
+        })
+        eq(violations.join("\n"), "", dark ? "dark" : "light")
+      }
+    } finally {
+      await page.evaluate(() => document.documentElement.classList.remove("dark"))
+      await closeSearch()
+    }
+  })
+
+  await test("pager: a search with no match reads 1 / 1 with both ends disabled, and so does a caller's pageCount of 0", async () => {
+    await searchIcon.click()
+    await page.keyboard.type("zzzz")
+    await icons.locator("tbody tr", { hasText: "No results." }).waitFor()
+    const ends = (root) => root.locator(".data-table-page-nav .data-table-tool").evaluateAll((els) => els.map((el) => el.disabled).join(","))
+    eq(await pageTextIn(icons), "1 / 1 · 3 rows")
+    eq(await ends(icons), "true,true")
+    await closeSearch()
+
+    await page.evaluate(async ({ tableUrl, hookUrl }) => {
+      const reactModule = await import("/@id/react")
+      const h = reactModule.createElement ?? reactModule.default.createElement
+      const domModule = await import("/@id/react-dom/client")
+      const createRoot = domModule.createRoot ?? domModule.default.createRoot
+      const { DataTablePagination } = await import(tableUrl)
+      const { useDataTable } = await import(hookUrl)
+      const host = document.createElement("div")
+      host.id = "dt-pager-probe"
+      document.body.appendChild(host)
+      const data = []
+      const columns = [{ accessorKey: "id", header: "Id" }]
+      const Probe = () => h(DataTablePagination, { table: useDataTable({ data, columns, manualPagination: true, pageCount: 0, initialPageSize: 1 }) })
+      const root = createRoot(host, { identifierPrefix: "dt-pager-probe-" })
+      root.render(h(Probe))
+      window.__pagerProbe = () => { root.unmount(); host.remove() }
+    }, { tableUrl: kit("ui/data-table/data-table.jsx"), hookUrl: kit("lib/use-data-table.js") })
+    try {
+      const probe = page.locator("#dt-pager-probe")
+      await probe.locator(".data-table-page-size").waitFor()
+      eq(await pageTextIn(probe), "1 / 1 · 1 row")
+      eq(await probe.locator(".data-table-page-info").textContent(), "Page 1 of 1")
+      eq(await ends(probe), "true,true")
+    } finally {
+      await page.evaluate(() => window.__pagerProbe())
+    }
+  })
+
+  await test("icon filter: a picked blank value is in the button's name as well as its dot", async () => {
+    await page.evaluate(async ({ tableUrl, hookUrl }) => {
+      const reactModule = await import("/@id/react")
+      const h = reactModule.createElement ?? reactModule.default.createElement
+      const domModule = await import("/@id/react-dom/client")
+      const createRoot = domModule.createRoot ?? domModule.default.createRoot
+      const { DataTableFacetedFilter } = await import(tableUrl)
+      const { useDataTable } = await import(hookUrl)
+      const host = document.createElement("div")
+      host.id = "dt-blank-probe"
+      document.querySelector("main").prepend(host)
+      const data = [{ role: "" }, { role: "PM" }]
+      const columns = [{ accessorKey: "role", header: "Role" }]
+      const Probe = () => h("div", { className: "data-table-toolbar data-table-toolbar--icons" },
+        h(DataTableFacetedFilter, { column: useDataTable({ data, columns }).getColumn("role"), title: "Role", iconOnly: true }))
+      const root = createRoot(host, { identifierPrefix: "dt-blank-probe-" })
+      root.render(h(Probe))
+      window.__blankProbe = () => { root.unmount(); host.remove() }
+    }, { tableUrl: kit("ui/data-table/data-table.jsx"), hookUrl: kit("lib/use-data-table.js") })
+    const probe = page.locator("#dt-blank-probe")
+    const trigger = probe.locator(".data-table-facet-trigger")
+    try {
+      await trigger.waitFor()
+      eq(await trigger.getAttribute("aria-label"), "Filter by Role", "precondition: nothing picked")
+      await trigger.click()
+      await probe.getByRole("option").first().click()
+      await trigger.locator(".data-table-facet-dot").waitFor()
+      eq(await trigger.getAttribute("aria-label"), "Filter by Role: (blank)")
+    } finally {
+      await page.evaluate(() => window.__blankProbe())
+    }
+  })
+
+  await test("icon toolbar: the filter's popover and the pager's menu line up with their trigger's inline end in LTR and RTL", async () => {
+    await page.evaluate(async ({ tableUrl, hookUrl, dirUrl }) => {
+      const reactModule = await import("/@id/react")
+      const h = reactModule.createElement ?? reactModule.default.createElement
+      const domModule = await import("/@id/react-dom/client")
+      const createRoot = domModule.createRoot ?? domModule.default.createRoot
+      const { DataTableFacetedFilter, DataTablePagination } = await import(tableUrl)
+      const { useDataTable } = await import(hookUrl)
+      const { DirectionProvider } = await import(dirUrl)
+      const host = document.createElement("div")
+      host.id = "dt-align-probe"
+      host.style.padding = "2rem"
+      document.querySelector("main").prepend(host)
+      host.scrollIntoView({ block: "start" })
+      const data = [{ role: "Designer" }]
+      const columns = [{ accessorKey: "role", header: "Role" }]
+      const Probe = () => {
+        const table = useDataTable({ data, columns })
+        return h("div", null,
+          h("div", { className: "data-table-toolbar data-table-toolbar--icons" }, h(DataTableFacetedFilter, { column: table.getColumn("role"), title: "Role", iconOnly: true })),
+          h(DataTablePagination, { table }))
+      }
+      const root = createRoot(host, { identifierPrefix: "dt-align-probe-" })
+      window.__alignProbe = {
+        render: (dir) => root.render(h(DirectionProvider, { dir, key: dir }, h(Probe))),
+        done: () => { root.unmount(); host.remove() },
+      }
+    }, { tableUrl: kit("ui/data-table/data-table.jsx"), hookUrl: kit("lib/use-data-table.js"), dirUrl: kit("lib/direction.jsx") })
+    const probe = page.locator("#dt-align-probe")
+    try {
+      for (const dir of ["ltr", "rtl"]) {
+        await page.evaluate((dir) => window.__alignProbe.render(dir), dir)
+        for (const [trigger, layer] of [[".data-table-facet-trigger", ".data-table-facet-content"], [".data-table-page-size", ".dropdown-menu"]]) {
+          await probe.locator(trigger).click()
+          await probe.locator(`${layer}:popover-open`).waitFor()
+          await page.waitForFunction((layer) => document.querySelector(`#dt-align-probe ${layer}`).getAnimations().length === 0, layer)
+          const edges = await probe.evaluate((el, [trigger, layer]) => {
+            const [t, l] = [trigger, layer].map((s) => el.querySelector(s).getBoundingClientRect())
+            return { left: l.left - t.left, right: l.right - t.right }
+          }, [trigger, layer])
+          const [end, start] = dir === "ltr" ? ["right", "left"] : ["left", "right"]
+          near(edges[end], 0, 1, `${dir} ${layer}: inline end edges`)
+          eq(Math.abs(edges[start]) > 8, true, `${dir} ${layer}: precondition: wider than its trigger`)
+          await page.keyboard.press("Escape")
+          await probe.locator(`${layer}:popover-open`).waitFor({ state: "detached" })
+        }
+      }
+    } finally {
+      await page.evaluate(() => window.__alignProbe.done())
+    }
+  })
+
+  await test("pager: with first and last buttons in a 200px column the arrows narrow, none under 24px, and nothing passes the edge", async () => {
+    const pager = page.locator('[data-pg="dt-demo-pager"]')
+    const measure = (width) => pager.evaluate((el, width) => {
+      el.style.inlineSize = width
+      const right = el.getBoundingClientRect().right
+      const buttons = [...el.querySelectorAll(".data-table-page-nav button")].map((b) => b.getBoundingClientRect())
+      el.style.inlineSize = ""
+      return { widths: buttons.map((b) => b.width), tops: new Set(buttons.map((b) => b.top)).size, past: buttons.at(-1).right - right }
+    }, width)
+    const arrows = (m) => m.widths.filter((_, i) => i !== 2)
+    eq(arrows(await measure("")).join(","), "32,32,32,32", "precondition: full size with room")
+    const narrow = await measure("200px")
+    eq(narrow.past < 0.6, true, `${narrow.past}px past the edge`)
+    eq(narrow.tops, 1, "one line")
+    eq(arrows(narrow).every((w) => w >= 24 && w < 32), true, `arrows ${arrows(narrow)}`)
+  })
+
+  await test("icon buttons: one with no name warns once, and one named by label or aria-label does not", async () => {
+    const warned = await page.evaluate(async (tableUrl) => {
+      const reactModule = await import("/@id/react")
+      const h = reactModule.createElement ?? reactModule.default.createElement
+      const domModule = await import("/@id/react-dom/client")
+      const createRoot = domModule.createRoot ?? domModule.default.createRoot
+      const { DataTableToolButton } = await import(tableUrl)
+      const host = document.createElement("div")
+      document.body.appendChild(host)
+      const root = createRoot(host, { identifierPrefix: "dt-tool-probe-" })
+      const settle = () => new Promise((resolve) => setTimeout(resolve, 60))
+      const original = console.warn
+      const counts = []
+      let count = 0
+      console.warn = (...args) => { if (String(args[0]).includes("<DataTableToolButton> has no label")) count++ }
+      try {
+        for (const [key, props] of Object.entries({ none: {}, blank: { label: " " }, label: { label: "Sort" }, aria: { "aria-label": "Sort" } })) {
+          count = 0
+          root.render(h(DataTableToolButton, { key, ...props }))
+          await settle()
+          root.render(h(DataTableToolButton, { key, ...props, "data-again": "" }))
+          await settle()
+          counts.push(`${key} ${count}`)
+        }
+      } finally {
+        console.warn = original
+        root.unmount()
+        host.remove()
+      }
+      return counts.join(", ")
+    }, kit("ui/data-table/data-table.jsx"))
+    eq(warned, "none 1, blank 1, label 0, aria 0")
+  })
+
+  await test("pager: under RTL the text keeps its order and the arrows flip", async () => {
+    const rtl = page.locator('[data-pg="dt-icons-rtl"]')
+    const seen = await rtl.locator(".data-table-page-size").evaluate((el) => {
+      const text = el.querySelector("bdi").firstChild
+      const at = (i) => { const r = document.createRange(); r.setStart(text, i); r.setEnd(text, i + 1); return r.getBoundingClientRect().left }
+      return { text: text.data, ordered: at(0) < at(4) && at(4) < at(8) }
+    })
+    eq(JSON.stringify(seen), JSON.stringify({ text: "1 / 3 · 3 rows", ordered: true }))
+    eq(await rtl.getByRole("button", { name: "Next page" }).locator("svg").evaluate((el) => getComputedStyle(el).scale), "-1 1")
   })
 
   // ── Engine harness ─────────────────────────────────────────────────
