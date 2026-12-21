@@ -1514,6 +1514,65 @@ await test("a rule that passes in trigger() passes on submit for an object value
   eq(sent.plan === PRO, false, "onValid gets a copy it may change")
 })
 
+await test("setValue inside an object a field holds stays out of a submit already running", async () => {
+  const caller = { id: "pro", seats: 1 }
+  const control = createFormControl({ defaultValues: { plan: null } })
+  control.setValue("plan", caller)
+  const slow = gate()
+  control.register("plan", { validate: () => slow.promise })
+  let sent
+  const submit = control.handleSubmit((v) => (sent = v))()
+  control.setValue("plan.seats", 500)
+  slow.release(true)
+  await submit
+  eq(sent.plan.seats, 1, "the value the rule judged")
+  eq(control.getValues("plan.seats"), 500, "the edit stays in the form")
+  eq(caller.seats, 1, "and never reaches the object the caller set")
+})
+
+await test("min and max: a time equal to its limit passes with or without seconds", async () => {
+  const cases = [
+    ["09:00", { min: "09:00:00" }],
+    ["17:00:00", { max: "17:00" }],
+    ["2026-01-01T09:00", { min: "2026-01-01T09:00:00.000" }],
+  ]
+  for (const [value, rules] of cases) {
+    const control = createFormControl({ defaultValues: { at: value } })
+    control.register("at", rules)
+    await control.trigger("at")
+    eq(control._formState.errors.at?.type, undefined, `${value} against ${JSON.stringify(rules)}`)
+  }
+})
+
+await test("min and max: a week limit holds for text and for the Monday valueAsDate gives", async () => {
+  // The first Monday of ISO week 1 falls in the year before, in 2026 and 2020.
+  const cases = [
+    [new Date("2026-01-26"), "2026-W10", "min"],
+    [new Date("2026-03-02"), "2026-W10", undefined],
+    [new Date("2025-12-29"), "2026-W01", undefined],
+    [new Date("2025-12-28"), "2026-W01", "min"],
+    ["2026-W09", "2026-W10", "min"],
+    ["2020-W53", "2021-W01", "min"],
+    ["2026-W10", "2026-W10", undefined],
+  ]
+  for (const [value, min, type] of cases) {
+    const control = createFormControl({ defaultValues: { week: value } })
+    control.register("week", { min })
+    await control.trigger("week")
+    eq(control._formState.errors.week?.type, type, `${value} from ${min}`)
+  }
+})
+
+await test("max: a datetime-local timestamp is read in the zone its limit is", async () => {
+  // valueAsNumber counts a datetime-local value as if it were UTC.
+  for (const [minute, type] of [["00", undefined], ["01", "max"]]) {
+    const control = createFormControl({ defaultValues: { at: Date.parse(`2026-01-01T09:${minute}Z`) } })
+    control.register("at", { max: "2026-01-01T09:00" })
+    await control.trigger("at")
+    eq(control._formState.errors.at?.type, type, minute)
+  }
+})
+
 await test("a field inside a registered group stays out of a submit already running", async () => {
   const control = createFormControl({ defaultValues: { address: { city: "Old" } } })
   const slow = gate()

@@ -1270,6 +1270,39 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     eq(message, "Add a row")
   })
 
+  await test("clearing a list's own error after a row change takes its message off the page", async () => {
+    const shown = await page.evaluate(async (url) => {
+      const reactModule = await import("/@id/react")
+      const React = reactModule.default ?? reactModule
+      const domModule = await import("/@id/react-dom/client")
+      const createRoot = domModule.createRoot ?? domModule.default.createRoot
+      const { useForm, useFieldArray } = await import(url)
+      const tick = () => new Promise((r) => setTimeout(r, 50))
+      let form, rows
+      function List() {
+        form = useForm({ defaultValues: { rows: [{ n: "a" }] } })
+        rows = useFieldArray({ control: form.control, name: "rows" })
+        return React.createElement("output", null, form.formState.errors.rows?.root?.message ?? "")
+      }
+      const host = document.body.appendChild(document.createElement("div"))
+      const root = createRoot(host)
+      root.render(React.createElement(List))
+      await tick()
+      form.setError("rows.root", { message: "Add a row" })
+      await tick()
+      rows.append({ n: "b" })
+      await tick()
+      const before = host.textContent
+      form.clearErrors("rows.root")
+      await tick()
+      const after = host.textContent
+      root.unmount()
+      host.remove()
+      return `${before}|${after}`
+    }, formUrl)
+    eq(shown, "Add a row|")
+  })
+
   await page.evaluate(() => {
     window.__ufInputs.unmount()
     delete window.__ufInputs

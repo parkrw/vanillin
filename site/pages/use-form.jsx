@@ -1055,8 +1055,10 @@ function Docs() {
           <code>{"<select multiple>"}</code> an array of the picked values, and an
           input with <code>valueAsDate</code> a <code>Date</code>.{" "}
           <code>required</code> rejects an empty list. <code>min</code> and{" "}
-          <code>max</code> take a number, a <code>Date</code>, or the text a date
-          or time input holds, such as <code>"2026-01-31"</code>.
+          <code>max</code> take a number or, for a date or time field, a{" "}
+          <code>Date</code> or the text its input holds, such as{" "}
+          <code>"2026-01-31"</code>. Beside a <code>Date</code> or timestamp that
+          text is read in UTC, as <code>valueAsDate</code> reads it.
         </p>
         <p>
           Submit copies the values first. The rules check that copy and{" "}
