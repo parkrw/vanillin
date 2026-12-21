@@ -242,7 +242,7 @@ export default function GlanceRowPage() {
       </section>
 
       <ApiReference title="GlanceRow" props={[
-        { name: "views", type: "{ value, label, render, ranges?, actions? }[]", description: "One tab each; render(range) draws the view, with null for a view without ranges" },
+        { name: "views", type: "{ value, label, render, ranges?, actions? }[]", description: "One tab each; render(range) draws the view, with null for a view without ranges or a row without a range" },
         { name: "label", type: "string", description: "Accessible name of the tabs" },
         { name: "value", type: "string", description: "Controlled view" },
         { name: "defaultValue", type: "string", description: "First view shown when none is stored; the first in views when unset" },

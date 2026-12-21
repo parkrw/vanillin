@@ -21,8 +21,9 @@ function readHeld(key) {
 function drawnAt(range, ranges, options = []) {
   if (range == null || !ranges?.length) return null
   if (ranges.includes(range)) return range
-  const wider = options.slice(options.findIndex((option) => option.value === range) + 1)
-  return wider.find((option) => ranges.includes(option.value))?.value ?? ranges.at(-1)
+  const picked = options.findIndex((option) => option.value === range)
+  const wider = options.find((option, i) => picked !== -1 && i > picked && ranges.includes(option.value))
+  return wider?.value ?? ranges.at(-1)
 }
 
 function Ranges({ shown, ranges, options, onPick }) {

@@ -117,6 +117,16 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       await pg("gr-tables").getByLabel("Search machines").waitFor()
       eq(json(await line()), json(["Search machines", "New machine", "Export"]))
       eq(await pg("gr-tables").locator(".glance-row-body input").count(), 0)
+      const padding = await pg("gr-tables").locator(".data-table-toolbar").evaluate((el) => {
+        const loose = document.createElement("div")
+        loose.className = "data-table-toolbar"
+        document.body.append(loose)
+        const read = (node) => getComputedStyle(node).paddingBlockEnd
+        const out = { line: read(el), loose: read(loose) }
+        loose.remove()
+        return out
+      })
+      eq(json(padding), json({ line: "0px", loose: "16px" }))
     })
 
     await test("the row keeps its tallest height across a filter and a shorter view, until its width changes", async () => {
@@ -137,14 +147,19 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       near(await heightOf("gr-tables", ".glance-row-view"), own, 1)
     })
 
-    await test("a narrow row takes the height of the view it shows", async () => {
-      await resize("gr-tables", "400px")
-      await show("gr-tables", "Machines")
-      await frames()
-      const tall = await heightOf("gr-tables", ".glance-row-view")
-      await show("gr-tables", "Disks")
-      await frames()
-      eq((await heightOf("gr-tables", ".glance-row-view")) < tall - 50, true)
+    await test("a row under 640px takes the height of the view it shows; one of 640px holds the tallest", async () => {
+      const drop = async (width) => {
+        await resize("gr-tables", width)
+        await show("gr-tables", "Machines")
+        await frames()
+        const tall = await heightOf("gr-tables", ".glance-row-view")
+        await show("gr-tables", "Disks")
+        await frames()
+        return tall - (await heightOf("gr-tables", ".glance-row-view"))
+      }
+      near(await drop("640px"), 0, 1)
+      eq((await drop("639px")) > 50, true)
+      eq((await drop("400px")) > 50, true)
     })
 
     await test("from 64rem a view's cards are at least the row's height; below it they keep their own", async () => {
@@ -221,6 +236,22 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
         out.unknown = shown(unknown.host)
         unknown.done()
 
+        const refused = []
+        const stuck = await mount({ value: "a", storageKey: key, onValueChange: (v) => refused.push(v) })
+        stuck.host.querySelectorAll('[role="tab"]')[1].click()
+        await frames()
+        out.stuck = [shown(stuck.host), ...refused, localStorage.getItem(key)]
+        stuck.done()
+
+        const ranged = [{ value: "r", label: "R", ranges: ["1d", "7d"], render: (range) => `at ${range}` }]
+        const rangeOptions = ["1h", "1d", "7d"].map((value) => ({ value, label: value }))
+        out.ranges = []
+        for (const range of ["3mo", "1h", undefined]) {
+          const each = await mount({ views: ranged, range, rangeOptions, onRangeChange() {} })
+          out.ranges.push([each.host.querySelector(".glance-row-body").textContent, each.host.querySelectorAll(".glance-row-ranges").length])
+          each.done()
+        }
+
         const none = await mount({ views: [] })
         out.none = none.host.childElementCount
         none.done()
@@ -247,6 +278,8 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       eq(got.after, "view c")
       eq(got.stored, "view c")
       eq(got.unknown, "view a", "a controlled row ignores storage")
+      eq(json(got.stuck), json(["view a", "b", "c"]), "a refused pick shows and stores nothing new")
+      eq(json(got.ranges), json([["at 7d", 1], ["at 1d", 1], ["at null", 0]]), "off the list draws the widest, below the ranges the nearest wider, unset none")
       eq(got.none, 0)
       eq(json(got.blocked), json(["view a", "view b"]))
     })
