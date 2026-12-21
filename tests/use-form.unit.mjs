@@ -1718,6 +1718,28 @@ await test("a rule's answer is dropped once the value it judged is gone", async 
   }
 })
 
+await test("trigger() on another field keeps an unedited field's pending error", async () => {
+  // It reads every input again, and an input holds text where a default need not.
+  const cases = [
+    [null, { type: "text", value: "" }, {}],
+    [5, { type: "text", value: "5" }, {}],
+    [null, { type: "number", value: "", valueAsNumber: NaN }, { valueAsNumber: true }],
+    [undefined, { type: "checkbox", checked: false }, {}],
+  ]
+  for (const [value, input, options] of cases) {
+    const control = createFormControl({ mode: "onBlur", defaultValues: { code: value, note: "" } })
+    const slow = gate()
+    const code = control.register("code", { ...options, validate: async () => ((await slow.promise), "Wrong") })
+    code.ref({ nodeName: "INPUT", ...input })
+    control.register("note").ref({ nodeName: "INPUT", type: "text", value: "" })
+    const blurred = code.onBlur()
+    await control.trigger("note")
+    slow.release()
+    await blurred
+    eq(control._formState.errors.code?.message, "Wrong", `${input.type} from ${value}`)
+  }
+})
+
 await test("a value that turned bad while its rule ran does not count as passed", async () => {
   const control = createFormControl({ defaultValues: { email: "free@x.io" } })
   const slow = gate()

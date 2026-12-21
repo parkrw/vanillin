@@ -1377,6 +1377,29 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     eq(probe.kept, true, "the surviving nested rows are not remounted")
   })
 
+  await test("fixing the only failing row after a list edit leaves no errors behind", async () => {
+    const edits = { append: [{ n: "x" }], prepend: [{ n: "x" }], insert: [1, { n: "x" }], swap: [0, 1], move: [0, 1] }
+    for (const [name, args] of Object.entries(edits)) {
+      const keys = await page.evaluate(async ({ name, args }) => {
+        const tick = () => new Promise((r) => setTimeout(r, 50))
+        const p = window.__ufInputs
+        const held = () => Object.keys(p.form.control._formState.errors).join()
+        p.form.clearErrors()
+        p.rows.replace([{ n: "" }, { n: "ok" }])
+        await tick()
+        await p.form.trigger("rows.0.n")
+        p.rows[name](...args)
+        await tick()
+        const before = held()
+        const at = p.form.getValues("rows").findIndex((row) => row.n === "")
+        p.form.setValue(`rows.${at}.n`, "fixed", { shouldValidate: true })
+        await tick()
+        return `${before}|${held()}`
+      }, { name, args })
+      eq(keys, "rows|", name)
+    }
+  })
+
   await page.evaluate(() => {
     window.__ufInputs.unmount()
     delete window.__ufInputs
