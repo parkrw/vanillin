@@ -1483,6 +1483,52 @@ await test("setValue on a list drops the rows it no longer has", async () => {
   eq(JSON.stringify(control.getValues("rows")), '[{"n":"c"}]')
 })
 
+await test("setValue on a list of plain values drops the rows it no longer has", () => {
+  for (const [value, stored] of [[["x"], '["x"]'], [[], "[]"], [null, "null"]]) {
+    const control = createFormControl({ defaultValues: { tags: ["a", "b"] } })
+    for (const i of [0, 1])
+      control.register(`tags.${i}`).ref({ nodeName: "INPUT", type: "text", value: "" })
+    control.setValue("tags", value)
+    eq(JSON.stringify(control.getValues("tags")), stored)
+  }
+})
+
+await test("a group setValue empties a field with a number for a name", () => {
+  const control = createFormControl({ defaultValues: { stock: { 42: "5", 43: "6" } } })
+  const el = { nodeName: "INPUT", type: "text", value: "" }
+  control.register("stock.42").ref(el)
+  control.setValue("stock", { 43: "7" })
+  control.register("stock.42").ref(el)
+  eq(el.value, "")
+})
+
+await test("a rule that passes in trigger() passes on submit for an object value", async () => {
+  const PRO = { id: "pro" }
+  const PLANS = [PRO]
+  const control = createFormControl({ defaultValues: { plan: null } })
+  control.register("plan", { validate: (v) => PLANS.includes(v) || "Pick a plan" })
+  control.setValue("plan", PRO)
+  eq(await control.trigger("plan"), true, "precondition: the rule passes")
+  const sent = await submitted(control)
+  eq(sent?.plan?.id, "pro", "submit passes too")
+  eq(sent.plan === PRO, false, "onValid gets a copy it may change")
+})
+
+await test("a field inside a registered group stays out of a submit already running", async () => {
+  const control = createFormControl({ defaultValues: { address: { city: "Old" } } })
+  const slow = gate()
+  let seen
+  control.register("address", { validate: async (v) => ((await slow.promise), (seen = v.city), true) })
+  control.register("address.city")
+  let sent
+  const submit = control.handleSubmit((v) => (sent = v))()
+  control.setValue("address.city", "New")
+  slow.release()
+  await submit
+  eq(seen, "Old", "the rule")
+  eq(sent.address.city, "Old", "onValid")
+})
+
 await test("valueAsNumber: a multiple select stores and submits numbers", async () => {
   const control = createFormControl({ defaultValues: { ids: [1] } })
   const options = ["1", "2", "3"].map((value) => ({ value, selected: false }))

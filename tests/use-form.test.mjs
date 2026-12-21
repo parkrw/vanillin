@@ -1071,6 +1071,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
 
     function Inputs() {
       const [, setTick] = React.useState(0)
+      const [fileKey, setFileKey] = React.useState(0)
       const form = useForm({
         defaultValues: {
           tags: ["a", "c"],
@@ -1083,6 +1084,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
       const items = useFieldArray({ control: form.control, name: "order.items" })
       const { errors, touchedFields } = form.formState
       Object.assign(probe, { form, rows, rerender: () => setTick((n) => n + 1) })
+      probe.remountFile = () => setFileKey((n) => n + 1)
       probe.submit = async () => {
         let result
         await form.handleSubmit((data) => (result = data), () => (result = null))()
@@ -1094,7 +1096,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
         null,
         h("input", { "data-pg": "uf-in-price", type: "number", step: "any", ...form.register("price", { valueAsNumber: true }) }),
         h("input", { "data-pg": "uf-in-day", type: "date", ...form.register("day", { valueAsDate: true }) }),
-        h("input", { "data-pg": "uf-in-file", type: "file", ...form.register("file") }),
+        h("input", { key: `file-${fileKey}`, "data-pg": "uf-in-file", type: "file", ...form.register("file") }),
         h(
           "select",
           { "data-pg": "uf-in-tags", multiple: true, ...form.register("tags") },
@@ -1158,6 +1160,11 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     await rerender()
     eq(await input("file").evaluate((el) => el.files[0]?.name), "a.txt", "the input still holds the file")
     eq(await page.evaluate(() => window.__ufInputs.form.getValues("file")[0].name), "a.txt", "the form holds it")
+    await input("file").evaluate((el) => (window.__ufInputs.oldFile = el))
+    await page.evaluate(() => window.__ufInputs.remountFile())
+    await page.waitForTimeout(50)
+    eq(await input("file").evaluate((el) => el !== window.__ufInputs.oldFile), true, "precondition: a new input")
+    eq(await input("file").evaluate((el) => el.files[0]?.name), "a.txt", "an input that comes back gets its file")
     await page.evaluate(() => window.__ufInputs.form.setValue("file", null))
     eq(await input("file").evaluate((el) => el.files.length), 0, "clearing the value empties the input")
     eq(
@@ -1232,6 +1239,35 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     await page.evaluate(() => window.__ufInputs.form.clearErrors("rows.root"))
     await edit("remove")
     eq(await rows(), "", "remove with no index empties the list")
+  })
+
+  await test("a row keeps its error when the list's own error came first", async () => {
+    const shown = await page.evaluate(async () => {
+      const tick = () => new Promise((r) => setTimeout(r, 50))
+      const p = window.__ufInputs
+      p.form.clearErrors()
+      p.rows.replace([{ n: "" }, { n: "good" }])
+      await tick()
+      p.form.setError("rows.root", { message: "Too few" })
+      await p.form.trigger("rows.0.n")
+      await tick()
+      p.rows.swap(0, 1)
+      await tick()
+      const rows = [...document.querySelectorAll("[data-uf-row] b")].map((b) => b.textContent).join("|")
+      return `${rows} ${p.form.control._formState.errors.rows.root.message}`
+    })
+    eq(shown, "|Required Too few")
+  })
+
+  await test("an error on the list itself survives a row change", async () => {
+    const message = await page.evaluate(() => {
+      const p = window.__ufInputs
+      p.form.clearErrors()
+      p.form.setError("rows", { type: "too_small", message: "Add a row" })
+      p.rows.append({ n: "x" })
+      return p.form.control._formState.errors.rows.message
+    })
+    eq(message, "Add a row")
   })
 
   await page.evaluate(() => {
