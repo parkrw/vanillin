@@ -112,7 +112,7 @@ await test("a chunk replaced after a quiet week is carried", async () => {
 
 await test("a chunk that is current again counts as current", async () => {
   const dist = build(["page-1.js"])
-  const url = await live({ list: { "page-1.js": NOW - 6 * DAY }, assets: { "page-1.js": "live page-1.js" } })
+  const url = await live({ list: { "page-1.js": NOW - DAY }, assets: { "page-1.js": "live page-1.js" } })
   await keepAssets({ live: url, dist, now: NOW })
   assert.deepEqual(listed(dist), { "page-1.js": null })
 })
