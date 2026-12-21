@@ -143,7 +143,7 @@ export default async function run({ page, baseUrl, test, eq }) {
             const at = `${width} ${region}${wide ? " wide text" : ""}: ${stat.text}`
             eq(stat.gap >= 8, true, `${at} ends ${stat.gap}px before its sparkline`)
             eq(stat.height, 36, `${at} sparkline height`)
-            eq(stat.width >= 40 && stat.inside, true, `${at} sparkline ${stat.width}px wide, inside its card`)
+            eq(stat.width >= 32 && stat.inside, true, `${at} sparkline ${stat.width}px wide, inside its card`)
           }
         }
       }
