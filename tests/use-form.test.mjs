@@ -1066,7 +1066,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
   const rowsForm = ({ h, kit, probe }) => () => {
     const form = kit.useForm({ defaultValues: { items: [{ name: "" }, { name: "ok" }, { name: "fine" }] } })
     const list = kit.useFieldArray({ control: form.control, name: "items" })
-    Object.assign(probe, { list, submit: form.handleSubmit(() => {}) })
+    Object.assign(probe, { list, submit: form.handleSubmit(() => {}), errors: () => form.control._formState.errors })
     const { errors, touchedFields } = form.formState
     return list.fields.map((row, i) =>
       h("p", { key: row.id },
@@ -1105,6 +1105,18 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
         eq(await rowsShown(at), shown, call)
       })
     }
+  })
+
+  await test("fixing the last failing row of a rearranged list leaves no errors behind", async () => {
+    await mount(formLib, rowsForm, async ({ at }) => {
+      await page.evaluate(() => window.__probe.submit())
+      await page.waitForTimeout(60)
+      await arrange('list.prepend({ name: "new" })')
+      eq(await rowsShown(at), "new// /required/ ok// fine//", "precondition: the error moved down")
+      await at("input").nth(1).fill("now")
+      await page.waitForTimeout(60)
+      eq(await page.evaluate(() => JSON.stringify(window.__probe.errors())), "{}")
+    })
   })
 
   await test("a Controller's change marks the form dirty at once", async () => {
