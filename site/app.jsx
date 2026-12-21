@@ -33,7 +33,7 @@ import "./theme.js"
 import "./theme-presets.css"
 import { DemoVideoDialog, openDemoVideo } from "./demo-video.jsx"
 import { NavSheet } from "./nav-sheet.jsx"
-import { ThemePopover } from "./theme-popover.jsx"
+import { ThemeSheet } from "./theme-sheet.jsx"
 import { docs, docsGroups, categories, registry } from "./registry.js"
 import { isComponent } from "./kit.js"
 
@@ -259,7 +259,7 @@ function TopNav({ route, dark, onPaletteOpen }) {
 
       <div className="pg-topnav-actions">
         <SearchTrigger onClick={onPaletteOpen} />
-        <ThemePopover onRetry={reloadPage} />
+        <ThemeSheet onRetry={reloadPage} />
         <ModeToggle
           className="pg-theme-toggle"
           isDark={dark}

@@ -23,7 +23,7 @@ export default async function run({ page, baseUrl, test, eq }) {
     })
 
   // Text cut short with an ellipsis: the narrow layout squeezed it. The hero's
-  // install field may ellipsize its command and is left out; the hero test below holds it whole.
+  // install field is left out; the install command test below holds it whole.
   const truncated = () =>
     page.evaluate(() =>
       [...document.querySelectorAll(":is(.pg-ha, .pg-sb, .pg-ss, .pg-sd, .pg-sl, .pg-hd-all) *")]
@@ -100,15 +100,38 @@ export default async function run({ page, baseUrl, test, eq }) {
       for (const width of [390, 507, 1024]) {
         await page.setViewportSize({ width, height: 900 })
         await page.waitForTimeout(150)
-        const copy = await page.locator(".pg-hd-circuit-copy").boundingBox()
+        const strip = await page.locator(".pg-hd-strip").boundingBox()
         const pill = await page.locator(".pg-hd-install").boundingBox()
-        eq(`${pill.x} ${pill.width}`, `${copy.x} ${copy.width}`, `${width}: install command lines up with the copy above it`)
+        eq(`${pill.x} ${pill.width}`, `${strip.x} ${strip.width}`, `${width}: install command lines up with the circuit above it`)
       }
       await page.setViewportSize({ width: 1440, height: 900 })
       await page.waitForTimeout(150)
       eq(await page.locator(".pg-hd-install").evaluate((el) => getComputedStyle(el).position), "absolute", "1440: install command sits on the circuit")
     } finally {
       await page.evaluate(() => document.getElementById("late-copy-field").remove())
+    }
+  })
+
+  await test("the install command is one compact pill with even insets, shown whole, at every width", async () => {
+    await page.goto(`${baseUrl}/#home`)
+    await page.locator(".pg-hd-install").waitFor()
+    for (const width of [360, 390, 640, 800, 1024, 1025, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 900 })
+      await page.waitForTimeout(150)
+      const pill = await page.locator(".pg-hd-install").evaluate((el) => {
+        const box = el.getBoundingClientRect()
+        const value = el.querySelector(".copy-field-value").getBoundingClientRect()
+        const button = el.querySelector(".copy-field-btn").getBoundingClientRect()
+        const text = el.querySelector(".copy-field-text")
+        return {
+          width: box.width,
+          insets: [value.top - box.top, value.left - box.left, box.bottom - value.bottom, box.right - button.right],
+          cut: text.scrollWidth - text.clientWidth,
+        }
+      })
+      eq(pill.width <= 480, true, `${width}: pill is ${pill.width} wide`)
+      eq(Math.max(...pill.insets) - Math.min(...pill.insets) <= 1, true, `${width}: insets ${pill.insets.join(", ")}`)
+      eq(pill.cut <= 0, true, `${width}: command cut short by ${pill.cut}px`)
     }
   })
 

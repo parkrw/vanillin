@@ -1,15 +1,13 @@
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react"
+import { useId, useRef, useState, useSyncExternalStore } from "react"
 import { Button } from "../ui/button/button.jsx"
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "../ui/collapsible/collapsible.jsx"
 import { writeClipboard } from "../ui/copy-field/copy-field.jsx"
 import { Input } from "../ui/input/input.jsx"
 import { Label } from "../ui/label/label.jsx"
 import { RadioGroup, RadioGroupItem } from "../ui/radio-group/radio-group.jsx"
 import { withViewTransition } from "../lib/view-transition.js"
-import { ThemeControls } from "./theme-controls.jsx"
+import { ThemeConfig, ThemeControls } from "./theme-controls.jsx"
 import { PRESETS, SETTINGS, isDefaultTheme, presetSets, resetSiteTheme, setSiteTheme, themeShareUrl, useSiteTheme } from "./theme.js"
 
-import "../ui/collapsible/collapsible.css"
 import "../ui/input/input.css"
 import "./code-example.css"
 
@@ -25,21 +23,12 @@ export default function ThemePanel() {
   const field = useRef(null)
   const fieldId = useId()
   const [copied, setCopied] = useState(null)
-  const [more, setMore] = useState(false)
-  const moreRef = useRef(null)
   const sets = presetSets(theme.preset)
   const governed = [
     sets.radius && "radius",
     sets.density && "density",
     ...Object.entries(SETTINGS).map(([key, setting]) => sets[key] && setting.label.toLowerCase()),
   ].filter(Boolean)
-
-  useEffect(() => {
-    const popover = moreRef.current?.closest("[popover]")
-    const close = (event) => event.newState === "closed" && setMore(false)
-    popover?.addEventListener("toggle", close)
-    return () => popover?.removeEventListener("toggle", close)
-  }, [])
 
   const copyLink = () =>
     writeClipboard(link).then(
@@ -74,27 +63,19 @@ export default function ThemePanel() {
         theme={theme}
         onThemeChange={(patch) => ("brand" in patch ? withViewTransition(() => setSiteTheme(patch)) : setSiteTheme(patch))}
       />
-      <Collapsible ref={moreRef} open={more} onOpenChange={setMore}>
-        <CollapsibleTrigger as={Button} variant="outline" size="sm" className="pg-theme-more" data-pg="theme-more">
-          More settings
-        </CollapsibleTrigger>
-        <CollapsibleContent>
-          <div className="pg-theme-settings">
-            {Object.entries(SETTINGS).map(([key, setting]) => (
-              <div key={key} className="pg-ss-control">
-                <Label>{setting.label}</Label>
-                <RadioGroup variant="segmented" value={theme[key]} onValueChange={(id) => setSiteTheme({ [key]: id })} aria-label={setting.label}>
-                  {Object.keys(setting.options).map((id) => (
-                    <RadioGroupItem key={id} value={id} disabled={sets[key]}>
-                      {id}
-                    </RadioGroupItem>
-                  ))}
-                </RadioGroup>
-              </div>
+      {Object.entries(SETTINGS).map(([key, setting]) => (
+        <div key={key} className="pg-ss-control pg-theme-setting">
+          <Label>{setting.label}</Label>
+          <RadioGroup variant="segmented" value={theme[key]} onValueChange={(id) => setSiteTheme({ [key]: id })} aria-label={setting.label}>
+            {Object.keys(setting.options).map((id) => (
+              <RadioGroupItem key={id} value={id} disabled={sets[key]}>
+                {id}
+              </RadioGroupItem>
             ))}
-          </div>
-        </CollapsibleContent>
-      </Collapsible>
+          </RadioGroup>
+        </div>
+      ))}
+      <ThemeConfig theme={theme} />
       <div className="pg-ss-control">
         <Label htmlFor={fieldId}>Share</Label>
         <Input ref={field} id={fieldId} readOnly dir="ltr" value={link} onFocus={(event) => event.target.select()} data-pg="theme-share" />

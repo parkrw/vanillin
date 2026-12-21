@@ -12,7 +12,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../../ui/tabs/tabs.
 import { Alert, AlertTitle, AlertDescription } from "../../../ui/alert/alert.jsx"
 import { Avatar, AvatarFallback } from "../../../ui/avatar/avatar.jsx"
 import { ChartContainer, ChartTooltip, ChartTooltipContent, BarChart, Bar, XAxis, CartesianGrid } from "../../../ui/chart/chart.jsx"
-import { ThemeControls } from "../../theme-controls.jsx"
+import { ThemeConfig, ThemeControls } from "../../theme-controls.jsx"
 import { DEFAULT_THEME, themeVars } from "../../theme.js"
 
 import "../../../ui/button/button.css"
@@ -125,6 +125,7 @@ export function ShowcaseStudio() {
       <div className="pg-ss-grid">
         <aside className="pg-ss-controls">
           <ThemeControls theme={theme} onThemeChange={(patch) => setTheme((current) => ({ ...current, ...patch }))} />
+          <ThemeConfig theme={theme} />
         </aside>
         <div className="pg-ss-stage" style={themeVars(theme)} data-density={theme.density}>
           <Preview />

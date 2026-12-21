@@ -21,9 +21,13 @@
 .copy-field {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-1) var(--space-2);
+}
+
+.copy-field[data-secret] {
+  grid-template-columns: minmax(0, 1fr) auto auto;
 }
 
 .copy-field-label {

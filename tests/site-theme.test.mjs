@@ -64,7 +64,7 @@ export default async function run({ page, baseUrl, test, eq }) {
         eq(themed.scale, "1.25", "density scale")
         eq(themed.density, "spacious", "root data-density")
         const spill = await panel.evaluate((el) => ({
-          panel: el.scrollWidth - el.clientWidth,
+          panel: Math.max(...[el, el.querySelector(".pg-theme-body")].map((box) => box.scrollWidth - box.clientWidth)),
           config: Math.max(...[...el.querySelectorAll(".pg-code-pre")].map((pre) => pre.scrollWidth - pre.clientWidth)),
         }))
         eq(JSON.stringify(spill), '{"panel":0,"config":0}', "nothing in the panel scrolls sideways at the widest settings")
@@ -228,6 +228,8 @@ export default async function run({ page, baseUrl, test, eq }) {
       await panel.locator('[role="slider"]').focus()
       await page.keyboard.press("End")
       eq((await read()).corner, built, "button corner at radius 20")
+      await page.keyboard.press("Escape")
+      await panel.waitFor({ state: "detached" })
 
       await page.goto(`${baseUrl}/#home`)
       await page.locator('.pg-ss-controls [role="slider"]').focus()
@@ -288,25 +290,37 @@ export default async function run({ page, baseUrl, test, eq }) {
       }
     })
 
-    await test("the panel keeps its column while it fades out", async () => {
+    await test("the theme button opens a full-height sheet that slides in from the right edge, its header in view at any scroll", async () => {
       await forget()
       await load()
-      await openPanel()
-      const look = () =>
-        panel.evaluate((el) => {
-          const [brand, radius] = [...el.querySelectorAll(".pg-ss-control")].map((c) => c.getBoundingClientRect())
-          return JSON.stringify({
-            open: el.matches(":popover-open"),
-            display: getComputedStyle(el).display,
-            stacked: radius.top >= brand.bottom,
-          })
-        })
-      eq(await look(), '{"open":true,"display":"flex","stacked":true}', "precondition: open and stacked")
-      // Holds the exit fade open long enough to measure it.
-      await page.evaluate(() => document.documentElement.style.setProperty("--motion-scale", "25"))
-      await page.keyboard.press("Escape")
-      eq(await look(), '{"open":false,"display":"flex","stacked":true}', "still stacked mid-fade")
-    }, { unsupported: { webkit: "no overlay: the panel leaves the top layer before its exit plays" } })
+      const rect = () => panel.evaluate((el) => { const r = el.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom] })
+      try {
+        for (const [width, height] of [[390, 844], [800, 900], [1440, 900]]) {
+          await page.setViewportSize({ width, height })
+          eq(await panel.count(), 0, `${width}: precondition: no sheet before the click`)
+          // Holds the slide long enough to measure it.
+          await page.evaluate(() => document.documentElement.style.setProperty("--motion-scale", "25"))
+          await page.locator('[data-pg="theme-trigger"]').click()
+          await panel.waitFor({ state: "attached" })
+          const [slidingLeft] = await rect()
+          await page.evaluate(() => document.documentElement.style.removeProperty("--motion-scale"))
+          await panel.evaluate((el) => el.getAnimations().forEach((animation) => animation.finish()))
+          await reset.waitFor()
+          const [left, top, right, bottom] = await rect()
+          eq(slidingLeft > left, true, `${width}: starts at ${slidingLeft}, rests at ${left}`)
+          eq(JSON.stringify([top, right, bottom]), JSON.stringify([0, width, height]), `${width}: top, right and bottom edges`)
+          eq(left >= 48, true, `${width}: the page shows beside the sheet, which starts at ${left}`)
+          await reset.scrollIntoViewIfNeeded()
+          eq(await panel.locator(".pg-theme-body").evaluate((el) => el.scrollTop > 0), true, `${width}: precondition: scrolled`)
+          const close = await panel.locator(".dialog-close").boundingBox()
+          eq(close.y >= 0 && close.y + close.height <= height, true, `${width}: Close stays on screen, at ${close.y}`)
+          await panel.locator(".dialog-close").click()
+          await panel.waitFor({ state: "detached" })
+        }
+      } finally {
+        await page.setViewportSize({ width: 1280, height: 720 })
+      }
+    })
 
     await test("at 769px the shortcut hint never paints past the search pill however wide its text runs", async () => {
       await forget()
