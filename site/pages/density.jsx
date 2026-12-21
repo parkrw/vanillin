@@ -225,7 +225,9 @@ export default function DensityPage() {
             <strong>Touch targets.</strong> Inside a density mode, controls
             are at least 24px tall (WCAG 2.5.8). Checkboxes, radios and icon
             buttons are at least 24px wide too, unless the component sets its
-            own minimum; a button with a label is as wide as its text.
+            own minimum. Buttons, tabs, and accordion, menubar, navigation
+            menu, select, stepper and table sort triggers never shrink below
+            their label.
           </li>
           <li>
             <strong>Hard-coded spacing.</strong> Components that still use
