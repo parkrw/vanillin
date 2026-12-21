@@ -1377,6 +1377,626 @@ await test("an invalid submit reaches onInvalid where process does not exist", a
   eq(got?.email?.message, "Email required")
 })
 
+await test("a fresh ref leaves a half-typed number alone", async () => {
+  const control = createFormControl({ defaultValues: { price: 0 } })
+  const options = { valueAsNumber: true }
+  const el = { nodeName: "INPUT", type: "number", value: "0", valueAsNumber: 0 }
+  control.register("price", options).ref(el)
+  Object.assign(el, { value: "1.", valueAsNumber: 1 })
+  const reg = control.register("price", options)
+  await reg.onChange({ target: el })
+  eq(control.getValues("price"), 1, "the stored value has no decimal point")
+  reg.ref(el)
+  eq(el.value, "1.", "the input keeps it")
+
+  Object.assign(el, { type: "text", value: "", valueAsNumber: NaN })
+  await reg.onChange({ target: el })
+  reg.ref(el)
+  eq(el.value, "", "a cleared text input does not turn into NaN")
+})
+
+await test("a fresh ref still writes a value the input does not show", () => {
+  const control = createFormControl({ defaultValues: { name: "Ada" } })
+  const el = { nodeName: "INPUT", type: "text", value: "" }
+  control.register("name").ref(el)
+  eq(el.value, "Ada")
+})
+
+await test("valueAsDate: a Date default, setValue and reset reach the input as a date", () => {
+  const first = new Date("2026-12-14")
+  const second = new Date("2026-12-15")
+  const control = createFormControl({ defaultValues: { day: first } })
+  const el = { nodeName: "INPUT", type: "date", value: "", valueAsDate: null }
+  control.register("day", { valueAsDate: true }).ref(el)
+  eq(el.valueAsDate?.getTime(), first.getTime(), "default")
+  control.setValue("day", second)
+  eq(el.valueAsDate?.getTime(), second.getTime(), "setValue")
+  control.reset()
+  eq(el.valueAsDate?.getTime(), first.getTime(), "reset")
+  eq(el.value, "", "no Date was written as text")
+})
+
+await test("submit hands over the values its rules judged, not a later edit", async () => {
+  const control = createFormControl({ defaultValues: { email: "free@x.io", code: "1" } })
+  const slow = gate()
+  const seen = []
+  control.register("email", { validate: () => slow.promise })
+  control.register("code", { validate: (value, values) => seen.push(value, values.email) > 0 })
+  let sent
+  const submit = control.handleSubmit((v) => (sent = v))()
+  control.setValue("email", "taken@x.io")
+  control.setValue("code", "2")
+  slow.release(true)
+  await submit
+  eq(sent?.email, "free@x.io", "the approved email")
+  eq(sent?.code, "1", "and the code it was submitted with")
+  eq(seen.slice(0, 2).join(), "1,free@x.io", "a later rule judges the same copy, before any check of the edit")
+  eq(control.getValues("email"), "taken@x.io", "the edit stays in the form")
+})
+
+await test("setValue on a group updates, validates and submits the inputs inside it", async () => {
+  const control = createFormControl({ defaultValues: { address: { city: "Old", zip: "1" } } })
+  const city = { nodeName: "INPUT", type: "text", value: "" }
+  const zip = { nodeName: "INPUT", type: "text", value: "" }
+  control.register("address.city").ref(city)
+  control.register("address.zip", { required: "Zip" }).ref(zip)
+  eq(city.value, "Old", "precondition")
+  control.setValue("address", { city: "New" }, { shouldValidate: true })
+  await new Promise((r) => setTimeout(r))
+  eq(city.value, "New", "input inside the group")
+  eq(zip.value, "", "an input the new group leaves out is emptied")
+  eq(control._formState.errors.address?.zip?.message, "Zip", "shouldValidate reaches the group's fields")
+  control.setValue("address.zip", "2")
+  eq((await submitted(control)).address.city, "New", "submit")
+})
+
+await test("an input a group setValue empties stays empty after a render", async () => {
+  for (const value of [{ city: "New" }, null]) {
+    const control = createFormControl({ defaultValues: { address: { city: "Old", zip: "1" } } })
+    const zip = { nodeName: "INPUT", type: "text", value: "" }
+    control.register("address.zip").ref(zip)
+    control.setValue("address", value)
+    eq(zip.value, "", "precondition: emptied")
+    control.register("address.zip").ref(zip)
+    eq(zip.value, "", "still empty after the next render")
+    eq((await submitted(control)).address.zip, "", "and submitted empty")
+  }
+})
+
+await test("an input a list setValue empties stays empty after a render", async () => {
+  for (const [value, sent] of [[["x"], '["x",""]'], [null, '[null,""]']]) {
+    const control = createFormControl({ defaultValues: { tags: ["a", "b"] } })
+    const el = { nodeName: "INPUT", type: "text", value: "" }
+    control.register("tags.1").ref(el)
+    eq(el.value, "b", "precondition: the default is shown")
+    control.setValue("tags", value)
+    eq(el.value, "", "precondition: emptied")
+    control.register("tags.1").ref(el)
+    eq(el.value, "", "still empty after the next render")
+    eq(JSON.stringify((await submitted(control)).tags), sent, "the input on the page is what submit reads")
+  }
+})
+
+await test("a field setValue cleared is not seeded again", () => {
+  const control = createFormControl({ defaultValues: { a: "A" } })
+  const el = { nodeName: "INPUT", type: "text", value: "" }
+  control.register("b", { value: "B" }).ref(el)
+  eq(el.value, "B")
+  control.setValue("b", undefined)
+  control.register("b", { value: "B" }).ref(el)
+  eq(el.value, "")
+  control.setValue("b", "C")
+  control.register("b", { value: "B" }).ref(el)
+  eq(el.value, "C", "and takes the next value")
+})
+
+await test("a registered group setValue clears stays cleared after a render", async () => {
+  const control = createFormControl({ defaultValues: { address: { city: "Old" } } })
+  const city = { nodeName: "INPUT", type: "text", value: "" }
+  const render = () => {
+    control.register("address")
+    control.register("address.city").ref(city)
+  }
+  render()
+  eq(city.value, "Old", "precondition: the default is shown")
+  control.setValue("address", undefined)
+  eq(city.value, "", "precondition: setValue emptied it")
+  render()
+  eq(city.value, "", "still empty after the next render")
+  eq((await submitted(control)).address.city, "", "and submitted empty")
+})
+
+await test("a row added where one was dropped is seeded like any other", async () => {
+  const control = createFormControl({ defaultValues: { rows: [{ id: "a" }, { id: "b" }] } })
+  const mount = (i) => {
+    const el = { nodeName: "INPUT", type: "text", value: "" }
+    const detach = control.register(`rows.${i}.qty`, { value: "1" }).ref(el)
+    return { el, detach }
+  }
+  mount(0)
+  const second = mount(1)
+  eq(second.el.value, "1", "precondition: a new row is seeded")
+  control.setValue("rows", control.getValues("rows").slice(0, 1))
+  second.detach()
+  await Promise.resolve()
+  eq("rows.1.qty" in control._fields, false, "precondition: the dropped row's field is gone")
+  control.setValue("rows", [...control.getValues("rows"), { id: "c" }])
+  eq(mount(1).el.value, "1", "the added row is seeded too")
+  eq((await submitted(control)).rows[1].qty, "1", "and submits its value")
+})
+
+await test("trigger() on another field keeps a text-default date's pending error", async () => {
+  const control = createFormControl({ mode: "onBlur", defaultValues: { day: "2026-05-04", note: "" } })
+  const slow = gate()
+  const day = control.register("day", {
+    valueAsDate: true,
+    validate: async () => ((await slow.promise), "Wrong"),
+  })
+  day.ref({ nodeName: "INPUT", type: "date", value: "2026-05-04", valueAsDate: new Date("2026-05-04") })
+  control.register("note").ref({ nodeName: "INPUT", type: "text", value: "" })
+  const blurred = day.onBlur()
+  await control.trigger("note")
+  slow.release()
+  await blurred
+  eq(control._formState.errors.day?.message, "Wrong")
+})
+
+await test("a field edited while a submit awaits an earlier one shows no error for its old value", async () => {
+  const control = createFormControl({ defaultValues: { a: "", b: "" } })
+  const slow = gate()
+  const el = { nodeName: "INPUT", type: "text", value: "" }
+  control.register("a", { validate: () => slow.promise })
+  const b = control.register("b", { validate: (v) => v !== "" || "Empty" })
+  b.ref(el)
+  let judged
+  const submit = control.handleSubmit(() => {}, (errors) => (judged = errors.b?.message))()
+  el.value = "filled"
+  await b.onChange({ target: el })
+  slow.release(true)
+  await submit
+  eq(judged, "Empty", "precondition: the submit judged the old value")
+  eq(control._formState.errors.b, undefined)
+})
+
+await test("an edit its own handler rewrites clears the error it fixed", async () => {
+  const control = createFormControl({ mode: "onChange", defaultValues: { code: "" } })
+  const el = { nodeName: "INPUT", type: "text", value: "" }
+  const reg = control.register("code", { required: "Required" })
+  reg.ref(el)
+  await reg.onChange({ target: el })
+  eq(control._formState.errors.code?.message, "Required", "precondition: the empty field shows its error")
+  el.value = "ab"
+  const change = reg.onChange({ target: el })
+  control.setValue("code", el.value.toUpperCase())
+  await change
+  await new Promise((r) => setTimeout(r))
+  eq(control.getValues("code"), "AB", "precondition: the field holds the rewritten value")
+  eq(control._formState.errors.code?.message, undefined, "the old error is gone")
+  eq(control._formState.isValid, true, "and the form is valid")
+})
+
+await test("an edit its handler rewrites drops the old error even when the first draft fails", async () => {
+  const control = createFormControl({ mode: "onChange", defaultValues: { code: "" } })
+  const el = { nodeName: "INPUT", type: "text", value: "" }
+  const reg = control.register("code", { required: "Required", pattern: /^[A-Z]+$/ })
+  reg.ref(el)
+  await reg.onChange({ target: el })
+  eq(control._formState.errors.code?.message, "Required", "precondition: the empty field shows its error")
+  el.value = "ab"
+  const change = reg.onChange({ target: el })
+  control.setValue("code", "AB")
+  await change
+  eq(control._formState.errors.code, undefined)
+  eq(control._formState.isValid, true)
+})
+
+await test("min: a date field's text is held to a timestamp limit", async () => {
+  const control = createFormControl({ defaultValues: { day: "2020-01-01" } })
+  control.register("day", { min: Date.parse("2026-01-01") })
+  await control.trigger("day")
+  eq(control._formState.errors.day?.type, "min")
+})
+
+await test("reset and late data still seed a registered field", async () => {
+  const input = () => ({ nodeName: "INPUT", type: "text", value: "" })
+  const control = createFormControl()
+  const id = input()
+  control.register("id", { value: "42" }).ref(id)
+  eq(id.value, "42", "precondition: seeded on first render")
+  control.setValue("id", undefined)
+  control.reset()
+  control.register("id", { value: "42" }).ref(id)
+  eq(id.value, "42", "value option after reset")
+  eq((await submitted(control)).id, "42", "submitted after reset")
+
+  const kept = createFormControl({ defaultValues: { a: "A", b: "B" } })
+  const b = input()
+  kept.register("b").ref(b)
+  kept.reset({ a: "X" }, { keepDefaultValues: true })
+  kept.register("b").ref(b)
+  eq(b.value, "B", "kept default after reset(values)")
+
+  const late = createFormControl()
+  const name = input()
+  late.register("name", { value: undefined }).ref(name)
+  late.register("name", { value: "Ada" }).ref(name)
+  eq(name.value, "Ada", "value that arrives after the first render")
+})
+
+await test("a group setValue leaves the caller's object alone and no radio picked", async () => {
+  const control = createFormControl({ defaultValues: { pick: { color: "a", name: "x" } } })
+  const radio = { nodeName: "INPUT", type: "radio", value: "a", checked: false }
+  control.register("pick.color").ref(radio)
+  eq(radio.checked, true, "precondition: the default is picked")
+  const next = { name: "y" }
+  control.setValue("pick", next)
+  control.register("pick.color").ref(radio)
+  eq(radio.checked, false)
+  eq((await submitted(control)).pick.color, undefined)
+  eq(Object.keys(next).join(), "name")
+})
+
+await test("setValue on a list drops the rows it no longer has", async () => {
+  const control = createFormControl({ defaultValues: { rows: [{ n: "a" }, { n: "b" }] } })
+  for (const i of [0, 1]) control.register(`rows.${i}.n`).ref({ nodeName: "INPUT", type: "text", value: "" })
+  control.setValue("rows", [{ n: "c" }])
+  eq(JSON.stringify(control.getValues("rows")), '[{"n":"c"}]')
+})
+
+await test("setValue on a list of plain values drops the rows it no longer has", () => {
+  for (const [value, stored] of [[["x"], '["x"]'], [[], "[]"], [null, "null"]]) {
+    const control = createFormControl({ defaultValues: { tags: ["a", "b"] } })
+    for (const i of [0, 1])
+      control.register(`tags.${i}`).ref({ nodeName: "INPUT", type: "text", value: "" })
+    control.setValue("tags", value)
+    eq(JSON.stringify(control.getValues("tags")), stored)
+  }
+})
+
+await test("a group setValue empties a field with a number for a name", () => {
+  const control = createFormControl({ defaultValues: { stock: { 42: "5", 43: "6" } } })
+  const el = { nodeName: "INPUT", type: "text", value: "" }
+  control.register("stock.42").ref(el)
+  control.setValue("stock", { 43: "7" })
+  control.register("stock.42").ref(el)
+  eq(el.value, "")
+})
+
+await test("a rule that passes in trigger() passes on submit for an object value", async () => {
+  const PRO = { id: "pro" }
+  const PLANS = [PRO]
+  const control = createFormControl({ defaultValues: { plan: null } })
+  control.register("plan", { validate: (v) => PLANS.includes(v) || "Pick a plan" })
+  control.setValue("plan", PRO)
+  eq(await control.trigger("plan"), true, "precondition: the rule passes")
+  const sent = await submitted(control)
+  eq(sent?.plan?.id, "pro", "submit passes too")
+  eq(sent.plan === PRO, false, "onValid gets a copy it may change")
+})
+
+await test("setValue inside an object a field holds stays out of a submit already running", async () => {
+  const caller = { id: "pro", seats: 1 }
+  const control = createFormControl({ defaultValues: { plan: null } })
+  control.setValue("plan", caller)
+  const slow = gate()
+  control.register("plan", { validate: () => slow.promise })
+  let sent
+  const submit = control.handleSubmit((v) => (sent = v))()
+  control.setValue("plan.seats", 500)
+  slow.release(true)
+  await submit
+  eq(sent.plan.seats, 1, "the value the rule judged")
+  eq(control.getValues("plan.seats"), 500, "the edit stays in the form")
+  eq(caller.seats, 1, "and never reaches the object the caller set")
+})
+
+await test("min and max: a time equal to its limit passes with or without seconds", async () => {
+  const cases = [
+    ["09:00", { min: "09:00:00" }],
+    ["17:00:00", { max: "17:00" }],
+    ["2026-01-01T09:00", { min: "2026-01-01T09:00:00.000" }],
+  ]
+  for (const [value, rules] of cases) {
+    const control = createFormControl({ defaultValues: { at: value } })
+    control.register("at", rules)
+    await control.trigger("at")
+    eq(control._formState.errors.at?.type, undefined, `${value} against ${JSON.stringify(rules)}`)
+  }
+})
+
+await test("min and max: a week limit holds for text and for the Monday valueAsDate gives", async () => {
+  // The first Monday of ISO week 1 falls in the year before, in 2026 and 2020.
+  const cases = [
+    [new Date("2026-01-26"), "2026-W10", "min"],
+    [new Date("2026-03-02"), "2026-W10", undefined],
+    [new Date("2025-12-29"), "2026-W01", undefined],
+    [new Date("2025-12-28"), "2026-W01", "min"],
+    ["2026-W09", "2026-W10", "min"],
+    ["2020-W53", "2021-W01", "min"],
+    ["2026-W10", "2026-W10", undefined],
+  ]
+  for (const [value, min, type] of cases) {
+    const control = createFormControl({ defaultValues: { week: value } })
+    control.register("week", { min })
+    await control.trigger("week")
+    eq(control._formState.errors.week?.type, type, `${value} from ${min}`)
+  }
+})
+
+await test("max: a datetime-local timestamp is read in the zone its limit is", async () => {
+  // valueAsNumber counts a datetime-local value as if it were UTC.
+  for (const [minute, type] of [["00", undefined], ["01", "max"]]) {
+    const control = createFormControl({ defaultValues: { at: Date.parse(`2026-01-01T09:${minute}Z`) } })
+    control.register("at", { max: "2026-01-01T09:00" })
+    await control.trigger("at")
+    eq(control._formState.errors.at?.type, type, minute)
+  }
+})
+
+await test("a row removed while a rule runs never reaches onValid unchecked", async () => {
+  const control = createFormControl({ defaultValues: { rows: [{ n: "a" }, { n: "" }] } })
+  const slow = gate()
+  const input = () => ({ nodeName: "INPUT", type: "text", value: "" })
+  control.register("rows.0.n", { validate: () => slow.promise }).ref(input())
+  const detach = control.register("rows.1.n", { required: "Required" }).ref(input())
+  let sent
+  let refused
+  const submit = control.handleSubmit((v) => (sent = v), (errors) => (refused = JSON.stringify(errors)))()
+  control.setValue("rows", [{ n: "a" }])
+  detach()
+  await Promise.resolve()
+  slow.release(true)
+  await submit
+  eq(sent, undefined, "the submitted rows failed a rule")
+  eq(refused, '{"rows":[null,{"n":{"type":"required","message":"Required"}}]}', "onInvalid is told which")
+  eq(JSON.stringify(control._formState.errors), "{}", "the row on the page has no error")
+  eq(control._formState.isValid, true, "and the form as it stands is valid")
+})
+
+await test("a field fixed while a rule runs does not get the old value's error", async () => {
+  const control = createFormControl({ defaultValues: { email: "a@x.io", name: "", city: "" } })
+  const slow = gate()
+  control.register("email", { validate: () => slow.promise })
+  control.register("name", { required: "Name" })
+  control.register("city", { required: "City" })
+  let refused
+  const submit = control.handleSubmit(() => {}, (errors) => (refused = Object.keys(errors).join()))()
+  control.setValue("name", "Ada")
+  slow.release(true)
+  await submit
+  eq(refused, "name,city", "the submit judged what it was given")
+  eq(Object.keys(control._formState.errors).join(), "city", "only the field still empty shows an error")
+  eq(control._formState.isValid, false)
+})
+
+await test("min and max: a month input read as a number is held to its text limits", async () => {
+  // A month input's valueAsNumber counts months since January 1970.
+  for (const [value, valueAsNumber, type] of [["2026-03", 674, undefined], ["2025-12", 671, "min"], ["2027-01", 684, "max"]]) {
+    const control = createFormControl({ defaultValues: { month: null } })
+    const reg = control.register("month", { valueAsNumber: true, min: "2026-01", max: "2026-12" })
+    const el = { nodeName: "INPUT", type: "month", value, valueAsNumber }
+    reg.ref(el)
+    await control.trigger("month")
+    eq(control._formState.errors.month?.type, type, value)
+  }
+})
+
+await test("trigger() during a submit does not hide an unchanged date's error", async () => {
+  const control = createFormControl({ defaultValues: { email: "a@x.io", note: "", day: null } })
+  const slow = gate()
+  const day = {
+    nodeName: "INPUT",
+    type: "date",
+    value: "2020-01-01",
+    // A browser returns a new Date on every read.
+    get valueAsDate() {
+      return new Date("2020-01-01")
+    },
+  }
+  control.register("email", { validate: () => slow.promise })
+  control.register("note")
+  control.register("day", { valueAsDate: true, min: "2026-01-01" }).ref(day)
+  let refused
+  const submit = control.handleSubmit(() => {}, (errors) => (refused = errors.day?.type))()
+  const other = control.trigger("note")
+  slow.release(true)
+  await Promise.all([submit, other])
+  eq(refused, "min", "precondition: the submit was refused for the date")
+  eq(control._formState.errors.day?.type, "min", "and the form shows why")
+})
+
+await test("a rule's answer is dropped once the value it judged is gone", async () => {
+  for (const names of [["email"], []]) {
+    const control = createFormControl({ defaultValues: { email: "taken@x.io" } })
+    const slow = gate()
+    control.register("email", {
+      validate: async (v) => {
+        await slow.promise
+        return v !== "taken@x.io" || "Taken"
+      },
+    })
+    const run = control.trigger(...names)
+    control.setValue("email", "free@x.io")
+    slow.release()
+    eq(await run, false, "the run's own answer")
+    await new Promise((r) => setTimeout(r))
+    eq(control._formState.errors.email?.message, undefined, "no error on the new value")
+    eq(control._formState.isValid, true, "which passes")
+  }
+})
+
+await test("trigger() on another field keeps an unedited field's pending error", async () => {
+  // It reads every input again, and an input holds text where a default need not.
+  const cases = [
+    [null, { type: "text", value: "" }, {}],
+    [5, { type: "text", value: "5" }, {}],
+    [null, { type: "number", value: "", valueAsNumber: NaN }, { valueAsNumber: true }],
+    [undefined, { type: "checkbox", checked: false }, {}],
+  ]
+  for (const [value, input, options] of cases) {
+    const control = createFormControl({ mode: "onBlur", defaultValues: { code: value, note: "" } })
+    const slow = gate()
+    const code = control.register("code", { ...options, validate: async () => ((await slow.promise), "Wrong") })
+    code.ref({ nodeName: "INPUT", ...input })
+    control.register("note").ref({ nodeName: "INPUT", type: "text", value: "" })
+    const blurred = code.onBlur()
+    await control.trigger("note")
+    slow.release()
+    await blurred
+    eq(control._formState.errors.code?.message, "Wrong", `${input.type} from ${value}`)
+  }
+})
+
+await test("a value that turned bad while its rule ran does not count as passed", async () => {
+  const control = createFormControl({ defaultValues: { email: "free@x.io" } })
+  const slow = gate()
+  control.register("email", {
+    validate: async (v) => {
+      await slow.promise
+      return v !== "taken@x.io" || "Taken"
+    },
+  })
+  const run = control.trigger("email")
+  control.setValue("email", "taken@x.io")
+  slow.release()
+  await run
+  await new Promise((r) => setTimeout(r))
+  eq(control._formState.isValid, false)
+})
+
+await test("an edit undone while another rule runs does not lose the error", async () => {
+  let refused
+  const starts = {
+    submit: (c) => c.handleSubmit(() => {}, (errors) => (refused = JSON.stringify(errors)))(),
+    trigger: (c) => c.trigger(["user", "email"]),
+    "trigger all": (c) => c.trigger(),
+  }
+  for (const [name, start] of Object.entries(starts)) {
+    const control = createFormControl({ defaultValues: { user: "taken", email: "a@x.io" } })
+    const first = gate()
+    const second = gate()
+    control.register("user", {
+      validate: async (v) => {
+        await first.promise
+        return v !== "taken" || "Taken"
+      },
+    })
+    control.register("email", { validate: () => second.promise })
+    const run = start(control)
+    control.setValue("user", "takenx")
+    first.release()
+    await new Promise((r) => setTimeout(r))
+    control.setValue("user", "taken")
+    second.release(true)
+    await run
+    await new Promise((r) => setTimeout(r))
+    eq(control._formState.isValid, false, `${name}: the form still holds a value that fails`)
+  }
+  eq(refused, '{"user":{"type":"validate","message":"Taken"}}', "onInvalid is told why")
+})
+
+await test("min and max: a month input read as a number is held to Date limits", async () => {
+  const cases = [
+    ["2026-03", 674, { min: new Date("2026-01-01") }, undefined],
+    ["2027-01", 684, { max: new Date("2026-12-01") }, "max"],
+    ["2026-03", 674, { min: 675 }, "min"],
+  ]
+  for (const [value, valueAsNumber, rules, type] of cases) {
+    const control = createFormControl({ defaultValues: { month: null } })
+    const el = { nodeName: "INPUT", type: "month", value, valueAsNumber }
+    control.register("month", { valueAsNumber: true, ...rules }).ref(el)
+    await control.trigger("month")
+    eq(control._formState.errors.month?.type, type, value)
+  }
+})
+
+await test("a field inside a registered group stays out of a submit already running", async () => {
+  const control = createFormControl({ defaultValues: { address: { city: "Old" } } })
+  const slow = gate()
+  let seen
+  control.register("address", { validate: async (v) => ((await slow.promise), (seen ??= v.city), true) })
+  control.register("address.city")
+  let sent
+  const submit = control.handleSubmit((v) => (sent = v))()
+  control.setValue("address.city", "New")
+  slow.release()
+  await submit
+  eq(seen, "Old", "the rule")
+  eq(sent.address.city, "Old", "onValid")
+})
+
+await test("valueAsNumber: a multiple select stores and submits numbers", async () => {
+  const control = createFormControl({ defaultValues: { ids: [1] } })
+  const options = ["1", "2", "3"].map((value) => ({ value, selected: false }))
+  const el = {
+    nodeName: "SELECT",
+    type: "select-multiple",
+    options,
+    get selectedOptions() {
+      return options.filter((o) => o.selected)
+    },
+  }
+  const reg = control.register("ids", { valueAsNumber: true })
+  reg.ref(el)
+  eq(options[0].selected, true, "a number default picks its option")
+  options[2].selected = true
+  await reg.onChange({ target: el })
+  eq(JSON.stringify(control.getValues("ids")), "[1,3]", "change")
+  eq(JSON.stringify((await submitted(control)).ids), "[1,3]", "submit")
+})
+
+await test("setValue leaves a field whose name only starts the same", () => {
+  const control = createFormControl({ defaultValues: { a: "", ab: "keep" } })
+  const el = { nodeName: "INPUT", type: "text", value: "" }
+  control.register("ab").ref(el)
+  el.value = "typed"
+  control.setValue("a", "x")
+  eq(el.value, "typed")
+})
+
+await test("min and max: date and time limits hold for text, Date and timestamp values", async () => {
+  const cases = [
+    ["2020-01-01", "2026-01-01", "2026-12-31", "min"],
+    ["2027-01-01", "2026-01-01", "2026-12-31", "max"],
+    ["2026-06-01", "2026-01-01", "2026-12-31", undefined],
+    ["2026-01-01", "2026-01-01", "2026-01-01", undefined],
+    ["08:30", "09:00", "17:00", "min"],
+    ["17:01", "09:00", "17:00", "max"],
+    [new Date("2020-01-01"), "2026-01-01", "2026-12-31", "min"],
+    [new Date("2026-06-01"), new Date("2026-01-01"), new Date("2026-12-31"), undefined],
+    ["2027-01-01", new Date("2026-01-01"), new Date("2026-12-31"), "max"],
+    [Date.parse("2020-01-01"), "2026-01-01", "2026-12-31", "min"],
+    [new Date("1970-01-01T08:30Z"), "09:00", "17:00", "min"],
+    [NaN, "2026-01-01", "2026-12-31", undefined],
+  ]
+  for (const [value, min, max, type] of cases) {
+    const control = createFormControl({ defaultValues: { day: value } })
+    control.register("day", { min, max })
+    await control.trigger("day")
+    eq(control._formState.errors.day?.type, type, `${value} in ${min}..${max}`)
+  }
+  const control = createFormControl({ defaultValues: { day: "2020-01-01" } })
+  control.register("day", { min: { value: "2026-01-01", message: "Too early" } })
+  await control.trigger("day")
+  eq(control._formState.errors.day?.message, "Too early")
+})
+
+await test("pattern: a global regex gives the same answer every time", async () => {
+  const control = createFormControl({ defaultValues: { code: "12" } })
+  control.register("code", { pattern: /^\d+$/g })
+  for (let i = 0; i < 3; i++) eq(await control.trigger("code"), true, `run ${i}`)
+  control.setValue("code", "x")
+  eq(await control.trigger("code"), false, "a mismatch still fails")
+})
+
+await test("required: an empty list is missing, a filled one is not", async () => {
+  const control = createFormControl({ defaultValues: { tags: [] } })
+  control.register("tags", { required: "Pick one" })
+  eq(await control.trigger("tags"), false)
+  control.setValue("tags", ["a"])
+  eq(await control.trigger("tags"), true)
+})
+
 /* ------------------------------------------------------------------ */
 /*  Summary                                                           */
 /* ------------------------------------------------------------------ */

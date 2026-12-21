@@ -298,8 +298,10 @@ function WatchDemo() {
     <section className="pg-section" data-pg="uf-watch">
       <h3>Watch / setValue / reset</h3>
       <p className="pg-desc">
-        <code>watch(name)</code> re-renders the caller on change. The callback
-        form <code>watch(callback)</code> returns{" "}
+        <code>watch(name)</code> re-renders the caller when that field, or one
+        inside it, changes. <code>setValue</code> on a group also updates the
+        inputs registered inside it, and empties one the new value leaves out.
+        The callback form <code>watch(callback)</code> returns{" "}
         <code>{"{ unsubscribe }"}</code>; every callback runs on each change,
         in the order registered.
       </p>
@@ -1049,6 +1051,23 @@ function Docs() {
           none, so validation and submit see what the control shows.
         </p>
         <p>
+          A file input holds its <code>FileList</code>, a{" "}
+          <code>select</code> with <code>multiple</code> an array of the picked
+          values, and an input with <code>valueAsDate</code> a <code>Date</code>.{" "}
+          <code>required</code> rejects an empty list. <code>min</code> and{" "}
+          <code>max</code> take a number or, for a date or time field, a{" "}
+          <code>Date</code> or the text its input holds, such as{" "}
+          <code>"2026-01-31"</code>. Beside a <code>Date</code> or timestamp that
+          text is read in UTC, as <code>valueAsDate</code> reads it.
+        </p>
+        <p>
+          Submit copies the values first. The rules check that copy and{" "}
+          <code>onValid</code> receives it, or the <code>values</code> a resolver
+          returned for it, so an edit made while a slow rule runs waits for the
+          next submit. A class instance is shared, so an edit inside one is not
+          held back.
+        </p>
+        <p>
           A field registered either way stops being validated when its input
           unmounts, such as a removed field array item or a hidden conditional
           field, and its error goes with it. Its value stays until a{" "}
@@ -1077,7 +1096,8 @@ function Docs() {
           <code>{"useFieldArray({ control, name })"}</code> returns{" "}
           <code>fields</code>, <code>append</code>, <code>prepend</code>,{" "}
           <code>remove</code>, <code>insert</code>, <code>swap</code>,{" "}
-          <code>move</code>, <code>update</code>, <code>replace</code>.
+          <code>move</code>, <code>update</code>, <code>replace</code>. A row that
+          moves takes its error and touched mark with it.
         </p>
       </section>
     </>

@@ -137,4 +137,23 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     eq(got.after.join(" "), "-1,-1,0 -1,-1,0")
     eq(got.calls.length, 0)
   })
+
+  await test("arrows, Home and End with Alt, Ctrl or Meta are left to the browser", async () => {
+    await reset()
+    await page.focus('[data-pg="roving-two"]')
+    const press = (init) =>
+      page.evaluate((init) => {
+        const event = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init })
+        document.activeElement.dispatchEvent(event)
+        return event.defaultPrevented
+      }, init)
+    for (const modifier of ["altKey", "ctrlKey", "metaKey"]) {
+      for (const key of ["ArrowLeft", "ArrowRight", "Home", "End"]) {
+        eq(await press({ key, [modifier]: true }), false, `${modifier} ${key} not taken`)
+        eq(await focused(), "roving-two", `${modifier} ${key} moves nothing`)
+      }
+    }
+    eq(await press({ key: "ArrowLeft" }), true, "counter-precondition: the bare key is taken")
+    eq(await focused(), "roving-one")
+  })
 }

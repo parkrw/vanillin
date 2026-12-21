@@ -1057,4 +1057,672 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     eq(after.isDirty, false, "and the form is clean")
   })
 
+  // Real inputs, because each case turns on what the browser lets a script
+  // write: a file path throws, a half-typed number reads as a whole one.
+  await page.evaluate(async (url) => {
+    const reactModule = await import("/@id/react")
+    const React = reactModule.default ?? reactModule
+    const h = React.createElement
+    const domModule = await import("/@id/react-dom/client")
+    const createRoot = domModule.createRoot ?? domModule.default.createRoot
+    const { useForm, useFieldArray, Controller } = await import(url)
+    const probe = {}
+    window.__ufInputs = probe
+
+    function Inputs() {
+      const [, setTick] = React.useState(0)
+      const [fileKey, setFileKey] = React.useState(0)
+      const form = useForm({
+        defaultValues: {
+          tags: ["a", "c"],
+          address: { city: "Old", zip: "1" },
+          rows: [{ n: "" }, { n: "good" }, { n: "" }],
+          order: { items: [{ sku: "a" }] },
+        },
+      })
+      const rows = useFieldArray({ control: form.control, name: "rows" })
+      const items = useFieldArray({ control: form.control, name: "order.items" })
+      const { errors, touchedFields } = form.formState
+      Object.assign(probe, { form, rows, rerender: () => setTick((n) => n + 1) })
+      probe.remountFile = () => setFileKey((n) => n + 1)
+      probe.submit = async () => {
+        let result
+        await form.handleSubmit((data) => (result = data), () => (result = null))()
+        return result
+      }
+      form.watch("price")
+      return h(
+        "div",
+        null,
+        h("input", { "data-pg": "uf-in-price", type: "number", step: "any", ...form.register("price", { valueAsNumber: true }) }),
+        h("input", { "data-pg": "uf-in-day", type: "date", ...form.register("day", { valueAsDate: true }) }),
+        h("input", { key: `file-${fileKey}`, "data-pg": "uf-in-file", type: "file", ...form.register("file") }),
+        h(
+          "select",
+          { "data-pg": "uf-in-tags", multiple: true, ...form.register("tags") },
+          ["a", "b", "c"].map((v) => h("option", { key: v, value: v }, v))
+        ),
+        h("input", { "data-pg": "uf-in-city", ...form.register("address.city") }),
+        h("output", { "data-pg": "uf-in-watched" }, form.watch("address").city),
+        h(Controller, {
+          name: "address.zip",
+          control: form.control,
+          render: ({ field }) => h("output", { "data-pg": "uf-in-zip" }, field.value),
+        }),
+        h("output", { "data-pg": "uf-in-items" }, items.fields.map((item) => item.sku).join()),
+        rows.fields.map((row, i) =>
+          h(
+            "p",
+            { key: row.id, "data-uf-row": "" },
+            h("input", form.register(`rows.${i}.n`, { required: "Required" })),
+            h("b", null, errors.rows?.[i]?.n?.message ?? ""),
+            h("i", null, touchedFields.rows?.[i]?.n ? "touched" : "")
+          )
+        )
+      )
+    }
+
+    const host = document.createElement("div")
+    document.body.appendChild(host)
+    const root = createRoot(host)
+    probe.unmount = () => {
+      root.unmount()
+      host.remove()
+    }
+    root.render(h(Inputs))
+    await new Promise((r) => setTimeout(r, 60))
+  }, formUrl)
+
+  const input = (name) => page.locator(`[data-pg="uf-in-${name}"]`)
+  const rerender = async () => {
+    await page.evaluate(() => window.__ufInputs.rerender())
+    await page.waitForTimeout(50)
+  }
+
+  await test("a watched number field keeps its decimal point while typing", async () => {
+    await input("price").focus()
+    await page.keyboard.type("1.05", { delay: 20 })
+    eq(await input("price").inputValue(), "1.05")
+    eq(await page.evaluate(() => window.__ufInputs.form.getValues("price")), 1.05)
+  })
+
+  await test("a valueAsDate field keeps its date across a render", async () => {
+    await input("day").fill("2026-05-04")
+    await rerender()
+    eq(await input("day").inputValue(), "2026-05-04")
+    eq(await page.evaluate(() => window.__ufInputs.form.getValues("day").toISOString().slice(0, 10)), "2026-05-04")
+    await page.evaluate(() => window.__ufInputs.form.setValue("day", new Date("2026-06-07")))
+    eq(await input("day").inputValue(), "2026-06-07", "setValue takes a Date")
+  })
+
+  await test("a file field submits its files, survives a render and resets", async () => {
+    await input("file").setInputFiles({ name: "a.txt", mimeType: "text/plain", buffer: Buffer.from("x") })
+    await rerender()
+    eq(await input("file").evaluate((el) => el.files[0]?.name), "a.txt", "the input still holds the file")
+    eq(await page.evaluate(() => window.__ufInputs.form.getValues("file")[0].name), "a.txt", "the form holds it")
+    await input("file").evaluate((el) => (window.__ufInputs.oldFile = el))
+    await page.evaluate(() => window.__ufInputs.remountFile())
+    await page.waitForTimeout(50)
+    eq(await input("file").evaluate((el) => el !== window.__ufInputs.oldFile), true, "precondition: a new input")
+    eq(await input("file").evaluate((el) => el.files[0]?.name), "a.txt", "an input that comes back gets its file")
+    await page.evaluate(() => window.__ufInputs.form.setValue("file", null))
+    eq(await input("file").evaluate((el) => el.files.length), 0, "clearing the value empties the input")
+    eq(
+      await page.evaluate(async () => {
+        const { control } = window.__ufInputs.form
+        control.register("file", { required: "Pick a file" })
+        await window.__ufInputs.submit()
+        return control._formState.errors.file?.message
+      }),
+      "Pick a file",
+      "an empty file list is missing"
+    )
+    await page.evaluate(() => window.__ufInputs.form.clearErrors())
+    await rerender()
+  })
+
+  await test("a multiple select shows, stores and sets every picked option", async () => {
+    const picked = () => input("tags").evaluate((el) => [...el.selectedOptions].map((o) => o.value).join())
+    eq(await picked(), "a,c", "defaults")
+    await input("tags").selectOption(["b", "c"])
+    eq(await page.evaluate(() => window.__ufInputs.form.getValues("tags").join()), "b,c", "stored")
+    await page.evaluate(() => window.__ufInputs.form.setValue("tags", ["a"]))
+    eq(await picked(), "a", "setValue")
+  })
+
+  await test("watching a group follows its fields, and setting it reaches them", async () => {
+    await input("city").fill("Typed")
+    await page.waitForTimeout(50)
+    eq(await input("watched").textContent(), "Typed", "typing inside a watched group re-renders")
+    await page.evaluate(() => window.__ufInputs.form.setValue("address", { city: "New", zip: "2" }))
+    await page.waitForTimeout(50)
+    eq(await input("city").inputValue(), "New", "registered input")
+    eq(await input("zip").textContent(), "2", "Controller")
+    await page.evaluate(() => window.__ufInputs.form.setValue("order", { items: [{ sku: "b" }, { sku: "c" }] }))
+    await page.waitForTimeout(50)
+    eq(await input("items").textContent(), "b,c", "field array below the group")
+  })
+
+  await test("a field array row keeps its own error and touched mark", async () => {
+    const rows = () =>
+      page.$$eval("[data-uf-row]", (els) =>
+        els.map((el) => [...el.children].map((c) => c.value ?? c.textContent).join("|")).join(" ")
+      )
+    const edit = async (name, ...args) => {
+      await page.evaluate(({ name, args }) => window.__ufInputs.rows[name](...args), { name, args })
+      await page.waitForTimeout(50)
+    }
+    await page.locator("[data-uf-row] input").nth(1).focus()
+    await page.locator("[data-uf-row] input").nth(1).blur()
+    eq(await page.evaluate(() => window.__ufInputs.submit()), null, "precondition: submit blocked")
+    await page.waitForTimeout(50)
+    eq(await rows(), "|Required| good||touched |Required|", "precondition")
+    await page.evaluate(() => window.__ufInputs.form.setError("rows.root", { message: "Too few" }))
+    await edit("remove", 0)
+    eq(await rows(), "good||touched |Required|", "remove")
+    await edit("move", 1, 0)
+    eq(await rows(), "|Required| good||touched", "move")
+    await edit("swap", 0, 1)
+    eq(await rows(), "good||touched |Required|", "swap")
+    await edit("prepend", { n: "new" })
+    eq(await rows(), "new|| good||touched |Required|", "prepend")
+    await edit("insert", 2, { n: "mid" })
+    eq(await rows(), "new|| good||touched mid|| |Required|", "insert")
+    await edit("remove", [0, 2])
+    eq(await rows(), "good||touched |Required|", "remove several")
+    await edit("append", { n: "end" })
+    eq(await rows(), "good||touched |Required| end||", "append")
+    await edit("replace", [{ n: "only" }])
+    eq(await rows(), "only||", "replace starts clean")
+    const errors = () => page.evaluate(() => window.__ufInputs.form.control._formState.errors.rows?.root?.message)
+    eq(await errors(), "Too few", "the list's own error outlives its rows")
+    await page.evaluate(() => window.__ufInputs.form.clearErrors("rows.root"))
+    await edit("remove")
+    eq(await rows(), "", "remove with no index empties the list")
+  })
+
+  await test("a row keeps its error when the list's own error came first", async () => {
+    const shown = await page.evaluate(async () => {
+      const tick = () => new Promise((r) => setTimeout(r, 50))
+      const p = window.__ufInputs
+      p.form.clearErrors()
+      p.rows.replace([{ n: "" }, { n: "good" }])
+      await tick()
+      p.form.setError("rows.root", { message: "Too few" })
+      await p.form.trigger("rows.0.n")
+      await tick()
+      p.rows.swap(0, 1)
+      await tick()
+      const rows = [...document.querySelectorAll("[data-uf-row] b")].map((b) => b.textContent).join("|")
+      return `${rows} ${p.form.control._formState.errors.rows.root.message}`
+    })
+    eq(shown, "|Required Too few")
+  })
+
+  await test("an error on the list itself survives a row change", async () => {
+    const message = await page.evaluate(() => {
+      const p = window.__ufInputs
+      p.form.clearErrors()
+      p.form.setError("rows", { type: "too_small", message: "Add a row" })
+      p.rows.append({ n: "x" })
+      return p.form.control._formState.errors.rows.message
+    })
+    eq(message, "Add a row")
+  })
+
+  await test("clearing a list's own error after a row change takes its message off the page", async () => {
+    const shown = await page.evaluate(async (url) => {
+      const reactModule = await import("/@id/react")
+      const React = reactModule.default ?? reactModule
+      const domModule = await import("/@id/react-dom/client")
+      const createRoot = domModule.createRoot ?? domModule.default.createRoot
+      const { useForm, useFieldArray } = await import(url)
+      const tick = () => new Promise((r) => setTimeout(r, 50))
+      let form, rows
+      function List() {
+        form = useForm({ defaultValues: { rows: [{ n: "a" }] } })
+        rows = useFieldArray({ control: form.control, name: "rows" })
+        return React.createElement("output", null, form.formState.errors.rows?.root?.message ?? "")
+      }
+      const host = document.body.appendChild(document.createElement("div"))
+      const root = createRoot(host)
+      root.render(React.createElement(List))
+      await tick()
+      form.setError("rows.root", { message: "Add a row" })
+      await tick()
+      rows.append({ n: "b" })
+      await tick()
+      const before = host.textContent
+      form.clearErrors("rows.root")
+      await tick()
+      const after = host.textContent
+      root.unmount()
+      host.remove()
+      return `${before}|${after}`
+    }, formUrl)
+    eq(shown, "Add a row|")
+  })
+
+  await test("replacing a failing row with a valid one makes the form valid", async () => {
+    const state = await page.evaluate(async () => {
+      const p = window.__ufInputs
+      const tick = () => new Promise((r) => setTimeout(r, 50))
+      const read = () => `${!!p.form.control._formState.errors.rows}:${p.form.control._formState.isValid}`
+      p.form.clearErrors()
+      p.rows.replace([{ n: "" }])
+      await tick()
+      await p.form.trigger()
+      const before = read()
+      p.rows.replace([{ n: "ok" }])
+      await tick()
+      return `${before} ${read()}`
+    })
+    eq(state, "true:false false:true")
+  })
+
+  await test("replacing a failing row with a longer list that still fails keeps the form invalid", async () => {
+    const state = await page.evaluate(async () => {
+      const p = window.__ufInputs
+      const tick = () => new Promise((r) => setTimeout(r, 50))
+      const valid = () => p.form.control._formState.isValid
+      p.form.clearErrors()
+      p.rows.replace([{ n: "" }])
+      await tick()
+      await p.form.trigger()
+      const before = valid()
+      p.rows.replace([{ n: "ok" }, { n: "" }])
+      await tick()
+      return `${before} ${valid()}`
+    })
+    eq(state, "false false")
+  })
+
+  await test("a nested list keeps its rows when the outer list drops an earlier one", async () => {
+    const probe = await page.evaluate(async (url) => {
+      const reactModule = await import("/@id/react")
+      const React = reactModule.default ?? reactModule
+      const domModule = await import("/@id/react-dom/client")
+      const createRoot = domModule.createRoot ?? domModule.default.createRoot
+      const { useForm, useFieldArray } = await import(url)
+      const h = React.createElement
+      const tick = () => new Promise((r) => setTimeout(r, 50))
+      let rows
+      function Row({ control, index }) {
+        const items = useFieldArray({ control, name: `rows.${index}.items` })
+        return h("p", null, items.fields.map((item) => h("i", { key: item.id, "data-sku": item.sku }, item.sku)))
+      }
+      function List() {
+        const { control } = useForm({
+          defaultValues: { rows: [{ items: [{ sku: "a" }] }, { items: [{ sku: "b" }, { sku: "c" }] }] },
+        })
+        rows = useFieldArray({ control, name: "rows" })
+        return h("div", null, rows.fields.map((row, index) => h(Row, { key: row.id, control, index })))
+      }
+      const host = document.body.appendChild(document.createElement("div"))
+      const root = createRoot(host)
+      root.render(h(List))
+      await tick()
+      const shown = () => [...host.querySelectorAll("i")].map((el) => el.textContent).join()
+      const before = shown()
+      const node = host.querySelector('[data-sku="b"]')
+      rows.remove(0)
+      await tick()
+      const result = { before, after: shown(), kept: node === host.querySelector('[data-sku="b"]') }
+      root.unmount()
+      host.remove()
+      return result
+    }, formUrl)
+    eq(probe.before, "a,b,c", "precondition")
+    eq(probe.after, "b,c", "precondition: the first outer row is gone")
+    eq(probe.kept, true, "the surviving nested rows are not remounted")
+  })
+
+  await test("a cleared row field stays cleared when an earlier row goes", async () => {
+    const got = await page.evaluate(async (url) => {
+      const reactModule = await import("/@id/react")
+      const React = reactModule.default ?? reactModule
+      const domModule = await import("/@id/react-dom/client")
+      const createRoot = domModule.createRoot ?? domModule.default.createRoot
+      const { useForm, useFieldArray } = await import(url)
+      const h = React.createElement
+      const tick = () => new Promise((r) => setTimeout(r, 50))
+      let form, rows
+      function List() {
+        form = useForm({ defaultValues: { rows: [{ note: "a" }, { note: "b" }] } })
+        rows = useFieldArray({ control: form.control, name: "rows" })
+        return h("div", null, rows.fields.map((row, i) =>
+          h("input", { key: row.id, ...form.register(`rows.${i}.note`) })))
+      }
+      const host = document.body.appendChild(document.createElement("div"))
+      const root = createRoot(host)
+      root.render(h(List))
+      await tick()
+      form.setValue("rows.1", {})
+      await tick()
+      const cleared = host.querySelectorAll("input")[1].value
+      rows.remove(0)
+      await tick()
+      const shown = host.querySelector("input").value
+      let sent
+      await form.handleSubmit((values) => (sent = values.rows[0].note))()
+      root.unmount()
+      host.remove()
+      return { cleared, shown, sent }
+    }, formUrl)
+    eq(got.cleared, "", "precondition: setValue emptied the second row")
+    eq(got.shown, "", "the surviving row is still empty")
+    eq(got.sent, "", "and submits empty")
+  })
+
+  await test("a file cleared while a rule runs still reaches onValid", async () => {
+    const got = await page.evaluate(async (url) => {
+      const { createFormControl } = await import(url)
+      const control = createFormControl()
+      const input = Object.assign(document.createElement("input"), { type: "file" })
+      const picked = new DataTransfer()
+      picked.items.add(new File(["x"], "a.txt"))
+      input.files = picked.files
+      const before = input.files.length
+      let release
+      const slow = new Promise((resolve) => (release = resolve))
+      control.register("file", { required: "Pick a file" }).ref(input)
+      control.register("name", { validate: () => slow })
+      let sent
+      const submit = control.handleSubmit((values) => (sent = values.file.length))()
+      control.setValue("file", null)
+      release(true)
+      await submit
+      return { before, sent }
+    }, formUrl)
+    eq(got.before, 1, "precondition: one file picked")
+    eq(got.sent, 1, "onValid gets the file its rule judged")
+  })
+
+  await test("a component that spreads formState re-renders only when a slice changes", async () => {
+    const got = await page.evaluate(async (url) => {
+      const reactModule = await import("/@id/react")
+      const React = reactModule.default ?? reactModule
+      const domModule = await import("/@id/react-dom/client")
+      const createRoot = domModule.createRoot ?? domModule.default.createRoot
+      const { useForm } = await import(url)
+      const tick = () => new Promise((r) => setTimeout(r, 50))
+      let form
+      let renders = 0
+      function Host() {
+        form = useForm({ defaultValues: { a: "" } })
+        const state = { ...form.formState }
+        renders++
+        return React.createElement("output", null, String(state.isDirty))
+      }
+      const host = document.body.appendChild(document.createElement("div"))
+      const root = createRoot(host)
+      root.render(React.createElement(Host))
+      await tick()
+      const el = document.createElement("input")
+      const type = async (value) => {
+        el.value = value
+        await form.register("a").onChange({ target: el })
+        await tick()
+      }
+      await type("x")
+      const dirty = host.textContent
+      const before = renders
+      await type("xy")
+      await type("xyz")
+      const extra = renders - before
+      const keys = Object.keys(form.formState).join()
+      root.unmount()
+      host.remove()
+      return { dirty, extra, keys }
+    }, formUrl)
+    eq(got.dirty, "true", "precondition: the first edit made the form dirty")
+    eq(got.extra, 0, "later edits change no slice of formState")
+    eq(
+      got.keys,
+      "errors,isDirty,dirtyFields,touchedFields,isSubmitting,isSubmitted,isValid,submitCount",
+      "formState exposes what the docs list"
+    )
+  })
+
+  await test("a row keeps its error when the list itself has one", async () => {
+    const shown = await page.evaluate(async () => {
+      const tick = () => new Promise((r) => setTimeout(r, 50))
+      const p = window.__ufInputs
+      const read = () =>
+        [...document.querySelectorAll("[data-uf-row] b")].map((b) => b.textContent).join("|")
+      p.form.clearErrors()
+      p.rows.replace([{ n: "" }, { n: "good" }])
+      await tick()
+      p.form.setError("rows", { message: "Too few" })
+      await p.form.trigger("rows.0.n")
+      await tick()
+      const before = read()
+      p.rows.swap(0, 1)
+      await tick()
+      const after = read()
+      p.form.clearErrors()
+      await tick()
+      return { before, after }
+    })
+    eq(shown.before, "Required|", "precondition: the first row fails")
+    eq(shown.after, "|Required", "the error follows its row")
+  })
+
+  await test("rows that move while a rule runs show their own errors once it answers", async () => {
+    const cases = {
+      field: { start: (form) => form.trigger("rows.0.n") },
+      form: { start: (form) => form.trigger() },
+      resolver: { start: (form) => form.trigger(), resolver: true },
+    }
+    for (const [name, { start, resolver }] of Object.entries(cases)) {
+      const got = await page.evaluate(async ({ url, start, resolver }) => {
+        const reactModule = await import("/@id/react")
+        const React = reactModule.default ?? reactModule
+        const domModule = await import("/@id/react-dom/client")
+        const createRoot = domModule.createRoot ?? domModule.default.createRoot
+        const { useForm, useFieldArray } = await import(url)
+        const h = React.createElement
+        const tick = () => new Promise((r) => setTimeout(r, 50))
+        const waiting = []
+        const judge = async (v) => {
+          await new Promise((r) => waiting.push(r))
+          return v === "taken" ? "Taken" : true
+        }
+        const answer = async () => {
+          while (waiting.length) {
+            waiting.splice(0).forEach((r) => r())
+            await tick()
+          }
+        }
+        const options = { defaultValues: { rows: [{ n: "taken" }, { n: "" }, { n: "ok" }] } }
+        if (resolver)
+          options.resolver = async (values) => {
+            const rows = []
+            for (const [i, { n }] of values.rows.entries()) {
+              const message = n === "" ? "Required" : await judge(n)
+              if (message !== true) rows[i] = { n: { type: "x", message } }
+            }
+            return { values, errors: rows.length ? { rows } : {} }
+          }
+        let form, rows
+        function List() {
+          form = useForm(options)
+          rows = useFieldArray({ control: form.control, name: "rows" })
+          const { errors } = form.formState
+          return h("div", null, rows.fields.map((row, i) =>
+            h("p", { key: row.id },
+              h("input", form.register(`rows.${i}.n`, { required: "Required", validate: judge })),
+              h("b", null, errors.rows?.[i]?.n?.message))))
+        }
+        const host = document.body.appendChild(document.createElement("div"))
+        const root = createRoot(host)
+        root.render(h(List))
+        await tick()
+        if (!resolver) await form.trigger("rows.1.n")
+        const run = (0, eval)(start)(form)
+        await tick()
+        const pending = waiting.length > 0
+        rows.swap(0, 1)
+        await tick()
+        await answer()
+        await run
+        await tick()
+        const shown = [...host.querySelectorAll("p")]
+          .map((p) => `${p.querySelector("input").value}:${p.querySelector("b").textContent}`).join()
+        root.unmount()
+        host.remove()
+        return { pending, shown }
+      }, { url: formUrl, start: String(start), resolver })
+      eq(got.pending, true, `${name}: precondition: a rule is running`)
+      eq(got.shown, ":Required,taken:Taken,ok:", name)
+    }
+  })
+
+  await test("a rule that threw is over: later list edits judge nothing", async () => {
+    for (const kind of ["form", "resolver", "row"]) {
+      const got = await page.evaluate(async ({ url, kind }) => {
+        const reactModule = await import("/@id/react")
+        const React = reactModule.default ?? reactModule
+        const domModule = await import("/@id/react-dom/client")
+        const createRoot = domModule.createRoot ?? domModule.default.createRoot
+        const { useForm, useFieldArray } = await import(url)
+        const h = React.createElement
+        const tick = () => new Promise((r) => setTimeout(r, 50))
+        let calls = 0
+        const offline = async () => {
+          calls++
+          throw new Error("offline")
+        }
+        let form, rows
+        function List() {
+          form = useForm({
+            defaultValues: { code: "x", rows: [{ n: "a" }] },
+            resolver: kind === "resolver" ? offline : undefined,
+          })
+          rows = useFieldArray({ control: form.control, name: "rows" })
+          const { errors } = form.formState
+          form.register("code", { validate: kind === "form" ? offline : undefined })
+          const rules = { required: "Required", validate: kind === "row" ? offline : undefined }
+          return h("div", null, rows.fields.map((row, i) =>
+            h("p", { key: row.id },
+              h("input", form.register(`rows.${i}.n`, rules)),
+              h("b", null, errors.rows?.[i]?.n?.message))))
+        }
+        const host = document.body.appendChild(document.createElement("div"))
+        const root = createRoot(host)
+        root.render(h(List))
+        await tick()
+        const threw = await (kind === "row" ? form.trigger("rows.0.n") : form.handleSubmit(() => {})())
+          .then(() => false, () => true)
+        const before = calls
+        for (let i = 0; i < 2; i++) {
+          rows.append({ n: "" })
+          await tick()
+        }
+        const shown = [...host.querySelectorAll("b")].map((b) => b.textContent).join("|")
+        root.unmount()
+        host.remove()
+        return { threw, more: calls - before, shown }
+      }, { url: formUrl, kind })
+      eq(got.threw, true, `${kind}: precondition: the run threw`)
+      eq(got.shown, "||", `${kind}: no row shows an error`)
+      eq(got.more, 0, `${kind}: the rule does not run again`)
+    }
+  })
+
+  await test("a reset after a list edit shows no error from the run the edit halted", async () => {
+    for (const resolver of [false, true]) {
+      const got = await page.evaluate(async ({ url, resolver }) => {
+        const reactModule = await import("/@id/react")
+        const React = reactModule.default ?? reactModule
+        const domModule = await import("/@id/react-dom/client")
+        const createRoot = domModule.createRoot ?? domModule.default.createRoot
+        const { useForm, useFieldArray } = await import(url)
+        const h = React.createElement
+        const tick = () => new Promise((r) => setTimeout(r, 50))
+        const waiting = []
+        const judge = async (v) => {
+          await new Promise((r) => waiting.push(r))
+          return v === "taken" ? "Taken" : true
+        }
+        const answer = async () => {
+          while (waiting.length) {
+            waiting.splice(0).forEach((r) => r())
+            await tick()
+          }
+        }
+        const options = { defaultValues: { rows: [{ n: "taken" }] } }
+        if (resolver)
+          options.resolver = async (values) => {
+            const message = await judge(values.rows[0].n)
+            return { values, errors: message === true ? {} : { rows: [{ n: { type: "x", message } }] } }
+          }
+        let form, rows
+        function List() {
+          form = useForm(options)
+          rows = useFieldArray({ control: form.control, name: "rows" })
+          const { errors } = form.formState
+          return h("div", null, rows.fields.map((row, i) =>
+            h("p", { key: row.id },
+              h("input", form.register(`rows.${i}.n`, { validate: judge })),
+              h("b", null, errors.rows?.[i]?.n?.message))))
+        }
+        const host = document.body.appendChild(document.createElement("div"))
+        const root = createRoot(host)
+        root.render(h(List))
+        await tick()
+        const shown = () => host.querySelector("b").textContent
+        const run = form.trigger("rows.0.n")
+        await tick()
+        const pending = waiting.length > 0
+        rows.append({ n: "x" })
+        form.reset()
+        await tick()
+        await answer()
+        await run
+        await tick()
+        const afterReset = shown()
+        const again = form.trigger()
+        await answer()
+        await again
+        await tick()
+        const afterTrigger = shown()
+        root.unmount()
+        host.remove()
+        return { pending, afterReset, afterTrigger }
+      }, { url: formUrl, resolver })
+      const name = resolver ? "resolver" : "field"
+      eq(got.pending, true, `${name}: precondition: a rule is running`)
+      eq(got.afterTrigger, "Taken", `${name}: counter-precondition: the default does fail its rule`)
+      eq(got.afterReset, "", `${name}: the reset form shows no error`)
+    }
+  })
+
+  await test("fixing the only failing row after a list edit leaves no errors behind", async () => {
+    const edits = { append: [{ n: "x" }], prepend: [{ n: "x" }], insert: [1, { n: "x" }], swap: [0, 1], move: [0, 1] }
+    for (const [name, args] of Object.entries(edits)) {
+      const keys = await page.evaluate(async ({ name, args }) => {
+        const tick = () => new Promise((r) => setTimeout(r, 50))
+        const p = window.__ufInputs
+        const held = () => Object.keys(p.form.control._formState.errors).join()
+        p.form.clearErrors()
+        p.rows.replace([{ n: "" }, { n: "ok" }])
+        await tick()
+        await p.form.trigger("rows.0.n")
+        p.rows[name](...args)
+        await tick()
+        const before = held()
+        const at = p.form.getValues("rows").findIndex((row) => row.n === "")
+        p.form.setValue(`rows.${at}.n`, "fixed", { shouldValidate: true })
+        await tick()
+        return `${before}|${held()}`
+      }, { name, args })
+      eq(keys, "rows|", name)
+    }
+  })
+
+  await page.evaluate(() => {
+    window.__ufInputs.unmount()
+    delete window.__ufInputs
+  })
 }
