@@ -232,4 +232,14 @@ async function suite({ page, baseUrl, test, eq }) {
       })
     }
   })
+
+  await test("the copy button ends flush with the field, and a secret's reveal button keeps its place beside it", async () => {
+    for (const pg of ["cf-default", "cf-secret"]) {
+      const gap = await field(pg).first().evaluate((el) => el.getBoundingClientRect().right - el.querySelector(".copy-field-btn").getBoundingClientRect().right)
+      eq(Math.abs(gap) < 0.5, true, `${pg}: ${gap}px after the copy button`)
+    }
+    const reveal = await field("cf-secret").first().locator(".copy-field-reveal").boundingBox()
+    const copy = await copyBtn("cf-secret").first().boundingBox()
+    eq(reveal.y === copy.y && reveal.x + reveal.width <= copy.x, true, `reveal at ${reveal.x}, ${reveal.y}; copy at ${copy.x}, ${copy.y}`)
+  })
 }

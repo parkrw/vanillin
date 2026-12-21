@@ -47,7 +47,7 @@ export default async function run({ page, baseUrl, test, eq }) {
   const locked = () =>
     panel.evaluate((el) => [
       el.querySelector('[role="slider"]').getAttribute("aria-disabled") === "true",
-      [...el.querySelectorAll('[role="radio"]')].every((radio) => radio.disabled),
+      [...el.querySelectorAll('[role="radiogroup"][aria-label="Density"] [role="radio"]')].every((radio) => radio.disabled),
     ])
 
   try {

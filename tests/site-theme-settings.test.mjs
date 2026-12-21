@@ -52,27 +52,22 @@ export default async function run({ page, baseUrl, test, eq }) {
   const looks = ({ shadow, size, height, weight, border, opacity, ring }) => JSON.stringify({ shadow, size, height, weight, border, opacity, ring })
 
   const panel = page.locator(".pg-theme-panel")
-  const more = panel.locator('[data-pg="theme-more"]')
+  const body = panel.locator(".pg-theme-body")
   const group = (key) => panel.locator(`[role="radiogroup"][aria-label="${SETTINGS[key].label}"]`)
   const radio = (key, id) => group(key).locator('[role="radio"]', { hasText: new RegExp(`^${id}$`) })
   const openPanel = async () => {
     await page.locator('[data-pg="theme-trigger"]').click()
-    await more.waitFor()
-  }
-  const expand = async () => {
-    if ((await more.getAttribute("aria-expanded")) !== "true") await more.click()
     await group("disabled").waitFor()
-    // A click while the content still grows can press one option and release on another.
-    await panel.locator(".collapsible-content:has(.pg-theme-settings)").evaluate((el) => Promise.allSettled(el.getAnimations().map((animation) => animation.finished)))
+    // A click while the sheet still slides can press one option and release on another.
+    await panel.evaluate((el) => Promise.allSettled(el.getAnimations().map((animation) => animation.finished)))
   }
   const choose = async (key, id) => {
     await radio(key, id).click()
     await group(key).locator('[aria-checked="true"]', { hasText: new RegExp(`^${id}$`) }).waitFor()
   }
-  // read() focuses a button on the page, which would dismiss the open panel.
+  // read() focuses a button on the page, which is inert while the sheet is open.
   const inPanel = async (fn) => {
     await openPanel()
-    await expand()
     const out = await fn()
     await page.keyboard.press("Escape")
     await panel.waitFor({ state: "hidden" })
@@ -88,20 +83,21 @@ export default async function run({ page, baseUrl, test, eq }) {
       .then((pairs) => pairs.filter(([, off]) => off).map(([key]) => key).join())
 
   try {
-    await test("an untouched site writes none of the settings, and More settings opens closed each time", async () => {
+    await test("an untouched site writes none of the settings, and the panel lists them all between Density and the config, Share last", async () => {
       await forget()
       await open()
       const base = await read()
       eq(JSON.stringify([base.inline, base.style]), '[[],""]', "root inline style")
       await openPanel()
-      eq(await more.getAttribute("aria-expanded"), "false", "More settings is closed on open")
       eq(Object.keys((await config()).theme).filter((key) => key in SETTINGS).join(), "", "no setting in the config")
-      await expand()
       eq(JSON.stringify(Object.fromEntries(await Promise.all(Object.keys(SETTINGS).map(async (key) => [key, await group(key).locator('[aria-checked="true"]').textContent()])))), JSON.stringify(Object.fromEntries(Object.entries(SETTINGS).map(([key, setting]) => [key, setting.initial]))), "each setting shows its default")
-      await page.keyboard.press("Escape")
-      await panel.waitFor({ state: "hidden" })
-      await openPanel()
-      eq(await more.getAttribute("aria-expanded"), "false", "More settings is closed when the panel opens again")
+      const order = await panel.locator(".pg-ss-control").evaluateAll((els) =>
+        els
+          .map((el) => ({ name: el.querySelector("legend, label, .pg-ss-file").textContent, top: el.getBoundingClientRect().top }))
+          .sort((a, b) => a.top - b.top)
+          .map(({ name }) => name),
+      )
+      eq(order.join(), ["Preset", "Brand", "Radius", "Density", ...Object.values(SETTINGS).map(({ label }) => label), "van.config.json", "Share"].join(), "sections from top to bottom")
     })
 
     for (const scheme of ["light", "dark"]) {
@@ -219,7 +215,7 @@ export default async function run({ page, baseUrl, test, eq }) {
       eq(await page.evaluate(() => ({}).polluted), undefined, "no prototype pollution")
     })
 
-    await test("with Large text the page never scrolls sideways, and the expanded panel scrolls inside itself to Reset", async () => {
+    await test("with Large text the page never scrolls sideways, and the panel scrolls inside itself to Reset", async () => {
       await forget()
       await open("light", "?theme=ink-10-comfortable-text.large")
       eq((await read()).inline.join(), "--text-scale", "precondition: Large text is on the root")
@@ -234,10 +230,9 @@ export default async function run({ page, baseUrl, test, eq }) {
       }
       await page.setViewportSize({ width: 390, height: 500 })
       await openPanel()
-      await expand()
       const box = await panel.boundingBox()
       eq(box.y >= 0 && box.y + box.height <= 500 && box.x >= 0 && box.x + box.width <= 390, true, `panel at ${box.x}, ${box.y}, ${box.width} x ${box.height}`)
-      eq(await panel.evaluate((el) => el.scrollHeight > el.clientHeight && el.scrollWidth === el.clientWidth), true, "the panel scrolls down, not sideways")
+      eq(await body.evaluate((el) => el.scrollHeight > el.clientHeight && el.scrollWidth === el.clientWidth), true, "the panel scrolls down, not sideways")
       const reset = panel.locator('[data-pg="theme-reset"]')
       await reset.scrollIntoViewIfNeeded()
       const last = await reset.boundingBox()
@@ -269,20 +264,20 @@ export default async function run({ page, baseUrl, test, eq }) {
       eq(await page.evaluate(() => document.documentElement.style.getPropertyValue("--text-scale")), "1.125", "precondition: the site runs Large text")
       eq(after, before, "Create button")
     })
-    await test("More settings leaves room for the focus ring on its outer options", async () => {
+    await test("the panel leaves room for the focus ring on its outer options", async () => {
       await forget()
       await open()
       const room = await inPanel(() =>
-        panel.locator(".collapsible-content:has(.pg-theme-settings)").evaluate((content) => {
+        body.evaluate((content) => {
           const clip = content.getBoundingClientRect()
           const row = [...content.querySelectorAll('[role="radiogroup"]')].at(-1)
           const first = row.firstElementChild.getBoundingClientRect()
           const last = row.lastElementChild.getBoundingClientRect()
           const ring = parseFloat(getComputedStyle(content).getPropertyValue("--ring-width"))
-          return [first.left - clip.left, clip.right - last.right, clip.bottom - first.bottom].map((gap) => gap >= ring - 0.5)
+          return [first.left - clip.left, clip.right - last.right].map((gap) => gap >= ring - 0.5)
         }),
       )
-      eq(JSON.stringify(room), "[true,true,true]", "room for the ring at the left, right and bottom")
+      eq(JSON.stringify(room), "[true,true]", "room for the ring at the left and right")
     })
 
     await test("the studio stage keeps the kit's inherited font weight and size under a Heavy, Large site", async () => {
@@ -303,11 +298,11 @@ export default async function run({ page, baseUrl, test, eq }) {
       eq(await page.evaluate(() => document.documentElement.style.getPropertyValue("--weight-normal")), "500", "precondition: the site runs Heavy")
       eq(after, before, "stage text weight and size")
     })
-    await test("every More settings option stays inside the panel with all seven settings moved", async () => {
+    await test("every settings option stays inside the panel with all seven settings moved", async () => {
       await forget()
       await open("light", `?theme=${ALL.replace("violet-20-spacious", "ink-10-comfortable")}`)
       const cut = await inPanel(() =>
-        panel.locator(".collapsible-content:has(.pg-theme-settings)").evaluate((content) => {
+        body.evaluate((content) => {
           content.scrollLeft = 0
           const edge = content.getBoundingClientRect().right
           return [...content.querySelectorAll('[role="radio"]')]

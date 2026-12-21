@@ -33,7 +33,7 @@ import "./theme.js"
 import "./theme-presets.css"
 import { DemoVideoDialog, openDemoVideo } from "./demo-video.jsx"
 import { NavSheet } from "./nav-sheet.jsx"
-import { ThemePopover } from "./theme-popover.jsx"
+import { ThemeSheet } from "./theme-sheet.jsx"
 import { docs, docsGroups, categories, registry } from "./registry.js"
 import { isComponent } from "./kit.js"
 
@@ -122,10 +122,15 @@ function CommandPalette({ open, onOpenChange }) {
 function useScrolled() {
   const [scrolled, setScrolled] = useState(false)
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 8)
+    const onScroll = () => document.body.style.position !== "fixed" && setScrolled(window.scrollY > 8)
     onScroll()
     window.addEventListener("scroll", onScroll, { passive: true })
-    return () => window.removeEventListener("scroll", onScroll)
+    const unlock = new MutationObserver(onScroll)
+    unlock.observe(document.body, { attributes: true, attributeFilter: ["style"] })
+    return () => {
+      window.removeEventListener("scroll", onScroll)
+      unlock.disconnect()
+    }
   }, [])
   return scrolled
 }
@@ -259,7 +264,7 @@ function TopNav({ route, dark, onPaletteOpen }) {
 
       <div className="pg-topnav-actions">
         <SearchTrigger onClick={onPaletteOpen} />
-        <ThemePopover onRetry={reloadPage} />
+        <ThemeSheet onRetry={reloadPage} />
         <ModeToggle
           className="pg-theme-toggle"
           isDark={dark}
