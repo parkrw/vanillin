@@ -184,14 +184,35 @@ export default async function run({ page, baseUrl, test, eq }) {
       const xs = [...new Set(flow.nodes.map((node) => node.x))].sort((a, b) => a - b)
       eq(xs.length, 3, `${region}: columns`)
       const column = (i) => flow.nodes.filter((node) => node.x === xs[i])
-      const total = (nodes) => nodes.reduce((n, node) => n + node.value, 0)
+      // Sums of tenths carry float noise.
+      const total = (nodes) => nodes.reduce((n, node) => n + node.value, 0).toFixed(1)
       eq(column(0).length, region === "All regions" ? 3 : 1, `${region}: regions`)
       eq(column(1).map((node) => node.id).join(), "revenue", `${region}: middle column`)
       eq(column(2).length, 4, `${region}: plans`)
-      eq(total(column(0)), column(1)[0].value, `${region}: regions add up to the middle bar`)
-      eq(total(column(2)), column(1)[0].value, `${region}: plans add up to the middle bar`)
-      eq(`$${column(1)[0].value}k`, flow.stat, `${region}: middle bar and Revenue stat`)
+      eq(total(column(0)), total(column(1)), `${region}: regions add up to the middle bar`)
+      eq(total(column(2)), total(column(1)), `${region}: plans add up to the middle bar`)
+      eq(`$${Math.round(column(1)[0].value)}k`, flow.stat, `${region}: middle bar and Revenue stat`)
       eq(flow.spoken.startsWith(`${flow.stat} of revenue.`), true, `${region}: spoken total "${flow.spoken}"`)
+    }
+    await pick("All regions")
+  })
+
+  await test("the flow chart gives each plan the revenue its table row gives, for every region", async () => {
+    for (const region of REGIONS) {
+      await pick(region)
+      await settle()
+      const plans = await page.evaluate(() => {
+        const spoken = document.getElementById("pg-sd-flow").textContent.split(" To ")[1]
+        return [...document.querySelectorAll(".pg-sd tbody tr")].map((row) => {
+          const name = row.cells[0].textContent
+          return { name, table: row.cells[3].textContent, spoken: spoken.match(new RegExp(`${name} (\\$[\\d,]+k)`))[1], bar: document.querySelector(`.pg-sd .chart-sankey-node[data-id="${name.toLowerCase()}"]`).dataset.value }
+        })
+      })
+      eq(plans.length, 4, "precondition: plans")
+      for (const plan of plans) {
+        eq(plan.spoken, plan.table, `${region} ${plan.name}: spoken and table`)
+        eq(`$${Math.round(plan.bar)}k`, plan.table, `${region} ${plan.name}: bar and table`)
+      }
     }
     await pick("All regions")
   })

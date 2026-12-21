@@ -41,6 +41,8 @@ const PLANS = [
 ]
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug"]
 
+const tenth = (v) => Math.round(v * 10) / 10
+
 /* One fact table: revenue in $k for every region × plan × month. Every view
    below is a different fold of these 96 rows. */
 const FACTS = REGIONS.flatMap((r, ri) =>
@@ -49,20 +51,12 @@ const FACTS = REGIONS.flatMap((r, ri) =>
       region: r.id,
       plan: p.id,
       month,
-      revenue: Math.round(p.base * r.weight * (1 + mi * 0.07) * (1 + Math.sin(mi * 1.3 + ri * 2 + pi) * 0.18) * 10) / 10,
+      revenue: tenth(p.base * r.weight * (1 + mi * 0.07) * (1 + Math.sin(mi * 1.3 + ri * 2 + pi) * 0.18)),
     }))
   )
 )
 
 const sum = (rows, f = (r) => r.revenue) => rows.reduce((n, r) => n + f(r), 0)
-const roundToSum = (values) => {
-  let run = 0
-  return values.map((v) => {
-    const from = Math.round(run)
-    run += v
-    return Math.round(run) - from
-  })
-}
 const usdK = (v) => `$${Math.round(v).toLocaleString("en-US")}k`
 
 const planConfig = {
@@ -102,8 +96,8 @@ function useViews(region) {
       })),
     }
     const nodes = [{ id: "revenue", name: "Revenue" }, ...[...regions, ...PLANS].map(({ id, name }) => ({ id, name }))]
-    const inflow = roundToSum(regions.map((r) => sum(rows.filter((f) => f.region === r.id))))
-    const outflow = roundToSum(byPlan.map((p) => p.revenue))
+    const inflow = regions.map((r) => tenth(sum(rows.filter((f) => f.region === r.id))))
+    const outflow = byPlan.map((p) => tenth(p.revenue))
     const links = [
       ...regions.map((r, i) => ({ source: r.id, target: "revenue", value: inflow[i] })),
       ...PLANS.map((p, i) => ({ source: "revenue", target: p.id, value: outflow[i] })),
