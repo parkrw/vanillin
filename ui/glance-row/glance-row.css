@@ -38,7 +38,8 @@
 }
 
 @container vanillin-glance-row (width >= 64rem) {
-  .glance-row-body > * {
+  .glance-row-body,
+  .glance-row-body > :only-child {
     min-block-size: var(--glance-row-height);
   }
 

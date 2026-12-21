@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react"
+import { Fragment, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react"
 import { cn } from "../../lib/cn.js"
 import { useControllableState } from "../../lib/use-controllable-state.js"
 import { Button } from "../button/button.jsx"
@@ -141,7 +141,7 @@ export function GlanceRow({
         <div className="glance-row-tools">
           {ranged && <Ranges shown={drawn ?? range} ranges={view.ranges} options={rangeOptions} onPick={onRangeChange} />}
           {claims > 0 && <div ref={setTools} className="panel-tools" />}
-          {view.actions}
+          <Fragment key={view.value}>{view.actions}</Fragment>
           {actions}
         </div>
       )}

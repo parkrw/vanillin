@@ -421,6 +421,65 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       eq(single, "16px", "precondition: a row without tabs has the row's own gap")
       eq(tabbed, single)
     })
+
+    await test("a view's actions start from their own state", async () => {
+      const got = await page.evaluate(async (kitUrl) => {
+        const react = await import("/@id/react")
+        const { createElement: h, useState } = react.createElement ? react : react.default
+        const dom = await import("/@id/react-dom/client")
+        const { createRoot } = dom.createRoot ? dom : dom.default
+        const { GlanceRow } = await import(kitUrl)
+        const frames = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+        const Metric = ({ first }) => {
+          const [metric] = useState(first)
+          return h("output", null, metric)
+        }
+        const views = [
+          { value: "a", label: "A", actions: h(Metric, { first: "cpu" }), render: () => "a" },
+          { value: "b", label: "B", actions: h(Metric, { first: "cost" }), render: () => "b" },
+        ]
+        const host = document.createElement("div")
+        document.body.append(host)
+        const root = createRoot(host)
+        root.render(h(GlanceRow, { views, label: "Views" }))
+        await frames()
+        const shown = () => host.querySelector(".glance-row-tools output").textContent
+        const before = shown()
+        host.querySelectorAll('[role="tab"]')[1].click()
+        await frames()
+        const after = shown()
+        root.unmount()
+        host.remove()
+        return { before, after }
+      }, kitUrl)
+      eq(got.before, "cpu", "precondition: the first view's action")
+      eq(got.after, "cost")
+    })
+
+    await test("a view of two elements takes the least height once", async () => {
+      const got = await page.evaluate(async (kitUrl) => {
+        const react = await import("/@id/react")
+        const { createElement: h, Fragment } = react.createElement ? react : react.default
+        const dom = await import("/@id/react-dom/client")
+        const { createRoot } = dom.createRoot ? dom : dom.default
+        const { GlanceRow } = await import(kitUrl)
+        const frames = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+        const views = [
+          { value: "a", label: "A", render: () => h(Fragment, null, h("div", null, "note"), h("div", null, "body")) },
+        ]
+        const host = document.createElement("div")
+        host.style.inlineSize = "1100px"
+        document.body.append(host)
+        const root = createRoot(host)
+        root.render(h(GlanceRow, { views }))
+        await frames()
+        const height = host.querySelector(".glance-row-body").getBoundingClientRect().height
+        root.unmount()
+        host.remove()
+        return height
+      }, kitUrl)
+      near(got, 290, 1)
+    })
   } finally {
     await clear()
   }
