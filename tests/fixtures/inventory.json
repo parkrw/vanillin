@@ -1585,7 +1585,9 @@
   },
   "slider": {
     "classes": [
+      "input-group",
       "slider",
+      "slider-input",
       "slider-range",
       "slider-thumb",
       "slider-tick",

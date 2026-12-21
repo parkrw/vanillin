@@ -1,8 +1,10 @@
 import { useId, useRef, useState } from "react"
+import { flushSync } from "react-dom"
 import { cn } from "../../lib/cn.js"
 import { useControllableState } from "../../lib/use-controllable-state.js"
 import { useDirection, useLocale } from "../../lib/direction.jsx"
 import { formatCompact } from "../../lib/format.js"
+import { Input } from "../input/input.jsx"
 
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value))
@@ -40,6 +42,16 @@ function tickTexts(marks, locale) {
     if (new Set(texts).size === marks.length) return texts
   }
   return exact
+}
+
+function thumbName(props, id, index, count) {
+  const suffix = count === 1 ? "" : count === 2 ? ["minimum", "maximum"][index] : `${index + 1} of ${count}`
+  if (!props["aria-labelledby"]) {
+    return { "aria-label": [props["aria-label"], suffix].filter(Boolean).join(" ") || undefined }
+  }
+  return suffix
+    ? { "aria-labelledby": `${props["aria-labelledby"]} ${id}`, "aria-label": suffix }
+    : { "aria-labelledby": props["aria-labelledby"] }
 }
 
 /**
@@ -113,16 +125,21 @@ export function Slider({
     return index
   }
 
-  function handlePointerDown(event) {
-    if (disabled || event.button !== 0) return
-    event.preventDefault()
-    const next = valueFromPointer(event)
+  function thumbNear(next) {
     const nearest = valuesRef.current.reduce(
       (closest, current, i) =>
         Math.abs(current - next) < Math.abs(valuesRef.current[closest] - next) ? i : closest,
       0,
     )
-    const index = unstack(nearest, next)
+    return unstack(nearest, next)
+  }
+
+  function handlePointerDown(event) {
+    if (disabled || event.button !== 0) return
+    event.preventDefault()
+    const next = valueFromPointer(event)
+    flushSync(() => thumbRefs.current[thumbNear(next)]?.focus())
+    const index = thumbNear(next)
     dragIndexRef.current = index
     setDragging(true)
     rootRef.current.setPointerCapture(event.pointerId)
@@ -226,13 +243,6 @@ export function Slider({
         const percent = horizontal && dir === "rtl" ? 100 - percents[index] : percents[index]
         const offset = `${0.5 - percent / 100} * var(--slider-thumb-size, 1rem)`
         const thumbId = `${thumbIdBase}-${index}`
-        const suffix =
-          values.length === 1 ? "" : values.length === 2 ? ["minimum", "maximum"][index] : `${index + 1} of ${values.length}`
-        const nameAttrs = props["aria-labelledby"]
-          ? suffix
-            ? { "aria-labelledby": `${props["aria-labelledby"]} ${thumbId}`, "aria-label": suffix }
-            : { "aria-labelledby": props["aria-labelledby"] }
-          : { "aria-label": [props["aria-label"], suffix].filter(Boolean).join(" ") || undefined }
         return (
           <span
             key={index}
@@ -241,7 +251,7 @@ export function Slider({
             }}
             id={thumbId}
             role="slider"
-            {...nameAttrs}
+            {...thumbName(props, thumbId, index, values.length)}
             aria-describedby={props["aria-describedby"]}
             aria-invalid={props["aria-invalid"]}
             aria-valuemin={min}
@@ -259,5 +269,83 @@ export function Slider({
         )
       })}
     </span>
+  )
+}
+
+export function SliderInput({
+  value,
+  onValueChange,
+  min = 0,
+  max = 100,
+  step = 1,
+  index = 0,
+  id,
+  className,
+  onChange,
+  onBlur,
+  onKeyDown,
+  onMouseDown,
+  ...props
+}) {
+  const fallbackId = useId()
+  const inputId = id ?? fallbackId
+  const [draft, setDraft] = useState(null)
+  const draftRef = useRef(draft)
+  draftRef.current = draft
+  const [stepping, setStepping] = useState(false)
+  const values = [].concat(value ?? min)
+  const current = values[index]
+  const steps = (current - min) / step
+  const onGrid = Math.abs(steps - Math.round(steps)) < 1e-6
+  const named = props["aria-label"] || props["aria-labelledby"]
+
+  function commit() {
+    setStepping(false)
+    const text = draftRef.current
+    if (text === null) return
+    draftRef.current = null
+    setDraft(null)
+    const typed = Number(text)
+    if (text === "" || !Number.isFinite(typed)) return
+    const next = clamp(snapToStep(typed, min, max, step), values[index - 1] ?? min, values[index + 1] ?? max)
+    if (next === current) return
+    onValueChange?.(Array.isArray(value) ? values.map((entry, i) => (i === index ? next : entry)) : next)
+  }
+
+  return (
+    <Input
+      inputMode={min < 0 ? undefined : Number.isInteger(step) ? "numeric" : "decimal"}
+      {...props}
+      {...(named ? thumbName(props, inputId, index, values.length) : {})}
+      id={inputId}
+      type="number"
+      className={cn("slider-input", className)}
+      min={min}
+      max={max}
+      step={onGrid || stepping ? step : "any"}
+      value={draft ?? String(current)}
+      onChange={(event) => {
+        onChange?.(event)
+        setDraft(event.target.value)
+      }}
+      onMouseDown={(event) => {
+        onMouseDown?.(event)
+        if (!event.defaultPrevented) setStepping(true)
+      }}
+      onBlur={(event) => {
+        onBlur?.(event)
+        commit()
+      }}
+      onKeyDown={(event) => {
+        onKeyDown?.(event)
+        if (event.defaultPrevented) return
+        setStepping(true)
+        if (event.key === "Enter") commit()
+        else if (event.key === "Escape" && draft !== null) {
+          event.preventDefault()
+          setDraft(null)
+        }
+      }}
+    />
   )
 }

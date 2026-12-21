@@ -2475,7 +2475,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* The number input bound to the track (#42): sized to its figure, the
+/* The number input bound to the track: sized to its figure, the
    spinner hidden so it reads as the value rather than a form control. */
 .input.ck-slider-input {
   inline-size: 4.25rem;

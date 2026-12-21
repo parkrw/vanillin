@@ -790,6 +790,19 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     eq(await total.textContent(), before, "headroom is not billed")
   })
 
+  await test("a pool size typed in its field moves that pool's slider", async () => {
+    await reset()
+    await cta.click()
+    await panel("infrastructure").waitFor()
+    await sizeTab("Custom")
+    const cpuThumb = order.locator('.ck-slider-row[data-field="cpu"] .slider-thumb')
+    eq((await cpuThumb.getAttribute("aria-valuenow")) !== "60", true, "precondition: the pool starts at another size")
+    await setSlider("cpu", 60)
+    eq(await cpuThumb.getAttribute("aria-valuenow"), "60")
+    const [field, slider] = [sliderInput("cpu"), order.locator('.ck-slider-row[data-field="cpu"] .slider')]
+    eq(await field.getAttribute("aria-label"), await slider.getAttribute("aria-label"), "one name for both")
+  })
+
   await test("infrastructure: size, then the network beside advanced networking, both always open; the slider bound to its input both ways, deltas on the uplinks; no access on the step", async () => {
     await reset()
     await cta.click()
@@ -817,9 +830,7 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     await ipThumb.focus()
     await page.keyboard.press("End")
     await order.locator('.ck-slider-row[data-field="ips"] .ck-slider-price', { hasText: "$160.00/mo" }).waitFor()
-    // The input's text follows the value in an effect a task after the
-    // price paints, so it is polled rather than read once.
-    await page.waitForFunction(() => document.querySelector('.ck-slider-row[data-field="ips"] .ck-slider-input').value === "32")
+    eq(await sliderInput("ips").inputValue(), "32")
     await order.locator(".ck-order-total-card .ck-order-total-live", { hasText: "$755.00" }).waitFor()
     await order.locator('.ck-order-total-card .ck-order-total-glow[data-last-trend="up"]').waitFor()
     await settled()
