@@ -849,18 +849,39 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     eq(await now(thumb("handled")), 4, "and the number still lands")
   })
 
-  await test("Enter in a form submits the clamped number", async () => {
-    await renderBound("submitted", { value: [30], inputs: [{ name: "size" }], tag: "form" })
-    await page.evaluate(() =>
-      document.getElementById("submitted").addEventListener("submit", (event) => {
+  const submitWith = async (id, { typed, ...options }) => {
+    await renderBound(id, { inputs: [{ name: "size" }], tag: "form", ...options })
+    await page.evaluate((id) => {
+      window.__submitted = "never submitted"
+      document.getElementById(id).addEventListener("submit", (event) => {
         event.preventDefault()
         window.__submitted = new FormData(event.target).get("size")
-      }),
-    )
-    await type(field("submitted"), "250")
+      })
+    }, id)
+    await type(field(id), typed)
     await page.keyboard.press("Enter")
-    await page.waitForFunction(() => window.__submitted !== undefined)
-    eq(await page.evaluate(() => window.__submitted), "100")
+    return page.evaluate(() => window.__submitted)
+  }
+
+  await test("Enter in a form submits the clamped number", async () => {
+    eq(await submitWith("submitted", { value: [30], typed: "250" }), "100")
+  })
+
+  await test("Enter submits a max that is off the step grid", async () => {
+    const submitted = await submitWith("off-grid", { value: [1], slider: { min: 1, step: 5 }, typed: "100" })
+    eq(await now(thumb("off-grid")), 100, "precondition: the slider accepts its max")
+    eq(await field("off-grid").inputValue(), "100", "precondition: the field shows it")
+    eq(submitted, "100")
+  })
+
+  await test("the field's own arrow keys move by the step", async () => {
+    await renderBound("arrows", { value: [0.3], slider: { max: 1, step: 0.1 } })
+    await field("arrows").focus()
+    await page.keyboard.press("ArrowUp")
+    eq(await field("arrows").inputValue(), "0.4")
+    eq(await now(thumb("arrows")), 0.3, "like typing, an arrow waits for Enter or blur")
+    await page.keyboard.press("Enter")
+    eq(await now(thumb("arrows")), 0.4)
   })
 
   await test("disabled takes no typing, and the keypad fits the numbers", async () => {

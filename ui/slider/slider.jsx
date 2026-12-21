@@ -293,6 +293,8 @@ export function SliderInput({
   draftRef.current = draft
   const values = [].concat(value ?? min)
   const current = values[index]
+  const steps = (current - min) / step
+  const onGrid = Math.abs(steps - Math.round(steps)) < 1e-6
   const named = props["aria-label"] || props["aria-labelledby"]
 
   function commit() {
@@ -317,7 +319,7 @@ export function SliderInput({
       className={cn("slider-input", className)}
       min={min}
       max={max}
-      step={step}
+      step={onGrid ? step : "any"}
       value={draft ?? String(current)}
       onChange={(event) => {
         onChange?.(event)
