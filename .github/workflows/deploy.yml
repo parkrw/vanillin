@@ -135,6 +135,9 @@ jobs:
       - name: Fetch the demo video from the demo-v9 release
         run: curl --fail --location --retry 3 --output site/public/demo.mp4 https://github.com/parkrw/vanillin/releases/download/demo-v9/vanillin-demo-v9.mp4
       - run: npm run build
+      # A deploy replaces every file, and a tab opened before it still asks for
+      # the last build's chunk names: docs/QUIRKS.md, "A Pages deploy".
+      - run: node scripts/keep-assets.mjs https://parkrw.github.io/vanillin/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site/dist
