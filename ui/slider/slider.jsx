@@ -1,4 +1,5 @@
 import { useId, useRef, useState } from "react"
+import { flushSync } from "react-dom"
 import { cn } from "../../lib/cn.js"
 import { useControllableState } from "../../lib/use-controllable-state.js"
 import { useDirection, useLocale } from "../../lib/direction.jsx"
@@ -124,16 +125,21 @@ export function Slider({
     return index
   }
 
-  function handlePointerDown(event) {
-    if (disabled || event.button !== 0) return
-    event.preventDefault()
-    const next = valueFromPointer(event)
+  function thumbNear(next) {
     const nearest = valuesRef.current.reduce(
       (closest, current, i) =>
         Math.abs(current - next) < Math.abs(valuesRef.current[closest] - next) ? i : closest,
       0,
     )
-    const index = unstack(nearest, next)
+    return unstack(nearest, next)
+  }
+
+  function handlePointerDown(event) {
+    if (disabled || event.button !== 0) return
+    event.preventDefault()
+    const next = valueFromPointer(event)
+    flushSync(() => thumbRefs.current[thumbNear(next)]?.focus())
+    const index = thumbNear(next)
     dragIndexRef.current = index
     setDragging(true)
     rootRef.current.setPointerCapture(event.pointerId)
@@ -283,15 +289,19 @@ export function SliderInput({
   const fallbackId = useId()
   const inputId = id ?? fallbackId
   const [draft, setDraft] = useState(null)
+  const draftRef = useRef(draft)
+  draftRef.current = draft
   const values = [].concat(value ?? min)
   const current = values[index]
   const named = props["aria-label"] || props["aria-labelledby"]
 
   function commit() {
-    if (draft === null) return
+    const text = draftRef.current
+    if (text === null) return
+    draftRef.current = null
     setDraft(null)
-    const typed = Number(draft)
-    if (draft === "" || !Number.isFinite(typed)) return
+    const typed = Number(text)
+    if (text === "" || !Number.isFinite(typed)) return
     const next = clamp(snapToStep(typed, min, max, step), values[index - 1] ?? min, values[index + 1] ?? max)
     if (next === current) return
     onValueChange?.(Array.isArray(value) ? values.map((entry, i) => (i === index ? next : entry)) : next)

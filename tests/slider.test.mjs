@@ -598,9 +598,9 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       throw new Error("thumb overflows right")
   })
 
-  const renderBound = (id, { value, slider = {}, inputs = [{}], dir = "ltr", inGroup = false, tag = "div", refuse = false }) =>
+  const renderBound = (id, { value, slider = {}, inputs = [{}], dir = "ltr", inGroup = false, tag = "div", refuse = false, blurOnEnter = false }) =>
     page.evaluate(
-      async ({ root, id, value, slider, inputs, dir, inGroup, tag, refuse }) => {
+      async ({ root, id, value, slider, inputs, dir, inGroup, tag, refuse, blurOnEnter }) => {
         const reactModule = await import("/@id/react")
         const { createElement, useState } = reactModule.createElement ? reactModule : reactModule.default
         const domModule = await import("/@id/react-dom/client")
@@ -634,7 +634,10 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
                 ...props,
                 onChange: log("change"),
                 onBlur: log("blur"),
-                onKeyDown: log("keydown"),
+                onKeyDown: (event) => {
+                  bound.events.push("keydown")
+                  if (blurOnEnter && event.key === "Enter") event.currentTarget.blur()
+                },
               })
               return inGroup
                 ? createElement(InputGroup, { key }, input, createElement(InputGroupAddon, { align: "inline-end" }, "GB"))
@@ -645,7 +648,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
         createRoot(host).render(createElement(Bound))
         await new Promise((resolve) => setTimeout(resolve, 50))
       },
-      { root: `/@fs/${repoRoot.replace(/^\//, "")}`, id, value, slider, inputs, dir, inGroup, tag, refuse },
+      { root: `/@fs/${repoRoot.replace(/^\//, "")}`, id, value, slider, inputs, dir, inGroup, tag, refuse, blurOnEnter },
     )
   const field = (id, index = 0) => page.locator(`#${id} .slider-input`).nth(index)
   const calls = () => page.evaluate(() => JSON.stringify(window.__bound.calls))
@@ -780,6 +783,33 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     eq(await field("outside").inputValue(), "6", "the typed text stands")
     await page.keyboard.press("Escape")
     eq(await field("outside").inputValue(), "50", "then the field shows the new value")
+  })
+
+  await test("a number typed in one range input survives a press for the other thumb", async () => {
+    await renderBound("pressed", { value: [20, 80], inputs: [{ index: 0 }, { index: 1 }] })
+    await type(field("pressed", 0), "40")
+    eq(await now(thumb("pressed").nth(0)), 20, "precondition: not committed yet")
+    await clickAt("pressed", 0.9)
+    near(await now(thumb("pressed").nth(1)), 90, 2, "precondition: the press moved the upper thumb")
+    eq(await now(thumb("pressed").nth(0)), 40, "the typed number lands")
+    eq(await field("pressed", 0).inputValue(), "40")
+  })
+
+  await test("a press picks the thumb nearest once the typed number lands", async () => {
+    await renderBound("nearest", { value: [20, 80], inputs: [{ index: 0 }, { index: 1 }] })
+    await type(field("nearest", 0), "50")
+    await clickAt("nearest", 0.55)
+    near(await now(thumb("nearest").nth(0)), 55, 2, "55 is nearer the typed 50 than 80")
+    eq(await now(thumb("nearest").nth(1)), 80)
+    eq(await thumb("nearest").nth(0).evaluate((el) => el === document.activeElement), true, "and it has the focus")
+  })
+
+  await test("an owner that blurs on Enter gets one change", async () => {
+    await renderBound("blur-on-enter", { value: [30], blurOnEnter: true })
+    await type(field("blur-on-enter"), "60")
+    await page.keyboard.press("Enter")
+    eq(await field("blur-on-enter").evaluate((el) => el === document.activeElement), false, "precondition: the owner blurred it")
+    eq(await calls(), "[[60]]")
   })
 
   await test("an owner that refuses the change keeps its value in the field", async () => {
