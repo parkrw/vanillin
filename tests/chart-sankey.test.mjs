@@ -408,6 +408,9 @@ export default async function run({ page, baseUrl, repoRoot, test, eq: strictEq,
     eq(await totalOf([flow("a", "c", 3), flow("b", "c", 4)]), "3 nodes and 2 flows, total 7", "two columns")
     eq(await totalOf(shortcutLinks), "8 nodes and 6 flows, total 85", "a link that skips a column")
     eq(await totalOf([flow("a", "m", 0.1), flow("b", "m", 0.2), flow("m", "x", 0.3)]), "4 nodes and 3 flows, total 0.3", "fractions")
+    eq(await totalOf([flow("a", "b", 5), flow("c", "d", 2)]), "4 nodes and 2 flows, total 7", "two separate flows")
+    eq(await totalOf([flow("a", "b", 5), flow("a", "b", 2)]), "2 nodes and 2 flows, total 7", "two links between the same nodes")
+    eq(await summaryOf([flow("a", "b", 0)]), "Flow diagram with 2 nodes and 0 flows, total 0.", "nodes and no flow")
     eq(
       await totalOf([flow("a", "b", 5), flow("a", "c", 0), flow("a", "d", -2), flow("a", "e", "7")]),
       "5 nodes and 1 flow, total 5",
