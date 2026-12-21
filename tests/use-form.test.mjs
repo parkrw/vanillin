@@ -1484,6 +1484,30 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     )
   })
 
+  await test("a row keeps its error when the list itself has one", async () => {
+    const shown = await page.evaluate(async () => {
+      const tick = () => new Promise((r) => setTimeout(r, 50))
+      const p = window.__ufInputs
+      const read = () =>
+        [...document.querySelectorAll("[data-uf-row] b")].map((b) => b.textContent).join("|")
+      p.form.clearErrors()
+      p.rows.replace([{ n: "" }, { n: "good" }])
+      await tick()
+      p.form.setError("rows", { message: "Too few" })
+      await p.form.trigger("rows.0.n")
+      await tick()
+      const before = read()
+      p.rows.swap(0, 1)
+      await tick()
+      const after = read()
+      p.form.clearErrors()
+      await tick()
+      return { before, after }
+    })
+    eq(shown.before, "Required|", "precondition: the first row fails")
+    eq(shown.after, "|Required", "the error follows its row")
+  })
+
   await test("fixing the only failing row after a list edit leaves no errors behind", async () => {
     const edits = { append: [{ n: "x" }], prepend: [{ n: "x" }], insert: [1, { n: "x" }], swap: [0, 1], move: [0, 1] }
     for (const [name, args] of Object.entries(edits)) {

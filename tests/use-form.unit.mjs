@@ -1506,6 +1506,58 @@ await test("a registered group setValue clears stays cleared after a render", as
   eq((await submitted(control)).address.city, "", "and submitted empty")
 })
 
+await test("a row added where one was dropped is seeded like any other", async () => {
+  const control = createFormControl({ defaultValues: { rows: [{ id: "a" }, { id: "b" }] } })
+  const mount = (i) => {
+    const el = { nodeName: "INPUT", type: "text", value: "" }
+    const detach = control.register(`rows.${i}.qty`, { value: "1" }).ref(el)
+    return { el, detach }
+  }
+  mount(0)
+  const second = mount(1)
+  eq(second.el.value, "1", "precondition: a new row is seeded")
+  control.setValue("rows", control.getValues("rows").slice(0, 1))
+  second.detach()
+  await Promise.resolve()
+  eq("rows.1.qty" in control._fields, false, "precondition: the dropped row's field is gone")
+  control.setValue("rows", [...control.getValues("rows"), { id: "c" }])
+  eq(mount(1).el.value, "1", "the added row is seeded too")
+  eq((await submitted(control)).rows[1].qty, "1", "and submits its value")
+})
+
+await test("trigger() on another field keeps a text-default date's pending error", async () => {
+  const control = createFormControl({ mode: "onBlur", defaultValues: { day: "2026-05-04", note: "" } })
+  const slow = gate()
+  const day = control.register("day", {
+    valueAsDate: true,
+    validate: async () => ((await slow.promise), "Wrong"),
+  })
+  day.ref({ nodeName: "INPUT", type: "date", value: "2026-05-04", valueAsDate: new Date("2026-05-04") })
+  control.register("note").ref({ nodeName: "INPUT", type: "text", value: "" })
+  const blurred = day.onBlur()
+  await control.trigger("note")
+  slow.release()
+  await blurred
+  eq(control._formState.errors.day?.message, "Wrong")
+})
+
+await test("a field edited while a submit awaits an earlier one shows no error for its old value", async () => {
+  const control = createFormControl({ defaultValues: { a: "", b: "" } })
+  const slow = gate()
+  const el = { nodeName: "INPUT", type: "text", value: "" }
+  control.register("a", { validate: () => slow.promise })
+  const b = control.register("b", { validate: (v) => v !== "" || "Empty" })
+  b.ref(el)
+  let judged
+  const submit = control.handleSubmit(() => {}, (errors) => (judged = errors.b?.message))()
+  el.value = "filled"
+  await b.onChange({ target: el })
+  slow.release(true)
+  await submit
+  eq(judged, "Empty", "precondition: the submit judged the old value")
+  eq(control._formState.errors.b, undefined)
+})
+
 await test("reset and late data still seed a registered field", async () => {
   const input = () => ({ nodeName: "INPUT", type: "text", value: "" })
   const control = createFormControl()
