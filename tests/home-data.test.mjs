@@ -325,6 +325,32 @@ export default async function run({ page, baseUrl, test, eq }) {
     await pick("All regions")
   })
 
+  await test("on a phone no flow label passes its card at Large text and Heavy weight", async () => {
+    try {
+      for (const width of [320, 390]) {
+        await page.setViewportSize({ width, height: 900 })
+        await page.goto("about:blank")
+        await page.goto(`${baseUrl}/?theme=ink-10-comfortable-text.large-weight.heavy#home`)
+        await page.locator('.pg-sd .chart-sankey-node[data-id="revenue"]').waitFor()
+        await settle()
+        const at = await page.evaluate(() => {
+          const card = document.querySelector(".pg-sd-flow").getBoundingClientRect()
+          return {
+            scale: getComputedStyle(document.documentElement).getPropertyValue("--text-scale").trim(),
+            out: [...document.querySelectorAll(".pg-sd-flow .chart-sankey-label")]
+              .filter((el) => el.getBoundingClientRect().left < card.left || el.getBoundingClientRect().right > card.right)
+              .map((el) => el.textContent),
+          }
+        })
+        eq(at.scale, "1.125", `${width}: precondition: Large text`)
+        eq(at.out.join(" | "), "", `${width}: labels past the card`)
+      }
+    } finally {
+      await page.evaluate(() => localStorage.removeItem("pg-theme"))
+      await page.goto("about:blank")
+    }
+  })
+
   for (const scheme of ["light", "dark"]) {
     await test(`${scheme}: the middle bar stands at least 3:1 off its card`, async () => {
       await page.emulateMedia({ colorScheme: scheme })
