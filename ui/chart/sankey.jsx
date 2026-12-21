@@ -63,7 +63,7 @@ function bandCentreAt(link, x) {
 function summarize({ layout, names }) {
   const { nodes, links } = layout
   if (!nodes.length) return "Flow diagram with nothing to draw."
-  const total = links.reduce((sum, l) => sum + l.value, 0)
+  const total = nodes.reduce((sum, n) => sum + Math.max(0, n.valueOut - n.valueIn), 0)
   const parts = [`Flow diagram with ${plural(nodes.length, "node", "nodes")} and ${plural(links.length, "flow", "flows")}, total ${format(total)}.`]
   const list = (items) => items.map((n) => `${names[n.index]} ${format(n.value)}`).join(", ")
   const sources = nodes.filter((n) => n.valueIn === 0 && n.valueOut > 0)
