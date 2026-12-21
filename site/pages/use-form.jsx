@@ -300,7 +300,8 @@ function WatchDemo() {
       <p className="pg-desc">
         <code>watch(name)</code> re-renders the caller when that field, or one
         inside it, changes. <code>setValue</code> on a group also updates the
-        inputs registered inside it. The callback form <code>watch(callback)</code> returns{" "}
+        inputs registered inside it, and empties one the new value leaves out.
+        The callback form <code>watch(callback)</code> returns{" "}
         <code>{"{ unsubscribe }"}</code>; every callback runs on each change,
         in the order registered.
       </p>
@@ -1059,8 +1060,9 @@ function Docs() {
         </p>
         <p>
           Submit copies the values first. The rules check that copy and{" "}
-          <code>onValid</code> receives it, so an edit made while a slow rule runs
-          waits for the next submit.
+          <code>onValid</code> receives it, or the <code>values</code> a resolver
+          returned for it, so an edit made while a slow rule runs waits for the
+          next submit.
         </p>
         <p>
           A field registered either way stops being validated when its input
