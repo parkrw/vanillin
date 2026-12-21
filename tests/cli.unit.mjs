@@ -2948,21 +2948,257 @@ test("add refuses a lib path that copied components cannot import from", (dir) =
   assert.ok(existsSync(join(dir, "src/components/lib/cn.js")))
 })
 
-test("a kit older than the project's record warns, on stderr, before it takes files back", (dir) => {
+test("add and update stop at a project a newer kit wrote, and --overwrite takes the older copies", (dir) => {
   const kit = makeKit("0.10.0", { widget: { "a.jsx": "new\n" } })
   project(dir)
   kit.van(dir, "add", "widget")
-  assert.equal(kit.van(dir, "update").err, "", "the same version warns")
+  const widget = () => readFileSync(join(dir, "ui/widget/a.jsx"), "utf8")
+  const older = /ui\/widget is from kit v0\.10\.0, newer than this van \(v0\.9\.0\)/
+  const same = kit.van(dir, "update")
+  assert.equal(same.code, 0, same.all)
+  assert.equal(same.err, "", "the same version is taken for an older one")
 
-  kit.publish("0.9.0", { widget: { "a.jsx": "old\n" } })
-  for (const command of [["update", "--dry-run"], ["add", "widget", "--dry-run"]]) {
+  kit.publish("0.9.0", { widget: { "a.jsx": "old\n" }, extra: { "b.jsx": "b\n" } })
+  for (const command of [["update"], ["update", "--dry-run"], ["add", "widget", "extra"], ["add", "widget", "--dry-run"]]) {
     const r = kit.van(dir, ...command, "--silent")
-    assert.match(r.err, /ui\/widget is from kit v0\.10\.0, newer than this van \(v0\.9\.0\)/, command.join(" "))
+    assert.equal(r.code, 1, `${command.join(" ")}: ${r.all}`)
+    assert.match(r.err, older, command.join(" "))
+    assert.match(r.err, /--overwrite/, command.join(" "))
+    assert.equal(widget(), "new\n", `${command.join(" ")} took the file back`)
   }
-  kit.publish("0.10.0-rc.1", { widget: { "a.jsx": "new\n" } })
-  assert.equal(kit.van(dir, "update").err, "", "a pre-release of the same version warns")
-  kit.publish("0.11.0", { widget: { "a.jsx": "newer\n" } })
-  assert.equal(kit.van(dir, "update").err, "", "a newer kit warns")
+  assert.ok(!existsSync(join(dir, "ui/extra")), "a refused add installed the other component")
+
+  for (const rc of ["0.10.0-rc.1", "0.11.0"]) {
+    kit.publish(rc, { widget: { "a.jsx": "new\n" } })
+    const r = kit.van(dir, "update", "--dry-run")
+    assert.equal(r.code, 0, `${rc}: ${r.all}`)
+    assert.equal(r.err, "", `${rc} is taken for an older kit`)
+  }
+
+  for (const [command, newer, old] of [[["update"], "1.1.0", "1.0.0"], [["add", "widget"], "1.3.0", "1.2.0"]]) {
+    kit.publish(newer, { widget: { "a.jsx": "new\n" } })
+    assert.equal(kit.van(dir, "add", "widget").code, 0)
+    assert.equal(widget(), "new\n")
+    kit.publish(old, { widget: { "a.jsx": "old\n" } })
+    const r = kit.van(dir, ...command, "--overwrite")
+    assert.equal(r.code, 0, r.all)
+    assert.ok(r.err.includes(`newer than this van (v${old})`), `${command[0]} --overwrite goes back without saying so`)
+    assert.equal(widget(), "old\n", command[0])
+  }
+})
+
+test("once --overwrite took an older kit's copies, the same command runs without it", (dir) => {
+  const kit = makeKit("0.10.0", { widget: { "a.jsx": "new\n" } })
+  const same = { "b.jsx": 'import { x } from "../../lib/x.js"\n' }
+  const lib = { "x.js": "export const x = 1\n" }
+  for (const [i, command] of [["add", "widget", "same"], ["update"]].entries()) {
+    const app = join(dir, command[0])
+    mkdirSync(app)
+    kit.publish(`0.1${i}.1`, { widget: { "a.jsx": "new\n" }, same }, { lib })
+    assert.equal(kit.van(app, "init").code, 0)
+    assert.equal(kit.van(app, "add", "--all").code, 0)
+    assert.ok(existsSync(join(app, "styles/.van.json")), "init recorded no styles, so nothing there can stop the second run")
+
+    // Files the older kit ships unchanged, one of them edited, still carry the newer record.
+    if (command[0] === "update") writeFileSync(join(app, "components/lib/x.js"), "export const x = 2\n")
+    kit.publish(`0.${i + 1}.0`, { widget: { "a.jsx": "old\n" }, same }, { lib })
+    assert.equal(kit.van(app, ...command).code, 1, `${command[0]} did not stop at the newer kit`)
+    assert.equal(kit.van(app, ...command, "--overwrite").code, 0)
+    const again = kit.van(app, ...command)
+    assert.equal(again.code, 0, `${command[0]}: ${again.all}`)
+    assert.equal(again.err, "")
+    assert.equal(readFileSync(join(app, "components/ui/widget/a.jsx"), "utf8"), "old\n")
+  }
+  assert.equal(readFileSync(join(dir, "update/components/lib/x.js"), "utf8"), "export const x = 2\n", "a file only the consumer edited was replaced")
+})
+
+test("an --overwrite over some of lib/ leaves the rest guarded against the older kit", (dir) => {
+  const useX = { "a.jsx": 'import { x } from "../../lib/x.js"\n' }
+  const useY = { "b.jsx": 'import { y } from "../../lib/y.js"\n' }
+  const lib = (n) => ({ lib: { "x.js": `export const x = ${n}\n`, "y.js": `export const y = ${n}\n` } })
+  const kit = makeKit("0.1.0", { widget: { "a.jsx": "first\n" } })
+  const runs = [["update", "bare"], ["update", "widget"], ["add", "widget"]]
+  for (const [i, command] of runs.entries()) {
+    const app = join(dir, String(i))
+    mkdirSync(app)
+    project(app)
+    kit.publish(`0.1${i}.1`, { bare: { "c.jsx": "new\n" }, widget: useX, gadget: useY }, lib(2))
+    assert.equal(kit.van(app, "add", "--all").code, 0)
+    kit.publish(`0.${i + 2}.0`, { bare: { "c.jsx": "old\n" }, widget: useX, gadget: useY, extra: useY }, lib(1))
+    const what = command.join(" ")
+    const back = kit.van(app, ...command, "--overwrite")
+    assert.equal(back.code, 0, back.all)
+    const r = kit.van(app, "add", "extra")
+    assert.equal(r.code, 1, `${what}: ${r.all}`)
+    assert.match(r.err, /lib is from kit v/, what)
+    assert.equal(readFileSync(join(app, "lib/y.js"), "utf8"), "export const y = 2\n", `after ${what}, add took a newer lib file back`)
+  }
+})
+
+test("a removed component's lib/ record does not lock out the older kit", (dir) => {
+  const ui = {
+    widget: { "a.jsx": 'import { x } from "../../lib/x.js"\n' },
+    gadget: { "b.jsx": 'import { y } from "../../lib/y.js"\n' },
+  }
+  const lib = (n) => ({ lib: { "x.js": `export const x = ${n}\n`, "y.js": `export const y = ${n}\n` } })
+  const kit = makeKit("0.1.0", { seed: { "s.jsx": "s\n" } })
+  for (const [i, left] of [["lib/y.js"], []].entries()) {
+    const app = join(dir, String(i))
+    mkdirSync(app)
+    project(app)
+    kit.publish(`0.1${i}.1`, ui, lib(2))
+    assert.equal(kit.van(app, "add", "--all").code, 0)
+    rmSync(join(app, "ui/gadget"), { recursive: true })
+    if (!left.length) rmSync(join(app, "lib/y.js"))
+
+    kit.publish(`0.${i + 2}.0`, ui, lib(1))
+    const back = kit.van(app, "update", "--overwrite")
+    assert.equal(back.code, 0, back.all)
+    assert.equal(readFileSync(join(app, "lib/x.js"), "utf8"), "export const x = 1\n")
+    const again = kit.van(app, "update")
+    assert.equal(again.code, 0, again.all)
+    for (const path of left) assert.equal(readFileSync(join(app, path), "utf8"), "export const y = 2\n")
+  }
+})
+
+test("--overwrite goes back to an older kit when lib and styles share a directory", (dir) => {
+  const ui = (n) => ({ widget: { "a.jsx": `import { x } from "../../lib/x.js"\nexport const v = "${n}"\n` } })
+  const lib = { "x.js": "export const x = 1\n" }
+  const kit = makeKit("0.1.0", { seed: { "s.jsx": "s\n" } })
+  project(dir, { paths: { styles: "lib" } })
+  kit.publish("0.10.0", ui("new"), { lib })
+  assert.equal(kit.van(dir, "add", "widget").code, 0)
+  const first = kit.van(dir, "update")
+  assert.equal(first.code, 0, first.all)
+  assert.ok(existsSync(join(dir, "lib/globals.css")), "the stylesheets did not land in lib/")
+
+  kit.publish("0.9.0", ui("old"), { lib })
+  const r = kit.van(dir, "update", "--overwrite")
+  assert.equal(r.code, 0, r.all)
+  assert.equal(kit.van(dir, "update").code, 0)
+})
+
+test("update stops before a component it newly requires takes a newer lib file back", (dir) => {
+  const gadget = { "b.jsx": 'import { y } from "../../lib/y.js"\n' }
+  const lib = (n) => ({ lib: { "y.js": `export const y = ${n}\n` } })
+  const kit = makeKit("0.1.0", { seed: { "s.jsx": "s\n" } })
+  project(dir)
+  kit.publish("0.10.0", { widget: { "a.jsx": "new\n" }, gadget }, lib(2))
+  assert.equal(kit.van(dir, "add", "--all").code, 0)
+  rmSync(join(dir, "ui/gadget"), { recursive: true })
+  kit.publish("0.8.0", { widget: { "a.jsx": "old\n" }, gadget }, lib(1))
+  assert.equal(kit.van(dir, "update", "--overwrite").code, 0)
+
+  kit.publish("0.9.0", { widget: { "a.jsx": 'import { G } from "../gadget/b.jsx"\n' }, gadget }, lib(1))
+  assert.match(kit.van(dir, "diff").out, /ui\/gadget — missing, newly required/)
+  const r = kit.van(dir, "update")
+  assert.equal(r.code, 1, r.all)
+  assert.match(r.err, /lib is from kit v0\.10\.0/)
+  assert.ok(!existsSync(join(dir, "ui/gadget")))
+  assert.equal(readFileSync(join(dir, "lib/y.js"), "utf8"), "export const y = 2\n")
+})
+
+test("an older kit cannot take back a file recorded while a conflict held kitVersion", (dir) => {
+  const widget = (text) => ({ widget: { "a.jsx": `${text}\n`, "b.jsx": `${text}\n` } })
+  const kit = makeKit("0.8.0", widget("one"))
+  project(dir)
+  assert.equal(kit.van(dir, "add", "widget").code, 0)
+  writeFileSync(join(dir, "ui/widget/a.jsx"), "mine\n")
+  const b = () => readFileSync(join(dir, "ui/widget/b.jsx"), "utf8")
+
+  kit.publish("0.9.0", widget("two"))
+  assert.equal(kit.van(dir, "update").code, 1, "a.jsx did not conflict")
+  kit.publish("0.10.0", widget("three"))
+  assert.equal(kit.van(dir, "update").code, 1, "a.jsx is no longer in conflict")
+  assert.equal(b(), "three\n", "b.jsx did not reach v0.10.0")
+
+  kit.publish("0.9.1", widget("two"))
+  const r = kit.van(dir, "update")
+  assert.equal(r.code, 1, r.all)
+  assert.equal(b(), "three\n", "the older kit took b.jsx back")
+  assert.match(r.err, /ui\/widget is from kit v0\.10\.0, newer than this van \(v0\.9\.1\)/)
+})
+
+test("lib/ keeps one version, so a kit older than any of it stops until it catches up", (dir) => {
+  const ui = {
+    widget: { "a.jsx": 'import { x } from "../../lib/x.js"\n' },
+    gadget: { "b.jsx": 'import { y } from "../../lib/y.js"\n' },
+  }
+  const lib = (n) => ({ lib: { "x.js": `export const x = ${n}\n`, "y.js": `export const y = ${n}\n` } })
+  const kit = makeKit("0.1.0", { seed: { "s.jsx": "s\n" } })
+  project(dir)
+  kit.publish("0.10.0", ui, lib(3))
+  assert.equal(kit.van(dir, "add", "--all").code, 0)
+  kit.publish("0.8.0", ui, lib(1))
+  assert.equal(kit.van(dir, "update", "widget", "--overwrite").code, 0)
+
+  kit.publish("0.9.0", ui, lib(2))
+  const between = kit.van(dir, "update", "widget")
+  assert.equal(between.code, 1, between.all)
+  assert.match(between.err, /lib is from kit v0\.10\.0/)
+  kit.publish("0.10.1", ui, lib(4))
+  assert.equal(kit.van(dir, "update").code, 0)
+  assert.equal(readFileSync(join(dir, "lib/x.js"), "utf8"), "export const x = 4\n")
+})
+
+test("going back to a kit without a lib file leaves that file guarded", (dir) => {
+  const useX = { "a.jsx": 'import { x } from "../../lib/x.js"\n' }
+  const useZ = { "b.jsx": 'import { z } from "../../lib/z.js"\n' }
+  const kit = makeKit("0.1.0", { seed: { "s.jsx": "s\n" } })
+  project(dir)
+  kit.publish("0.10.0", { widget: useX, gadget: useZ }, { lib: { "x.js": "export const x = 3\n", "z.js": "export const z = 3\n" } })
+  assert.equal(kit.van(dir, "add", "--all").code, 0)
+
+  rmSync(join(kit.root, "lib/z.js"))
+  kit.publish("0.8.0", { widget: useX, gadget: { "b.jsx": "old\n" } }, { lib: { "x.js": "export const x = 1\n" } })
+  assert.equal(kit.van(dir, "update", "widget", "--overwrite").code, 0)
+
+  kit.publish("0.9.0", { widget: useX, gadget: useZ, extra: useZ }, { lib: { "x.js": "export const x = 2\n", "z.js": "export const z = 2\n" } })
+  const r = kit.van(dir, "add", "extra")
+  assert.equal(readFileSync(join(dir, "lib/z.js"), "utf8"), "export const z = 3\n", "the older kit took z.js back")
+  assert.equal(r.code, 1, r.all)
+  assert.match(r.err, /lib is from kit v0\.10\.0/)
+})
+
+test("a dependency you deleted does not stop an update that will not reinstall it", (dir) => {
+  const helper = { "h.jsx": 'import { y } from "../../lib/y.js"\n' }
+  const gadget = { "b.jsx": 'import { H } from "../helper/h.jsx"\n' }
+  const lib = (n) => ({ lib: { "y.js": `export const y = ${n}\n` } })
+  const kit = makeKit("0.1.0", { seed: { "s.jsx": "s\n" } })
+  project(dir)
+  kit.publish("0.10.0", { widget: { "a.jsx": "new\n" }, gadget, helper }, lib(2))
+  assert.equal(kit.van(dir, "add", "--all").code, 0)
+  rmSync(join(dir, "ui/helper"), { recursive: true })
+  kit.publish("0.8.0", { widget: { "a.jsx": "old\n" }, gadget, helper }, lib(1))
+  assert.equal(kit.van(dir, "update", "--overwrite").code, 0)
+
+  const panel = { "p.jsx": 'import { G } from "../gadget/b.jsx"\n' }
+  kit.publish("0.9.0", { widget: { "a.jsx": 'import { P } from "../panel/p.jsx"\n' }, panel, gadget, helper }, lib(1))
+  const r = kit.van(dir, "update")
+  assert.equal(r.code, 0, r.all)
+  assert.ok(existsSync(join(dir, "ui/panel/p.jsx")))
+  assert.ok(!existsSync(join(dir, "ui/helper")), "the deleted dependency came back")
+  assert.equal(readFileSync(join(dir, "lib/y.js"), "utf8"), "export const y = 2\n")
+})
+
+test("init from an older kit leaves the record of newer stylesheets it left alone", (dir) => {
+  const kit = makeKit("0.1.0", { widget: { "a.jsx": "a\n" } })
+  const sheet = join(kit.root, "styles/typeset.css")
+  const old = readFileSync(sheet, "utf8")
+  writeFileSync(sheet, `${old}/* newer */\n`)
+  kit.publish("0.10.0", { widget: { "a.jsx": "a\n" } })
+  assert.equal(kit.van(dir, "init").code, 0)
+  rmSync(join(dir, "van.config.json"))
+
+  writeFileSync(sheet, old)
+  kit.publish("0.9.0", { widget: { "a.jsx": "a\n" } })
+  const init = kit.van(dir, "init")
+  assert.equal(init.code, 0, init.all)
+  assert.equal(kit.van(dir, "add", "widget").code, 0)
+  const r = kit.van(dir, "update")
+  assert.equal(r.code, 1, r.all)
+  assert.match(r.err, /styles is from kit v0\.10\.0/)
+  assert.match(readFileSync(join(dir, "styles/typeset.css"), "utf8"), /newer/)
 })
 
 test("a plain file named styles does not stop add, which never reads styles/", (dir) => {
