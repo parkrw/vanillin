@@ -7,8 +7,8 @@
  * of tests/run.mjs over a sandbox holding one probe suite.
  *
  * The sandbox links only the two packages the runner loads, so vite's
- * dependency cache lands in the sandbox rather than in the node_modules the
- * outer run's dev server is using.
+ * dependency cache lands in the sandbox rather than in the node_modules it
+ * links from.
  */
 
 import assert from "node:assert/strict"

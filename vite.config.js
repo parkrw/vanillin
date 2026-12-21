@@ -44,6 +44,7 @@ function vanillinDefaults() {
 export default defineConfig(({ command }) => ({
   base: command === "build" && process.env.GITHUB_ACTIONS ? "/vanillin/" : "/",
   root: "site",
+  cacheDir: resolve(repoRoot, ".vite/node_modules"),
   /* Three HTML entries, not one: the console and the order wizard also ship as
      standalone pages, so each needs its own document in the build. */
   build: {
