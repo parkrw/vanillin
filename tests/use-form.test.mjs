@@ -1438,6 +1438,52 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     eq(got.sent, 1, "onValid gets the file its rule judged")
   })
 
+  await test("a component that spreads formState re-renders only when a slice changes", async () => {
+    const got = await page.evaluate(async (url) => {
+      const reactModule = await import("/@id/react")
+      const React = reactModule.default ?? reactModule
+      const domModule = await import("/@id/react-dom/client")
+      const createRoot = domModule.createRoot ?? domModule.default.createRoot
+      const { useForm } = await import(url)
+      const tick = () => new Promise((r) => setTimeout(r, 50))
+      let form
+      let renders = 0
+      function Host() {
+        form = useForm({ defaultValues: { a: "" } })
+        const state = { ...form.formState }
+        renders++
+        return React.createElement("output", null, String(state.isDirty))
+      }
+      const host = document.body.appendChild(document.createElement("div"))
+      const root = createRoot(host)
+      root.render(React.createElement(Host))
+      await tick()
+      const el = document.createElement("input")
+      const type = async (value) => {
+        el.value = value
+        await form.register("a").onChange({ target: el })
+        await tick()
+      }
+      await type("x")
+      const dirty = host.textContent
+      const before = renders
+      await type("xy")
+      await type("xyz")
+      const extra = renders - before
+      const keys = Object.keys(form.formState).join()
+      root.unmount()
+      host.remove()
+      return { dirty, extra, keys }
+    }, formUrl)
+    eq(got.dirty, "true", "precondition: the first edit made the form dirty")
+    eq(got.extra, 0, "later edits change no slice of formState")
+    eq(
+      got.keys,
+      "errors,isDirty,dirtyFields,touchedFields,isSubmitting,isSubmitted,isValid,submitCount",
+      "formState exposes what the docs list"
+    )
+  })
+
   await test("fixing the only failing row after a list edit leaves no errors behind", async () => {
     const edits = { append: [{ n: "x" }], prepend: [{ n: "x" }], insert: [1, { n: "x" }], swap: [0, 1], move: [0, 1] }
     for (const [name, args] of Object.entries(edits)) {
