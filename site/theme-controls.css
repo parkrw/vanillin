@@ -1,5 +1,6 @@
 .pg-ss-control { display: flex; flex-direction: column; gap: 0.625rem; margin: 0; padding: 0; border: 0; min-inline-size: 0; }
 .pg-ss-control legend { padding: 0; margin-block-end: 0.625rem; font-size: 0.875rem; font-weight: 500; }
+.pg-ss-control .radio-group { flex-wrap: wrap; }
 .pg-ss-swatches { display: flex; gap: 0.5rem; }
 .pg-ss-swatch { inline-size: 2rem; block-size: 2rem; border: 2px solid var(--background); border-radius: 50%; background: var(--sw); box-shadow: 0 0 0 1px var(--pg-hd-hairline, var(--border)); cursor: pointer; }
 .pg-ss-swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--foreground); }

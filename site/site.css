@@ -810,7 +810,6 @@ button.pg-nav-link {
 
 .pg-theme-panel .radio-group {
   inline-size: 100%;
-  flex-wrap: wrap;
 }
 
 .pg-theme-panel .radio-group > .radio-group-item {
@@ -820,6 +819,10 @@ button.pg-nav-link {
 
 .pg-theme-reset {
   align-self: flex-start;
+}
+
+.pg-sd-head .radio-group {
+  flex-wrap: wrap;
 }
 
 .pg-ss-stage {

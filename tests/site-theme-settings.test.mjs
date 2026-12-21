@@ -220,10 +220,12 @@ export default async function run({ page, baseUrl, test, eq }) {
       await forget()
       await open("light", "?theme=ink-10-comfortable-text.large")
       eq((await read()).inline.join(), "--text-scale", "precondition: Large text is on the root")
-      for (const width of [390, 800]) {
+      for (const [route, width] of [["home", 390], ["home", 800], ["button", 390], ["button", 800]]) {
         await page.setViewportSize({ width, height: 900 })
+        await page.evaluate((hash) => { location.hash = hash }, route)
+        await page.locator(route === "home" ? ".pg-ss-stage" : '.pg-main > h2:text-is("Button")').waitFor()
         const spill = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
-        eq(spill, 0, `${width}px: sideways scroll`)
+        eq(spill, 0, `#${route} at ${width}px: sideways scroll`)
         const trigger = await page.locator('[data-pg="theme-trigger"]').boundingBox()
         eq(trigger.x >= 0 && trigger.x + trigger.width <= width, true, `${width}px: trigger at ${trigger.x}, ${trigger.width} wide`)
       }
@@ -313,6 +315,18 @@ export default async function run({ page, baseUrl, test, eq }) {
         }),
       )
       eq(cut.join(", "), "", "options cut off by the panel")
+    })
+    await test("the home studio's Density control stays clear of the stage under a site that sets all seven", async () => {
+      await forget()
+      await page.setViewportSize({ width: 1280, height: 720 })
+      await page.goto("about:blank")
+      await page.goto(`${baseUrl}/?theme=${ALL}#home`)
+      const last = page.locator('.pg-ss-controls [role="radiogroup"][aria-label="Density"] [role="radio"]').last()
+      await last.waitFor()
+      const item = await last.boundingBox()
+      const stage = await page.locator(".pg-ss-stage").boundingBox()
+      eq(stage.x > item.x, true, "precondition: the stage sits beside the controls")
+      eq(item.x + item.width <= stage.x, true, `Roomy ends at ${item.x + item.width}, the stage starts at ${stage.x}`)
     })
   } finally {
     // Every suite shares this page and origin: a theme left in storage would restyle all that follow.
