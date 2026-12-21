@@ -77,7 +77,7 @@ The components are files in your project, so an AI agent reads and edits them li
   ```
 
 - **`as` prop** replaces Radix's `asChild` for rendering a different element/component: `<CollapsibleTrigger as={Button}>`.
-- **Your `ref` and event handlers join the component's own.** A click, key or press handler of yours runs first; call `event.preventDefault()` in it to skip what the component does. A drag still ends.
+- **Your `ref` and event handlers join the component's own** instead of replacing them.
 - **Subcomponent names match the originals exactly** (`AccordionItem`, `TabsTrigger`, …), so upstream docs and examples map 1:1.
 - **Styling hooks**: components expose `data-state` (`open`/`closed`, `checked`, `active`…), `data-orientation`, and `data-disabled` attributes; every part has a stable class (`.accordion-trigger`, `.slider-thumb`). Override by targeting those, or pass `className`.
 

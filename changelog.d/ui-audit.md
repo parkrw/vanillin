@@ -1,6 +1,6 @@
 fix: refs, handlers, forms and charts behave
 
-Every component that keeps a ref or an event handler of its own now runs yours beside it. Before, `ref` on `PopoverContent`, `DialogContent` or `ScrollArea`, or `onBlur` on `InputOTP`, `DateInput` or a form field, replaced the component's and switched it off. Call `event.preventDefault()` in your handler to skip the component's. `lib/compose-refs.js` adds `useComposedRefs`, and `lib/compose-handlers.js` and `lib/use-form-reset.js` are new.
+Every component that keeps a ref or an event handler of its own now runs yours beside it. Before, `ref` on `PopoverContent`, `DialogContent` or `ScrollArea`, or `onBlur` on `InputOTP`, `DateInput` or a form field, replaced the component's and switched it off. In those, call `event.preventDefault()` in your handler to skip the component's. `lib/compose-refs.js` adds `useComposedRefs`, and `lib/compose-handlers.js` and `lib/use-form-reset.js` are new.
 
 A press outside a dialog nested in a `Dialog`, `Sheet` or `Drawer` closes only the nested one, and a file picker canceled inside a dialog leaves it open. A `Drawer` whose owner refuses a swipe comes back into view. The buttons in `AttachmentViewer` and `TourCallout` no longer submit a form around them.
 

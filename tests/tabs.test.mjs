@@ -301,4 +301,23 @@ export default async function run({ page, baseUrl, test, eq, near, repoRoot }) {
       eq(await log(), '["b"]', "a click still activates it")
     })
   })
+
+  await test("Enter after a press released off the tab asks the owner again", async () => {
+    await mount(["ui/tabs/tabs.jsx"], ({ h, kit, log }) => () =>
+      h(kit.Tabs, { value: "a", onValueChange: (next) => log.push(next) },
+        h(kit.TabsList, null, ["a", "b"].map((v) => h(kit.TabsTrigger, { key: v, value: v }, v)))),
+    async ({ at, log }) => {
+      const box = await at("[role=tab]").nth(1).boundingBox()
+      const x = box.x + box.width / 2
+      await page.mouse.move(x, box.y + box.height / 2)
+      await page.mouse.down()
+      await page.mouse.move(x, box.y + 300)
+      await page.mouse.up()
+      // Safari leaves focus where it was after a press on a button.
+      await at("[role=tab]").nth(1).focus()
+      eq(await log(), '["b"]', "precondition: the press or its focus asked once")
+      await page.keyboard.press("Enter")
+      eq(await log(), '["b","b"]', "Enter asks again")
+    })
+  })
 }

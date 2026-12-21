@@ -61,7 +61,7 @@ export function TabsTrigger({ value, className, onClick, onFocus, onPointerDown,
         const asked = pressRef.current === "asked"
         pressRef.current = null
         onClick?.(event)
-        if (!event.defaultPrevented && !asked) select(value)
+        if (!event.defaultPrevented && !(asked && event.detail)) select(value)
       }}
       onPointerDown={(event) => {
         pressRef.current = "pressed"
