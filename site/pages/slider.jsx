@@ -319,9 +319,9 @@ function WithInput() {
       <div>
         <span id="slider-budget-label">Budget</span>
         <div style={row}>
-          <SliderInput value={budget} onValueChange={setBudget} max={500} step={10} index={0} aria-labelledby="slider-budget-label" style={{ width: "4rem", flexShrink: 0 }} />
+          <SliderInput value={budget} onValueChange={setBudget} max={500} step={10} index={0} aria-labelledby="slider-budget-label" style={{ width: "4.5rem", flexShrink: 0 }} />
           <Slider value={budget} onValueChange={setBudget} max={500} step={10} aria-labelledby="slider-budget-label" />
-          <SliderInput value={budget} onValueChange={setBudget} max={500} step={10} index={1} aria-labelledby="slider-budget-label" style={{ width: "4rem", flexShrink: 0 }} />
+          <SliderInput value={budget} onValueChange={setBudget} max={500} step={10} index={1} aria-labelledby="slider-budget-label" style={{ width: "4.5rem", flexShrink: 0 }} />
         </div>
       </div>
     </div>

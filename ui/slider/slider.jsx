@@ -284,7 +284,7 @@ export function SliderInput({
   onChange,
   onBlur,
   onKeyDown,
-  onPointerDown,
+  onMouseDown,
   ...props
 }) {
   const fallbackId = useId()
@@ -328,9 +328,9 @@ export function SliderInput({
         onChange?.(event)
         setDraft(event.target.value)
       }}
-      onPointerDown={(event) => {
-        onPointerDown?.(event)
-        setStepping(true)
+      onMouseDown={(event) => {
+        onMouseDown?.(event)
+        if (!event.defaultPrevented) setStepping(true)
       }}
       onBlur={(event) => {
         onBlur?.(event)

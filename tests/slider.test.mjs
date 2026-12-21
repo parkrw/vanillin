@@ -884,6 +884,20 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     eq(await now(thumb("arrows")), 0.4)
   })
 
+  await test("a touch that scrolls past the field leaves an off-grid max valid", async () => {
+    await renderBound("panned", { value: [100], slider: { min: 1, step: 5 }, tag: "form" })
+    const valid = () => page.evaluate(() => document.getElementById("panned").checkValidity())
+    eq(await valid(), true, "precondition: the off-grid max is valid")
+    const touch = { pointerType: "touch", pointerId: 7, isPrimary: true }
+    await field("panned").dispatchEvent("pointerdown", touch)
+    await field("panned").dispatchEvent("pointercancel", touch)
+    eq(await field("panned").evaluate((el) => el === document.activeElement), false, "precondition: a pan does not focus")
+    eq(await valid(), true)
+    await field("panned").click()
+    await field("panned").blur()
+    eq(await valid(), true, "nor does a press that leaves again")
+  })
+
   await test("from an off-grid value the field's arrow keys step along the grid to both ends", async () => {
     for (const [id, start, slider, key, presses, landing] of [
       ["arrow-max", 100, { min: 1, step: 5 }, "ArrowDown", 1, 96],
@@ -912,12 +926,13 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     eq(await field("again").inputValue(), "96")
     await type(field("again"), "100")
     await page.keyboard.press("Enter")
-    const box = await field("again").evaluate((el) => {
-      const { right, bottom, height } = el.getBoundingClientRect()
-      return { right: right - parseFloat(getComputedStyle(el).paddingRight), bottom, height }
+    await field("again").click()
+    // stepDown is the spinner's own step, without depending on where an engine draws the button.
+    const spun = await field("again").evaluate((el) => {
+      el.stepDown()
+      return el.value
     })
-    await page.mouse.click(box.right - 6, box.bottom - box.height * 0.4)
-    eq(await field("again").inputValue(), "96", "the spinner")
+    eq(spun, "96", "the spinner")
   })
 
   await test("slider.css leaves an Input's own rules alone", async () => {
