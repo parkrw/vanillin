@@ -1558,6 +1558,45 @@ await test("a field edited while a submit awaits an earlier one shows no error f
   eq(control._formState.errors.b, undefined)
 })
 
+await test("an edit its own handler rewrites clears the error it fixed", async () => {
+  const control = createFormControl({ mode: "onChange", defaultValues: { code: "" } })
+  const el = { nodeName: "INPUT", type: "text", value: "" }
+  const reg = control.register("code", { required: "Required" })
+  reg.ref(el)
+  await reg.onChange({ target: el })
+  eq(control._formState.errors.code?.message, "Required", "precondition: the empty field shows its error")
+  el.value = "ab"
+  const change = reg.onChange({ target: el })
+  control.setValue("code", el.value.toUpperCase())
+  await change
+  await new Promise((r) => setTimeout(r))
+  eq(control.getValues("code"), "AB", "precondition: the field holds the rewritten value")
+  eq(control._formState.errors.code?.message, undefined, "the old error is gone")
+  eq(control._formState.isValid, true, "and the form is valid")
+})
+
+await test("an edit its handler rewrites drops the old error even when the first draft fails", async () => {
+  const control = createFormControl({ mode: "onChange", defaultValues: { code: "" } })
+  const el = { nodeName: "INPUT", type: "text", value: "" }
+  const reg = control.register("code", { required: "Required", pattern: /^[A-Z]+$/ })
+  reg.ref(el)
+  await reg.onChange({ target: el })
+  eq(control._formState.errors.code?.message, "Required", "precondition: the empty field shows its error")
+  el.value = "ab"
+  const change = reg.onChange({ target: el })
+  control.setValue("code", "AB")
+  await change
+  eq(control._formState.errors.code, undefined)
+  eq(control._formState.isValid, true)
+})
+
+await test("min: a date field's text is held to a timestamp limit", async () => {
+  const control = createFormControl({ defaultValues: { day: "2020-01-01" } })
+  control.register("day", { min: Date.parse("2026-01-01") })
+  await control.trigger("day")
+  eq(control._formState.errors.day?.type, "min")
+})
+
 await test("reset and late data still seed a registered field", async () => {
   const input = () => ({ nodeName: "INPUT", type: "text", value: "" })
   const control = createFormControl()
