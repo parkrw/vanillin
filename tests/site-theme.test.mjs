@@ -322,6 +322,36 @@ export default async function run({ page, baseUrl, test, eq }) {
       }
     })
 
+    await test("the sheet keeps its edge on a page that loads the kit's sheet styles", async () => {
+      await forget()
+      for (const [slug, title] of [["button", "Button"], ["sheet", "Sheet"]]) {
+        await page.goto("about:blank")
+        await page.goto(`${baseUrl}/#${slug}`)
+        await page.waitForSelector(`.pg-main > h2:text-is("${title}")`)
+        await openPanel()
+        eq(await panel.evaluate((el) => getComputedStyle(el).borderLeftStyle), "solid", `#${slug}: left border`)
+      }
+    })
+
+    await test("on a scrolled page the top bar keeps its backing while the sheet is open", async () => {
+      await forget()
+      await load()
+      const bar = page.locator(".pg-topnav")
+      eq(await bar.getAttribute("data-scrolled"), "false", "precondition: clear at the top")
+      await page.evaluate(() => window.scrollTo(0, 600))
+      await page.locator('.pg-topnav[data-scrolled="true"]').waitFor()
+      await openPanel()
+      await page.waitForFunction(() => window.scrollY === 0)
+      // The scroll event the lock causes arrives with the next frame.
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+      eq(await bar.getAttribute("data-scrolled"), "true", "with the sheet open")
+      await page.keyboard.press("Escape")
+      await panel.waitFor({ state: "detached" })
+      await page.waitForFunction(() => window.scrollY === 600)
+      await page.evaluate(() => window.scrollTo(0, 0))
+      await page.locator('.pg-topnav[data-scrolled="false"]').waitFor()
+    })
+
     await test("at 769px the shortcut hint never paints past the search pill however wide its text runs", async () => {
       await forget()
       await page.setViewportSize({ width: 769, height: 900 })

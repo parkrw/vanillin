@@ -803,13 +803,12 @@ button.pg-nav-link {
   flex-shrink: 0;
 }
 
-.dialog.pg-theme-panel {
+.dialog.sheet.pg-theme-panel {
   inset-inline: auto 0;
   gap: 0;
   border-inline-start: var(--border-width) solid var(--border);
 }
 
-/* The panel previews the theme on the page behind it, so the page stays undimmed. */
 .dialog.pg-theme-panel::backdrop {
   background-color: transparent;
 }
