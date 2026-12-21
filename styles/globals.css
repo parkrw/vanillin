@@ -452,6 +452,15 @@ input[type="range"]:active {
   input:not([type="hidden"]),
   select,
   textarea
-):where(:not(.btn, .tabs-trigger, .select-trigger, .navigation-menu-trigger, .stepper-step)) {
+):where(:not(
+  .btn:not(.btn--icon, .calendar-nav-button),
+  .accordion-trigger,
+  .data-table-sort-btn,
+  .menubar-trigger,
+  .navigation-menu-trigger,
+  .select-trigger,
+  .stepper-step,
+  .tabs-trigger
+)) {
   min-width: 24px;
 }

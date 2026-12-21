@@ -1,6 +1,6 @@
 fix(density): buttons stay as wide as their text
 
-Inside `<Density>` or `data-density`, a full flex row no longer shrinks a button, tab, select trigger, navigation menu trigger or stepper step below its label. A density mode also leaves a component's own `min-width` in place, so a toggle keeps its full size. Checkboxes, radios and small icon buttons still get the 24px minimum width.
+Inside `<Density>` or `data-density`, a full flex row no longer shrinks a button, tab, accordion trigger, menubar trigger, navigation menu trigger, select trigger, stepper step or data table sort button below its label. A density mode also leaves a component's own `min-width` in place, so a toggle keeps its full size. Checkboxes, radios and small icon buttons still get the 24px minimum width.
 
 A `Sidebar` with `collapsible="none"` now fills the height of its `SidebarProvider`.
 

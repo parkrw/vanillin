@@ -190,6 +190,9 @@ export default async function run({ page, baseUrl, test, eq }) {
     ["select", ".select-trigger"],
     ["navigation-menu", ".navigation-menu-trigger"],
     ["stepper", "button.stepper-step"],
+    ["menubar", ".menubar-trigger"],
+    ["accordion", ".accordion-trigger"],
+    ["data-table", ".data-table-sort-btn"],
   ]) {
     await page.goto(`${baseUrl}/#${slug}`)
     await page.waitForSelector(`.pg-main ${selector}`)
@@ -229,6 +232,32 @@ export default async function run({ page, baseUrl, test, eq }) {
       await clearRootDensity()
 
       eq(compact >= 24, true, `${compact}px >= 24px`)
+    })
+  }
+
+  for (const [slug, selector] of [
+    ["button", ".btn--icon"],
+    ["calendar", ".calendar-nav-button"],
+  ]) {
+    await page.goto(`${baseUrl}/#${slug}`)
+    await page.waitForSelector(`.pg-main ${selector}`)
+
+    await test(`a full row leaves ${selector} >= 24px wide in compact mode`, async () => {
+      const got = await page.locator(`.pg-main ${selector}`).first().evaluate((el) => {
+        const row = document.createElement("div")
+        row.style.cssText = "display: flex; width: 10px"
+        el.replaceWith(row)
+        row.append(el)
+        const width = () => el.getBoundingClientRect().width
+        const plain = width()
+        document.documentElement.setAttribute("data-density", "compact")
+        const dense = width()
+        document.documentElement.removeAttribute("data-density")
+        row.replaceWith(el)
+        return { plain, dense }
+      })
+      eq(got.plain < 24, true, `precondition: narrower without a density mode, ${got.plain}px`)
+      eq(got.dense >= 24, true, `${got.dense}px >= 24px`)
     })
   }
 
