@@ -1609,6 +1609,79 @@ await test("a field fixed while a rule runs does not get the old value's error",
   eq(control._formState.isValid, false)
 })
 
+await test("min and max: a month input read as a number is held to its text limits", async () => {
+  // A month input's valueAsNumber counts months since January 1970.
+  for (const [value, valueAsNumber, type] of [["2026-03", 674, undefined], ["2025-12", 671, "min"], ["2027-01", 684, "max"]]) {
+    const control = createFormControl({ defaultValues: { month: null } })
+    const reg = control.register("month", { valueAsNumber: true, min: "2026-01", max: "2026-12" })
+    const el = { nodeName: "INPUT", type: "month", value, valueAsNumber }
+    reg.ref(el)
+    await control.trigger("month")
+    eq(control._formState.errors.month?.type, type, value)
+  }
+})
+
+await test("trigger() during a submit does not hide an unchanged date's error", async () => {
+  const control = createFormControl({ defaultValues: { email: "a@x.io", note: "", day: null } })
+  const slow = gate()
+  const day = {
+    nodeName: "INPUT",
+    type: "date",
+    value: "2020-01-01",
+    // A browser returns a new Date on every read.
+    get valueAsDate() {
+      return new Date("2020-01-01")
+    },
+  }
+  control.register("email", { validate: () => slow.promise })
+  control.register("note")
+  control.register("day", { valueAsDate: true, min: "2026-01-01" }).ref(day)
+  let refused
+  const submit = control.handleSubmit(() => {}, (errors) => (refused = errors.day?.type))()
+  const other = control.trigger("note")
+  slow.release(true)
+  await Promise.all([submit, other])
+  eq(refused, "min", "precondition: the submit was refused for the date")
+  eq(control._formState.errors.day?.type, "min", "and the form shows why")
+})
+
+await test("a rule's answer is dropped once the value it judged is gone", async () => {
+  for (const names of [["email"], []]) {
+    const control = createFormControl({ defaultValues: { email: "taken@x.io" } })
+    const slow = gate()
+    control.register("email", {
+      validate: async (v) => {
+        await slow.promise
+        return v !== "taken@x.io" || "Taken"
+      },
+    })
+    const run = control.trigger(...names)
+    control.setValue("email", "free@x.io")
+    slow.release()
+    eq(await run, false, "the run's own answer")
+    await new Promise((r) => setTimeout(r))
+    eq(control._formState.errors.email?.message, undefined, "no error on the new value")
+    eq(control._formState.isValid, true, "which passes")
+  }
+})
+
+await test("a value that turned bad while its rule ran does not count as passed", async () => {
+  const control = createFormControl({ defaultValues: { email: "free@x.io" } })
+  const slow = gate()
+  control.register("email", {
+    validate: async (v) => {
+      await slow.promise
+      return v !== "taken@x.io" || "Taken"
+    },
+  })
+  const run = control.trigger("email")
+  control.setValue("email", "taken@x.io")
+  slow.release()
+  await run
+  await new Promise((r) => setTimeout(r))
+  eq(control._formState.isValid, false)
+})
+
 await test("a field inside a registered group stays out of a submit already running", async () => {
   const control = createFormControl({ defaultValues: { address: { city: "Old" } } })
   const slow = gate()
