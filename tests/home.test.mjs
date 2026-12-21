@@ -425,7 +425,7 @@ export default async function run({ page, baseUrl, test, eq, near }) {
       await settleFrames()
       await page.mouse.move(at.x, at.y)
       await page.waitForTimeout(300)
-      eq(await stage.locator(".data-table-search .tooltip:popover-open").count(), 0, "tooltips over the hidden icon")
+      eq(await stage.locator(".data-table-search .tooltip:popover-open:visible").count(), 0, "tooltips over the hidden icon")
     } finally {
       await page.mouse.move(0, 0)
       await openHome()

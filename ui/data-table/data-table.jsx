@@ -160,10 +160,9 @@ function useNameWarning(label, props, message) {
  * trigger. Rest lands on the button.
  */
 export function DataTableToolButton({ label, className, children, ...props }) {
-  const [named, setNamed] = useState(false)
-  // A click puts the tooltip away for this visit, one still waiting out a
-  // TooltipProvider's delay included.
-  const clickedRef = useRef(false)
+  // A click puts the tooltip away until the pointer comes back or the keyboard
+  // focuses the button, one still waiting out a TooltipProvider's delay included.
+  const [dismissed, setDismissed] = useState(false)
   const name = nonEmpty(props["aria-label"]) ? props["aria-label"] : label
   useNameWarning(
     label,
@@ -171,24 +170,19 @@ export function DataTableToolButton({ label, className, children, ...props }) {
     '<DataTableToolButton> has no label. An icon alone announces as an unnamed button: pass a label, such as "Columns".'
   )
   return (
-    <Tooltip open={named && nonEmpty(name)} onOpenChange={(next) => setNamed(next && !clickedRef.current)}>
+    <Tooltip>
       <TooltipTrigger
         as="span"
         className="data-table-tool-anchor"
         aria-describedby={undefined}
-        onPointerEnter={() => {
-          clickedRef.current = false
-        }}
+        onPointerEnter={() => setDismissed(false)}
         onFocus={(event) => {
           // A tap, or a menu closed with the pointer, focuses the button too,
           // and would leave its tooltip up until the next blur.
-          if (event.target.matches(":focus-visible")) clickedRef.current = false
+          if (event.target.matches(":focus-visible")) setDismissed(false)
           else event.preventDefault()
         }}
-        onClick={() => {
-          clickedRef.current = true
-          setNamed(false)
-        }}
+        onClick={() => setDismissed(true)}
       >
         <Button
           type="button"
@@ -201,7 +195,8 @@ export function DataTableToolButton({ label, className, children, ...props }) {
           {children}
         </Button>
       </TooltipTrigger>
-      <TooltipContent>{name}</TooltipContent>
+      {/* Hidden, not closed: closing from outside would start the provider's skip-delay window. */}
+      <TooltipContent style={dismissed || !nonEmpty(name) ? { display: "none" } : undefined}>{name}</TooltipContent>
     </Tooltip>
   )
 }

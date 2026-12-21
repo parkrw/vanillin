@@ -2312,7 +2312,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
 
   await test("icon buttons: hover and keyboard focus show the name in a tooltip, a click puts it away, and a tap shows none", async () => {
     const button = icons.getByRole("button", { name: "Columns" })
-    const shown = icons.locator(".tooltip:popover-open")
+    const shown = icons.locator(".tooltip:popover-open:visible")
     await page.mouse.move(0, 0)
     await button.hover()
     await shown.waitFor()
@@ -2365,7 +2365,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       window.__delayProbe = () => { root.unmount(); host.remove() }
     }, { tableUrl: kit("ui/data-table/data-table.jsx"), tooltipUrl: kit("ui/tooltip/tooltip.jsx") })
     const probe = page.locator("#dt-delay-probe")
-    const shown = probe.locator(".tooltip:popover-open")
+    const shown = probe.locator(".tooltip:popover-open:visible")
     try {
       const sort = probe.getByRole("button", { name: "Sort" })
       await page.mouse.move(0, 0)
@@ -2386,6 +2386,41 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     } finally {
       await page.mouse.move(0, 0)
       await page.evaluate(() => window.__delayProbe())
+    }
+  })
+
+  await test("icon buttons: leaving one before its tooltip opened does not skip the next one's delay", async () => {
+    await page.evaluate(async ({ tableUrl, tooltipUrl }) => {
+      const reactModule = await import("/@id/react")
+      const h = reactModule.createElement ?? reactModule.default.createElement
+      const domModule = await import("/@id/react-dom/client")
+      const createRoot = domModule.createRoot ?? domModule.default.createRoot
+      const { DataTableToolButton } = await import(tableUrl)
+      const { TooltipProvider } = await import(tooltipUrl)
+      const host = document.createElement("div")
+      host.id = "dt-sweep-probe"
+      host.style.padding = "4rem"
+      document.querySelector("main").prepend(host)
+      const root = createRoot(host, { identifierPrefix: "dt-sweep-probe-" })
+      root.render(h(TooltipProvider, { delayDuration: 1000 },
+        h(DataTableToolButton, { label: "One" }),
+        h(DataTableToolButton, { label: "Two" })))
+      window.__sweepProbe = () => { root.unmount(); host.remove() }
+    }, { tableUrl: kit("ui/data-table/data-table.jsx"), tooltipUrl: kit("ui/tooltip/tooltip.jsx") })
+    const probe = page.locator("#dt-sweep-probe")
+    const shown = probe.locator(".tooltip:popover-open:visible")
+    try {
+      await page.mouse.move(0, 0)
+      await page.waitForTimeout(400)
+      await probe.getByRole("button", { name: "One" }).hover()
+      await page.waitForTimeout(100)
+      eq(await shown.count(), 0, "precondition: the first tooltip has not opened")
+      await probe.getByRole("button", { name: "Two" }).hover()
+      await page.waitForTimeout(200)
+      eq(await shown.count(), 0, "the second button waits out its own delay")
+    } finally {
+      await page.mouse.move(0, 0)
+      await page.evaluate(() => window.__sweepProbe())
     }
   })
 
