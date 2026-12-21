@@ -37,11 +37,14 @@ function build(names) {
 }
 
 const servers = []
-async function live({ list, assets = {}, status = {}, fallback }) {
+async function live({ list, assets = {}, status = {}, failFirst = 0, fallback }) {
   const files = { [`/vanillin/${MANIFEST}`]: typeof list === "string" ? list : JSON.stringify(list) }
   for (const [name, body] of Object.entries(assets)) files[`/vanillin/assets/${name}`] = body
+  const asked = {}
   const server = createServer((req, res) => {
     const path = req.url.split("?")[0]
+    asked[path] = (asked[path] ?? 0) + 1
+    if (asked[path] <= failFirst) return res.writeHead(503).end()
     const body = files[path] ?? fallback
     if (status[path] || body === undefined) return res.writeHead(status[path] ?? 404).end()
     res.writeHead(200).end(body)
@@ -60,7 +63,7 @@ const deployed = (dist) =>
 const read = (dist, name) => readFileSync(join(dist, "assets", name), "utf8")
 const listed = (dist) => JSON.parse(readFileSync(join(dist, MANIFEST), "utf8"))
 
-await test("a chunk the new build replaced is carried over, its 7 days starting now", async () => {
+await test("a chunk the new build replaced is carried over, its 2 days starting now", async () => {
   const dist = build(["same-1.js", "page-2.js"])
   const url = await live({
     list: { "same-1.js": null, "page-1.js": null, "page-0.js": NOW - DAY },
@@ -72,7 +75,7 @@ await test("a chunk the new build replaced is carried over, its 7 days starting 
   assert.deepEqual(listed(dist), { "same-1.js": null, "page-2.js": null, "page-1.js": NOW, "page-0.js": NOW - DAY })
 })
 
-await test("a chunk replaced 7 days ago is left behind, one replaced a moment later is kept", async () => {
+await test("a chunk replaced 2 days ago is left behind, one replaced a moment later is kept", async () => {
   const dist = build(["page-3.js"])
   const url = await live({
     list: { "page-1.js": NOW - KEEP_MS, "page-2.js": NOW - KEEP_MS + 1 },
@@ -83,7 +86,7 @@ await test("a chunk replaced 7 days ago is left behind, one replaced a moment la
   assert.deepEqual(listed(dist), { "page-3.js": null, "page-2.js": NOW - KEEP_MS + 1 })
 })
 
-await test("later deploys carry a chunk until its 7 days end, counted from the deploy that replaced it", async () => {
+await test("later deploys carry a chunk until its 2 days end, counted from the deploy that replaced it", async () => {
   const first = build(["page-1.js"])
   await keepAssets({ live: await live({ list: {} }), dist: first, now: NOW })
   const second = build(["page-2.js"])
@@ -114,7 +117,7 @@ await test("a chunk that is current again counts as current", async () => {
   assert.deepEqual(listed(dist), { "page-1.js": null })
 })
 
-await test("an age from the future starts its 7 days now", async () => {
+await test("an age from the future starts its 2 days now", async () => {
   const dist = build(["page-2.js"])
   const url = await live({ list: { "page-1.js": NOW + DAY }, assets: { "page-1.js": "live page-1.js" } })
   await keepAssets({ live: url, dist, now: NOW })
@@ -181,7 +184,7 @@ for (const [what, path] of [
   await test(`a server error on ${what} fails the run and writes no list`, async () => {
     const dist = build(["page-2.js"])
     const url = await live({ list: { "page-1.js": NOW - DAY }, assets: { "page-1.js": "live" }, status: { [path]: 503 } })
-    await assert.rejects(keepAssets({ live: url, dist, now: NOW }), /answered 503/)
+    await assert.rejects(keepAssets({ live: url, dist, now: NOW, pause: 0 }), /answered 503/)
     assert.equal(existsSync(join(dist, MANIFEST)), false)
   })
 
@@ -190,8 +193,21 @@ await test("a live site that cannot be reached fails the run", async () => {
   const url = await live({ list: {} })
   const server = servers.pop()
   await new Promise((done) => server.close(done))
-  await assert.rejects(keepAssets({ live: url, dist, now: NOW }))
+  await assert.rejects(keepAssets({ live: url, dist, now: NOW, pause: 0 }))
   assert.equal(existsSync(join(dist, MANIFEST)), false)
+})
+
+await test("a live site that fails twice and then answers loses nothing", async () => {
+  const dist = build(["page-2.js"])
+  const url = await live({ list: { "page-1.js": null }, assets: { "page-1.js": "live page-1.js" }, failFirst: 2 })
+  assert.deepEqual(await keepAssets({ live: url, dist, now: NOW, pause: 0 }), { built: 1, carried: 1 })
+  assert.equal(read(dist, "page-1.js"), "live page-1.js")
+})
+
+await test("a live site that fails three times in a row fails the run", async () => {
+  const dist = build(["page-2.js"])
+  const url = await live({ list: { "page-1.js": null }, assets: { "page-1.js": "live page-1.js" }, failFirst: 3 })
+  await assert.rejects(keepAssets({ live: url, dist, now: NOW, pause: 0 }), /answered 503/)
 })
 
 await test("a live URL without its closing slash reads the same site", async () => {
