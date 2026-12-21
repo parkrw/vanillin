@@ -103,8 +103,8 @@ van add --dry-run      # print what would be written, write nothing`} />
         <code>add</code> stops before writing anything when{" "}
         <code>paths.lib</code> is not beside <code>paths.ui</code>, since
         copied components import <code>../../lib/</code>. When a write
-        fails, a component it had not finished is removed, so running the
-        same command again completes the job.
+        fails, a new component it had not finished is removed, so running
+        the same command again completes the job.
       </p>
 
       <p>

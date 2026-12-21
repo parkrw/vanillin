@@ -3010,6 +3010,17 @@ test("a named update or diff covers the dependencies van installed", (dir) => {
   assert.equal(readFileSync(join(dir, "ui/dialog/dialog.jsx"), "utf8"), "b\n", "touched a folder with no record")
 })
 
+test("a new kit file in a component with no record is not drift", (dir) => {
+  const kit = makeKit("0.1.0", { widget: { "a.jsx": "a\n" } })
+  project(dir)
+  kit.van(dir, "add", "widget")
+  rmSync(join(dir, "ui/widget/.van.json"))
+  kit.publish("0.2.0", { widget: { "a.jsx": "a\n", "b.jsx": "b\n" } })
+  const r = kit.van(dir, "diff", "--all")
+  assert.equal(r.code, 0, r.all)
+  assert.match(r.out, /b\.jsx — not installed/)
+})
+
 test("add keeps the record of a file the kit dropped, so update can still delete it", (dir) => {
   const kit = makeKit("0.1.0", { widget: { "a.jsx": "a\n", "old.jsx": "old\n" } })
   project(dir)
