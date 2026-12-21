@@ -146,6 +146,29 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     eq(await page.evaluate(() => document.querySelector('[data-pg="context-menu"]').matches(":popover-open")), false, "still closed once the deferred open has run")
   })
 
+  await menuTest("Escape in the same moment the menu appears closes it for good", async () => {
+    const box = await trigger.boundingBox()
+    // The microtask runs once the deferred open's task ends, before any render
+    // React left for later. The synthetic Escape needs the native hide by hand.
+    const wasShown = await page.evaluate(({ x, y }) =>
+      new Promise((resolve) => {
+        const menu = document.querySelector('[data-pg="context-menu"]')
+        menu.addEventListener("beforetoggle", () =>
+          queueMicrotask(() => {
+            const shown = menu.matches(":popover-open")
+            document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))
+            menu.hidePopover()
+            resolve(shown)
+          }), { once: true })
+        document
+          .querySelector('[data-pg="context-trigger"]')
+          .dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: x, clientY: y, buttons: 0 }))
+      }), { x: Math.round(box.x + 40), y: Math.round(box.y + 40) })
+    eq(wasShown, true, "precondition: the menu was showing when Escape landed")
+    await page.waitForTimeout(100)
+    eq(await isClosed(), true, "still closed once every pending render has run")
+  })
+
   await menuTest("arrow nav + Enter selects item, updates readout, closes", async () => {
     const box = await trigger.boundingBox()
     await rightClickAt(Math.round(box.x + 40), Math.round(box.y + 40))

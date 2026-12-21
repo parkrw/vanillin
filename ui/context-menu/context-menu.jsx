@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react"
+import { flushSync } from "react-dom"
 import { cn } from "../../lib/cn.js"
 import {
   DropdownMenu,
@@ -95,7 +96,7 @@ export function ContextMenuTrigger({
       window.removeEventListener("keydown", onKeyDown, true)
       window.removeEventListener("pointerdown", onPress, true)
       if (dismissed) return
-      setOpen(true)
+      flushSync(() => setOpen(true))
       // Right-click while already open: state never left "open" (the native
       // hide's toggle event is queued, not yet synced), so the setOpen above
       // is a no-op — re-show the natively hidden popover directly. The
