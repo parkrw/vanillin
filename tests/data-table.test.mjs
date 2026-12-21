@@ -2100,6 +2100,76 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     }
   })
 
+  await test("icon search: a cramped empty search closes when a drag handle takes focus", async () => {
+    await page.evaluate(async ({ tableUrl, dragUrl }) => {
+      const reactModule = await import("/@id/react")
+      const React = reactModule.default ?? reactModule
+      const h = React.createElement
+      const domModule = await import("/@id/react-dom/client")
+      const createRoot = domModule.createRoot ?? domModule.default.createRoot
+      const { DataTableSearch } = await import(tableUrl)
+      const { useDragResize } = await import(dragUrl)
+      const host = document.createElement("div")
+      host.id = "dt-drag-probe"
+      document.querySelector("main").prepend(host)
+      function Probe() {
+        const [query, setQuery] = React.useState("")
+        const { handleProps } = useDragResize({ defaultSize: 100, min: 50, max: 300 })
+        return h("div", null,
+          h("div", { className: "data-table-toolbar data-table-toolbar--icons", style: { inlineSize: "100px" } },
+            h(DataTableSearch, { value: query, onValueChange: setQuery, label: "Probe search" })),
+          h("div", { ...handleProps, id: "dt-drag-handle", "aria-label": "Resize", style: { inlineSize: "40px", blockSize: "40px", touchAction: "none" } }))
+      }
+      const root = createRoot(host, { identifierPrefix: "dt-drag-probe-" })
+      root.render(h(Probe))
+      window.__dragProbe = () => { root.unmount(); host.remove() }
+    }, { tableUrl: kit("ui/data-table/data-table.jsx"), dragUrl: kit("lib/use-drag-resize.js") })
+    const probe = page.locator("#dt-drag-probe")
+    try {
+      await probe.getByRole("button", { name: "Probe search" }).click()
+      await probe.locator(".data-table-search[data-cramped] input:focus").waitFor()
+      const at = await probe.locator("#dt-drag-handle").evaluate((el) => {
+        el.scrollIntoView({ block: "center", behavior: "instant" })
+        const r = el.getBoundingClientRect()
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+      })
+      await page.mouse.move(at.x, at.y)
+      await page.mouse.down()
+      await page.mouse.up()
+      eq(await page.evaluate(() => document.activeElement.id), "dt-drag-handle", "precondition: the handle took focus")
+      await probe.locator(".data-table-search-field").waitFor({ state: "detached", timeout: 3000 })
+    } finally {
+      await page.evaluate(() => window.__dragProbe())
+    }
+  })
+
+  await test("icon search: a ref and an onChange passed to it reach the input", async () => {
+    const seen = await page.evaluate(async (tableUrl) => {
+      const reactModule = await import("/@id/react")
+      const h = reactModule.createElement ?? reactModule.default.createElement
+      const domModule = await import("/@id/react-dom/client")
+      const createRoot = domModule.createRoot ?? domModule.default.createRoot
+      const { DataTableSearch } = await import(tableUrl)
+      const host = document.createElement("div")
+      document.body.appendChild(host)
+      const root = createRoot(host, { identifierPrefix: "dt-ref-probe-" })
+      const ref = { current: null }
+      let heard = "nothing"
+      try {
+        root.render(h(DataTableSearch, { value: "x", onValueChange() {}, ref, onChange: (event) => { heard = event.target.value } }))
+        await new Promise((resolve) => setTimeout(resolve, 100))
+        const input = host.querySelector("input")
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, "xy")
+        input.dispatchEvent(new Event("input", { bubbles: true }))
+        return { ref: ref.current?.tagName ?? "none", heard }
+      } finally {
+        root.unmount()
+        host.remove()
+      }
+    }, kit("ui/data-table/data-table.jsx"))
+    eq(JSON.stringify(seen), JSON.stringify({ ref: "INPUT", heard: "xy" }))
+  })
+
   await test("icon filter: the picks are in its name and in a dot that forced colors keep, past two it counts them, and axe passes", async () => {
     await page.evaluate(async ({ tableUrl, hookUrl }) => {
       const reactModule = await import("/@id/react")

@@ -12,7 +12,6 @@
       "requires": [],
       "lib": [
         "cn.js",
-        "compose-refs.js",
         "use-controllable-state.js",
         "use-presence.js"
       ]
@@ -95,7 +94,6 @@
       ],
       "lib": [
         "cn.js",
-        "compose-handlers.js",
         "format.js"
       ]
     },
@@ -177,8 +175,6 @@
       ],
       "lib": [
         "cn.js",
-        "compose-handlers.js",
-        "compose-refs.js",
         "direction.jsx",
         "use-controllable-state.js"
       ]
@@ -215,8 +211,6 @@
       "requires": [],
       "lib": [
         "cn.js",
-        "compose-handlers.js",
-        "compose-refs.js",
         "direction.jsx"
       ]
     },
@@ -240,8 +234,7 @@
         "chart-sankey.js",
         "chart-stats.js",
         "chart-treemap.js",
-        "cn.js",
-        "compose-refs.js"
+        "cn.js"
       ]
     },
     "checkbox": {
@@ -281,7 +274,6 @@
       "requires": [],
       "lib": [
         "cn.js",
-        "compose-refs.js",
         "use-controllable-state.js",
         "use-presence.js"
       ]
@@ -297,11 +289,8 @@
       ],
       "lib": [
         "cn.js",
-        "compose-handlers.js",
-        "compose-refs.js",
         "use-anchor-position.js",
-        "use-controllable-state.js",
-        "use-form-reset.js"
+        "use-controllable-state.js"
       ]
     },
     "command": {
@@ -316,7 +305,6 @@
       "lib": [
         "cn.js",
         "command-score.js",
-        "compose-refs.js",
         "use-controllable-state.js",
         "use-highlight.js"
       ]
@@ -370,8 +358,7 @@
         "dropdown-menu"
       ],
       "lib": [
-        "cn.js",
-        "compose-refs.js"
+        "cn.js"
       ]
     },
     "copy-field": {
@@ -408,7 +395,6 @@
       ],
       "lib": [
         "cn.js",
-        "compose-handlers.js",
         "compose-refs.js",
         "direction.jsx",
         "use-highlight.js",
@@ -424,8 +410,6 @@
       "requires": [],
       "lib": [
         "cn.js",
-        "compose-handlers.js",
-        "compose-refs.js",
         "parse-date.js",
         "use-controllable-state.js"
       ]
@@ -460,8 +444,6 @@
       "requires": [],
       "lib": [
         "cn.js",
-        "compose-handlers.js",
-        "compose-refs.js",
         "scroll-lock.js",
         "use-controllable-state.js",
         "use-presence.js",
@@ -479,7 +461,6 @@
       ],
       "lib": [
         "cn.js",
-        "compose-handlers.js",
         "use-swipe.js"
       ]
     },
@@ -492,7 +473,6 @@
       "requires": [],
       "lib": [
         "cn.js",
-        "compose-refs.js",
         "direction.jsx",
         "use-anchor-position.js",
         "use-controllable-state.js",
@@ -592,8 +572,6 @@
       ],
       "lib": [
         "cn.js",
-        "compose-handlers.js",
-        "compose-refs.js",
         "use-form.js"
       ]
     },
@@ -636,8 +614,6 @@
       "requires": [],
       "lib": [
         "cn.js",
-        "compose-handlers.js",
-        "compose-refs.js",
         "use-anchor-position.js",
         "use-controllable-state.js"
       ]
@@ -673,8 +649,6 @@
       "requires": [],
       "lib": [
         "cn.js",
-        "compose-handlers.js",
-        "compose-refs.js",
         "use-controllable-state.js"
       ]
     },
@@ -745,7 +719,6 @@
       ],
       "lib": [
         "cn.js",
-        "compose-refs.js",
         "direction.jsx",
         "use-controllable-state.js",
         "use-roving-focus.js"
@@ -770,8 +743,7 @@
       ],
       "requires": [],
       "lib": [
-        "cn.js",
-        "compose-refs.js"
+        "cn.js"
       ]
     },
     "meter": {
@@ -817,8 +789,6 @@
       "requires": [],
       "lib": [
         "cn.js",
-        "compose-handlers.js",
-        "compose-refs.js",
         "direction.jsx",
         "use-anchor-position.js",
         "use-controllable-state.js"
@@ -860,8 +830,7 @@
         "truncate"
       ],
       "lib": [
-        "cn.js",
-        "compose-refs.js"
+        "cn.js"
       ]
     },
     "password-input": {
@@ -887,7 +856,6 @@
       "requires": [],
       "lib": [
         "cn.js",
-        "compose-refs.js",
         "use-anchor-position.js",
         "use-controllable-state.js"
       ]
@@ -912,7 +880,6 @@
       "requires": [],
       "lib": [
         "cn.js",
-        "compose-refs.js",
         "use-controllable-state.js",
         "use-roving-focus.js"
       ]
@@ -941,8 +908,6 @@
       "requires": [],
       "lib": [
         "cn.js",
-        "compose-handlers.js",
-        "compose-refs.js",
         "direction.jsx"
       ]
     },
@@ -969,8 +934,6 @@
       "requires": [],
       "lib": [
         "cn.js",
-        "compose-handlers.js",
-        "compose-refs.js",
         "direction.jsx"
       ]
     },
@@ -983,11 +946,8 @@
       "requires": [],
       "lib": [
         "cn.js",
-        "compose-handlers.js",
-        "compose-refs.js",
         "use-anchor-position.js",
-        "use-controllable-state.js",
-        "use-form-reset.js"
+        "use-controllable-state.js"
       ]
     },
     "separator": {
@@ -1043,7 +1003,6 @@
       ],
       "lib": [
         "cn.js",
-        "compose-handlers.js",
         "use-controllable-state.js"
       ]
     },
@@ -1080,8 +1039,6 @@
       ],
       "lib": [
         "cn.js",
-        "compose-handlers.js",
-        "compose-refs.js",
         "direction.jsx",
         "format.js",
         "use-controllable-state.js"
@@ -1196,7 +1153,6 @@
       "requires": [],
       "lib": [
         "cn.js",
-        "compose-refs.js",
         "use-controllable-state.js",
         "use-roving-focus.js"
       ]
@@ -1264,8 +1220,6 @@
       "requires": [],
       "lib": [
         "cn.js",
-        "compose-handlers.js",
-        "compose-refs.js",
         "use-swipe.js"
       ]
     },
@@ -1290,7 +1244,6 @@
       "requires": [],
       "lib": [
         "cn.js",
-        "compose-refs.js",
         "use-controllable-state.js",
         "use-roving-focus.js"
       ]
@@ -1304,7 +1257,6 @@
       "requires": [],
       "lib": [
         "cn.js",
-        "compose-refs.js",
         "use-anchor-position.js",
         "use-controllable-state.js"
       ]
@@ -1338,7 +1290,6 @@
       "lib": [
         "anchor-position.js",
         "cn.js",
-        "compose-refs.js",
         "direction.jsx",
         "use-anchor-position.js"
       ]
@@ -1391,7 +1342,6 @@
     "chart-treemap.js": [],
     "cn.js": [],
     "command-score.js": [],
-    "compose-handlers.js": [],
     "compose-refs.js": [],
     "direction.jsx": [],
     "format.js": [],
@@ -1414,7 +1364,6 @@
       "use-controllable-state.js"
     ],
     "use-focus-trap.js": [],
-    "use-form-reset.js": [],
     "use-form.js": [],
     "use-highlight.js": [],
     "use-presence.js": [],

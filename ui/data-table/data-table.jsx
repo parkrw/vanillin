@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useLayoutEffect } from "react"
+import { useState, useRef, useEffect, useLayoutEffect, useMemo } from "react"
 import { flushSync } from "react-dom"
 import { cn } from "../../lib/cn.js"
 import { TableRow, TableCell } from "../table/table.jsx"
@@ -26,6 +26,7 @@ import {
   DropdownMenuRadioItem,
 } from "../dropdown-menu/dropdown-menu.jsx"
 import { Tooltip, TooltipTrigger, TooltipContent } from "../tooltip/tooltip.jsx"
+import { composeRefs } from "../../lib/compose-refs.js"
 import { useHighlight } from "../../lib/use-highlight.js"
 import { usePresence } from "../../lib/use-presence.js"
 import { useDirection } from "../../lib/direction.jsx"
@@ -208,6 +209,8 @@ export function DataTableSearch({
   label = "Search",
   placeholder = label,
   className,
+  ref,
+  onChange,
   ...props
 }) {
   const [opened, setOpened] = useState(false)
@@ -216,6 +219,7 @@ export function DataTableSearch({
   const openerRef = useRef(null)
   const fieldRef = useRef(null)
   const inputRef = useRef(null)
+  const inputRefs = useMemo(() => composeRefs(inputRef, ref), [ref])
   const open = opened || value !== ""
   const present = usePresence(open, fieldRef) || open
 
@@ -246,8 +250,9 @@ export function DataTableSearch({
     if (!cramped || !document.querySelector(":active")) return leave()
     // Closing gives the row under the icons back, and would move the target of
     // the press that took focus before its click: wait for the release. A tap
-    // moves focus after its pointerup, on the mouse events that follow it.
-    for (const type of ["mouseup", "dragend"]) {
+    // moves focus after its pointerup, on the mouse events that follow it, and
+    // lib/use-drag-resize.js suppresses those, so either one counts.
+    for (const type of ["pointerup", "pointercancel", "mouseup"]) {
       window.addEventListener(type, () => setTimeout(leave), { once: true, capture: true })
     }
   }
@@ -286,9 +291,12 @@ export function DataTableSearch({
             aria-label={label}
             placeholder={placeholder}
             {...props}
-            ref={inputRef}
+            ref={inputRefs}
             value={value}
-            onChange={(event) => onValueChange?.(event.target.value)}
+            onChange={(event) => {
+              onChange?.(event)
+              onValueChange?.(event.target.value)
+            }}
           />
           {value !== "" && (
             <Button
