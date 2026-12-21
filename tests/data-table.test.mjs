@@ -2204,6 +2204,48 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     }
   })
 
+  await test("icon search: disabled, its clear button changes nothing and its icon opens no field", async () => {
+    await page.evaluate(async (tableUrl) => {
+      const reactModule = await import("/@id/react")
+      const h = reactModule.createElement ?? reactModule.default.createElement
+      const domModule = await import("/@id/react-dom/client")
+      const createRoot = domModule.createRoot ?? domModule.default.createRoot
+      const { DataTableSearch } = await import(tableUrl)
+      const host = document.createElement("div")
+      host.id = "dt-disabled-probe"
+      document.querySelector("main").prepend(host)
+      const heard = []
+      const bar = "data-table-toolbar data-table-toolbar--icons"
+      const root = createRoot(host, { identifierPrefix: "dt-disabled-probe-" })
+      const render = (disabled) => root.render(h("div", null,
+        h("div", { className: bar, id: "dt-disabled-seeded" }, h(DataTableSearch, { label: "Seeded search", defaultValue: "bob", disabled: true, onValueChange: (q) => heard.push(q) })),
+        h("div", { className: bar, id: "dt-disabled-empty" }, h(DataTableSearch, { label: "Empty search", disabled }))))
+      render(true)
+      window.__disabledProbe = { heard, render, done: () => { root.unmount(); host.remove() } }
+    }, kit("ui/data-table/data-table.jsx"))
+    try {
+      const seeded = page.locator("#dt-disabled-seeded")
+      await seeded.locator("input:disabled").waitFor()
+      await seeded.locator(".data-table-search-clear").evaluate((el) => el.click())
+      await page.waitForTimeout(450)
+      eq(await page.evaluate(() => window.__disabledProbe.heard.length), 0, "a disabled search keeps its text")
+
+      const empty = page.locator("#dt-disabled-empty")
+      const field = empty.locator(".data-table-search-field")
+      await empty.locator(".data-table-tool").evaluate((el) => el.click())
+      await page.waitForTimeout(450)
+      eq(await field.count(), 0, "no field opens")
+
+      await page.evaluate(() => window.__disabledProbe.render(false))
+      await empty.getByRole("button", { name: "Empty search" }).click()
+      await field.waitFor()
+      await page.evaluate(() => window.__disabledProbe.render(true))
+      await field.waitFor({ state: "detached", timeout: 3000 })
+    } finally {
+      await page.evaluate(() => window.__disabledProbe.done())
+    }
+  })
+
   await test("icon filter: the picks are in its name and in a dot that forced colors keep, past two it counts them, and axe passes", async () => {
     await page.evaluate(async ({ tableUrl, hookUrl }) => {
       const reactModule = await import("/@id/react")

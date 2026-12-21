@@ -211,6 +211,7 @@ export function DataTableSearch({
   label = "Search",
   placeholder = label,
   className,
+  disabled,
   ref,
   onChange,
   ...props
@@ -223,7 +224,7 @@ export function DataTableSearch({
   const fieldRef = useRef(null)
   const inputRef = useRef(null)
   const inputRefs = useMemo(() => composeRefs(inputRef, ref), [ref])
-  const open = opened || value !== ""
+  const open = (opened && !disabled) || value !== ""
   const present = usePresence(open, fieldRef) || open
 
   useLayoutEffect(() => {
@@ -275,7 +276,13 @@ export function DataTableSearch({
       data-state={open ? "open" : "closed"}
       data-cramped={present && cramped ? "" : undefined}
     >
-      <DataTableToolButton ref={openerRef} label={label} aria-expanded={open} onClick={() => show(true, inputRef)}>
+      <DataTableToolButton
+        ref={openerRef}
+        label={label}
+        aria-expanded={open}
+        disabled={disabled}
+        onClick={() => show(true, inputRef)}
+      >
         <SearchIcon />
       </DataTableToolButton>
       {present && (
@@ -294,6 +301,7 @@ export function DataTableSearch({
             aria-label={label}
             placeholder={placeholder}
             {...props}
+            disabled={disabled}
             ref={inputRefs}
             value={value}
             onChange={(event) => {
@@ -308,6 +316,7 @@ export function DataTableSearch({
               size="sm"
               className="data-table-search-clear"
               aria-label="Clear search"
+              disabled={disabled}
               onClick={clear}
             >
               <CloseIcon />
