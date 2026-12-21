@@ -180,6 +180,7 @@ function DemoSidebar({ variant = "sidebar", collapsible = "offcanvas", side = "l
 
 const miniFrame = (h = "14rem") => ({
   position: "relative",
+  width: "100%",
   height: h,
   border: "1px solid var(--border)",
   borderRadius: "var(--radius-lg)",

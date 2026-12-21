@@ -37,7 +37,7 @@ function DemoCard({ mode }) {
       </CardHeader>
       <CardContent>
         <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
-          <div style={{ display: "flex", gap: "var(--space-2)", alignItems: "center" }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-2)", alignItems: "center" }}>
             <Button size="sm">Save</Button>
             <Button variant="outline" size="sm">Cancel</Button>
             <Badge>Default</Badge>
@@ -109,7 +109,7 @@ export default function DensityPage() {
 <Density mode="spacious">
   <Card>...</Card>
 </Density>`}>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: "1rem" }}>
+          <div style={{ width: "100%", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(260px, 100%), 1fr))", gap: "1rem" }}>
             {MODES.map((mode) => (
               <Density key={mode} mode={mode}>
                 <DemoCard mode={mode} />
@@ -161,8 +161,8 @@ export default function DensityPage() {
     </CardContent>
   </Card>
 </Density>`}>
-          <div>
-            <div style={{ display: "flex", gap: "var(--space-3)", marginBottom: "var(--space-3)" }}>
+          <div style={{ width: "100%" }}>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-3)", marginBottom: "var(--space-3)" }}>
               <Label className="pg-row">
                 Outer
                 <NativeSelect value={nestedOuter} onChange={(e) => setNestedOuter(e.target.value)} style={{ inlineSize: "auto" }}>
@@ -182,8 +182,8 @@ export default function DensityPage() {
                   <CardTitle>Outer: {nestedOuter}</CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <div style={{ display: "flex", gap: "var(--space-2)", marginBottom: "var(--space-3)" }}>
-                    <Button>Outer button</Button>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-2)", marginBottom: "var(--space-3)" }}>
+                    <Button>Outer</Button>
                     <Input placeholder="Outer input" style={{ maxWidth: "200px" }} />
                   </div>
                   <Density mode={nestedInner} data-testid="density-inner">
@@ -192,8 +192,8 @@ export default function DensityPage() {
                         <CardTitle>Inner: {nestedInner}</CardTitle>
                       </CardHeader>
                       <CardContent>
-                        <div style={{ display: "flex", gap: "var(--space-2)" }}>
-                          <Button>Inner button</Button>
+                        <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-2)" }}>
+                          <Button>Inner</Button>
                           <Input placeholder="Inner input" style={{ maxWidth: "200px" }} />
                         </div>
                       </CardContent>
@@ -222,9 +222,12 @@ export default function DensityPage() {
             Text size has its own setting, <code>theme.text.scale</code>.
           </li>
           <li>
-            <strong>Touch targets.</strong> Interactive elements are clamped
-            to a 24px minimum (WCAG 2.5.8) so compact mode stays usable on
-            touch devices.
+            <strong>Touch targets.</strong> Inside a density mode, controls
+            are at least 24px tall (WCAG 2.5.8). Checkboxes, radios and icon
+            buttons are at least 24px wide too, unless the component sets its
+            own minimum. Buttons, tabs, and accordion, menubar, navigation
+            menu, select, stepper and table sort triggers never shrink below
+            their label.
           </li>
           <li>
             <strong>Hard-coded spacing.</strong> Components that still use
@@ -241,14 +244,14 @@ export default function DensityPage() {
         <p>
           The three named modes are the API, but you can set{" "}
           <code>--density-scale</code> to any number directly.
-          The touch-target floor still applies, so interactive elements
-          will not shrink below 24px regardless of the scale value.
+          On a subtree, set <code>data-density</code> beside it: that attribute
+          recomputes the spacing tokens and brings the 24px touch-target floor.
         </p>
-        <ComponentPreview code={`<div style={{ "--density-scale": "0.75" }}>
+        <ComponentPreview code={`<div data-density="comfortable" style={{ "--density-scale": "0.75" }}>
   <Button>75% spacing</Button>
   <Input placeholder="Tighter input" />
 </div>`}>
-          <div style={{ "--density-scale": "0.75", display: "flex", gap: "var(--space-2)", alignItems: "center" }}>
+          <div data-density="comfortable" style={{ "--density-scale": "0.75", display: "flex", gap: "var(--space-2)", alignItems: "center" }}>
             <Button>75% spacing</Button>
             <Input placeholder="Tighter input" style={{ maxWidth: "200px" }} />
           </div>

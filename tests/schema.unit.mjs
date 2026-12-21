@@ -1061,6 +1061,12 @@ test("parseFormData: takes a foreign Standard Schema", async () => {
   assert.deepEqual(r, { values: { tags: ["a", "b"], name: "x" }, errors: {} })
 })
 
+test("regex: a global regex gives the same answer every time", () => {
+  const digits = s.string().regex(/^\d+$/g)
+  assert.deepEqual([1, 2, 3].map(() => digits.safeParse("12").success), [true, true, true])
+  assert.equal(digits.safeParse("x").success, false)
+})
+
 // ---------------------------------------------------------------------------
 // Run
 // ---------------------------------------------------------------------------

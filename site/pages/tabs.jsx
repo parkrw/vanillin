@@ -284,7 +284,7 @@ import "./ui/tabs/tabs.css"
       <section className="pg-section">
         <h3>Density</h3>
         <ComponentPreview code={`{/* Trigger padding scales with --density-scale */}
-<div style={{ "--density-scale": "0.75" }}>
+<div data-density="comfortable" style={{ "--density-scale": "0.75" }}>
   <Tabs defaultValue="compact">
     <TabsList>
       <TabsTrigger value="compact">Compact</TabsTrigger>
@@ -295,7 +295,7 @@ import "./ui/tabs/tabs.css"
           <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
             <div>
               <p style={{ fontSize: "0.75rem", color: "var(--muted-foreground)", marginBlockEnd: "0.25rem" }}>density 0.75</p>
-              <div style={{ "--density-scale": "0.75" }}>
+              <div data-density="comfortable" style={{ "--density-scale": "0.75" }}>
                 <Tabs defaultValue="compact">
                   <TabsList>
                     <TabsTrigger value="compact">Compact</TabsTrigger>
@@ -309,7 +309,7 @@ import "./ui/tabs/tabs.css"
             </div>
             <div>
               <p style={{ fontSize: "0.75rem", color: "var(--muted-foreground)", marginBlockEnd: "0.25rem" }}>density 1.2</p>
-              <div style={{ "--density-scale": "1.2" }}>
+              <div data-density="comfortable" style={{ "--density-scale": "1.2" }}>
                 <Tabs defaultValue="spacious">
                   <TabsList>
                     <TabsTrigger value="spacious">Spacious</TabsTrigger>

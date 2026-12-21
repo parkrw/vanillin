@@ -260,6 +260,24 @@ export default async function run({ page, baseUrl, test, eq, near, repoRoot }) {
     }
   })
 
+  await test("every preview shows its sidebar", async () => {
+    const shown = await page.locator(".pg-main .sidebar-provider").evaluateAll((els) =>
+      els.map((el) => ({
+        title: el.closest("section").querySelector("h3").textContent,
+        width: el.parentElement.getBoundingClientRect().width,
+      }))
+    )
+    eq(shown.length, 9, "precondition: every demo rendered")
+    eq(shown.filter((s) => s.width < 300).map((s) => s.title).join(), "")
+  })
+
+  await test("a non-collapsible sidebar is as tall as its provider", async () => {
+    const gaps = await page.locator(".pg-main .sidebar--none").evaluateAll((els) =>
+      els.map((el) => el.parentElement.clientHeight - el.offsetHeight)
+    )
+    eq(gaps.join(), "0,0,0,0,0,0")
+  })
+
   await test("the provider writes the state cookie and leaves reading it to the server", async () => {
     const probe = await page.evaluate(async (sidebarUrl) => {
       const reactModule = await import("/@id/react")

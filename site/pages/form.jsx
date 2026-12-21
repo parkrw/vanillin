@@ -15,6 +15,7 @@ import {
   FormMessage,
   FormSubmit,
 } from "../../ui/form/form.jsx"
+import { s, schemaResolver } from "../../lib/schema.js"
 import { Input } from "../../ui/input/input.jsx"
 import { Checkbox } from "../../ui/checkbox/checkbox.jsx"
 import { Label } from "../../ui/label/label.jsx"
@@ -69,6 +70,74 @@ function profileResolver(values) {
     values: Object.keys(errors).length === 0 ? values : undefined,
     errors,
   }
+}
+
+/* ================================================================== */
+/*  Default and schema demos                                           */
+/* ================================================================== */
+
+function DefaultDemo() {
+  const { register, handleSubmit, formState } = useForm({
+    defaultValues: { email: "" },
+  })
+
+  return (
+    <div style={{ width: "100%", maxWidth: "28rem" }}>
+      <Form
+        form={{ formState }}
+        onSubmit={handleSubmit(() => {})}
+        data-pg="form-default"
+      >
+        <FormField name="email">
+          <FormItem>
+            <FormLabel>Email</FormLabel>
+            <FormControl as={Input} {...register("email", { required: "Enter your email" })} />
+            <FormDescription>We will never share your email.</FormDescription>
+            <FormMessage />
+          </FormItem>
+        </FormField>
+        <Button type="submit">Save</Button>
+      </Form>
+    </div>
+  )
+}
+
+const accountSchema = s.object({
+  username: s.string().min(2, "At least 2 characters"),
+  email: s.string().email("Enter a valid email"),
+})
+
+function SchemaDemo() {
+  const { register, handleSubmit, formState } = useForm({
+    defaultValues: { username: "", email: "" },
+    resolver: schemaResolver(accountSchema),
+  })
+
+  return (
+    <div style={{ width: "100%", maxWidth: "28rem" }}>
+      <Form
+        form={{ formState }}
+        onSubmit={handleSubmit(() => {})}
+        data-pg="form-schema"
+      >
+        <FormField name="username">
+          <FormItem>
+            <FormLabel>Username</FormLabel>
+            <FormControl as={Input} {...register("username")} />
+            <FormMessage />
+          </FormItem>
+        </FormField>
+        <FormField name="email">
+          <FormItem>
+            <FormLabel>Email</FormLabel>
+            <FormControl as={Input} {...register("email")} />
+            <FormMessage />
+          </FormItem>
+        </FormField>
+        <Button type="submit">Save</Button>
+      </Form>
+    </div>
+  )
 }
 
 /* ================================================================== */
@@ -528,19 +597,22 @@ export default function FormPage() {
 
       <section className="pg-section">
         <h3>Default</h3>
-        <ComponentPreview code={`<Form form={{ formState }}>
+        <ComponentPreview code={`const { register, handleSubmit, formState } = useForm({
+  defaultValues: { email: "" },
+})
+
+<Form form={{ formState }} onSubmit={handleSubmit(onValid)}>
   <FormField name="email">
     <FormItem>
       <FormLabel>Email</FormLabel>
-      <FormControl as={Input} {...register("email")} />
+      <FormControl as={Input} {...register("email", { required: "Enter your email" })} />
       <FormDescription>We will never share your email.</FormDescription>
       <FormMessage />
     </FormItem>
   </FormField>
+  <Button type="submit">Save</Button>
 </Form>`}>
-          <p style={{ color: "var(--muted-foreground)", fontStyle: "italic" }}>
-            See the interactive demos below for full working examples.
-          </p>
+          <DefaultDemo />
         </ComponentPreview>
       </section>
 
@@ -745,12 +817,28 @@ const schema = s.object({
 })
 
 const { register, handleSubmit, formState } = useForm({
+  defaultValues: { username: "", email: "" },
   resolver: schemaResolver(schema),
-})`}>
-          <p style={{ color: "var(--muted-foreground)", fontStyle: "italic" }}>
-            The engine-path demo above uses a plain resolver. Replace it with{" "}
-            <code>schemaResolver(schema)</code> for declarative validation.
-          </p>
+})
+
+<Form form={{ formState }} onSubmit={handleSubmit(onValid)}>
+  <FormField name="username">
+    <FormItem>
+      <FormLabel>Username</FormLabel>
+      <FormControl as={Input} {...register("username")} />
+      <FormMessage />
+    </FormItem>
+  </FormField>
+  <FormField name="email">
+    <FormItem>
+      <FormLabel>Email</FormLabel>
+      <FormControl as={Input} {...register("email")} />
+      <FormMessage />
+    </FormItem>
+  </FormField>
+  <Button type="submit">Save</Button>
+</Form>`}>
+          <SchemaDemo />
         </ComponentPreview>
         <p className="pg-description">
           External resolvers are also compatible: the resolver contract{" "}

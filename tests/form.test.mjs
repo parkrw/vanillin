@@ -304,4 +304,30 @@ export default async function run({ page, baseUrl, test, eq }) {
       "and it resolves to the label text"
     )
   })
+
+  /* ────────────────────────────────────────────────────────────────── */
+  /*  Default and schema demos                                          */
+  /* ────────────────────────────────────────────────────────────────── */
+
+  await test("the Default demo reports an empty email and accepts a filled one", async () => {
+    const form = page.locator('[data-pg="form-default"]')
+    await form.getByRole("button", { name: "Save" }).click()
+    eq(await form.getByRole("alert").textContent(), "Enter your email")
+    await form.getByLabel("Email").fill("you@example.com")
+    await form.getByRole("button", { name: "Save" }).click()
+    await form.getByRole("alert").waitFor({ state: "detached" })
+  })
+
+  await test("the Schema Validation demo shows each field's schema message", async () => {
+    const form = page.locator('[data-pg="form-schema"]')
+    await form.getByLabel("Username").fill("a")
+    await form.getByLabel("Email").fill("nope")
+    await form.getByRole("button", { name: "Save" }).click()
+    await form.getByRole("alert").first().waitFor()
+    eq((await form.getByRole("alert").allTextContents()).join(), "At least 2 characters,Enter a valid email")
+    await form.getByLabel("Username").fill("casey")
+    await form.getByLabel("Email").fill("casey@example.com")
+    await form.getByRole("button", { name: "Save" }).click()
+    await form.getByRole("alert").first().waitFor({ state: "detached" })
+  })
 }

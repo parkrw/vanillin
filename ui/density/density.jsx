@@ -8,7 +8,9 @@ import { cn } from "../../lib/cn.js"
  * The attribute cascades `--density-scale` to all descendants that use the
  * `--space-*` ramp.
  *
- * For a custom scale, skip this component and set `--density-scale` directly.
+ * For a custom scale, set `--density-scale` in this component's `style`. On
+ * `:root` the variable works alone; a subtree needs `data-density` as well, to
+ * recompute the ramp.
  */
 const Density = forwardRef(function Density(
   { mode = "comfortable", as: Tag = "div", className, children, ...props },

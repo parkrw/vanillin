@@ -417,6 +417,22 @@ test("a calendar whose months are not Gregorian never reads back a wrong date", 
   }
 })
 
+test("an offset past the last possible date is no date", () => {
+  for (const text of ["in 999999999 days", "999999999 weeks ago", "in 99999999999 months"])
+    eq(parseDate(text, { referenceDate: REF }), null, text)
+})
+
+test("a number it cannot read beside a month name is no date, not a guess", () => {
+  for (const text of ["4 mar 2o25", "4th mar 12", "mar 4 20x5", "5 mar 10:30"])
+    eq(parseDate(text, { referenceDate: REF }), null, text)
+  eq(parseDate("4 mar 2025", { referenceDate: REF })?.date.getTime(), new Date(2025, 2, 4).getTime())
+  eq(
+    parseDate("4 de marzo", { locale: "es", referenceDate: REF })?.date.getTime(),
+    new Date(2026, 2, 4).getTime(),
+    "a word without digits is still skipped"
+  )
+})
+
 /* ------------------------------------------------------------------ */
 /*  Summary                                                           */
 /* ------------------------------------------------------------------ */
