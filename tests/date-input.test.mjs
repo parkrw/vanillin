@@ -362,4 +362,15 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
       eq(await log(), "[null]", "a lost date is")
     })
   })
+
+  await test("a date that only gained spaces is reformatted on blur", async () => {
+    await mount(["ui/date-input/date-input.jsx"], ({ h, kit }) => () =>
+      h(kit.DateInput, { defaultValue: new Date(2026, 0, 15) }),
+    async ({ at }) => {
+      eq(await at("input").inputValue(), "Jan 15, 2026", "precondition: the default is shown")
+      await at("input").fill("Jan 15, 2026 ")
+      await at("input").blur()
+      eq(await at("input").inputValue(), "Jan 15, 2026", "blur reformats the field")
+    })
+  })
 }

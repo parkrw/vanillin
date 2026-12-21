@@ -67,6 +67,7 @@ export function DateInput({
   function handleBlur() {
     const trimmed = text.trim()
     if (trimmed === shown) {
+      setText(shown)
       setAnnouncement(shown && `Date set to ${shown}`)
       return
     }
