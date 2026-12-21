@@ -163,9 +163,10 @@ van diff --all        # include unchanged files in output`} />
 
       <p>
         When a <code>.van.json</code> records a newer kit than the one you
-        are running, <code>add</code> and <code>update</code> warn on stderr:
-        files you have not edited go back to the older copy. Update the kit
-        first.
+        are running, <code>add</code> and <code>update</code> stop before
+        writing anything. Update the kit first. To go back to the older kit
+        instead, pass <code>--overwrite</code>, which can also replace files
+        you edited.
       </p>
 
       <p>
@@ -285,8 +286,9 @@ van update --overwrite  # take the kit's copy where both sides changed`} />
           <code>--overwrite</code>: replace files you have edited (add);
           replace files that both you and the kit changed, and{" "}
           <code>lib/</code> and <code>styles/</code> files that differ with no
-          recorded hash (update); replace <code>van.config.json</code> and the
-          kit's stylesheets (init)
+          recorded hash (update); go on when a newer kit wrote the project (add,
+          update); replace <code>van.config.json</code> and the kit's
+          stylesheets (init)
         </li>
         <li><code>--silent</code>: suppress non-error output</li>
         <li><code>--no-color</code>: disable ANSI colour</li>

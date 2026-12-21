@@ -552,17 +552,20 @@ function writeComponent(project, registry, comp) {
   return written
 }
 
-/** Warn when the project was last written from a newer kit, whose changes this run would undo. */
-function warnOlderKit(project, registry, slugs) {
+/** Stop when the project was last written from a newer kit, whose changes this run would undo; --overwrite goes on. */
+function refuseOlderKit(project, registry, slugs) {
   const release = (version) => String(version).split(/[-+]/)[0]
   const dirs = [...slugs.map((slug) => `${project.paths.ui}/${slug}`), project.paths.lib, project.paths.styles]
-  for (const dir of dirs.filter((d) => existsSync(join(project.root, d, ".van.json")))) {
-    const version = readManifest(join(project.root, dir))?.kitVersion
-    if (version && release(version).localeCompare(release(registry.kitVersion), "en", { numeric: true }) > 0) {
-      console.error(`${red("warning")} ${dir} is from kit v${version}, newer than this van (v${registry.kitVersion}): files you have not edited go back to the older copy. Update the kit first: ${KIT_INSTALL}`)
-      return
-    }
+  const newer = dirs
+    .filter((d) => existsSync(join(project.root, d, ".van.json")))
+    .map((dir) => ({ dir, version: readManifest(join(project.root, dir))?.kitVersion }))
+    .find(({ version }) => version && release(version).localeCompare(release(registry.kitVersion), "en", { numeric: true }) > 0)
+  if (!newer) return
+  const what = `${newer.dir} is from kit v${newer.version}, newer than this van (v${registry.kitVersion})`
+  if (!flags.overwrite) {
+    fail(`${what}. Update the kit first: ${KIT_INSTALL} — or pass --overwrite to go back to the older copies, which can replace files you edited`)
   }
+  console.error(`${red("warning")} ${what}: going back to the older copies`)
 }
 
 /**
@@ -1148,7 +1151,7 @@ function cmdAdd(project, slugs) {
   } catch (err) {
     fail(err.message)
   }
-  warnOlderKit(project, registry, plan.components.map((c) => c.slug))
+  refuseOlderKit(project, registry, plan.components.map((c) => c.slug))
 
   const blocked = flags.overwrite ? [] : plan.components.filter((c) => c.edited.length)
   const blockedLib = flags.overwrite ? [] : plan.lib.filter((f) => f.state === "edited")
@@ -1543,7 +1546,7 @@ function kitChangelog(project) {
 async function cmdUpdate(project, slugs) {
   const registry = loadRegistry()
   const { targets, retired } = pickTargets(project, registry, slugs)
-  warnOlderKit(project, registry, targets)
+  refuseOlderKit(project, registry, targets)
   const findBase = baseFinder()
 
   let updated = 0
@@ -1854,6 +1857,7 @@ Flags
                             and lib/ and styles/ files that differ with no recorded
                             hash; a file only you edited is kept
                             (van add <slug> --overwrite resets a component)
+                            (add, update) go on when a newer kit wrote the project
                             (init) replace ${CONFIG_FILE} and the kit's stylesheets
   --silent                  suppress non-error output
   --no-color                disable ANSI colour

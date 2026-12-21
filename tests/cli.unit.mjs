@@ -2948,21 +2948,43 @@ test("add refuses a lib path that copied components cannot import from", (dir) =
   assert.ok(existsSync(join(dir, "src/components/lib/cn.js")))
 })
 
-test("a kit older than the project's record warns, on stderr, before it takes files back", (dir) => {
+test("add and update stop at a project a newer kit wrote, and --overwrite takes the older copies", (dir) => {
   const kit = makeKit("0.10.0", { widget: { "a.jsx": "new\n" } })
   project(dir)
   kit.van(dir, "add", "widget")
-  assert.equal(kit.van(dir, "update").err, "", "the same version warns")
+  const widget = () => readFileSync(join(dir, "ui/widget/a.jsx"), "utf8")
+  const older = /ui\/widget is from kit v0\.10\.0, newer than this van \(v0\.9\.0\)/
+  const same = kit.van(dir, "update")
+  assert.equal(same.code, 0, same.all)
+  assert.equal(same.err, "", "the same version is taken for an older one")
 
-  kit.publish("0.9.0", { widget: { "a.jsx": "old\n" } })
-  for (const command of [["update", "--dry-run"], ["add", "widget", "--dry-run"]]) {
+  kit.publish("0.9.0", { widget: { "a.jsx": "old\n" }, extra: { "b.jsx": "b\n" } })
+  for (const command of [["update"], ["update", "--dry-run"], ["add", "widget", "extra"], ["add", "widget", "--dry-run"]]) {
     const r = kit.van(dir, ...command, "--silent")
-    assert.match(r.err, /ui\/widget is from kit v0\.10\.0, newer than this van \(v0\.9\.0\)/, command.join(" "))
+    assert.equal(r.code, 1, `${command.join(" ")}: ${r.all}`)
+    assert.match(r.err, older, command.join(" "))
+    assert.match(r.err, /--overwrite/, command.join(" "))
+    assert.equal(widget(), "new\n", `${command.join(" ")} took the file back`)
   }
-  kit.publish("0.10.0-rc.1", { widget: { "a.jsx": "new\n" } })
-  assert.equal(kit.van(dir, "update").err, "", "a pre-release of the same version warns")
-  kit.publish("0.11.0", { widget: { "a.jsx": "newer\n" } })
-  assert.equal(kit.van(dir, "update").err, "", "a newer kit warns")
+  assert.ok(!existsSync(join(dir, "ui/extra")), "a refused add installed the other component")
+
+  for (const rc of ["0.10.0-rc.1", "0.11.0"]) {
+    kit.publish(rc, { widget: { "a.jsx": "new\n" } })
+    const r = kit.van(dir, "update", "--dry-run")
+    assert.equal(r.code, 0, `${rc}: ${r.all}`)
+    assert.equal(r.err, "", `${rc} is taken for an older kit`)
+  }
+
+  for (const [command, newer, old] of [[["update"], "1.1.0", "1.0.0"], [["add", "widget"], "1.3.0", "1.2.0"]]) {
+    kit.publish(newer, { widget: { "a.jsx": "new\n" } })
+    assert.equal(kit.van(dir, "add", "widget").code, 0)
+    assert.equal(widget(), "new\n")
+    kit.publish(old, { widget: { "a.jsx": "old\n" } })
+    const r = kit.van(dir, ...command, "--overwrite")
+    assert.equal(r.code, 0, r.all)
+    assert.ok(r.err.includes(`newer than this van (v${old})`), `${command[0]} --overwrite goes back without saying so`)
+    assert.equal(widget(), "old\n", command[0])
+  }
 })
 
 test("a plain file named styles does not stop add, which never reads styles/", (dir) => {

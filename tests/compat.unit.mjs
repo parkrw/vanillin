@@ -291,11 +291,15 @@ function diffLabels(out) {
   return labels
 }
 
-/** The kit as `npm i` installs it, with no git history, so a base can only come from the release. */
+/** The kit as `npm i` installs it, with no git history, so a base can only come from the release; labeled v1.0.0, because update refuses a kit older than the project's. */
 function kitCopy() {
   const root = join(scratch, `kit-${++copies}`)
   for (const d of ["bin", "scripts", "styles", "lib", "ui"]) cpSync(join(repoRoot, d), join(root, d), { recursive: true })
   for (const f of ["package.json", "registry.json", "CHANGELOG.md"]) cpSync(join(repoRoot, f), join(root, f))
+  for (const [f, key] of [["package.json", "version"], ["registry.json", "kitVersion"]]) {
+    const path = join(root, f)
+    writeFileSync(path, JSON.stringify({ ...JSON.parse(readFileSync(path, "utf8")), [key]: "1.0.0" }, null, 2) + "\n")
+  }
   return root
 }
 
@@ -351,9 +355,11 @@ test("van diff tells the v1 project's edits from what the kit gave it", () => {
 
 test("van update brings the v1 project forward without crashing or clobbering an edit", () => {
   const p = v1Project()
+  const van = join(kitCopy(), "bin", "van.mjs")
   const before = Object.fromEntries(Object.keys(EDITED).map((rel) => [rel, p.read(rel)]))
-  const r = p.van("update")
+  const r = p.run(van, "update")
   assertNoCrash(r, "van update")
+  assert.doesNotMatch(r.err, /^error /m, `van update refused the v1 project:\n${r.err}`)
   assert.doesNotMatch(r.all, /\bfailed\b/, r.all)
   if (r.code === 1) assert.match(r.err, /conflict/, `update exited 1 without naming a conflict:\n${r.all}`)
 
@@ -369,7 +375,7 @@ test("van update brings the v1 project forward without crashing or clobbering an
     assert.ok(readFileSync(join(p.dir, rel)).equals(readFileSync(join(repoRoot, kitPath))), `${rel} is not the current kit's copy after update`)
   }
 
-  const after = p.van("diff", "--all")
+  const after = p.run(van, "diff", "--all")
   for (const [path, label] of Object.entries(diffLabels(after.out))) {
     assert.doesNotMatch(label, /upstream changed|new upstream file|missing/, `after update, diff still says ${path}: "${label}"`)
   }
