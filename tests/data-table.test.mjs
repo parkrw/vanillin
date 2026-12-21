@@ -2278,6 +2278,15 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     })
   })
 
+  await test("a server pageCount of 0 reads as page 1", async () => {
+    await mountParts(["ui/data-table/data-table.jsx", "lib/use-data-table.js"], ({ h, kit }) => () => {
+      const table = kit.useDataTable({ data: [], columns: [{ accessorKey: "a" }], manualPagination: true, pageCount: 0 })
+      return h(kit.DataTablePagination, { table })
+    }, async ({ at }) => {
+      eq((await at(".data-table-page-info").textContent()).trim(), "Page 1 of 1")
+    })
+  })
+
   await test("facet options count booleans and blanks, and sort numbers by size", async () => {
     await mountParts(["ui/data-table/data-table.jsx", "lib/use-data-table.js"], ({ h, kit }) => () => {
       const data = [[true, 10], [true, 2], [false, 1], [null, 10]].map(([active, size]) => ({ active, size }))
