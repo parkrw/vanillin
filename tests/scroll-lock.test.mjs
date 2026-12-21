@@ -139,4 +139,32 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
     eq(probe.allClosed.position, "", "last close releases the lock")
     eq(probe.allClosed.scrollY, 500, "last close restores the offset the first lock saved")
   })
+
+  await test("a page scrolled sideways stays put while locked and after", async () => {
+    const probe = await page.evaluate(async (url) => {
+      const { lockScroll, unlockScroll } = await import(url)
+      const spacer = document.createElement("div")
+      spacer.style.cssText = "width: 4000px; height: 3000px"
+      document.body.appendChild(spacer)
+      window.scrollTo(400, 500)
+      const read = () => ({
+        x: window.scrollX,
+        left: Math.round(spacer.getBoundingClientRect().left),
+        width: document.body.getBoundingClientRect().width,
+      })
+      const before = read()
+      lockScroll()
+      const locked = read()
+      unlockScroll()
+      const after = read()
+      spacer.remove()
+      window.scrollTo(0, 0)
+      return { before, locked, after }
+    }, lockUrl)
+    eq(probe.before.x, 400, "precondition: the page scrolled sideways")
+    eq(probe.locked.x, 0, "counter-precondition: the lock dropped the document to 0")
+    eq(probe.locked.left, probe.before.left, "the content did not move under the overlay")
+    eq(probe.locked.width, probe.before.width, "nor did the body change width")
+    eq(probe.after.x, 400, "the offset is back")
+  })
 }

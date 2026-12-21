@@ -289,4 +289,28 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
       "counter-precondition: the clock gives a different answer for this date"
     )
   })
+
+  await test("a value that rounds up to the next unit is shown in that unit", async () => {
+    const probe = await page.evaluate(async (url) => {
+      const { formatBytes, formatRelativeTime } = await import(url)
+      // The number and its unit are joined by a non-breaking space.
+      const plain = (text) => text.replace(/\s/g, " ")
+      const minute = 60_000
+      const day = 24 * 60 * minute
+      return {
+        bytes: [1048575, 1047552, 1023, -1048575].map((n) => plain(formatBytes(n, { locale: "en-US" }))),
+        si: plain(formatBytes(999_999, { locale: "en-US", base: "si" })),
+        fine: plain(formatBytes(1048575, { locale: "en-US", decimals: 4 })),
+        ago: [59.8 / 60, 59.7, 59.2, 23.8 * 60, 6.8 * 1440, 364.9 * 1440].map(
+          (n) => formatRelativeTime(-n * minute, "en-US", 0).text
+        ),
+        ahead: formatRelativeTime(6.8 * day, "en-US", 0),
+      }
+    }, fsUrl("lib/format.js"))
+    eq(probe.bytes.join(), "1 MiB,1,023 KiB,1,023 B,-1 MiB")
+    eq(probe.si, "1 MB")
+    eq(probe.fine, "1,023.999 KiB", "with the decimals to show it, it stays below the unit")
+    eq(probe.ago.join(), "1 minute ago,1 hour ago,59 minutes ago,yesterday,last week,last year")
+    eq(JSON.stringify(probe.ahead), '{"text":"next week","unit":"week"}', "the unit follows the text")
+  })
 }

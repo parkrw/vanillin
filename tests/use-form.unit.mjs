@@ -1377,6 +1377,131 @@ await test("an invalid submit reaches onInvalid where process does not exist", a
   eq(got?.email?.message, "Email required")
 })
 
+await test("a fresh ref leaves a half-typed number alone", async () => {
+  const control = createFormControl({ defaultValues: { price: 0 } })
+  const options = { valueAsNumber: true }
+  const el = { nodeName: "INPUT", type: "number", value: "0", valueAsNumber: 0 }
+  control.register("price", options).ref(el)
+  Object.assign(el, { value: "1.", valueAsNumber: 1 })
+  const reg = control.register("price", options)
+  await reg.onChange({ target: el })
+  eq(control.getValues("price"), 1, "the stored value has no decimal point")
+  reg.ref(el)
+  eq(el.value, "1.", "the input keeps it")
+
+  Object.assign(el, { type: "text", value: "", valueAsNumber: NaN })
+  await reg.onChange({ target: el })
+  reg.ref(el)
+  eq(el.value, "", "a cleared text input does not turn into NaN")
+})
+
+await test("a fresh ref still writes a value the input does not show", () => {
+  const control = createFormControl({ defaultValues: { name: "Ada" } })
+  const el = { nodeName: "INPUT", type: "text", value: "" }
+  control.register("name").ref(el)
+  eq(el.value, "Ada")
+})
+
+await test("valueAsDate: a Date default, setValue and reset reach the input as a date", () => {
+  const first = new Date("2026-12-14")
+  const second = new Date("2026-12-15")
+  const control = createFormControl({ defaultValues: { day: first } })
+  const el = { nodeName: "INPUT", type: "date", value: "", valueAsDate: null }
+  control.register("day", { valueAsDate: true }).ref(el)
+  eq(el.valueAsDate?.getTime(), first.getTime(), "default")
+  control.setValue("day", second)
+  eq(el.valueAsDate?.getTime(), second.getTime(), "setValue")
+  control.reset()
+  eq(el.valueAsDate?.getTime(), first.getTime(), "reset")
+  eq(el.value, "", "no Date was written as text")
+})
+
+await test("submit hands over the values its rules judged, not a later edit", async () => {
+  const control = createFormControl({ defaultValues: { email: "free@x.io", code: "1" } })
+  const slow = gate()
+  const seen = []
+  control.register("email", { validate: () => slow.promise })
+  control.register("code", { validate: (value, values) => seen.push(value, values.email) > 0 })
+  let sent
+  const submit = control.handleSubmit((v) => (sent = v))()
+  control.setValue("email", "taken@x.io")
+  control.setValue("code", "2")
+  slow.release(true)
+  await submit
+  eq(sent?.email, "free@x.io", "the approved email")
+  eq(sent?.code, "1", "and the code it was submitted with")
+  eq(seen.join(), "1,free@x.io", "a later rule judges the same copy")
+  eq(control.getValues("email"), "taken@x.io", "the edit stays in the form")
+})
+
+await test("setValue on a group updates, validates and submits the inputs inside it", async () => {
+  const control = createFormControl({ defaultValues: { address: { city: "Old", zip: "1" } } })
+  const city = { nodeName: "INPUT", type: "text", value: "" }
+  const zip = { nodeName: "INPUT", type: "text", value: "" }
+  control.register("address.city").ref(city)
+  control.register("address.zip", { required: "Zip" }).ref(zip)
+  eq(city.value, "Old", "precondition")
+  control.setValue("address", { city: "New" }, { shouldValidate: true })
+  await new Promise((r) => setTimeout(r))
+  eq(city.value, "New", "input inside the group")
+  eq(zip.value, "", "an input the new group leaves out is emptied")
+  eq(control._formState.errors.address?.zip?.message, "Zip", "shouldValidate reaches the group's fields")
+  control.setValue("address.zip", "2")
+  eq((await submitted(control)).address.city, "New", "submit")
+})
+
+await test("setValue leaves a field whose name only starts the same", () => {
+  const control = createFormControl({ defaultValues: { a: "", ab: "keep" } })
+  const el = { nodeName: "INPUT", type: "text", value: "" }
+  control.register("ab").ref(el)
+  el.value = "typed"
+  control.setValue("a", "x")
+  eq(el.value, "typed")
+})
+
+await test("min and max: date and time limits hold for text, Date and timestamp values", async () => {
+  const cases = [
+    ["2020-01-01", "2026-01-01", "2026-12-31", "min"],
+    ["2027-01-01", "2026-01-01", "2026-12-31", "max"],
+    ["2026-06-01", "2026-01-01", "2026-12-31", undefined],
+    ["2026-01-01", "2026-01-01", "2026-01-01", undefined],
+    ["08:30", "09:00", "17:00", "min"],
+    ["17:01", "09:00", "17:00", "max"],
+    [new Date("2020-01-01"), "2026-01-01", "2026-12-31", "min"],
+    [new Date("2026-06-01"), new Date("2026-01-01"), new Date("2026-12-31"), undefined],
+    ["2027-01-01", new Date("2026-01-01"), new Date("2026-12-31"), "max"],
+    [Date.parse("2020-01-01"), "2026-01-01", "2026-12-31", "min"],
+    [new Date("1970-01-01T08:30Z"), "09:00", "17:00", "min"],
+    [NaN, "2026-01-01", "2026-12-31", undefined],
+  ]
+  for (const [value, min, max, type] of cases) {
+    const control = createFormControl({ defaultValues: { day: value } })
+    control.register("day", { min, max })
+    await control.trigger("day")
+    eq(control._formState.errors.day?.type, type, `${value} in ${min}..${max}`)
+  }
+  const control = createFormControl({ defaultValues: { day: "2020-01-01" } })
+  control.register("day", { min: { value: "2026-01-01", message: "Too early" } })
+  await control.trigger("day")
+  eq(control._formState.errors.day?.message, "Too early")
+})
+
+await test("pattern: a global regex gives the same answer every time", async () => {
+  const control = createFormControl({ defaultValues: { code: "12" } })
+  control.register("code", { pattern: /^\d+$/g })
+  for (let i = 0; i < 3; i++) eq(await control.trigger("code"), true, `run ${i}`)
+  control.setValue("code", "x")
+  eq(await control.trigger("code"), false, "a mismatch still fails")
+})
+
+await test("required: an empty list is missing, a filled one is not", async () => {
+  const control = createFormControl({ defaultValues: { tags: [] } })
+  control.register("tags", { required: "Pick one" })
+  eq(await control.trigger("tags"), false)
+  control.setValue("tags", ["a"])
+  eq(await control.trigger("tags"), true)
+})
+
 /* ------------------------------------------------------------------ */
 /*  Summary                                                           */
 /* ------------------------------------------------------------------ */

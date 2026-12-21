@@ -1,4 +1,4 @@
-export default async function run({ page, baseUrl, test, eq }) {
+export default async function run({ page, baseUrl, repoRoot, test, eq }) {
   await page.goto(`${baseUrl}/#view-transitions`)
   await page.waitForSelector(".pg-vt-list")
 
@@ -177,6 +177,29 @@ export default async function run({ page, baseUrl, test, eq }) {
     eq(await detailName(), "shared-element", "still named after Back's cleanup ran")
     await page.locator('[data-pg="vt-back"]').click()
     await page.waitForSelector(".pg-vt-list")
+  })
+
+  await test("a transition skipped by the next one raises no unhandled rejection", async () => {
+    const probe = await page.evaluate(async (url) => {
+      const { withViewTransition } = await import(url)
+      const unhandled = []
+      const record = (event) => unhandled.push(String(event.reason))
+      window.addEventListener("unhandledrejection", record)
+      const updates = []
+      const skipped = []
+      for (const options of [{}, { clipPath: { x: 10, y: 10 } }]) {
+        const first = withViewTransition(() => updates.push("first"), options)
+        first?.ready.catch((err) => skipped.push(err.name))
+        const second = withViewTransition(() => updates.push("second"), options)
+        await second?.finished
+      }
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      window.removeEventListener("unhandledrejection", record)
+      return { supported: Boolean(document.startViewTransition), unhandled, updates, skipped }
+    }, `/@fs/${repoRoot.replace(/^\//, "")}lib/view-transition.js`)
+    if (probe.supported) eq(probe.skipped.join(), "AbortError,AbortError", "precondition: both first runs were skipped")
+    eq(probe.updates.join(), "first,second,first,second", "every update still ran")
+    eq(probe.unhandled.join(), "")
   })
 
   // -- Page structure --

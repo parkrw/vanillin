@@ -334,4 +334,20 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
     await drag("drag-x", 5, 0)
     eq(await page.evaluate(() => document.activeElement?.dataset.pg), "drag-x-handle", "focused after the drag")
   })
+
+  await test("arrows, Home and End with Alt, Ctrl or Meta are left to the browser", async () => {
+    const press = (init) =>
+      page.$eval('[data-pg="drag-x-handle"]', (el, init) => {
+        const event = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init })
+        el.dispatchEvent(event)
+        return event.defaultPrevented
+      }, init)
+    await press({ key: "Home" })
+    const start = await aria("drag-x", "aria-valuenow")
+    for (const modifier of ["altKey", "ctrlKey", "metaKey"])
+      for (const key of ["ArrowRight", "End"])
+        eq(await press({ key, [modifier]: true }), false, `${modifier} ${key} not taken`)
+    eq(await aria("drag-x", "aria-valuenow"), start, "size unchanged")
+    eq(await press({ key: "ArrowRight" }), true, "counter-precondition: the bare key is taken")
+  })
 }

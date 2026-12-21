@@ -1994,7 +1994,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     await unmount()
   })
 
-  await test("a filter that shrinks the page count clamps pageIndex in state", async () => {
+  await test("data that shrinks the page count clamps pageIndex in state", async () => {
     const rows = [
       ...Array.from({ length: 15 }, (_, i) => ({
         id: `a-${String(i).padStart(2, "0")}`,
@@ -2014,10 +2014,11 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     eq(last.pageCount, 5, "50 rows over 10 per page")
     eq(last.pageIndex, 4, "on the last page")
 
-    // 15 matches → 2 pages, so page 4 no longer exists.
-    await act("setGlobalFilter", "a-")
+    // 15 rows → 2 pages, so page 4 no longer exists. A filter would not do: it
+    // returns to the first page by itself.
+    await act("setData", rows.slice(0, 15))
     const clamped = await read()
-    eq(clamped.pageCount, 2, "filter leaves two pages")
+    eq(clamped.pageCount, 2, "two pages left")
     eq(clamped.pageIndex, 1, "state clamped to the last surviving page")
     eq(clamped.rowKeys[0], "a-10", "page 1 rendered")
     eq(clamped.canPrev, true, "previous is available")
@@ -2028,6 +2029,41 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     const back = await read()
     eq(back.pageIndex, 0, "one click reaches page 0")
     eq(back.rowKeys[0], "a-00", "the rendered page moved")
+    await unmount()
+  })
+
+  await test("a global filter that keeps the page count still returns to the first page", async () => {
+    await mount({
+      data: Array.from({ length: 50 }, (_, i) => ({ id: `row-${i}` })),
+      columns: [{ accessorKey: "id", header: "Id" }],
+      options: { initialPageSize: 10 },
+    })
+    await act("setPageIndex", 3)
+    eq((await read()).pageIndex, 3, "precondition: on page 4")
+    await page.evaluate(() => (window.__dt.setGlobal = window.__dt.table.setGlobalFilter))
+    await act("setGlobalFilter", "row")
+    const after = await read()
+    eq(after.pageCount, 5, "counter-precondition: every row still matches, so nothing clamps the page")
+    eq(after.pageIndex, 0)
+    eq(
+      await page.evaluate(() => window.__dt.setGlobal === window.__dt.table.setGlobalFilter),
+      true,
+      "the setter is the same function after a render, so an effect may depend on it"
+    )
+    await unmount()
+  })
+
+  await test("a column filter takes the values its facets report, numbers included", async () => {
+    await mount({
+      data: [{ id: "a", code: 200 }, { id: "b", code: 404 }, { id: "c", code: 200 }],
+      columns: [{ accessorKey: "id", header: "Id" }, { accessorKey: "code", header: "Code" }],
+    })
+    await page.evaluate(() => {
+      const column = window.__dt.table.getColumn("code")
+      column.setFilterValue([[...column.getFacetedUniqueValues().keys()][0]])
+    })
+    await page.waitForTimeout(50)
+    eq((await read()).rowKeys.join(), "a,c")
     await unmount()
   })
 

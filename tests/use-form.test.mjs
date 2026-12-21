@@ -1057,4 +1057,176 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     eq(after.isDirty, false, "and the form is clean")
   })
 
+  // Real inputs, because each case turns on what the browser lets a script
+  // write: a file path throws, a half-typed number reads as a whole one.
+  await page.evaluate(async (url) => {
+    const reactModule = await import("/@id/react")
+    const React = reactModule.default ?? reactModule
+    const h = React.createElement
+    const domModule = await import("/@id/react-dom/client")
+    const createRoot = domModule.createRoot ?? domModule.default.createRoot
+    const { useForm, useFieldArray, Controller } = await import(url)
+    const probe = {}
+    window.__ufInputs = probe
+
+    function Inputs() {
+      const [, setTick] = React.useState(0)
+      const form = useForm({
+        defaultValues: {
+          tags: ["a", "c"],
+          address: { city: "Old", zip: "1" },
+          rows: [{ n: "" }, { n: "good" }, { n: "" }],
+        },
+      })
+      const rows = useFieldArray({ control: form.control, name: "rows" })
+      const { errors, touchedFields } = form.formState
+      Object.assign(probe, { form, rows, rerender: () => setTick((n) => n + 1) })
+      probe.submit = async () => {
+        let result
+        await form.handleSubmit((data) => (result = data), () => (result = null))()
+        return result
+      }
+      form.watch("price")
+      return h(
+        "div",
+        null,
+        h("input", { "data-pg": "uf-in-price", type: "number", step: "any", ...form.register("price", { valueAsNumber: true }) }),
+        h("input", { "data-pg": "uf-in-day", type: "date", ...form.register("day", { valueAsDate: true }) }),
+        h("input", { "data-pg": "uf-in-file", type: "file", ...form.register("file") }),
+        h(
+          "select",
+          { "data-pg": "uf-in-tags", multiple: true, ...form.register("tags") },
+          ["a", "b", "c"].map((v) => h("option", { key: v, value: v }, v))
+        ),
+        h("input", { "data-pg": "uf-in-city", ...form.register("address.city") }),
+        h("output", { "data-pg": "uf-in-watched" }, form.watch("address").city),
+        h(Controller, {
+          name: "address.zip",
+          control: form.control,
+          render: ({ field }) => h("output", { "data-pg": "uf-in-zip" }, field.value),
+        }),
+        rows.fields.map((row, i) =>
+          h(
+            "p",
+            { key: row.id, "data-uf-row": "" },
+            h("input", form.register(`rows.${i}.n`, { required: "Required" })),
+            h("b", null, errors.rows?.[i]?.n?.message ?? ""),
+            h("i", null, touchedFields.rows?.[i]?.n ? "touched" : "")
+          )
+        )
+      )
+    }
+
+    const host = document.createElement("div")
+    document.body.appendChild(host)
+    const root = createRoot(host)
+    probe.unmount = () => {
+      root.unmount()
+      host.remove()
+    }
+    root.render(h(Inputs))
+    await new Promise((r) => setTimeout(r, 60))
+  }, formUrl)
+
+  const input = (name) => page.locator(`[data-pg="uf-in-${name}"]`)
+  const rerender = async () => {
+    await page.evaluate(() => window.__ufInputs.rerender())
+    await page.waitForTimeout(50)
+  }
+
+  await test("a watched number field keeps its decimal point while typing", async () => {
+    await input("price").focus()
+    await page.keyboard.type("1.05", { delay: 20 })
+    eq(await input("price").inputValue(), "1.05")
+    eq(await page.evaluate(() => window.__ufInputs.form.getValues("price")), 1.05)
+  })
+
+  await test("a valueAsDate field keeps its date across a render", async () => {
+    await input("day").fill("2026-05-04")
+    await rerender()
+    eq(await input("day").inputValue(), "2026-05-04")
+    eq(await page.evaluate(() => window.__ufInputs.form.getValues("day").toISOString().slice(0, 10)), "2026-05-04")
+    await page.evaluate(() => window.__ufInputs.form.setValue("day", new Date("2026-06-07")))
+    eq(await input("day").inputValue(), "2026-06-07", "setValue takes a Date")
+  })
+
+  await test("a file field submits its files, survives a render and resets", async () => {
+    await input("file").setInputFiles({ name: "a.txt", mimeType: "text/plain", buffer: Buffer.from("x") })
+    await rerender()
+    eq(await input("file").evaluate((el) => el.files[0]?.name), "a.txt", "the input still holds the file")
+    eq(await page.evaluate(() => window.__ufInputs.form.getValues("file")[0].name), "a.txt", "the form holds it")
+    await page.evaluate(() => window.__ufInputs.form.setValue("file", null))
+    eq(await input("file").evaluate((el) => el.files.length), 0, "clearing the value empties the input")
+    eq(
+      await page.evaluate(async () => {
+        const { control } = window.__ufInputs.form
+        control.register("file", { required: "Pick a file" })
+        await window.__ufInputs.submit()
+        return control._formState.errors.file?.message
+      }),
+      "Pick a file",
+      "an empty file list is missing"
+    )
+    await page.evaluate(() => window.__ufInputs.form.clearErrors())
+    await rerender()
+  })
+
+  await test("a multiple select shows, stores and sets every picked option", async () => {
+    const picked = () => input("tags").evaluate((el) => [...el.selectedOptions].map((o) => o.value).join())
+    eq(await picked(), "a,c", "defaults")
+    await input("tags").selectOption(["b", "c"])
+    eq(await page.evaluate(() => window.__ufInputs.form.getValues("tags").join()), "b,c", "stored")
+    await page.evaluate(() => window.__ufInputs.form.setValue("tags", ["a"]))
+    eq(await picked(), "a", "setValue")
+  })
+
+  await test("watching a group follows its fields, and setting it reaches them", async () => {
+    await input("city").fill("Typed")
+    await page.waitForTimeout(50)
+    eq(await input("watched").textContent(), "Typed", "typing inside a watched group re-renders")
+    await page.evaluate(() => window.__ufInputs.form.setValue("address", { city: "New", zip: "2" }))
+    await page.waitForTimeout(50)
+    eq(await input("city").inputValue(), "New", "registered input")
+    eq(await input("zip").textContent(), "2", "Controller")
+  })
+
+  await test("a field array row keeps its own error and touched mark", async () => {
+    const rows = () =>
+      page.$$eval("[data-uf-row]", (els) =>
+        els.map((el) => [...el.children].map((c) => c.value ?? c.textContent).join("|")).join(" ")
+      )
+    const edit = async (name, ...args) => {
+      await page.evaluate(({ name, args }) => window.__ufInputs.rows[name](...args), { name, args })
+      await page.waitForTimeout(50)
+    }
+    await page.locator("[data-uf-row] input").nth(1).focus()
+    await page.locator("[data-uf-row] input").nth(1).blur()
+    eq(await page.evaluate(() => window.__ufInputs.submit()), null, "precondition: submit blocked")
+    await page.waitForTimeout(50)
+    eq(await rows(), "|Required| good||touched |Required|", "precondition")
+    await edit("remove", 0)
+    eq(await rows(), "good||touched |Required|", "remove")
+    await edit("move", 1, 0)
+    eq(await rows(), "|Required| good||touched", "move")
+    await edit("swap", 0, 1)
+    eq(await rows(), "good||touched |Required|", "swap")
+    await edit("prepend", { n: "new" })
+    eq(await rows(), "new|| good||touched |Required|", "prepend")
+    await edit("insert", 2, { n: "mid" })
+    eq(await rows(), "new|| good||touched mid|| |Required|", "insert")
+    await edit("remove", [0, 2])
+    eq(await rows(), "good||touched |Required|", "remove several")
+    await edit("append", { n: "end" })
+    eq(await rows(), "good||touched |Required| end||", "append")
+    await edit("replace", [{ n: "only" }])
+    eq(await rows(), "only||", "replace starts clean")
+    eq(await page.evaluate(() => JSON.stringify(window.__ufInputs.form.control._formState.errors)), "{}")
+    await edit("remove")
+    eq(await rows(), "", "remove with no index empties the list")
+  })
+
+  await page.evaluate(() => {
+    window.__ufInputs.unmount()
+    delete window.__ufInputs
+  })
 }

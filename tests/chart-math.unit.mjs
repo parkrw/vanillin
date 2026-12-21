@@ -588,6 +588,17 @@ test("polarGridPath: a polygon has one vertex per angle; a circle is two arcs", 
   assert.equal(polarGridPath(0, 0, 0, [0, 90, 180]), "")
 })
 
+test("ticks over a range of float noise stop, and the domain opens as for one value", () => {
+  // Unfixed, the first call never returns: the step is too small to move v.
+  const noisy = 0.1 + 0.2
+  assert.notEqual(noisy, 0.3, "precondition: two values, not one")
+  assert.deepEqual(niceTicks(0.3, noisy), [0.3])
+  assert.deepEqual(niceDomain(0.3, noisy), [0.3, noisy])
+  assert.deepEqual(resolveDomain(undefined, [0.3, noisy]), resolveDomain(undefined, [0.3, 0.3]))
+  const now = Date.UTC(2026, 11, 20)
+  assert.ok(niceTicks(now, now + 1).length > 1, "a millisecond between timestamps is a range")
+})
+
 // --- summary ---
 
 console.log(`\nchart-math: ${passed} passed, ${failed} failed`)
