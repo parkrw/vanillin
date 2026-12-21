@@ -1,6 +1,7 @@
 import { useState, useCallback } from "react"
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../ui/tabs/tabs.jsx"
 import "../ui/tabs/tabs.css"
+import "./code-example.css"
 
 function CopyIcon() {
   return (

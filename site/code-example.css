@@ -24,7 +24,6 @@
 
 .pg-code-pre > code {
   font: inherit;
-  white-space: pre;
 }
 
 .pg-result {
@@ -34,7 +33,7 @@
 .pg-code-copy {
   position: absolute;
   top: 0.5rem;
-  right: 0.5rem;
+  inset-inline-end: 0.5rem;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -53,6 +52,11 @@
 .pg-code-block:hover .pg-code-copy,
 .pg-code-copy:focus-visible {
   opacity: 1;
+}
+
+@media (hover: none) {
+  .pg-code-block { padding-inline-end: 2.25rem; }
+  .pg-code-copy { opacity: 1; }
 }
 
 .pg-code-copy:hover {
