@@ -28,6 +28,7 @@ export function DateInput({
   className,
   disabled,
   id: idProp,
+  onBlur,
   ...rest
 }) {
   const autoId = useId()
@@ -118,7 +119,10 @@ export function DateInput({
         id={idProp}
         {...rest}
         ref={refs}
-        onBlur={composeHandlers(rest.onBlur, handleBlur)}
+        onBlur={(event) => {
+          handleBlur()
+          onBlur?.(event)
+        }}
         onKeyDown={composeHandlers(rest.onKeyDown, handleKeyDown)}
       />
       {/* Live region: announces parsed result or error */}

@@ -373,4 +373,28 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
       eq(await at("input").inputValue(), "Jan 15, 2026", "blur reformats the field")
     })
   })
+
+  await test("a required date typed and left is not reported missing", async () => {
+    await mount(["ui/date-input/date-input.jsx", "lib/use-form.js"], ({ h, kit }) => () => {
+      const form = kit.useForm({ mode: "onBlur", defaultValues: { due: null } })
+      return [
+        h(kit.Controller, {
+          key: 1, name: "due", control: form.control, rules: { required: "Pick a date" },
+          render: ({ field }) => h(kit.DateInput, { ...field, value: field.value ?? null }),
+        }),
+        h("b", { key: 2 }, form.formState.errors.due?.message ?? ""),
+      ]
+    }, async ({ at }) => {
+      await at("input").focus()
+      await at("input").blur()
+      await page.waitForFunction(() => document.querySelector("#probe b").textContent === "Pick a date")
+      await at("input").fill("2026-03-04")
+      await at("input").blur()
+      eq(await at("input").inputValue(), "Mar 4, 2026", "precondition: the date was committed")
+      await page.waitForFunction(() => document.querySelector("#probe b").textContent === "")
+      await at("input").fill("")
+      await at("input").blur()
+      await page.waitForFunction(() => document.querySelector("#probe b").textContent === "Pick a date")
+    })
+  })
 }
