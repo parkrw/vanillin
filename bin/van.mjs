@@ -492,17 +492,19 @@ export function fileState(expected, targetPath, recordedHash) {
  * the consumer's own edit into "upstream changed" on the next update. An
  * existing entry survives even when the file now differs, because that stale
  * hash is exactly what makes `diverged` detectable.
+ *
+ * One kitVersion covers the directory, so a newer kit's stays while a recorded
+ * file still differs from this kit's copy: lowering it would let the next run
+ * take that file back unasked. `ships` names the files this kit has a copy of.
  */
-export function recordSubstrate(dir, vouched, { kitVersion, source }) {
+export function recordSubstrate(dir, vouched, { registry, ships, contentsFor }) {
   const existing = readManifest(dir) || {}
+  const files = { ...existing.files, ...vouched }
+  const staysNewer =
+    isNewerKit(existing.kitVersion, registry) && ships.some((file) => files[file] && !isRecorded(contentsFor(file), files[file]))
+  const { kitVersion, source } = staysNewer ? existing : registry
   mkdirSync(dir, { recursive: true })
-  writeManifest(dir, {
-    ...existing,
-    schemaVersion: MANIFEST_SCHEMA_VERSION,
-    kitVersion,
-    source,
-    files: { ...existing.files, ...vouched },
-  })
+  writeManifest(dir, { ...existing, schemaVersion: MANIFEST_SCHEMA_VERSION, kitVersion, source, files })
 }
 
 function planComponent(project, registry, slug) {
@@ -881,8 +883,9 @@ function cmdInit(project) {
     say(`  ${green("+")} ${layout.styles}/${name}`)
   }
   recordSubstrate(join(project.root, layout.styles), vouchedStyles, {
-    kitVersion: registry.kitVersion,
-    source: registry.source,
+    registry,
+    ships: STYLESHEETS,
+    contentsFor: (name) => readKit("styles", name),
   })
 
   // First build, from the config we just wrote.
@@ -1193,8 +1196,9 @@ function cmdAdd(project, slugs) {
   }
   if (plan.lib.length) {
     recordSubstrate(join(project.root, project.paths.lib), vouchedLib, {
-      kitVersion: registry.kitVersion,
-      source: registry.source,
+      registry,
+      ships: Object.keys(registry.lib),
+      contentsFor: (file) => kitLibContent(project, file),
     })
   }
   // Installed ones first: `--all` picks what is missing, so while an update to
@@ -1391,7 +1395,8 @@ function updateSubstrate(project, registry, dirRel, files, contentsFor) {
   }
 
   if (!flags.dryRun && (Object.keys(vouched).length || isNewerKit(readManifest(dir)?.kitVersion, registry))) {
-    recordSubstrate(dir, vouched, { kitVersion: registry.kitVersion, source: registry.source })
+    const ships = dirRel === project.paths.styles ? STYLESHEETS : Object.keys(registry.lib)
+    recordSubstrate(dir, vouched, { registry, ships, contentsFor })
   }
   return { updated, conflicted }
 }

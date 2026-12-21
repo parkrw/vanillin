@@ -3012,6 +3012,49 @@ test("once --overwrite took an older kit's copies, the same command runs without
   assert.equal(readFileSync(join(dir, "update/components/lib/x.js"), "utf8"), "export const x = 2\n", "a file only the consumer edited was replaced")
 })
 
+test("an --overwrite over some of lib/ leaves the rest guarded against the older kit", (dir) => {
+  const useX = { "a.jsx": 'import { x } from "../../lib/x.js"\n' }
+  const useY = { "b.jsx": 'import { y } from "../../lib/y.js"\n' }
+  const lib = (n) => ({ lib: { "x.js": `export const x = ${n}\n`, "y.js": `export const y = ${n}\n` } })
+  const kit = makeKit("0.1.0", { widget: { "a.jsx": "first\n" } })
+  const runs = [["update", "bare"], ["update", "widget"], ["add", "widget"]]
+  for (const [i, command] of runs.entries()) {
+    const app = join(dir, String(i))
+    mkdirSync(app)
+    project(app)
+    kit.publish(`0.1${i}.1`, { bare: { "c.jsx": "new\n" }, widget: useX, gadget: useY }, lib(2))
+    assert.equal(kit.van(app, "add", "--all").code, 0)
+    kit.publish(`0.${i + 2}.0`, { bare: { "c.jsx": "old\n" }, widget: useX, gadget: useY, extra: useY }, lib(1))
+    const what = command.join(" ")
+    const back = kit.van(app, ...command, "--overwrite")
+    assert.equal(back.code, 0, back.all)
+    const r = kit.van(app, "add", "extra")
+    assert.equal(r.code, 1, `${what}: ${r.all}`)
+    assert.match(r.err, /lib is from kit v/, what)
+    assert.equal(readFileSync(join(app, "lib/y.js"), "utf8"), "export const y = 2\n", `after ${what}, add took a newer lib file back`)
+  }
+})
+
+test("init from an older kit leaves the record of newer stylesheets it left alone", (dir) => {
+  const kit = makeKit("0.1.0", { widget: { "a.jsx": "a\n" } })
+  const sheet = join(kit.root, "styles/typeset.css")
+  const old = readFileSync(sheet, "utf8")
+  writeFileSync(sheet, `${old}/* newer */\n`)
+  kit.publish("0.10.0", { widget: { "a.jsx": "a\n" } })
+  assert.equal(kit.van(dir, "init").code, 0)
+  rmSync(join(dir, "van.config.json"))
+
+  writeFileSync(sheet, old)
+  kit.publish("0.9.0", { widget: { "a.jsx": "a\n" } })
+  const init = kit.van(dir, "init")
+  assert.equal(init.code, 0, init.all)
+  assert.equal(kit.van(dir, "add", "widget").code, 0)
+  const r = kit.van(dir, "update")
+  assert.equal(r.code, 1, r.all)
+  assert.match(r.err, /styles is from kit v0\.10\.0/)
+  assert.match(readFileSync(join(dir, "styles/typeset.css"), "utf8"), /newer/)
+})
+
 test("a plain file named styles does not stop add, which never reads styles/", (dir) => {
   writeFileSync(join(dir, "styles"), "../shared/styles")
   const r = van(dir, "add", "badge")
