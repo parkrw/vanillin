@@ -101,6 +101,24 @@ export default async function run({ page, baseUrl, test, eq }) {
       `inner compact (${innerPad}) < outer spacious (${outerPad})`)
   })
 
+  await test("no button is narrower than its label, and no demo row leaves its card", async () => {
+    const got = await page.locator(".pg-preview .card .btn").evaluateAll((els) =>
+      els.map((el) => {
+        const label = document.createRange()
+        label.selectNodeContents(el)
+        const row = el.parentElement
+        return {
+          text: el.textContent,
+          clipped: label.getBoundingClientRect().width > el.clientWidth,
+          spilled: row.scrollWidth > row.clientWidth,
+        }
+      })
+    )
+    eq(got.length, 8, "precondition: the demo buttons rendered")
+    eq(got.filter((b) => b.clipped).map((b) => b.text).join(), "", "clipped")
+    eq(got.filter((b) => b.spilled).map((b) => b.text).join(), "", "spilled")
+  })
+
   /* ------------------------------------------------------------------ */
   /* 4. Font size unchanged across modes                                */
   /* ------------------------------------------------------------------ */
@@ -152,6 +170,63 @@ export default async function run({ page, baseUrl, test, eq }) {
 
     eq(size.h >= 24, true, `checkbox height ${size.h}px >= 24px`)
     eq(size.w >= 24, true, `checkbox width ${size.w}px >= 24px`)
+  })
+
+  for (const [slug, selector] of [
+    ["button", ".btn"],
+    ["tabs", ".tabs-trigger"],
+    ["select", ".select-trigger"],
+    ["navigation-menu", ".navigation-menu-trigger"],
+    ["stepper", "button.stepper-step"],
+  ]) {
+    await page.goto(`${baseUrl}/#${slug}`)
+    await page.waitForSelector(`.pg-main ${selector}`)
+
+    await test(`a full row squeezes ${selector} no further under a density mode`, async () => {
+      const got = await page.locator(`.pg-main ${selector}`).first().evaluate((el) => {
+        const row = document.createElement("div")
+        row.style.cssText = "display: flex; width: 30px"
+        el.replaceWith(row)
+        row.append(el)
+        const width = () => el.getBoundingClientRect().width
+        const plain = width()
+        document.documentElement.setAttribute("data-density", "comfortable")
+        const dense = width()
+        document.documentElement.removeAttribute("data-density")
+        row.replaceWith(el)
+        return { plain, dense }
+      })
+      eq(got.plain > 30, true, `precondition: wider than its row, ${got.plain}px`)
+      eq(got.dense, got.plain)
+    })
+  }
+
+  await page.goto(`${baseUrl}/#badge`)
+  await page.waitForSelector(".badge-chip-remove")
+
+  await test("an icon button's width stays >= 24px in compact mode", async () => {
+    const width = () =>
+      page.evaluate(() => document.querySelector(".badge-chip-remove").getBoundingClientRect().width)
+    eq((await width()) < 24, true, "precondition: narrower without a density mode")
+    await setRootDensity("compact")
+    const compact = await width()
+    await clearRootDensity()
+
+    eq(compact >= 24, true, `chip remove width ${compact}px >= 24px`)
+  })
+
+  await page.goto(`${baseUrl}/#toggle`)
+  await page.waitForSelector(".toggle")
+
+  await test("a density mode keeps a component's own minimum width", async () => {
+    const min = () => page.evaluate(() => getComputedStyle(document.querySelector(".toggle")).minWidth)
+    const before = await min()
+    eq(px(before) > 24, true, `precondition: toggle sets its own, ${before}`)
+    await setRootDensity("compact")
+    const compact = await min()
+    await clearRootDensity()
+
+    eq(compact, before)
   })
 
   await page.goto(`${baseUrl}/#switch`)

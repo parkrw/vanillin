@@ -436,5 +436,22 @@ input[type="range"]:active {
   textarea
 ) {
   min-height: 24px;
+}
+
+/*
+ * The width floor has no specificity, so a component's own min-width wins. It
+ * skips the buttons sized by their label: under a fixed minimum, a flex row
+ * shrinks them below it.
+ */
+:where([data-density]) :where(
+  button,
+  [role="button"],
+  [role="switch"],
+  [role="checkbox"],
+  [role="radio"],
+  input:not([type="hidden"]),
+  select,
+  textarea
+):where(:not(.btn, .tabs-trigger, .select-trigger, .navigation-menu-trigger, .stepper-step)) {
   min-width: 24px;
 }

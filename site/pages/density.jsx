@@ -37,7 +37,7 @@ function DemoCard({ mode }) {
       </CardHeader>
       <CardContent>
         <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
-          <div style={{ display: "flex", gap: "var(--space-2)", alignItems: "center" }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-2)", alignItems: "center" }}>
             <Button size="sm">Save</Button>
             <Button variant="outline" size="sm">Cancel</Button>
             <Badge>Default</Badge>
@@ -109,7 +109,7 @@ export default function DensityPage() {
 <Density mode="spacious">
   <Card>...</Card>
 </Density>`}>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: "1rem" }}>
+          <div style={{ width: "100%", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: "1rem" }}>
             {MODES.map((mode) => (
               <Density key={mode} mode={mode}>
                 <DemoCard mode={mode} />
