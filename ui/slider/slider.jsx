@@ -4,6 +4,8 @@ import { cn } from "../../lib/cn.js"
 import { useControllableState } from "../../lib/use-controllable-state.js"
 import { useDirection, useLocale } from "../../lib/direction.jsx"
 import { formatCompact } from "../../lib/format.js"
+import { composeHandlers } from "../../lib/compose-handlers.js"
+import { useComposedRefs } from "../../lib/compose-refs.js"
 import { Input } from "../input/input.jsx"
 
 function clamp(value, min, max) {
@@ -85,6 +87,7 @@ export function Slider({
     onChange: onValueChange,
   })
   const rootRef = useRef(null)
+  const refs = useComposedRefs(rootRef, props.ref)
   const thumbRefs = useRef([])
   const dragIndexRef = useRef(-1)
   const [dragging, setDragging] = useState(false)
@@ -206,15 +209,15 @@ export function Slider({
 
   return (
     <span
-      ref={rootRef}
       data-orientation={orientation}
       {...(dragging ? { "data-dragging": "" } : {})}
       {...disabledAttrs}
       className={cn("slider", className)}
-      onPointerDown={handlePointerDown}
-      onPointerMove={handlePointerMove}
-      onPointerUp={handlePointerUp}
       {...props}
+      ref={refs}
+      onPointerDown={composeHandlers(props.onPointerDown, handlePointerDown)}
+      onPointerMove={composeHandlers(props.onPointerMove, handlePointerMove)}
+      onPointerUp={composeHandlers(props.onPointerUp, handlePointerUp, { always: true })}
       style={tickText.length ? { ...props.style, "--slider-tick-chars": Math.max(...tickText.map((text) => text.length)) } : props.style}
     >
       <span className="slider-track" data-orientation={orientation} {...disabledAttrs}>

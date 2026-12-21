@@ -1,4 +1,6 @@
 import { firstFrame } from "./helpers/first-frame.mjs"
+import { mounter } from "./helpers/mount.mjs"
+import { openRoute } from "./route.mjs"
 
 export default async function run({ page, baseUrl, test, eq, near, repoRoot }) {
   await page.goto(`${baseUrl}/#popover`)
@@ -234,6 +236,7 @@ export default async function run({ page, baseUrl, test, eq, near, repoRoot }) {
         // getElementById find a foreign title and silence the warning.
         const root = createRoot(host, { identifierPrefix: "popover-probe-" })
         root.render(h(Popover, null, h(PopoverContent, contentProps, children)))
+        for (let i = 0; i < 50 && !host.querySelector(".popover"); i++) await settle()
         await settle()
         const el = host.querySelector(".popover")
         const labelledby = el.getAttribute("aria-labelledby")
@@ -330,5 +333,21 @@ export default async function run({ page, baseUrl, test, eq, near, repoRoot }) {
     await expectFirstFrameInPlace(".popover")
     await page.keyboard.press("Escape")
     await waitClosed()
+  })
+
+  await openRoute(page, baseUrl, "popover")
+  const mount = mounter({ page, repoRoot })
+
+  await test("refs on the trigger and content leave the popover working", async () => {
+    await mount(["ui/popover/popover.jsx"], ({ React, h, kit, probe }) => () => {
+      probe.refs = [React.useRef(null), React.useRef(null)]
+      return h(kit.Popover, null, h(kit.PopoverTrigger, { ref: probe.refs[0], id: "pt" }, "Open"), h(kit.PopoverContent, { ref: probe.refs[1], id: "pc", "aria-label": "Info" }, "Info"))
+    }, async ({ at }) => {
+      eq(await page.evaluate(() => window.__probe.refs.map((ref) => ref.current?.id).join()), "pt,pc", "both refs hold their nodes")
+      await at("#pt").click()
+      await page.waitForSelector("#pc:popover-open")
+      await page.keyboard.press("Escape")
+      await page.waitForFunction(() => !document.querySelector("#pc").matches(":popover-open"))
+    })
   })
 }

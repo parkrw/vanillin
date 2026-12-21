@@ -1,3 +1,6 @@
+import { mounter } from "./helpers/mount.mjs"
+import { openRoute } from "./route.mjs"
+
 export default async function run({ page, baseUrl, repoRoot, test, eq }) {
   await page.goto(`${baseUrl}/#date-input`)
   await page.locator('[data-pg="dp-typed-input"]').waitFor()
@@ -300,5 +303,98 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     eq(await field.getAttribute("aria-invalid"), null, "aria-invalid removed")
     eq(await page.locator('[data-pg="dp-ptbr-same"] + .date-input-live').textContent(), "", "error announcement cleared")
     await page.evaluate(() => window.__ptbrSameTeardown())
+  })
+
+  await openRoute(page, baseUrl, "date-input")
+  const mount = mounter({ page, repoRoot })
+
+  await test("a relative date past the calendar's end is rejected, and the page survives", async () => {
+    await mount(["ui/date-input/date-input.jsx"], ({ h, kit }) => () => h(kit.DateInput, {}), async ({ at }) => {
+      await at("input").fill("in 99999999999 days")
+      await at("input").blur()
+      eq(await at("input").getAttribute("aria-invalid"), "true", "marked invalid")
+      eq(await at("input").inputValue(), "in 99999999999 days", "the text is kept")
+    })
+  })
+
+  await test("a field left without an edit reports no change", async () => {
+    await mount(["ui/date-input/date-input.jsx"], ({ h, kit, log }) => () => [
+      h(kit.DateInput, { key: 1, className: "set", defaultValue: new Date(2026, 0, 15, 14, 30), onChange: (date) => log.push(date) }),
+      h(kit.DateInput, { key: 2, className: "bare", value: null, onChange: (date) => log.push(date) }),
+    ], async ({ at, log }) => {
+      for (const field of [".set input", ".bare input"]) {
+        await at(field).focus()
+        await at(field).blur()
+      }
+      eq(await log(), "[]", "tabbing through is not a change")
+      await at(".set input").fill("")
+      await at(".set input").blur()
+      eq(await log(), "[null]", "clearing is")
+    })
+  })
+
+  await test("Enter that confirms an IME composition commits no date", async () => {
+    await mount(["ui/date-input/date-input.jsx"], ({ h, kit, log }) => () => h(kit.DateInput, { onChange: (date) => log.push(date?.getFullYear()) }), async ({ at, log }) => {
+      const enter = (init) => at("input").evaluate((el, init) => el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true, ...init })), init)
+      await at("input").fill("2026-03-04")
+      await enter({ isComposing: true })
+      await enter({ keyCode: 229 })
+      eq(await log(), "[]", "both spellings of a composing Enter")
+      await enter({})
+      eq(await log(), "[2026]", "a plain Enter commits")
+    })
+  })
+
+  await test("text that is no date reports a cleared value once, and nothing where there was none", async () => {
+    await mount(["ui/date-input/date-input.jsx"], ({ React, h, kit, log }) => () => {
+      const [date, setDate] = React.useState(() => new Date(2026, 0, 15))
+      return [
+        h(kit.DateInput, { key: 1, className: "empty", value: null, onChange: () => log.push("empty") }),
+        h(kit.DateInput, { key: 2, className: "set", value: date, onChange: (next) => { log.push(next); setDate(next) } }),
+      ]
+    }, async ({ at, log }) => {
+      await at(".empty input").fill("soonish")
+      await at(".empty input").blur()
+      eq(await at(".empty input").getAttribute("aria-invalid"), "true", "precondition: the text is rejected")
+      eq(await log(), "[]", "null to null is no change")
+      await at(".set input").fill("soonish")
+      await at(".set input").blur()
+      eq(await log(), "[null]", "a lost date is")
+    })
+  })
+
+  await test("a date that only gained spaces is reformatted on blur", async () => {
+    await mount(["ui/date-input/date-input.jsx"], ({ h, kit }) => () =>
+      h(kit.DateInput, { defaultValue: new Date(2026, 0, 15) }),
+    async ({ at }) => {
+      eq(await at("input").inputValue(), "Jan 15, 2026", "precondition: the default is shown")
+      await at("input").fill("Jan 15, 2026 ")
+      await at("input").blur()
+      eq(await at("input").inputValue(), "Jan 15, 2026", "blur reformats the field")
+    })
+  })
+
+  await test("a required date typed and left is not reported missing", async () => {
+    await mount(["ui/date-input/date-input.jsx", "lib/use-form.js"], ({ h, kit }) => () => {
+      const form = kit.useForm({ mode: "onBlur", defaultValues: { due: null } })
+      return [
+        h(kit.Controller, {
+          key: 1, name: "due", control: form.control, rules: { required: "Pick a date" },
+          render: ({ field }) => h(kit.DateInput, { ...field, value: field.value ?? null }),
+        }),
+        h("b", { key: 2 }, form.formState.errors.due?.message ?? ""),
+      ]
+    }, async ({ at }) => {
+      await at("input").focus()
+      await at("input").blur()
+      await page.waitForFunction(() => document.querySelector("#probe b").textContent === "Pick a date")
+      await at("input").fill("2026-03-04")
+      await at("input").blur()
+      eq(await at("input").inputValue(), "Mar 4, 2026", "precondition: the date was committed")
+      await page.waitForFunction(() => document.querySelector("#probe b").textContent === "")
+      await at("input").fill("")
+      await at("input").blur()
+      await page.waitForFunction(() => document.querySelector("#probe b").textContent === "Pick a date")
+    })
   })
 }

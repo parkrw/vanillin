@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { firstFrame } from "./helpers/first-frame.mjs"
+import { mounter } from "./helpers/mount.mjs"
+import { openRoute } from "./route.mjs"
 
 export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
   await page.goto(`${baseUrl}/#dropdown-menu`)
@@ -1009,5 +1011,31 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     await page.waitForFunction(() => ![...document.querySelectorAll('[role="menu"]')].some((el) => el.matches(":popover-open")))
     eq(await openMenus(), 0, "menu closed")
     eq(await page.locator('[data-pg="destructive-readout"]').textContent(), "delete", "onSelect ran")
+  })
+
+  await openRoute(page, baseUrl, "dropdown-menu")
+  const mount = mounter({ page, repoRoot })
+
+  await test("Enter follows a link item and closes the menu, and a disabled one goes nowhere", async () => {
+    await mount(["ui/dropdown-menu/dropdown-menu.jsx"], ({ h, kit, log }) => () =>
+      h(kit.DropdownMenu, null, h(kit.DropdownMenuTrigger, { id: "open" }, "Open"),
+        h(kit.DropdownMenuContent, null,
+          h(kit.DropdownMenuItem, { as: "a", href: "#", id: "off", disabled: true, onClick: (event) => { event.preventDefault(); log.push("off") } }, "Off"),
+          h(kit.DropdownMenuItem, { as: "a", href: "#dropdown-menu", id: "docs", onSelect: () => log.push("selected") }, "Docs"))),
+    async ({ at, log }) => {
+      await page.evaluate(() => {
+        window.__followed = 0
+        document.querySelector("#docs").addEventListener("click", () => window.__followed++)
+      })
+      await at("#open").click()
+      await at("#off").focus()
+      await page.keyboard.press("Enter")
+      eq(await log(), "[]", "the disabled link is not clicked")
+      await at("#docs").focus()
+      await page.keyboard.press("Enter")
+      eq(await page.evaluate(() => window.__followed), 1, "the browser's own link click ran")
+      eq(await log(), '["selected"]', "and the item was selected once")
+      await page.waitForFunction(() => !document.querySelector('#probe [role="menu"]').matches(":popover-open"))
+    })
   })
 }

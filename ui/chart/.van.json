@@ -5,15 +5,15 @@
   "source": "github:parkrw/vanillin@v0.1.0",
   "requires": [],
   "files": {
-    "boxplot.jsx": "sha256-Y30QqA89YYHqBH1QxTsvv8BkWCP6jY/8OQm1Vphe1vY=",
-    "candlestick.jsx": "sha256-oyp2Fm9v6OAxgmSXqN6+VnGGc0xUoWmB+ZFiFc98VuU=",
-    "chart.css": "sha256-Qgsr1F9Uut85TfpieWCg1FBNPdNRVDYgu95vl12NrfA=",
-    "chart.jsx": "sha256-T3Nfzu92A9u6ZncI/g5mewD1wSU4GwfY8sBryZ4l8yE=",
-    "funnel.jsx": "sha256-P1CYCMRHxGAeOqPo3hpIc5ezLpi2nzoW8Uo275NlbHs=",
+    "boxplot.jsx": "sha256-d/Rwe1bGxL/CzPvk2DG5MsFrYsNz1k8mgQrv82gMdhA=",
+    "candlestick.jsx": "sha256-uVqRGib3R+XIkW3zlgdR61BcMRgkhpL/BxqRZuSSdu4=",
+    "chart.css": "sha256-c7Zc6J+uB5a9UnuO5DVSmqGUI2qbOHGL6eedvg+teng=",
+    "chart.jsx": "sha256-eDntMbkEc3UOXGONlnbZAuMfnw6hjV66Hqmk5dnnZD0=",
+    "funnel.jsx": "sha256-fQYGiu8C84khgWVMVMT3UQJDNR6k3HCA+nBlxFxANcg=",
     "gauge.jsx": "sha256-mRuGXGjlfQZDJF2Zd0KBi7pMfMN79ezMOHuhmSdeiYc=",
-    "heatmap.jsx": "sha256-A6jzFDJYmVAWD7t2LuEn4E8AvGnt8X3EpSfNDMsNVU0=",
-    "sankey.jsx": "sha256-718ayG3ybnIRLFeZ8NOG66eDV5wS0QzYRy704pGZHW0=",
-    "seam.js": "sha256-5fOhB7pGtQkP1dJ1oW0JR82JfkYltEBLlbEy6WnhuvY=",
-    "treemap.jsx": "sha256-K1a49AIO7WaFB8oNidscE+5DYZrVwVpcWeqFwMiYW3g="
+    "heatmap.jsx": "sha256-TXcixZioJxGB0JbrZnhjxFxurod+dTyi3cVy4ZEkGW8=",
+    "sankey.jsx": "sha256-amzGzCeMoMd4iX0AKgaUb3sGew9F0mrRXHT/NcgPkLg=",
+    "seam.js": "sha256-TMtyKKbVjSZeupy6hg89/A2PUkz4Qo2G5ehnpR3B8KY=",
+    "treemap.jsx": "sha256-yHQ85ofh/8VIH3QRzn9eCVWsYp3d8GGvfxJEu0cqBhY="
   }
 }

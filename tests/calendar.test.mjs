@@ -1,4 +1,7 @@
-export default async function run({ page, baseUrl, test, eq }) {
+import { mounter } from "./helpers/mount.mjs"
+import { openRoute } from "./route.mjs"
+
+export default async function run({ page, baseUrl, test, eq, repoRoot }) {
   await page.goto(`${baseUrl}/#calendar`)
 
   const cal = (pg) => page.locator(`[data-pg="${pg}"]`)
@@ -363,5 +366,32 @@ export default async function run({ page, baseUrl, test, eq }) {
     eq(await focusedKey(), "2026-01-16", "ArrowLeft moves forward under rtl")
     await page.keyboard.press("ArrowRight")
     eq(await focusedKey(), "2026-01-15", "ArrowRight moves back")
+  })
+
+  await openRoute(page, baseUrl, "calendar")
+  const mount = mounter({ page, repoRoot })
+
+  await test("a year whose current month is out of bounds opens its nearest month", async () => {
+    await mount(["ui/calendar/calendar.jsx"], ({ h, kit }) => () =>
+      h(kit.Calendar, { captionLayout: "dropdown", defaultMonth: new Date(2025, 0, 1), startMonth: new Date(2024, 2, 1), endMonth: new Date(2026, 5, 1) }),
+    async ({ at }) => {
+      const shown = async () => `${await at('select[aria-label="Year"]').inputValue()}-${await at('select[aria-label="Month"]').inputValue()}`
+      eq(await shown(), "2025-0", "precondition: January 2025")
+      await at('select[aria-label="Year"]').selectOption("2024")
+      eq(await shown(), "2024-2", "March 2024 is the first allowed month")
+      await at('select[aria-label="Year"]').selectOption("2025")
+      await at('select[aria-label="Month"]').selectOption("10")
+      await at('select[aria-label="Year"]').selectOption("2026")
+      eq(await shown(), "2026-5", "June 2026 is the last")
+    })
+  })
+
+  await test("two months stay inside endMonth when a year past it is picked", async () => {
+    await mount(["ui/calendar/calendar.jsx"], ({ h, kit }) => () =>
+      h(kit.Calendar, { captionLayout: "dropdown", numberOfMonths: 2, defaultMonth: new Date(2025, 10, 1), startMonth: new Date(2025, 0, 1), endMonth: new Date(2026, 5, 1) }),
+    async ({ at }) => {
+      await at('select[aria-label="Year"]').first().selectOption("2026")
+      eq((await at('select[aria-label="Month"]').evaluateAll((els) => els.map((el) => el.value))).join(), "4,5", "May and June")
+    })
   })
 }

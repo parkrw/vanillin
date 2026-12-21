@@ -1,6 +1,7 @@
 import { useContext, useEffect, useMemo, useRef } from "react"
 import { cn } from "../../lib/cn.js"
 import { bandScale, thinTicks } from "../../lib/chart-math.js"
+import { useComposedRefs } from "../../lib/compose-refs.js"
 import {
   ActiveIndexContext,
   LayoutContext,
@@ -302,6 +303,7 @@ function GridChart({
     indexAt: model.indexAt,
     syncId,
   })
+  const refs = useComposedRefs(layoutRef, props.ref)
 
   // Up and down move a row, left and right a column. Geometry does not mirror
   // in RTL, so the arrows follow the screen. A step off the grid, or onto a
@@ -328,7 +330,7 @@ function GridChart({
     <LayoutContext.Provider value={model}>
       <ActiveIndexContext.Provider value={activeIndex}>
         <PointerContext.Provider value={pointer}>
-          <div ref={layoutRef} className={cn("chart-layout chart-heatmap", className)} data-layout={variant} {...props}>
+          <div className={cn("chart-layout chart-heatmap", className)} data-layout={variant} {...props} ref={refs}>
             {legendTop ? legendEl : null}
             <div className="chart-plot" ref={plotRef}>
               <svg

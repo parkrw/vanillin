@@ -10,6 +10,7 @@ import {
 import { cn } from "../../lib/cn.js"
 import { useControllableState } from "../../lib/use-controllable-state.js"
 import { useAnchorPosition } from "../../lib/use-anchor-position.js"
+import { useComposedRefs } from "../../lib/compose-refs.js"
 
 // ---------------------------------------------------------------------------
 // Provider — app-level shared delay + skip-delay window
@@ -98,6 +99,7 @@ export function TooltipTrigger({
   ...props
 }) {
   const { open, setOpen, triggerRef, contentId, provider } = useContext(TooltipContext)
+  const refs = useComposedRefs(triggerRef, props.ref)
   const delayRef = useRef(null)
 
   const scheduleOpen = useCallback(
@@ -125,7 +127,6 @@ export function TooltipTrigger({
 
   return (
     <Comp
-      ref={triggerRef}
       type={typeof Comp === "string" && Comp !== "button" ? undefined : "button"}
       aria-describedby={open ? contentId : undefined}
       data-state={open ? "open" : "closed"}
@@ -150,6 +151,7 @@ export function TooltipTrigger({
         if (!e.defaultPrevented) cancelOpen()
       }}
       {...props}
+      ref={refs}
     />
   )
 }
@@ -167,6 +169,7 @@ export function TooltipContent({
   ...props
 }) {
   const { open, triggerRef, contentRef, contentId } = useContext(TooltipContext)
+  const refs = useComposedRefs(contentRef, props.ref)
 
   // showingRef guards against redundant showPopover/hidePopover calls.
   const showingRef = useRef(false)
@@ -190,13 +193,13 @@ export function TooltipContent({
 
   return (
     <div
-      ref={contentRef}
       id={contentId}
       popover="manual"
       role="tooltip"
       data-state={open ? "open" : "closed"}
       className={cn("tooltip", className)}
       {...props}
+      ref={refs}
     >
       {children}
     </div>

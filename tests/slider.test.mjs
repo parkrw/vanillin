@@ -1,3 +1,6 @@
+import { mounter } from "./helpers/mount.mjs"
+import { openRoute } from "./route.mjs"
+
 export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
   await page.goto(`${baseUrl}/#slider`)
   await page.waitForSelector(".slider")
@@ -1007,5 +1010,25 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     eq(seen.light !== seen.dark, true, "the text takes each scheme's color")
     const rtl = await paint("grouped-rtl")
     eq(rtl.unitLeft < rtl.inputLeft, true, "RTL puts the unit on the left")
+  })
+
+  await openRoute(page, baseUrl, "slider")
+  const mount = mounter({ page, repoRoot })
+
+  await test("a drag ends on release even when the caller prevents that pointerup", async () => {
+    await mount(["ui/slider/slider.jsx"], ({ h, kit, log }) => () =>
+      h("div", { style: { width: 200, padding: 20 } }, h(kit.Slider, { defaultValue: [0], "aria-label": "Volume", onPointerUp: (event) => event.preventDefault(), onValueChange: (value) => log.push(value[0]) })),
+    async ({ at, log }) => {
+      const box = await at(".slider").boundingBox()
+      const y = box.y + box.height / 2
+      await page.mouse.move(box.x + 20, y)
+      await page.mouse.down()
+      await page.mouse.move(box.x + box.width / 2, y, { steps: 3 })
+      await page.mouse.up()
+      const held = await log()
+      eq(JSON.parse(held).length > 1, true, "precondition: the drag moved the thumb")
+      await page.mouse.move(box.x + box.width, y, { steps: 3 })
+      eq(await log(), held, "a move after release changes nothing")
+    })
   })
 }

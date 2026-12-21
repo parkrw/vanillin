@@ -2,6 +2,7 @@ import { createContext, useContext, useId, useRef } from "react"
 import { cn } from "../../lib/cn.js"
 import { useControllableState } from "../../lib/use-controllable-state.js"
 import { useRovingFocus } from "../../lib/use-roving-focus.js"
+import { useComposedRefs } from "../../lib/compose-refs.js"
 
 const TabsContext = createContext(null)
 
@@ -28,19 +29,21 @@ export function Tabs({ value, defaultValue, onValueChange, className, ...props }
  */
 export function TabsList({ variant = "default", className, ...props }) {
   const ref = useRef(null)
+  const refs = useComposedRefs(ref, props.ref)
   useRovingFocus(ref, { orientation: "horizontal", selector: '[role="tab"]' })
   return (
     <div
-      ref={ref}
       role="tablist"
       className={cn("tabs-list", variant !== "default" && `tabs-list--${variant}`, className)}
       {...props}
+      ref={refs}
     />
   )
 }
 
-export function TabsTrigger({ value, className, onClick, onFocus, ...props }) {
+export function TabsTrigger({ value, className, onClick, onFocus, onPointerDown, onBlur, ...props }) {
   const { current, setValue, baseId } = useContext(TabsContext)
+  const pressRef = useRef(null)
   const active = current === value
   return (
     <button
@@ -52,11 +55,23 @@ export function TabsTrigger({ value, className, onClick, onFocus, ...props }) {
       data-state={active ? "active" : "inactive"}
       className={cn("tabs-trigger", className)}
       onClick={(event) => {
+        const asked = pressRef.current === "asked"
+        pressRef.current = null
         onClick?.(event)
-        if (!event.defaultPrevented) setValue(value)
+        if (!event.defaultPrevented && !(asked && event.detail)) setValue(value)
+      }}
+      onPointerDown={(event) => {
+        pressRef.current = "pressed"
+        onPointerDown?.(event)
+      }}
+      onBlur={(event) => {
+        pressRef.current = null
+        onBlur?.(event)
       }}
       onFocus={(event) => {
         onFocus?.(event)
+        if (event.defaultPrevented) return
+        if (pressRef.current === "pressed") pressRef.current = "asked"
         setValue(value)
       }}
       {...props}

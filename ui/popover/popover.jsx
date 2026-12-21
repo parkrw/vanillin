@@ -9,6 +9,7 @@ import {
 import { cn } from "../../lib/cn.js"
 import { useControllableState } from "../../lib/use-controllable-state.js"
 import { useAnchorPosition } from "../../lib/use-anchor-position.js"
+import { useComposedRefs } from "../../lib/compose-refs.js"
 
 const PopoverContext = createContext(null)
 const PopoverContentContext = createContext(null)
@@ -37,9 +38,9 @@ export function Popover({ open, defaultOpen = false, onOpenChange, children }) {
 
 export function PopoverTrigger({ as: Comp = "button", onClick, ...props }) {
   const { open, setOpen, triggerRef, contentId } = useContext(PopoverContext)
+  const refs = useComposedRefs(triggerRef, props.ref)
   return (
     <Comp
-      ref={triggerRef}
       type={typeof Comp === "string" && Comp !== "button" ? undefined : "button"}
       aria-haspopup="dialog"
       aria-expanded={open ? "true" : "false"}
@@ -50,6 +51,7 @@ export function PopoverTrigger({ as: Comp = "button", onClick, ...props }) {
         if (!event.defaultPrevented) setOpen((prev) => !prev)
       }}
       {...props}
+      ref={refs}
     />
   )
 }
@@ -63,6 +65,7 @@ export function PopoverContent({
   ...props
 }) {
   const { open, setOpen, triggerRef, contentRef, contentId } = useContext(PopoverContext)
+  const refs = useComposedRefs(contentRef, props.ref)
   const baseId = useId()
   const titleId = `${baseId}-title`
   const descriptionId = `${baseId}-desc`
@@ -170,7 +173,6 @@ export function PopoverContent({
 
   return (
     <div
-      ref={contentRef}
       id={contentId}
       popover="auto"
       role="dialog"
@@ -179,6 +181,7 @@ export function PopoverContent({
       data-state={open ? "open" : "closed"}
       className={cn("popover", className)}
       {...props}
+      ref={refs}
     >
       <PopoverContentContext.Provider value={{ titleId, descriptionId }}>
         {children}

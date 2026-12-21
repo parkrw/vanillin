@@ -13,6 +13,9 @@ import { cn } from "../../lib/cn.js"
 import { Chip } from "../badge/badge.jsx"
 import { useControllableState } from "../../lib/use-controllable-state.js"
 import { useAnchorPosition } from "../../lib/use-anchor-position.js"
+import { composeHandlers } from "../../lib/compose-handlers.js"
+import { useComposedRefs } from "../../lib/compose-refs.js"
+import { useFormReset } from "../../lib/use-form-reset.js"
 
 const ComboboxContext = createContext(null)
 
@@ -155,10 +158,21 @@ export function Combobox({
       setInputValue(v === "" ? "" : getLabelRef.current(v) ?? v)
     }
   }, [setInputValue])
+  const shownLabel = multiple || currentValue === "" ? "" : getLabel(currentValue) ?? currentValue
+  const inputTextRef = useRef(currentInput)
+  inputTextRef.current = currentInput
+  const givenTextFor = useRef(currentInput === "" ? null : { value: currentValue })
   useEffect(() => {
-    if (isOpen) return
-    revertInput()
-  }, [isOpen, revertInput])
+    if (isOpen) {
+      givenTextFor.current = null
+      return
+    }
+    setQuery("")
+    setHighlightedId(null)
+    if (givenTextFor.current?.value === valueRef.current) return
+    givenTextFor.current = null
+    if (inputTextRef.current !== shownLabel) setInputValue(shownLabel)
+  }, [isOpen, shownLabel, setInputValue])
 
   // Visually-hidden native <select> for constraint validation + form
   // submission. Not display:none — that excludes it from validation.
@@ -168,6 +182,10 @@ export function Combobox({
   }), [])
 
   const hasFormBinding = name != null || required
+  const firstDefault = useRef(effectiveDefault)
+  useFormReset(nativeSelectRef, () => {
+    if (value === undefined) setValue(firstDefault.current)
+  })
 
   return (
     <ComboboxContext.Provider
@@ -214,7 +232,7 @@ export function Combobox({
           form={form}
           disabled={disabled || undefined}
           multiple={multiple || undefined}
-          value={multiple ? currentValue : currentValue}
+          value={currentValue}
           onChange={() => {}}
         >
           <option value="" />
@@ -265,6 +283,7 @@ export function ComboboxInput({
     revertInput,
     rootProps,
   } = useContext(ComboboxContext)
+  const refs = useComposedRefs(inputRef, props.ref)
 
   // Pointerdown on the input light-dismisses the open popup natively; the
   // queued toggle syncs state to closed before the click lands. Snapshot
@@ -319,6 +338,7 @@ export function ComboboxInput({
   const handleKeyDown = (event) => {
     onKeyDown?.(event)
     if (event.defaultPrevented) return
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return
     switch (event.key) {
       case "ArrowDown":
       case "ArrowUp": {
@@ -403,7 +423,6 @@ export function ComboboxInput({
       ))}
       <input
         {...rootProps}
-        ref={inputRef}
         type="text"
         role="combobox"
         aria-haspopup="listbox"
@@ -417,11 +436,12 @@ export function ComboboxInput({
         value={inputValue}
         disabled={disabled || undefined}
         className="combobox-input"
-        onChange={handleChange}
-        onKeyDown={handleKeyDown}
-        onClick={handleClick}
-        onPointerDown={handlePointerDown}
+        onChange={composeHandlers(rootProps.onChange, handleChange)}
+        onKeyDown={composeHandlers(rootProps.onKeyDown, handleKeyDown)}
+        onClick={composeHandlers(rootProps.onClick, handleClick)}
+        onPointerDown={composeHandlers(rootProps.onPointerDown, handlePointerDown)}
         {...props}
+        ref={refs}
       />
       {showClear && (multiple ? chips.length > 0 : value !== "") && (
         <button
@@ -510,6 +530,7 @@ export function ComboboxContent({
     contentRef,
     autoHighlight,
   } = useContext(ComboboxContext)
+  const refs = useComposedRefs(contentRef, props.ref)
 
   const setOpenRef = useRef(setOpen)
   setOpenRef.current = setOpen
@@ -566,11 +587,11 @@ export function ComboboxContent({
 
   return (
     <div
-      ref={contentRef}
       popover="auto"
       data-state={open ? "open" : "closed"}
       className={cn("combobox-content", className)}
       {...props}
+      ref={refs}
     >
       {children}
     </div>
@@ -628,6 +649,7 @@ export function ComboboxItem({
   } = useContext(ComboboxContext)
   const id = useId()
   const itemRef = useRef(null)
+  const refs = useComposedRefs(itemRef, props.ref)
   const selected = multiple
     ? Array.isArray(value) && value.includes(itemValue)
     : value === itemValue
@@ -666,7 +688,6 @@ export function ComboboxItem({
 
   return (
     <div
-      ref={itemRef}
       id={id}
       role="option"
       hidden={visible ? undefined : true}
@@ -680,6 +701,7 @@ export function ComboboxItem({
       onPointerLeave={handlePointerLeave}
       {...(disabled ? { "aria-disabled": "true", "data-disabled": "" } : {})}
       {...props}
+      ref={refs}
     >
       <span className="combobox-item-text">{children}</span>
       <span className="combobox-item-indicator">

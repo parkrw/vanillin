@@ -1,4 +1,7 @@
-export default async function run({ page, baseUrl, test, eq, near }) {
+import { mounter } from "./helpers/mount.mjs"
+import { openRoute } from "./route.mjs"
+
+export default async function run({ page, baseUrl, test, eq, near, repoRoot }) {
   await page.goto(`${baseUrl}/#scroll-area`)
 
   const el = (pg, part = "") => page.locator(`[data-pg="${pg}"] ${part}`.trim())
@@ -490,5 +493,18 @@ export default async function run({ page, baseUrl, test, eq, near }) {
 
     const scrollTop = await ancestor.evaluate((node) => node.scrollTop)
     eq(scrollTop, 0, "the ancestor did not move: containment held at the boundary")
+  })
+
+  await openRoute(page, baseUrl, "scroll-area")
+  const mount = mounter({ page, repoRoot })
+
+  await test("a ref on the root leaves the overlay bar in place", async () => {
+    await mount(["ui/scroll-area/scroll-area.jsx"], ({ React, h, kit, probe }) => () => {
+      probe.ref = React.useRef(null)
+      return h(kit.ScrollArea, { ref: probe.ref, style: { height: 100 } }, h("div", { style: { height: 900 } }))
+    }, async ({ at }) => {
+      await at(".scroll-area-scrollbar").waitFor({ state: "attached" })
+      eq(await page.evaluate(() => window.__probe.ref.current.className), "scroll-area")
+    })
   })
 }

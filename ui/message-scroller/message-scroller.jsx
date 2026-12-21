@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { cn } from "../../lib/cn.js"
+import { useComposedRefs } from "../../lib/compose-refs.js"
 
 const MessageScrollerContext = createContext(null)
 
@@ -88,6 +89,7 @@ export function MessageScroller({ className, ...props }) {
 export function MessageScrollerViewport({ preserveScrollOnPrepend = true, className, ...props }) {
   const { viewportRef, contentRef, autoScroll, defaultScrollPosition, followingRef, setFollowing } =
     useContext(MessageScrollerContext)
+  const refs = useComposedRefs(viewportRef, props.ref)
 
   useLayoutEffect(() => {
     const viewport = viewportRef.current
@@ -128,6 +130,7 @@ export function MessageScrollerViewport({ preserveScrollOnPrepend = true, classN
       prevScrollHeight = viewport.scrollHeight
     })
     resizes.observe(content)
+    resizes.observe(viewport)
 
     const onScroll = () => {
       if (!autoScroll || followingRef.current) return
@@ -165,13 +168,14 @@ export function MessageScrollerViewport({ preserveScrollOnPrepend = true, classN
   }, [viewportRef, contentRef, autoScroll, preserveScrollOnPrepend, followingRef, setFollowing])
 
   return (
-    <div ref={viewportRef} tabIndex={0} className={cn("message-scroller-viewport", className)} {...props} />
+    <div tabIndex={0} className={cn("message-scroller-viewport", className)} {...props} ref={refs} />
   )
 }
 
 export function MessageScrollerContent({ className, ...props }) {
   const { contentRef } = useContext(MessageScrollerContext)
-  return <div ref={contentRef} className={cn("message-scroller-content", className)} {...props} />
+  const refs = useComposedRefs(contentRef, props.ref)
+  return <div className={cn("message-scroller-content", className)} {...props} ref={refs} />
 }
 
 /** Inert (disabled, `data-active="false"`) until there is content below the fold. */

@@ -26,7 +26,7 @@ import { Button } from "./components/ui/button/button.jsx"
 import "./components/ui/button/button.css"
 ```
 
-**React 19 or newer is required**, and `package.json` declares it as an optional peer dependency. A React 18 project therefore fails the install with `ERESOLVE` instead of discovering the mismatch at runtime, while a project with no React yet installs the CLI alone — the peer is optional precisely so that `van` never drags React into your tree. Eight components use React 19 APIs that have no React 18 equivalent: `ui/select`, `ui/combobox`, `ui/resizable`, `ui/field-list`, `ui/page-header`, `ui/topology-chart` and `ui/composer` take `ref` as a plain prop (on 18 the ref silently never attaches), and `ui/form` imports `useActionState` and `useFormStatus`. Everything in `lib/` is React-18-clean, so the coupling is those eight files. The CLI itself is Node-stdlib only and needs Node 18.17 or newer.
+**React 19 or newer is required**, and `package.json` declares it as an optional peer dependency. A React 18 project therefore fails the install with `ERESOLVE` instead of discovering the mismatch at runtime, while a project with no React yet installs the CLI alone — the peer is optional precisely so that `van` never drags React into your tree. The components use React 19 APIs that have no React 18 equivalent: they take `ref` as a plain prop (on 18 the ref silently never attaches), and `ui/form` imports `useActionState` and `useFormStatus`. Everything in `lib/` is React-18-clean, so the coupling is `ui/` alone. The CLI itself is Node-stdlib only and needs Node 18.17 or newer.
 
 There is nothing to install at runtime — your bundler (Vite, Next, …) compiles the JSX. Copying the folders by hand works exactly as well: `styles/globals.css`, then `lib/`, then the `ui/<component>/` directories you want, keeping `lib/` and `ui/` as siblings.
 
@@ -77,6 +77,7 @@ The components are files in your project, so an AI agent reads and edits them li
   ```
 
 - **`as` prop** replaces Radix's `asChild` for rendering a different element/component: `<CollapsibleTrigger as={Button}>`.
+- **Your `ref` and event handlers join the component's own** instead of replacing them.
 - **Subcomponent names match the originals exactly** (`AccordionItem`, `TabsTrigger`, …), so upstream docs and examples map 1:1.
 - **Styling hooks**: components expose `data-state` (`open`/`closed`, `checked`, `active`…), `data-orientation`, and `data-disabled` attributes; every part has a stable class (`.accordion-trigger`, `.slider-thumb`). Override by targeting those, or pass `className`.
 

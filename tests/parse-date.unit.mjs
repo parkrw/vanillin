@@ -41,6 +41,11 @@ function dateEq(result, y, m, d, label) {
 /*  Keywords                                                          */
 /* ------------------------------------------------------------------ */
 
+test("a relative date past the calendar's end is not a date", () => {
+  for (const text of ["in 99999999999 days", "99999999999 weeks ago", "in 9999999999 months"])
+    eq(parseDate(text, { referenceDate: REF }), null, text)
+})
+
 test("today", () => {
   dateEq(parseDate("today", { referenceDate: REF }), 2026, 2, 4, "today")
 })

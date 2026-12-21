@@ -1,9 +1,12 @@
+import { mounter } from "./helpers/mount.mjs"
+import { openRoute } from "./route.mjs"
+
 const settle = (page) =>
   page.evaluate(
     () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
   )
 
-export default async function run({ page, baseUrl, test, eq, near }) {
+export default async function run({ page, baseUrl, test, eq, near, repoRoot }) {
   await page.goto(`${baseUrl}/#message-scroller`)
   await page.waitForSelector(".message-scroller")
 
@@ -116,5 +119,24 @@ export default async function run({ page, baseUrl, test, eq, near }) {
       "start:true end:false",
       "at bottom"
     )
+  })
+
+  await openRoute(page, baseUrl, "message-scroller")
+  const mount = mounter({ page, repoRoot })
+
+  await test("a followed list keeps its newest message in view when the viewport shrinks", async () => {
+    await mount(["ui/message-scroller/message-scroller.jsx"], ({ React, h, kit, probe }) => () => {
+      const [height, setHeight] = React.useState(300)
+      probe.setHeight = setHeight
+      return h(kit.MessageScrollerProvider, null, h(kit.MessageScroller, { style: { height } },
+        h(kit.MessageScrollerViewport, null, h(kit.MessageScrollerContent, null, Array.from({ length: 20 }, (_, i) => h("p", { key: i, style: { height: 40, margin: 0 } }, i))))))
+    }, async ({ at }) => {
+      const below = () => at(".message-scroller-viewport").evaluate((el) => Math.round(el.scrollHeight - el.scrollTop - el.clientHeight))
+      eq(await below(), 0, "precondition: at the end")
+      await page.evaluate(() => window.__probe.setHeight(160))
+      await page.waitForFunction(() => document.querySelector("#probe .message-scroller-viewport").clientHeight < 200)
+      await page.waitForTimeout(80)
+      eq(await below(), 0, "still at the end")
+    })
   })
 }

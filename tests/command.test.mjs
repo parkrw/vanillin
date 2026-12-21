@@ -1,4 +1,7 @@
-export default async function run({ page, baseUrl, test, eq }) {
+import { mounter } from "./helpers/mount.mjs"
+import { openRoute } from "./route.mjs"
+
+export default async function run({ page, baseUrl, test, eq, repoRoot }) {
   await page.goto(`${baseUrl}/#command`)
 
   const input = page.locator('[data-pg="cmd-input"]')
@@ -268,5 +271,22 @@ export default async function run({ page, baseUrl, test, eq }) {
     const emptyCount = await page.locator('[data-pg="cmd-async-empty"]').count()
     eq(emptyCount, 0, "CommandEmpty suppressed while loading")
     await asyncInput.fill("")
+  })
+
+  await openRoute(page, baseUrl, "command")
+  const mount = mounter({ page, repoRoot })
+
+  await test("Enter that confirms an IME composition runs no command", async () => {
+    await mount(["ui/command/command.jsx"], ({ h, kit, log }) => () =>
+      h(kit.Command, null, h(kit.CommandInput, { id: "ci" }), h(kit.CommandList, null, h(kit.CommandItem, { value: "deploy", onSelect: () => log.push("ran") }, "Deploy"))),
+    async ({ at, log }) => {
+      const enter = (init) => at("#ci").evaluate((el, init) => el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true, ...init })), init)
+      await page.waitForFunction(() => document.querySelector("#ci").getAttribute("aria-activedescendant"))
+      await enter({ isComposing: true })
+      await enter({ keyCode: 229 })
+      eq(await log(), "[]", "both spellings of a composing Enter")
+      await enter({})
+      eq(await log(), '["ran"]', "a plain Enter runs it")
+    })
   })
 }

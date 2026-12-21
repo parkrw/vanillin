@@ -1,3 +1,6 @@
+import { mounter } from "./helpers/mount.mjs"
+import { openRoute } from "./route.mjs"
+
 export default async function run({ page, baseUrl, test, eq, repoRoot }) {
   await page.goto(`${baseUrl}/#dialog`)
 
@@ -426,4 +429,55 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
     for (const [name, type] of Object.entries(types)) eq(type, "button button", name)
   })
 
+  await openRoute(page, baseUrl, "dialog")
+  const mount = mounter({ page, repoRoot })
+
+  for (const [slug, Outer, Content] of [["dialog", "Dialog", "DialogContent"], ["drawer", "Drawer", "DrawerContent"]]) {
+    await test(`a press on a nested dialog's backdrop leaves the ${slug} around it open`, async () => {
+      const define = `({ React, h, kit, log }) => () => {
+        const [inner, setInner] = React.useState(false)
+        return h(kit.${Outer}, { defaultOpen: true, onOpenChange: (open) => log.push(open) },
+          h(kit.${Content}, { id: "outer", "aria-label": "Outer" },
+            h("button", { id: "ask", onClick: () => setInner(true) }, "Ask"),
+            h(kit.Dialog, { open: inner, onOpenChange: setInner },
+              h(kit.DialogContent, { id: "inner", "aria-label": "Inner" }, "Discard?"))))
+      }`
+      await mount([`ui/${slug}/${slug}.jsx`, "ui/dialog/dialog.jsx"], { toString: () => define }, async ({ log }) => {
+        await page.locator("#ask").click()
+        await page.waitForSelector("#inner[open]")
+        eq(await page.locator("dialog[open]").count(), 2, "precondition: both are open")
+        await page.mouse.click(4, 4)
+        await page.waitForFunction(() => !document.querySelector("#inner[open]"))
+        eq(await page.locator("#outer[open]").getAttribute("data-state"), "open", "the outer one stays")
+        eq(await log(), "[]", "and never asked to close")
+        await page.mouse.click(4, 4)
+        await page.waitForFunction(() => !document.querySelector("#outer[open]"))
+        eq(await log(), "[false]", "its own backdrop still closes it")
+      })
+    })
+  }
+
+  await test("a file picker canceled inside a dialog leaves the dialog open", async () => {
+    await mount(["ui/dialog/dialog.jsx"], ({ h, kit, log }) => () =>
+      h(kit.Dialog, { defaultOpen: true, onOpenChange: (open) => log.push(open) },
+        h(kit.DialogContent, { id: "outer", "aria-label": "Upload" }, h("input", { type: "file" }))),
+    async ({ log }) => {
+      await page.locator("#outer input").evaluate((input) => input.dispatchEvent(new Event("cancel", { bubbles: true })))
+      eq(await log(), "[]", "the picker's cancel is not the dialog's")
+      await page.keyboard.press("Escape")
+      await page.waitForFunction(() => !document.querySelector("#outer"))
+      eq((await log()).includes("false"), true, "the dialog's own cancel closes it")
+    })
+  })
+
+  await test("onCancel keeps the dialog open by preventing the close", async () => {
+    await mount(["ui/dialog/dialog.jsx"], ({ h, kit, log }) => () =>
+      h(kit.Dialog, { defaultOpen: true, onOpenChange: (open) => log.push(open) },
+        h(kit.DialogContent, { id: "outer", "aria-label": "Busy", onCancel: (event) => { event.preventDefault(); log.push("cancel") } })),
+    async ({ log }) => {
+      await page.keyboard.press("Escape")
+      eq(await log(), '["cancel"]', "asked, and held")
+      eq(await page.locator("#outer[open]").count(), 1, "still open")
+    })
+  })
 }

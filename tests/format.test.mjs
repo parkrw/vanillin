@@ -1,3 +1,6 @@
+import { mounter } from "./helpers/mount.mjs"
+import { openRoute } from "./route.mjs"
+
 export default async function run({ page, baseUrl, test, eq, repoRoot }) {
   await page.goto(`${baseUrl}/#format`)
   await page.locator('[data-pg="rt-5m"]').waitFor()
@@ -312,5 +315,62 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
     eq(probe.fine, "1,023.999 KiB", "with the decimals to show it, it stays below the unit")
     eq(probe.ago.join(), "1 minute ago,1 hour ago,59 minutes ago,yesterday,last week,last year")
     eq(JSON.stringify(probe.ahead), '{"text":"next week","unit":"week"}', "the unit follows the text")
+  })
+
+  await openRoute(page, baseUrl, "format")
+  const mount = mounter({ page, repoRoot })
+
+  await test("Cost takes either digit bound alone", async () => {
+    await mount(["ui/format/format.jsx"], ({ h, kit }) => () => [
+      h(kit.Cost, { key: 1, value: 12, maximumFractionDigits: 0 }),
+      h(kit.Cost, { key: 2, value: 5, minimumFractionDigits: 3 }),
+      h(kit.Cost, { key: 3, value: 5 }),
+    ], async ({ at }) => {
+      eq((await at(".format-cost").allTextContents()).join(" "), "$12 $5.000 $5.00")
+    })
+  })
+
+  await test("RelativeTime shows nothing for a date it cannot read, and clears when its date goes", async () => {
+    await mount(["ui/format/format.jsx"], ({ React, h, kit, probe }) => () => {
+      const [date, setDate] = React.useState(() => Date.now() - 120000)
+      probe.setDate = setDate
+      return [h(kit.RelativeTime, { key: 1, date: new Date("bad"), live: true }), h(kit.RelativeTime, { key: 2, date: "not a date" }), h(kit.RelativeTime, { key: 3, id: "gone", date })]
+    }, async ({ at }) => {
+      const shown = await at("time").evaluateAll((els) => els.map((el) => [el.textContent, el.getAttribute("datetime"), el.getAttribute("title")]))
+      eq(JSON.stringify(shown.slice(0, 2)), '[["",null,null],["",null,null]]', "no text and no machine date")
+      eq(shown[2][0], "2 minutes ago", "precondition: a good date reads")
+      await page.evaluate(() => window.__probe.setDate(null))
+      await page.waitForFunction(() => document.querySelector("#gone").textContent === "")
+    })
+  })
+
+  await test("a fresh live time ticks within seconds beside hours-old ones, also in a busy feed", async () => {
+    const context = await page.context().browser().newContext()
+    const clocked = await context.newPage()
+    try {
+      await clocked.clock.install({ time: new Date(2026, 11, 12, 9, 0, 0) })
+      await openRoute(clocked, baseUrl, "separator")
+      await mounter({ page: clocked, repoRoot })(["ui/format/format.jsx"], ({ React, h, kit, probe }) => () => {
+        const [fresh, setFresh] = React.useState([])
+        probe.join = () => setFresh((list) => [...list, Date.now()])
+        return [h(kit.RelativeTime, { key: "old", live: true, date: Date.now() - 5 * 3600000 }), ...fresh.map((date, i) => h(kit.RelativeTime, { key: i, live: true, date }))]
+      }, async ({ at }) => {
+        const age = async () => parseInt((await at("time").nth(1).textContent()).match(/\d+/)?.[0] ?? "0", 10)
+        await clocked.clock.runFor(6000)
+        eq(await at("time").first().textContent(), "5 hours ago", "precondition: the shared timer has slowed for an old item")
+        await clocked.evaluate(() => window.__probe.join())
+        eq(await age(), 0, "precondition: it starts at now")
+        await clocked.clock.runFor(6000)
+        const first = await age()
+        eq(first >= 5, true, `five seconds later it reads ${first}`)
+        for (let i = 0; i < 4; i++) {
+          await clocked.evaluate(() => window.__probe.join())
+          await clocked.clock.runFor(4000)
+        }
+        eq((await age()) >= first + 10, true, `items joining every four seconds hold no tick back: ${await age()}`)
+      })
+    } finally {
+      await context.close()
+    }
   })
 }

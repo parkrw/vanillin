@@ -2,6 +2,7 @@ import { createContext, useContext, useId, useLayoutEffect, useRef } from "react
 import { cn } from "../../lib/cn.js"
 import { useControllableState } from "../../lib/use-controllable-state.js"
 import { usePresence } from "../../lib/use-presence.js"
+import { useComposedRefs } from "../../lib/compose-refs.js"
 
 const AccordionContext = createContext(null)
 const AccordionItemContext = createContext(null)
@@ -23,6 +24,7 @@ export function Accordion({
   ...props
 }) {
   const ref = useRef(null)
+  const refs = useComposedRefs(ref, props.ref)
   const [current, setValue] = useControllableState({
     value,
     defaultValue: defaultValue ?? (type === "multiple" ? [] : ""),
@@ -46,7 +48,6 @@ export function Accordion({
   return (
     <AccordionContext.Provider value={{ isOpen, toggleValue }}>
       <div
-        ref={ref}
         className={cn("accordion", className)}
         onKeyDown={(event) => {
           onKeyDown?.(event)
@@ -67,6 +68,7 @@ export function Accordion({
           next?.focus()
         }}
         {...props}
+        ref={refs}
       />
     </AccordionContext.Provider>
   )
@@ -134,6 +136,7 @@ export function AccordionTrigger({ className, children, onClick, ...props }) {
 export function AccordionContent({ className, children, ...props }) {
   const { open, triggerId, contentId } = useContext(AccordionItemContext)
   const ref = useRef(null)
+  const refs = useComposedRefs(ref, props.ref)
   const present = usePresence(open, ref)
   // Content open on its first render is open at first paint: only a toggle
   // animates it. Cleared on the first unmount rather than after one effect run,
@@ -165,13 +168,13 @@ export function AccordionContent({ className, children, ...props }) {
   if (!present) return null
   return (
     <div
-      ref={ref}
       role="region"
       id={contentId}
       aria-labelledby={triggerId}
       data-state={open ? "open" : "closed"}
       className="accordion-content"
       {...props}
+      ref={refs}
     >
       <div className={cn("accordion-content-inner", className)}>{children}</div>
     </div>

@@ -1,3 +1,6 @@
+import { mounter } from "./helpers/mount.mjs"
+import { openRoute } from "./route.mjs"
+
 export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
   await page.goto(`${baseUrl}/#carousel`)
 
@@ -1381,5 +1384,24 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     } finally {
       page.off("pageerror", onError)
     }
+  })
+
+  await openRoute(page, baseUrl, "carousel")
+  const mount = mounter({ page, repoRoot })
+
+  await test("a select listener reads the slide just reached, once per move, under StrictMode too", async () => {
+    await mount(["ui/carousel/carousel.jsx"], ({ React, h, kit, log, probe }) => () => {
+      const setApi = React.useCallback((api) => {
+        if (probe.api) return
+        probe.api = api
+        api.on("select", () => log.push([api.selectedScrollSnap(), api.canScrollPrev()]))
+      }, [])
+      return h(React.StrictMode, null, h(kit.Carousel, { setApi }, h(kit.CarouselContent, null, [1, 2, 3].map((n) => h(kit.CarouselItem, { key: n }, h("div", { style: { height: 60 } }, n))))))
+    }, async ({ log }) => {
+      await page.evaluate(() => window.__probe.api.scrollNext())
+      await page.waitForFunction(() => window.__probe.log.length > 0)
+      await page.waitForTimeout(500)
+      eq(await log(), "[[1,true]]")
+    })
   })
 }

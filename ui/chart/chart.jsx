@@ -36,6 +36,7 @@ import {
   radarPath,
   polarGridPath,
 } from "../../lib/chart-math.js"
+import { useComposedRefs } from "../../lib/compose-refs.js"
 import {
   ActiveIndexContext,
   ChartContext,
@@ -289,7 +290,7 @@ export function ChartLegendContent({ className, hideIcon = false, payload, verti
                   style={item.inactive ? undefined : item.pattern ? { "--chart-swatch": item.color } : { backgroundColor: item.color }}
                 />
               )}
-              {itemConfig?.label}
+              {itemConfig?.label ?? (toggleProps ? item.value : null)}
             </Item>
           )
         })}
@@ -410,7 +411,7 @@ function categoryGapFraction(gap, step) {
 
 function seriesColor(role, props, index) {
   const explicit = role === "bar" ? props.fill : role === "line" ? props.stroke : (props.stroke ?? props.fill)
-  return explicit ?? `var(--chart-${(index % PALETTE_SIZE) + 1})`
+  return explicit ?? paletteColor(index)
 }
 
 /*
@@ -905,7 +906,7 @@ function withTooltipFormatters(table, tooltip) {
 
 function CartesianChart({
   kind = "category",
-  data = [],
+  data = EMPTY_DATA,
   layout = "horizontal",
   margin,
   barCategoryGap = "10%",
@@ -994,6 +995,7 @@ function CartesianChart({
     syncId,
     nav: seriesNav(computed),
   })
+  const refs = useComposedRefs(layoutRef, props.ref)
   const hostLayout = computed.focus ? computed.focus(activeSeries ?? computed.seriesAt(pointer.point)) : computed
 
   const showCursor = !scatter && tooltipEl && tooltipEl.props.cursor !== false && activeIndex != null && activeIndex < computed.category.count
@@ -1036,7 +1038,7 @@ function CartesianChart({
         <ActiveSeriesContext.Provider value={activeSeries}>
           <PointerContext.Provider value={pointer}>
             <VisibilityContext.Provider value={visibility}>
-              <div ref={layoutRef} className={cn("chart-layout", className)} data-layout={scatter ? "scatter" : layout} {...props}>
+              <div className={cn("chart-layout", className)} data-layout={scatter ? "scatter" : layout} {...props} ref={refs}>
                 {legendTop ? legendEl : null}
                 <div className="chart-plot" ref={plotRef} inert={covered || undefined}>
                   <svg
@@ -1501,6 +1503,7 @@ function PolarChart({
     indexAt: computed.indexAt,
     nav: seriesNav(computed),
   })
+  const refs = useComposedRefs(layoutRef, props.ref)
 
   const hostLayout = computed.focus ? computed.focus(activeSeries ?? computed.seriesAt(pointer.point)) : computed
   // The open table paints over the plot and legend, so focus must not be able to land beneath it. A table that renders nothing covers nothing.
@@ -1518,7 +1521,7 @@ function PolarChart({
         <ActiveSeriesContext.Provider value={activeSeries}>
           <PointerContext.Provider value={pointer}>
             <PolarViewBoxContext.Provider value={viewBox}>
-              <div ref={layoutRef} className={cn("chart-layout", className)} data-layout={kind} {...props}>
+              <div className={cn("chart-layout", className)} data-layout={kind} {...props} ref={refs}>
                 {legendTop ? legendEl : null}
                 <div className="chart-plot" ref={plotRef} inert={covered || undefined}>
                   <svg
@@ -1663,8 +1666,8 @@ export function Bar({
   const rects = entry.stack.map((p, i) => {
     if (entry.values[i] == null) return null
     const start = category.scale.start(i) + entry.slot.offset
-    const base = value.scale(p.y0)
-    const end = value.scale(p.y1)
+    const base = value.scale(layout.clampValue(p.y0))
+    const end = value.scale(layout.clampValue(p.y1))
     return vertical
       ? { x: base, y: start, width: end - base, height: entry.slot.size }
       : { x: start, y: end, width: entry.slot.size, height: base - end }

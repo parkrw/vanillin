@@ -1,4 +1,7 @@
-export default async function run({ page, baseUrl, test, eq, near }) {
+import { mounter } from "./helpers/mount.mjs"
+import { openRoute } from "./route.mjs"
+
+export default async function run({ page, baseUrl, test, eq, near, repoRoot }) {
   await page.goto(`${baseUrl}/#drawer`)
 
   const drawer = page.locator(".drawer")
@@ -365,4 +368,86 @@ export default async function run({ page, baseUrl, test, eq, near }) {
   })
 
   await cdp?.detach()
+
+  await openRoute(page, baseUrl, "drawer")
+  const mount = mounter({ page, repoRoot })
+
+  await test("a drawer whose owner refuses the swipe comes back into view", async () => {
+    await mount(["ui/drawer/drawer.jsx"], ({ h, kit, log }) => () =>
+      h(kit.Drawer, { open: true, onOpenChange: (open) => log.push(open) },
+        h(kit.DrawerContent, { id: "kept", "aria-label": "Kept", style: { height: 240 } }, "Unsaved")),
+    async ({ log }) => {
+      const top = () => page.locator("#kept").evaluate((el) => el.getBoundingClientRect().top)
+      await page.waitForFunction(() => document.querySelector("#kept").getAnimations().length === 0)
+      const before = await top()
+      const box = await page.locator("#kept").boundingBox()
+      await page.mouse.move(box.x + box.width / 2, box.y + 40)
+      await page.mouse.down()
+      await page.mouse.move(box.x + box.width / 2, box.y + 200, { steps: 10 })
+      eq((await top()) > before + 60, true, "precondition: the swipe moved it")
+      await page.mouse.up()
+      await page.waitForFunction((top) => Math.abs(document.querySelector("#kept").getBoundingClientRect().top - top) < 1, before)
+      eq(await log(), "[false]", "the owner was asked once")
+      eq(await page.locator("#kept").getAttribute("data-state"), "open")
+    })
+  })
+
+  await test("a canceled swipe ends even when the caller prevents the default", async () => {
+    await mount(["ui/drawer/drawer.jsx"], ({ h, kit, probe }) => () =>
+      h(kit.Drawer, { defaultOpen: true },
+        h(kit.DrawerContent, {
+          id: "held", "aria-label": "Held", style: { height: 240 },
+          onPointerDown: (event) => { probe.pointerId = event.pointerId },
+          onPointerCancel: (event) => event.preventDefault(),
+        }, "Body")),
+    async () => {
+      await page.waitForFunction(() => document.querySelector("#held").getAnimations().length === 0)
+      const box = await page.locator("#held").boundingBox()
+      const x = box.x + box.width / 2
+      const transform = () => page.locator("#held").evaluate((el) => el.style.transform)
+      await page.mouse.move(x, box.y + 40)
+      await page.mouse.down()
+      await page.mouse.move(x, box.y + 90, { steps: 5 })
+      eq((await transform()) !== "", true, "precondition: the swipe moved it")
+      await page.evaluate(() => document.querySelector("#held").dispatchEvent(
+        new PointerEvent("pointercancel", { pointerId: window.__probe.pointerId, bubbles: true })))
+      const after = await transform()
+      await page.mouse.up()
+      eq(after, "", "the canceled swipe let go")
+    })
+  })
+
+  await test("a drag inside a dialog nested in a drawer leaves the drawer where it is", async () => {
+    await mount(["ui/drawer/drawer.jsx", "ui/dialog/dialog.jsx"], ({ React, h, kit, log, probe }) => () => {
+      const [inner, setInner] = React.useState(false)
+      Object.assign(probe, { setInner })
+      return h(kit.Drawer, { defaultOpen: true, onOpenChange: (open) => log.push(open) },
+        h(kit.DrawerContent, { id: "around", "aria-label": "Around", style: { height: 240 } }, "Body",
+          h(kit.Dialog, { open: inner, onOpenChange: setInner },
+            h(kit.DialogContent, { id: "nested", "aria-label": "Nested" }, "Discard?"))))
+    }, async ({ log }) => {
+      const transform = () => page.locator("#around").evaluate((el) => el.style.transform)
+      const drag = async (x, y) => {
+        await page.mouse.move(x, y)
+        await page.mouse.down()
+        await page.mouse.move(x, y + 60, { steps: 6 })
+        const moved = await transform()
+        await page.mouse.move(x, y, { steps: 6 })
+        await page.waitForTimeout(150)
+        await page.mouse.up()
+        return moved
+      }
+      const settled = (id) => page.waitForFunction((id) => document.querySelector(id + "[open]")?.getAnimations().length === 0, id)
+      await settled("#around")
+      await page.evaluate(() => window.__probe.setInner(true))
+      await settled("#nested")
+      const nested = await page.locator("#nested").boundingBox()
+      eq(await drag(nested.x + nested.width / 2, nested.y + nested.height / 2), "", "the drawer did not follow")
+      await page.evaluate(() => window.__probe.setInner(false))
+      await page.waitForFunction(() => !document.querySelector("#nested[open]"))
+      const around = await page.locator("#around").boundingBox()
+      eq((await drag(around.x + around.width / 2, around.y + 40)) !== "", true, "its own drag still moves it")
+      eq(await log(), "[]", "neither drag asked it to close")
+    })
+  })
 }

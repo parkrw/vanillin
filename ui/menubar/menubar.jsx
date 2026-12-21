@@ -3,6 +3,7 @@ import { cn } from "../../lib/cn.js"
 import { useControllableState } from "../../lib/use-controllable-state.js"
 import { useRovingFocus } from "../../lib/use-roving-focus.js"
 import { useDirection } from "../../lib/direction.jsx"
+import { useComposedRefs } from "../../lib/compose-refs.js"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -37,6 +38,7 @@ export function Menubar({ value, defaultValue = "", onValueChange, className, ch
     onChange: onValueChange,
   })
   const menubarRef = useRef(null)
+  const refs = useComposedRefs(menubarRef, props.ref)
 
   useRovingFocus(menubarRef, { orientation: "horizontal", selector: "[data-menubar-trigger]" })
 
@@ -59,7 +61,7 @@ export function Menubar({ value, defaultValue = "", onValueChange, className, ch
 
   return (
     <MenubarContext.Provider value={{ value: current, setValue, moveToAdjacent }}>
-      <div ref={menubarRef} role="menubar" className={cn("menubar", className)} {...props}>
+      <div role="menubar" className={cn("menubar", className)} {...props} ref={refs}>
         {children}
       </div>
     </MenubarContext.Provider>
@@ -92,6 +94,7 @@ export function MenubarTrigger({ as: Comp = "button", onClick, onKeyDown, onPoin
   const { value, setValue } = useContext(MenubarContext)
   const { menuValue } = useContext(MenubarMenuContext)
   const { open, triggerRef, contentId, focusLastRef, skipItemFocusRef } = useDropdownMenu()
+  const refs = useComposedRefs(triggerRef, props.ref)
 
   // Pointerdown light-dismisses the open popover natively; its queued toggle
   // event may sync state to closed before or after the click arrives. Snapshot
@@ -145,7 +148,6 @@ export function MenubarTrigger({ as: Comp = "button", onClick, onKeyDown, onPoin
 
   return (
     <Comp
-      ref={triggerRef}
       type={typeof Comp === "string" && Comp !== "button" ? undefined : "button"}
       role="menuitem"
       aria-haspopup="menu"
@@ -160,6 +162,7 @@ export function MenubarTrigger({ as: Comp = "button", onClick, onKeyDown, onPoin
       onPointerDown={handlePointerDown}
       onPointerEnter={handlePointerEnter}
       {...props}
+      ref={refs}
     />
   )
 }

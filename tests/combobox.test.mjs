@@ -1,6 +1,8 @@
 import { firstFrame } from "./helpers/first-frame.mjs"
+import { mounter } from "./helpers/mount.mjs"
+import { openRoute } from "./route.mjs"
 
-export default async function run({ page, baseUrl, test, eq, near }) {
+export default async function run({ page, baseUrl, test, eq, near, repoRoot }) {
   await page.goto(`${baseUrl}/#combobox`)
   const { armFirstFrame, expectFirstFrameInPlace, nearViewportBottom } = firstFrame({ page, eq, near })
 
@@ -371,6 +373,76 @@ export default async function run({ page, baseUrl, test, eq, near }) {
       eq(steady.side, "top", "flipped above the input")
       await page.keyboard.press("Escape")
       await waitAllClosed()
+    })
+  })
+
+  await openRoute(page, baseUrl, "combobox")
+  const mount = mounter({ page, repoRoot })
+
+  const fruit = `["apple", "pear"].map((v) => h(kit.ComboboxItem, { key: v, value: v }, v[0].toUpperCase() + v.slice(1)))`
+  const combobox = (props, around = "box") => ({ toString: () => `({ React, h, kit, log, probe }) => () => {
+    const [value, setValue] = React.useState("apple")
+    probe.setValue = setValue
+    const box = h(kit.Combobox, ${props}, h(kit.ComboboxInput, { id: "cb" }), h(kit.ComboboxContent, null, h(kit.ComboboxList, null, ${fruit})))
+    return ${around}
+  }` })
+  const boxPath = ["ui/combobox/combobox.jsx"]
+
+  await test("the closed input shows the label of its value, set at first or by the owner later", async () => {
+    await mount(boxPath, combobox("{ value, onInputValueChange: (text) => log.push(text) }"), async ({ at }) => {
+      eq(await at("#cb").inputValue(), "Apple", "children name the value on the first render")
+      await page.evaluate(() => window.__probe.setValue("pear"))
+      await page.waitForFunction(() => document.querySelector("#cb").value === "Pear")
+      await page.evaluate(() => window.__probe.setValue(""))
+      await page.waitForFunction(() => document.querySelector("#cb").value === "")
+    })
+  })
+
+  await test("text the owner starts with stands until the list closes on it", async () => {
+    await mount(boxPath, combobox('{ defaultInputValue: "hello" }'), async ({ at }) => {
+      eq(await at("#cb").inputValue(), "hello", "defaultInputValue")
+      await at("#cb").click()
+      await page.keyboard.press("Escape")
+      await page.waitForFunction(() => document.querySelector("#cb").value === "")
+    })
+    await mount(boxPath, combobox('{ inputValue: "zzz", onInputValueChange: (text) => log.push(text) }'), async ({ at, log }) => {
+      eq(await at("#cb").inputValue(), "zzz", "inputValue")
+      eq(await log(), "[]", "and the owner is not told to clear it")
+    })
+  })
+
+  await test("a form reset puts the default back in the input and in the submitted data", async () => {
+    await mount(boxPath, combobox('{ name: "fruit", defaultValue: "apple" }', 'h("form", null, box, h("button", { type: "reset" }, "Reset"))'), async ({ at }) => {
+      const sent = () => at("form").evaluate((form) => new FormData(form).get("fruit"))
+      await at("#cb").fill("pe")
+      await page.keyboard.press("ArrowDown")
+      await page.keyboard.press("Enter")
+      eq(await sent(), "pear", "precondition: Pear is picked")
+      await at("[type=reset]").click()
+      await page.waitForFunction(() => document.querySelector("#cb").value === "Apple")
+      eq(await sent(), "apple")
+    })
+  })
+
+  await test("Enter that confirms an IME composition picks nothing", async () => {
+    await mount(boxPath, combobox("{ autoHighlight: true, onValueChange: (next) => log.push(next) }"), async ({ at, log }) => {
+      const enter = (init) => at("#cb").evaluate((el, init) => el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true, ...init })), init)
+      await at("#cb").fill("pe")
+      await page.waitForFunction(() => document.querySelector("#cb").getAttribute("aria-activedescendant"))
+      await enter({ isComposing: true })
+      await enter({ keyCode: 229 })
+      eq(await log(), "[]", "both spellings of a composing Enter")
+      await enter({})
+      eq(await log(), '["pear"]', "a plain Enter picks")
+    })
+  })
+
+  await test("a handler on the Combobox root runs beside the input's own", async () => {
+    await mount(boxPath, combobox("{ onKeyDown: (event) => log.push(event.key), onChange: (event) => log.push(event.target.value) }"), async ({ at, log }) => {
+      await at("#cb").fill("pe")
+      await page.keyboard.press("ArrowDown")
+      eq(await log(), '["pe","ArrowDown"]')
+      eq((await at("#cb").getAttribute("aria-activedescendant")) !== null, true, "and the list still moves")
     })
   })
 }

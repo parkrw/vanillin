@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useCallback } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useLocale } from "../../lib/direction.jsx"
 import {
   formatRelativeTime,
@@ -17,7 +17,14 @@ import { cn } from "../../lib/cn.js"
 // ---------------------------------------------------------------------------
 
 const subscribers = new Set()
-let tickTimer = null
+let tickTimer
+let tickMs = 0
+
+function schedule(ms) {
+  clearInterval(tickTimer)
+  tickMs = ms
+  tickTimer = setInterval(tick, ms)
+}
 
 function tickCadence(unit) {
   if (unit === "second") return 5_000
@@ -31,20 +38,17 @@ function tick() {
     const ms = fn()
     if (ms < nextMs) nextMs = ms
   }
-  clearInterval(tickTimer)
-  tickTimer = setInterval(tick, nextMs)
+  schedule(nextMs)
 }
 
 function subscribe(fn) {
   subscribers.add(fn)
-  if (subscribers.size === 1) {
-    tickTimer = setInterval(tick, 5_000)
-  }
+  if (tickMs !== 5_000) schedule(5_000)
   return () => {
     subscribers.delete(fn)
     if (subscribers.size === 0) {
       clearInterval(tickTimer)
-      tickTimer = null
+      tickMs = 0
     }
   }
 }
@@ -72,13 +76,13 @@ export function RelativeTime({
   ...rest
 }) {
   const locale = useLocale()
-  const dateMs = typeof date === "number" ? date : date?.getTime()
+  const at = new Date(date ?? NaN)
+  const dateMs = at.getTime()
+  const known = !Number.isNaN(dateMs)
   const nowMs = now == null ? undefined : +now
-  const isoStr = date != null ? new Date(dateMs).toISOString() : undefined
+  const read = () => (known ? formatRelativeTime(dateMs, locale, nowMs) : { text: "", unit: "second" })
 
-  const [result, setResult] = useState(() =>
-    date != null ? formatRelativeTime(dateMs, locale, nowMs) : { text: "", unit: "second" }
-  )
+  const [result, setResult] = useState(read)
 
   const localeRef = useRef(locale)
   localeRef.current = locale
@@ -87,14 +91,12 @@ export function RelativeTime({
 
   // Update when locale, date or the injected basis changes (non-live)
   useEffect(() => {
-    if (date != null) {
-      setResult(formatRelativeTime(dateMs, locale, nowMs))
-    }
+    setResult(read())
   }, [dateMs, locale, nowMs]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Live ticking
   useEffect(() => {
-    if (!live || date == null) return
+    if (!live || !known) return
     // Immediately compute with real Date.now()
     const r = formatRelativeTime(dateRef.current, localeRef.current)
     setResult(r)
@@ -105,15 +107,12 @@ export function RelativeTime({
       return tickCadence(r.unit)
     })
     return unsub
-  }, [live, date != null]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  const absTitle =
-    date != null ? new Date(dateMs).toLocaleString(locale) : undefined
+  }, [live, known]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <time
-      dateTime={isoStr}
-      title={absTitle}
+      dateTime={known ? at.toISOString() : undefined}
+      title={known ? at.toLocaleString(locale) : undefined}
       className={cn("format-relative", className)}
       {...rest}
     >

@@ -1,6 +1,8 @@
 import { Children, cloneElement, createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { cn } from "../../lib/cn.js"
 import { useDirection } from "../../lib/direction.jsx"
+import { composeHandlers } from "../../lib/compose-handlers.js"
+import { useComposedRefs } from "../../lib/compose-refs.js"
 
 const CarouselContext = createContext(null)
 function useCarousel() { return useContext(CarouselContext) }
@@ -35,6 +37,7 @@ export function Carousel({
 }) {
   const direction = useDirection()
   const rootRef = useRef(null)
+  const refs = useComposedRefs(rootRef, props.ref)
   const contentRef = useRef(null)
   const [canScrollPrev, setCanScrollPrev] = useState(false)
   const [canScrollNext, setCanScrollNext] = useState(false)
@@ -124,12 +127,15 @@ export function Carousel({
     setCanScrollPrev((p) => (p === prev ? p : prev))
     setCanScrollNext((p) => (p === next ? p : next))
 
-    const idx = snapIndex()
-    setSelectedIndex((p) => {
-      if (p !== idx) { queueMicrotask(() => emit("select")); return idx }
-      return p
-    })
-  }, [direction, emit, getItems, loop, snapIndex, vertical])
+    setSelectedIndex(snapIndex())
+  }, [direction, getItems, loop, snapIndex, vertical])
+
+  const announcedRef = useRef(selectedIndex)
+  useEffect(() => {
+    if (announcedRef.current === selectedIndex) return
+    announcedRef.current = selectedIndex
+    emit("select")
+  }, [emit, selectedIndex])
 
   /** Compute the scroll offset delta to align a given element to the current snap alignment. */
   const alignOffset = useCallback(
@@ -284,7 +290,6 @@ export function Carousel({
   return (
     <CarouselContext.Provider value={ctx}>
       <div
-        ref={rootRef}
         role="region"
         aria-roledescription="carousel"
         tabIndex={0}
@@ -292,8 +297,9 @@ export function Carousel({
         data-align={align !== "start" ? align : undefined}
         data-loop={loop || undefined}
         className={cn("carousel", className)}
-        onKeyDown={onKeyDown}
         {...props}
+        ref={refs}
+        onKeyDown={composeHandlers(props.onKeyDown, onKeyDown)}
       >
         {children}
       </div>
@@ -365,6 +371,7 @@ export function CarouselContent({ className, children, ...props }) {
     vertical, direction, contentRef, syncState, nearestItem, snapIndex,
     scrollToItem, step, stepGoalRef, liveStepGoal, getItems, loop,
   } = useCarousel()
+  const refs = useComposedRefs(contentRef, props.ref)
   const dragRef = useRef(null)
   const recentringRef = useRef(false)
   const ownJumpRef = useRef(false)
@@ -686,13 +693,13 @@ export function CarouselContent({ className, children, ...props }) {
 
   return (
     <div
-      ref={contentRef}
       className={cn("carousel-content", className)}
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={onPointerUp}
-      onPointerCancel={onPointerUp}
       {...props}
+      ref={refs}
+      onPointerDown={composeHandlers(props.onPointerDown, onPointerDown)}
+      onPointerMove={composeHandlers(props.onPointerMove, onPointerMove)}
+      onPointerUp={composeHandlers(props.onPointerUp, onPointerUp, { always: true })}
+      onPointerCancel={composeHandlers(props.onPointerCancel, onPointerUp, { always: true })}
     >
       {content}
     </div>
@@ -726,8 +733,8 @@ export function CarouselPrevious({ className, as: Comp = "button", ...props }) {
       className={cn("btn btn--outline btn--icon carousel-nav carousel-previous", className)}
       disabled={!canScrollPrev}
       aria-label="Previous slide"
-      onClick={scrollPrev}
       {...props}
+      onClick={composeHandlers(props.onClick, scrollPrev)}
     >
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
         strokeLinecap="round" strokeLinejoin="round">
@@ -747,8 +754,8 @@ export function CarouselNext({ className, as: Comp = "button", ...props }) {
       className={cn("btn btn--outline btn--icon carousel-nav carousel-next", className)}
       disabled={!canScrollNext}
       aria-label="Next slide"
-      onClick={scrollNext}
       {...props}
+      onClick={composeHandlers(props.onClick, scrollNext)}
     >
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
         strokeLinecap="round" strokeLinejoin="round">

@@ -155,15 +155,12 @@ export function useActiveIndex({ count, defaultIndex, indexAt, trigger = "hover"
     const total = nav && current != null ? nav.countOf(current) : count
     // Up and Down pick a series, and a pie or scatter whose leading series is empty can still have another.
     if (!total && event.key !== "ArrowUp" && event.key !== "ArrowDown") return
-    const rtl = getComputedStyle(event.currentTarget).direction === "rtl"
-    const forward = rtl ? "ArrowLeft" : "ArrowRight"
-    const back = rtl ? "ArrowRight" : "ArrowLeft"
     let next
     switch (event.key) {
-      case forward:
+      case "ArrowRight":
         next = Math.min(total - 1, (activeIndex ?? -1) + 1)
         break
-      case back:
+      case "ArrowLeft":
         next = Math.max(0, (activeIndex ?? total) - 1)
         break
       case "Home":
@@ -186,6 +183,7 @@ export function useActiveIndex({ count, defaultIndex, indexAt, trigger = "hover"
         return
       }
       case "Escape":
+        if (activeIndex == null && activeSeries == null) return
         event.preventDefault()
         clear()
         return

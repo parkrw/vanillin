@@ -25,7 +25,10 @@
   min-block-size: 0;
 }
 
+/* No plot mirrors in RTL, so its labels must not either: an inherited rtl flips
+ * text-anchor="end" and lays the labels over the plot instead of beside it. */
 .chart-surface {
+  direction: ltr;
   display: block;
   overflow: visible;
   outline: none;
@@ -434,13 +437,6 @@ button.chart-legend-item {
   --boxplot-color: var(--color-box, var(--chart-1));
 }
 
-/* The plot does not mirror in RTL, so its labels must not either: an inherited
- * rtl flips text-anchor="end" and lays the labels over the plot instead of
- * beside it. */
-.chart-boxplot .chart-surface {
-  direction: ltr;
-}
-
 .chart-boxplot-box {
   fill: color-mix(in oklab, var(--boxplot-color) 22%, var(--background));
   stroke: var(--boxplot-color);
@@ -501,11 +497,6 @@ button.chart-legend-item {
   --candle-up: var(--color-up, var(--chart-2));
   --candle-down: var(--color-down, var(--chart-1));
   --candle-flat: var(--foreground);
-}
-
-/* The plot does not mirror in RTL, so its labels must not either. */
-.chart-candlestick .chart-surface {
-  direction: ltr;
 }
 
 .chart-candlestick-mark[data-direction="up"],
@@ -608,11 +599,6 @@ button.chart-legend-item {
  * palette colour otherwise. */
 .chart-funnel {
   --funnel-color: var(--color-funnel, var(--chart-1));
-}
-
-/* The plot does not mirror in RTL, so its labels must not either. */
-.chart-funnel .chart-surface {
-  direction: ltr;
 }
 
 .chart-funnel-stage {
@@ -765,13 +751,6 @@ button.chart-legend-item {
   font-variant-numeric: tabular-nums;
 }
 
-/* The grid does not mirror in RTL, so its labels must not either: an
- * inherited rtl flips text-anchor="end" and lays the row labels over the
- * first column. */
-.chart-heatmap .chart-surface {
-  direction: ltr;
-}
-
 .chart-heatmap-cell {
   stroke: none;
   rx: 2px;
@@ -834,10 +813,6 @@ button.chart-legend-item {
  * from the config entry named by its id (--color-<id>), else the chart palette
  * by position; a band takes its source node's colour, or its target's, or runs
  * a gradient between the two. */
-.chart-sankey .chart-surface {
-  direction: ltr;
-}
-
 .chart-sankey-node {
   fill: var(--sankey-color);
 }
@@ -946,11 +921,6 @@ button.chart-legend-item {
  * scale), because they depend on the data. */
 .chart-treemap {
   font-variant-numeric: tabular-nums;
-}
-
-/* The tiles do not mirror in RTL, so their labels must not either. */
-.chart-treemap .chart-surface {
-  direction: ltr;
 }
 
 .chart-treemap-tile {

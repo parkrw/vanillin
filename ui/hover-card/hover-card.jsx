@@ -10,6 +10,8 @@ import {
 import { cn } from "../../lib/cn.js"
 import { useControllableState } from "../../lib/use-controllable-state.js"
 import { useAnchorPosition } from "../../lib/use-anchor-position.js"
+import { composeHandlers } from "../../lib/compose-handlers.js"
+import { useComposedRefs } from "../../lib/compose-refs.js"
 
 const HoverCardContext = createContext(null)
 
@@ -106,10 +108,10 @@ export function HoverCardTrigger({
 }) {
   const { open, triggerRef, scheduleOpen, scheduleClose, openNow, closeNow } =
     useContext(HoverCardContext)
+  const refs = useComposedRefs(triggerRef, props.ref)
 
   return (
     <Comp
-      ref={triggerRef}
       className="hover-card-trigger"
       data-state={open ? "open" : "closed"}
       onPointerEnter={(e) => {
@@ -131,6 +133,7 @@ export function HoverCardTrigger({
         if (!e.defaultPrevented) closeNow()
       }}
       {...props}
+      ref={refs}
     />
   )
 }
@@ -145,6 +148,7 @@ export function HoverCardContent({
 }) {
   const { open, triggerRef, contentRef, contentId, scheduleClose, cancelSchedule } =
     useContext(HoverCardContext)
+  const refs = useComposedRefs(contentRef, props.ref)
 
   // showingRef guards against redundant showPopover/hidePopover calls.
   const showingRef = useRef(false)
@@ -169,14 +173,14 @@ export function HoverCardContent({
 
   return (
     <div
-      ref={contentRef}
       id={contentId}
       popover="manual"
       data-state={open ? "open" : "closed"}
       className={cn("hover-card", className)}
-      onPointerEnter={cancelSchedule}
-      onPointerLeave={scheduleClose}
       {...props}
+      ref={refs}
+      onPointerEnter={composeHandlers(props.onPointerEnter, cancelSchedule)}
+      onPointerLeave={composeHandlers(props.onPointerLeave, scheduleClose)}
     >
       {children}
     </div>

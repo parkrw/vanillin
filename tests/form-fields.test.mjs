@@ -1,3 +1,6 @@
+import { mounter } from "./helpers/mount.mjs"
+import { openRoute } from "./route.mjs"
+
 /**
  * Reduce a control's ARIA wiring to a shape that is comparable across
  * fields: every id is replaced by its role in the field, so a bound field
@@ -25,7 +28,7 @@ async function wiring(page, pgName) {
   }
 }
 
-export default async function run({ page, baseUrl, test, eq }) {
+export default async function run({ page, baseUrl, test, eq, repoRoot }) {
   await page.goto(`${baseUrl}/#form-fields`)
   await page.waitForSelector('[data-pg="ff-bound"]')
 
@@ -340,5 +343,62 @@ export default async function run({ page, baseUrl, test, eq }) {
       "Nickname is required",
       "the rule ran on the provider path"
     )
+  })
+
+  await openRoute(page, baseUrl, "form-fields")
+  const mount = mounter({ page, repoRoot })
+
+  await test("a caller's handlers and ref join the binding instead of replacing it", async () => {
+    await mount(["ui/form-fields/form-fields.jsx", "lib/use-form.js"], ({ React, h, kit, log, probe }) => () => {
+      const form = kit.useForm({ defaultValues: { name: "", agree: false, live: false, plan: "a", size: "s" } })
+      probe.control = form.control
+      probe.nameRef = React.useRef(null)
+      const items = (...values) => values.map((value) => ({ value, label: value.toUpperCase() }))
+      const say = (tag) => (value) => log.push([tag, value])
+      const control = form.control
+      return h("form", null,
+        h(kit.TextField, { control, name: "name", label: "Name", ref: probe.nameRef, onChange: (event) => log.push(["name", event.target.value]), onBlur: () => log.push(["blur"]) }),
+        h(kit.CheckboxField, { control, name: "agree", label: "Agree", onCheckedChange: say("agree") }),
+        h(kit.SwitchField, { control, name: "live", label: "Live", onCheckedChange: say("live"), onBlur: () => log.push(["blur"]) }),
+        h(kit.SelectField, { control, name: "plan", label: "Plan", items: items("a", "b"), onValueChange: say("plan") }),
+        h(kit.RadioGroupField, { control, name: "size", label: "Size", items: items("s", "m"), onValueChange: say("size") }))
+    }, async ({ at, log }) => {
+      await at("input").first().fill("Al")
+      await at("[role=checkbox]").click()
+      // Safari does not focus a clicked button, so the blur needs a focus.
+      await at("[role=switch]").focus()
+      await page.keyboard.press("Space")
+      await at("[role=combobox]").focus()
+      await page.keyboard.press("b")
+      await at("[role=radio]").nth(1).click()
+      const state = await page.evaluate(() => ({
+        values: JSON.stringify(window.__probe.control._values),
+        touched: Object.keys(window.__probe.control._formState.touchedFields).sort().join(),
+        ref: window.__probe.nameRef.current?.tagName,
+      }))
+      eq(state.values, '{"name":"Al","agree":true,"live":true,"plan":"b","size":"m"}', "the form took every value")
+      eq(state.touched.includes("name") && state.touched.includes("live"), true, `blur still touches: ${state.touched}`)
+      eq(state.ref, "INPUT", "the caller's ref holds the input")
+      const heard = JSON.parse(await log())
+      for (const entry of [["name", "Al"], ["agree", true], ["live", true], ["plan", "b"], ["size", "m"], ["blur"]])
+        eq(heard.some((call) => JSON.stringify(call) === JSON.stringify(entry)), true, `the caller heard ${JSON.stringify(entry)}`)
+    })
+  })
+
+  await test("a caller that prevents the default keeps the binding's blur from running", async () => {
+    await mount(["ui/form-fields/form-fields.jsx", "lib/use-form.js"], ({ h, kit, probe }) => () => {
+      const form = kit.useForm({ defaultValues: { name: "", live: false } })
+      probe.control = form.control
+      const onBlur = (event) => event.preventDefault()
+      return h("form", null,
+        h(kit.TextField, { control: form.control, name: "name", label: "Name", onBlur }),
+        h(kit.SwitchField, { control: form.control, name: "live", label: "Live", onBlur }))
+    }, async ({ at }) => {
+      for (const field of ["input", "[role=switch]"]) {
+        await at(field).first().focus()
+        await at(field).first().blur()
+      }
+      eq(await page.evaluate(() => JSON.stringify(window.__probe.control._formState.touchedFields)), "{}")
+    })
   })
 }

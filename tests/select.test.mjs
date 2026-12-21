@@ -1,6 +1,8 @@
 import { firstFrame } from "./helpers/first-frame.mjs"
+import { mounter } from "./helpers/mount.mjs"
+import { openRoute } from "./route.mjs"
 
-export default async function run({ page, baseUrl, test, eq, near }) {
+export default async function run({ page, baseUrl, test, eq, near, repoRoot }) {
   await page.goto(`${baseUrl}/#select`)
   const { armFirstFrame, expectFirstFrameInPlace, nearViewportBottom } = firstFrame({ page, eq, near })
 
@@ -365,6 +367,62 @@ export default async function run({ page, baseUrl, test, eq, near }) {
       eq(steady.side, "top", "flipped above the trigger")
       await page.keyboard.press("Escape")
       await waitAllClosed()
+    })
+  })
+
+  await openRoute(page, baseUrl, "select")
+  const mount = mounter({ page, repoRoot })
+
+  await test("a form reset puts the default back in the trigger and in the submitted data", async () => {
+    await mount(["ui/select/select.jsx"], ({ React, h, kit }) => () => {
+      const [owned, setOwned] = React.useState("a")
+      const options = ["a", "b", "c"].map((v) => h(kit.SelectItem, { key: v, value: v }, v.toUpperCase()))
+      const select = (name, props) => h(kit.Select, { name, ...props },
+        h(kit.SelectTrigger, { id: name }, h(kit.SelectValue)), h(kit.SelectContent, null, options))
+      return h("form", null,
+        select("free", { defaultValue: "b" }),
+        select("still", { defaultValue: "b" }),
+        select("owned", { value: owned, onValueChange: setOwned }),
+        h("button", { type: "reset" }, "Reset"))
+    }, async ({ at }) => {
+      const sent = () => at("form").evaluate((form) => JSON.stringify(Object.fromEntries(new FormData(form))))
+      for (const id of ["free", "owned"]) {
+        await at(`#${id}`).focus()
+        await page.keyboard.press("c")
+      }
+      eq(await sent(), '{"free":"c","still":"b","owned":"c"}', "precondition: C is picked")
+      await at("[type=reset]").click()
+      await page.waitForFunction(() => document.querySelector("#probe #free").textContent.startsWith("B"))
+      eq(await sent(), '{"free":"b","still":"b","owned":"c"}', "defaults return; an owned value stays its owner's")
+      eq((await at("#owned").textContent()).trim(), "C", "and the owned trigger agrees")
+    })
+  })
+
+  await test("a reset another listener cancels changes nothing", async () => {
+    await mount(["ui/select/select.jsx"], ({ h, kit }) => () =>
+      h("form", { onReset: (event) => event.preventDefault() },
+        h(kit.Select, { name: "x", defaultValue: "a" }, h(kit.SelectTrigger, { id: "x" }, h(kit.SelectValue)),
+          h(kit.SelectContent, null, ["a", "b"].map((v) => h(kit.SelectItem, { key: v, value: v }, v.toUpperCase())))),
+        h("button", { type: "reset" }, "Reset")),
+    async ({ at }) => {
+      await at("#x").focus()
+      await page.keyboard.press("b")
+      await at("[type=reset]").click()
+      await page.waitForTimeout(80)
+      eq((await at("#x").textContent()).trim(), "B", "the pick stands")
+    })
+  })
+
+  await test("a handler on the Select root runs beside the trigger's own", async () => {
+    await mount(["ui/select/select.jsx"], ({ h, kit, log }) => () =>
+      h(kit.Select, { onKeyDown: (event) => log.push(event.key) },
+        h(kit.SelectTrigger, { id: "rooted" }, h(kit.SelectValue)),
+        h(kit.SelectContent, null, h(kit.SelectItem, { value: "a" }, "A"))),
+    async ({ at, log }) => {
+      await at("#rooted").focus()
+      await page.keyboard.press("ArrowDown")
+      await at('#rooted[aria-expanded="true"]').waitFor()
+      eq(await log(), '["ArrowDown"]')
     })
   })
 }

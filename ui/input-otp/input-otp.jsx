@@ -1,6 +1,8 @@
 import { createContext, useContext, useRef, useState } from "react"
 import { cn } from "../../lib/cn.js"
 import { useControllableState } from "../../lib/use-controllable-state.js"
+import { composeHandlers } from "../../lib/compose-handlers.js"
+import { useComposedRefs } from "../../lib/compose-refs.js"
 
 /** Upstream's pattern constants (input-otp). */
 export const REGEXP_ONLY_DIGITS = "^\\d+$"
@@ -37,6 +39,7 @@ export function InputOTP({
   const [selection, setSelection] = useState({ start: null, end: null })
   const [focused, setFocused] = useState(false)
   const inputRef = useRef(null)
+  const refs = useComposedRefs(inputRef, props.ref)
 
   const syncSelection = () => {
     const el = inputRef.current
@@ -86,7 +89,6 @@ export function InputOTP({
         onPointerDown={() => inputRef.current?.focus()}
       >
         <input
-          ref={inputRef}
           type="text"
           inputMode={pattern === REGEXP_ONLY_DIGITS ? "numeric" : "text"}
           autoComplete="one-time-code"
@@ -96,18 +98,19 @@ export function InputOTP({
           style={{ textAlign }}
           className={cn("input-otp-input", className)}
           onChange={handleChange}
-          onSelect={syncSelection}
-          onKeyUp={syncSelection}
-          onFocus={() => {
+          {...props}
+          ref={refs}
+          onSelect={composeHandlers(props.onSelect, syncSelection)}
+          onKeyUp={composeHandlers(props.onKeyUp, syncSelection)}
+          onFocus={composeHandlers(props.onFocus, () => {
             setFocused(true)
             caretToEnd()
-          }}
-          onClick={caretToEnd}
-          onBlur={() => {
+          })}
+          onClick={composeHandlers(props.onClick, caretToEnd)}
+          onBlur={composeHandlers(props.onBlur, () => {
             setFocused(false)
             setSelection({ start: null, end: null })
-          }}
-          {...props}
+          })}
         />
         {children}
       </div>

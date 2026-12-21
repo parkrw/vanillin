@@ -1,6 +1,6 @@
-import { useId, useLayoutEffect, useMemo, useRef } from "react"
+import { useId, useLayoutEffect, useRef } from "react"
 import { cn } from "../../lib/cn.js"
-import { composeRefs } from "../../lib/compose-refs.js"
+import { useComposedRefs } from "../../lib/compose-refs.js"
 import { Button } from "../button/button.jsx"
 
 const TABBABLE = [
@@ -45,7 +45,7 @@ export function FieldList({
 }) {
   const reasonId = useId()
   const rootRef = useRef(null)
-  const rootRefs = useMemo(() => composeRefs(rootRef, ref), [ref])
+  const rootRefs = useComposedRefs(rootRef, ref)
   const rowsRef = useRef(null)
   const addRef = useRef(null)
   const pending = useRef(null)

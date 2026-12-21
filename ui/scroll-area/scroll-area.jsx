@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { cn } from "../../lib/cn.js"
 import { useDirection } from "../../lib/direction.jsx"
+import { composeHandlers } from "../../lib/compose-handlers.js"
+import { useComposedRefs } from "../../lib/compose-refs.js"
 
 /** Quiet period after the last scroll before `data-scrolling` drops. */
 const SCROLL_TIMEOUT = 500
@@ -38,6 +40,7 @@ const trackSize = (bar, vertical) => {
  */
 export function ScrollArea({ className, children, overflowEdgeThreshold = 0, ...props }) {
   const rootRef = useRef(null)
+  const refs = useComposedRefs(rootRef, props.ref)
   const viewportRef = useRef(null)
   const contentRef = useRef(null)
   const edgeRef = useRef({ "y-start": false, "y-end": false, "x-start": false, "x-end": false })
@@ -484,17 +487,17 @@ export function ScrollArea({ className, children, overflowEdgeThreshold = 0, ...
   return (
     <ScrollAreaContext.Provider value={context}>
       <div
-        ref={rootRef}
         role="presentation"
         data-scrolling={scrolling.x || scrolling.y ? "" : undefined}
         data-has-overflow-x={overflow.x ? "" : undefined}
         data-has-overflow-y={overflow.y ? "" : undefined}
         className={cn("scroll-area", className)}
-        onPointerEnter={(event) => {
-          if (event.pointerType !== "touch") setHovering(true)
-        }}
-        onPointerLeave={() => setHovering(false)}
         {...props}
+        ref={refs}
+        onPointerEnter={composeHandlers(props.onPointerEnter, (event) => {
+          if (event.pointerType !== "touch") setHovering(true)
+        })}
+        onPointerLeave={composeHandlers(props.onPointerLeave, () => setHovering(false))}
       >
         <div
           ref={viewportRef}
@@ -534,6 +537,7 @@ export function ScrollBar({ className, orientation = "vertical", keepMounted = f
   const vertical = orientation === "vertical"
   const axis = vertical ? "y" : "x"
   const [barEl, setBarEl] = useState(null)
+  const refs = useComposedRefs(setBarEl, props.ref)
   const [thumbEl, setThumbEl] = useState(null)
 
   useLayoutEffect(() => {
@@ -581,19 +585,19 @@ export function ScrollBar({ className, orientation = "vertical", keepMounted = f
 
   return (
     <div
-      ref={setBarEl}
       data-orientation={orientation}
       data-scrolling={scrolling[axis] ? "" : undefined}
       data-hovering={hovering ? "" : undefined}
       className={cn("scroll-area-scrollbar", className)}
-      onPointerDown={(event) => {
+      {...props}
+      ref={refs}
+      onPointerDown={composeHandlers(props.onPointerDown, (event) => {
         if (event.button !== 0 || thumbEl?.contains(event.target)) return
         jumpTo(event, orientation)
         startDrag(event, orientation)
-      }}
-      onPointerUp={endDrag}
-      onPointerCancel={endDrag}
-      {...props}
+      })}
+      onPointerUp={composeHandlers(props.onPointerUp, endDrag, { always: true })}
+      onPointerCancel={composeHandlers(props.onPointerCancel, endDrag, { always: true })}
     >
       <div
         ref={setThumbEl}

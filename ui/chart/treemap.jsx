@@ -1,6 +1,7 @@
 import { useContext, useEffect, useId, useMemo, useRef, useState } from "react"
 import { cn } from "../../lib/cn.js"
 import { treemapLayout } from "../../lib/chart-treemap.js"
+import { useComposedRefs } from "../../lib/compose-refs.js"
 import {
   ActiveIndexContext,
   LayoutContext,
@@ -44,7 +45,11 @@ const mix = (color, percent, into) => `color-mix(in oklab, ${color} ${Math.round
 /** A group's subtree as a node tree, rebuilt from the flat list so the view lays out exactly what the full chart holds. */
 function subtree(full, root) {
   const kids = new Map()
-  full.forEach((rect, i) => kids.set(rect.parent, [...(kids.get(rect.parent) ?? []), i]))
+  full.forEach((rect, i) => {
+    const siblings = kids.get(rect.parent)
+    if (siblings) siblings.push(i)
+    else kids.set(rect.parent, [i])
+  })
   const build = (i) => {
     const children = kids.get(i)
     return children ? { name: full[i].name, value: full[i].value, children: children.map(build) } : { name: full[i].name, value: full[i].value }
@@ -228,6 +233,7 @@ export function TreemapChart({
     indexAt: model.indexAt,
     syncId,
   })
+  const refs = useComposedRefs(layoutRef, props.ref)
 
   const drillIn = (tile) => {
     if (!tile || tile.leaf || tile.index === 0) return false
@@ -283,7 +289,7 @@ export function TreemapChart({
     <LayoutContext.Provider value={model}>
       <ActiveIndexContext.Provider value={activeIndex}>
         <PointerContext.Provider value={pointer}>
-          <div ref={layoutRef} className={cn("chart-layout chart-treemap", className)} data-color-by={by} data-zoomed={zoom !== 0 || undefined} {...props}>
+          <div className={cn("chart-layout chart-treemap", className)} data-color-by={by} data-zoomed={zoom !== 0 || undefined} {...props} ref={refs}>
             {legendTop ? legendEl : null}
             <div className="chart-plot" ref={plotRef}>
               <svg

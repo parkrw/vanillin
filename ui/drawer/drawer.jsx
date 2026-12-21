@@ -1,8 +1,10 @@
 import { createContext, useContext } from "react"
 import { cn } from "../../lib/cn.js"
+import { composeHandlers } from "../../lib/compose-handlers.js"
 import { useSwipe } from "../../lib/use-swipe.js"
 import {
   useDialog,
+  isBackdropPress,
   Dialog,
   DialogTrigger,
   DialogPortal,
@@ -59,6 +61,8 @@ export function DrawerContent({ className, children, dismissible = true, ...prop
   const swipeHandlers = useSwipe({
     axis,
     shouldStart: (event) =>
+      event.target.closest("dialog") === event.currentTarget &&
+      !isBackdropPress(event) &&
       !event.target.closest("button, a, input, select, textarea, [contenteditable]"),
     onMove: (delta, event) => {
       const el = event.currentTarget
@@ -85,6 +89,11 @@ export function DrawerContent({ className, children, dismissible = true, ...prop
         // Keep the inline transform: the exit keyframe has no `from`, so
         // the close animation starts from the dragged position.
         setOpen(false)
+        requestAnimationFrame(() => {
+          if (el.dataset.state !== "open") return
+          el.style.transform = ""
+          el.style.removeProperty("--exit-scale")
+        })
       } else {
         el.style.transform = ""
       }
@@ -102,26 +111,11 @@ export function DrawerContent({ className, children, dismissible = true, ...prop
       data-swipe-direction={swipeDirection}
       showCloseButton={false}
       dismissible={dismissible}
-      // Passing onPointerDown replaces DialogContent's backdrop-click
-      // handler, so the outside-coordinate check is repeated here.
-      onPointerDown={(event) => {
-        const el = event.currentTarget
-        const rect = el.getBoundingClientRect()
-        const outside =
-          event.clientX < rect.left ||
-          event.clientX > rect.right ||
-          event.clientY < rect.top ||
-          event.clientY > rect.bottom
-        if (outside) {
-          if (dismissible) setOpen(false)
-          return
-        }
-        swipeHandlers.onPointerDown(event)
-      }}
-      onPointerMove={swipeHandlers.onPointerMove}
-      onPointerUp={swipeHandlers.onPointerUp}
-      onPointerCancel={swipeHandlers.onPointerCancel}
       {...props}
+      onPointerDown={composeHandlers(props.onPointerDown, swipeHandlers.onPointerDown)}
+      onPointerMove={composeHandlers(props.onPointerMove, swipeHandlers.onPointerMove)}
+      onPointerUp={composeHandlers(props.onPointerUp, swipeHandlers.onPointerUp, { always: true })}
+      onPointerCancel={composeHandlers(props.onPointerCancel, swipeHandlers.onPointerCancel, { always: true })}
     >
       {showSwipeHandle && <DrawerSwipeHandle />}
       {children}

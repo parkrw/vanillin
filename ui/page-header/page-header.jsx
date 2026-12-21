@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useState } from "react"
 import { createPortal } from "react-dom"
 import { cn } from "../../lib/cn.js"
-import { composeRefs } from "../../lib/compose-refs.js"
+import { useComposedRefs } from "../../lib/compose-refs.js"
 import { Truncate } from "../truncate/truncate.jsx"
 
 const PageHeaderContext = createContext({ ready: true, slot: null, setSlot: null, claimed: false, claim: null })
@@ -72,7 +72,7 @@ export function PageHeaderActions({ className, ref, ...props }) {
   const { ready, slot, claim } = useContext(PageHeaderContext)
   const [group, setGroup] = useState(null)
   const [filled, setFilled] = useState(false)
-  const refs = useMemo(() => composeRefs(setGroup, ref), [ref])
+  const refs = useComposedRefs(setGroup, ref)
   useLayoutEffect(() => {
     if (!group) return setFilled(false)
     const check = () => setFilled(group.hasChildNodes())

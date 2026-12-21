@@ -4,6 +4,7 @@ import { useControllableState } from "../../lib/use-controllable-state.js"
 import { useAnchorPosition } from "../../lib/use-anchor-position.js"
 import { useDirection } from "../../lib/direction.jsx"
 import { useSafeTriangle } from "../../lib/use-safe-triangle.js"
+import { useComposedRefs } from "../../lib/compose-refs.js"
 
 const DropdownMenuContext = createContext(null)
 
@@ -43,6 +44,7 @@ export function DropdownMenu({ open, defaultOpen = false, onOpenChange, children
 
 export function DropdownMenuTrigger({ as: Comp = "button", onClick, onKeyDown, onPointerDown, className, ...props }) {
   const { open, setOpen, triggerRef, contentId, focusLastRef } = useContext(DropdownMenuContext)
+  const refs = useComposedRefs(triggerRef, props.ref)
 
   // Pointerdown light-dismisses the open popover; the queued toggle may sync
   // state to closed before the click arrives. Snapshot "was open" so the
@@ -83,7 +85,6 @@ export function DropdownMenuTrigger({ as: Comp = "button", onClick, onKeyDown, o
 
   return (
     <Comp
-      ref={triggerRef}
       type={typeof Comp === "string" && Comp !== "button" ? undefined : "button"}
       aria-haspopup="menu"
       aria-expanded={open ? "true" : "false"}
@@ -94,6 +95,7 @@ export function DropdownMenuTrigger({ as: Comp = "button", onClick, onKeyDown, o
       onKeyDown={handleKeyDown}
       onPointerDown={handlePointerDown}
       {...props}
+      ref={refs}
     />
   )
 }
@@ -121,6 +123,7 @@ export function DropdownMenuContent({
 }) {
   const { open, setOpen, triggerRef, contentRef, contentId, focusLastRef, skipItemFocusRef } =
     useContext(DropdownMenuContext)
+  const refs = useComposedRefs(contentRef, props.ref)
 
   const setOpenRef = useRef(setOpen)
   setOpenRef.current = setOpen
@@ -235,7 +238,6 @@ export function DropdownMenuContent({
 
   return (
     <div
-      ref={contentRef}
       id={contentId}
       popover="auto"
       role="menu"
@@ -244,6 +246,7 @@ export function DropdownMenuContent({
       className={cn("dropdown-menu", className)}
       onKeyDown={handleKeyDown}
       {...props}
+      ref={refs}
     >
       {children}
     </div>
@@ -287,7 +290,8 @@ export function DropdownMenuItem({
     if (event.defaultPrevented) return
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault()
-      handleSelect()
+      if (event.currentTarget.matches("a[href]") && !disabled) event.currentTarget.click()
+      else handleSelect()
     }
   }
 
@@ -486,6 +490,7 @@ export function DropdownMenuSub({ open, defaultOpen = false, onOpenChange, child
 export function DropdownMenuSubTrigger({ className, onClick, onKeyDown, onPointerEnter, onPointerMove, onPointerLeave, children, ...props }) {
   const { open, subTriggerRef, subContentId, scheduleOpen, scheduleClose, openNow } =
     useContext(DropdownMenuSubContext)
+  const refs = useComposedRefs(subTriggerRef, props.ref)
   const dir = useDirection()
   const openKey = dir === "rtl" ? "ArrowLeft" : "ArrowRight"
 
@@ -529,7 +534,6 @@ export function DropdownMenuSubTrigger({ className, onClick, onKeyDown, onPointe
 
   return (
     <div
-      ref={subTriggerRef}
       role="menuitem"
       aria-haspopup="menu"
       aria-expanded={open ? "true" : "false"}
@@ -543,6 +547,7 @@ export function DropdownMenuSubTrigger({ className, onClick, onKeyDown, onPointe
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
       {...props}
+      ref={refs}
     >
       {children}
       <svg className="dropdown-menu-sub-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -572,6 +577,7 @@ export function DropdownMenuSubContent({
     closeNow,
     focusOnOpenRef,
   } = useContext(DropdownMenuSubContext)
+  const refs = useComposedRefs(subContentRef, props.ref)
 
   const dir = useDirection()
   const side = dir === "rtl" ? "left" : "right"
@@ -717,7 +723,6 @@ export function DropdownMenuSubContent({
 
   return (
     <div
-      ref={subContentRef}
       id={subContentId}
       popover="auto"
       role="menu"
@@ -727,6 +732,7 @@ export function DropdownMenuSubContent({
       onKeyDown={handleKeyDown}
       onPointerEnter={handlePointerEnter}
       {...props}
+      ref={refs}
     >
       {children}
     </div>

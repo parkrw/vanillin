@@ -7,6 +7,8 @@ import { cn } from "../../lib/cn.js"
 import { useControllableState } from "../../lib/use-controllable-state.js"
 import { useAnchorPosition } from "../../lib/use-anchor-position.js"
 import { useDirection } from "../../lib/direction.jsx"
+import { composeHandlers } from "../../lib/compose-handlers.js"
+import { useComposedRefs } from "../../lib/compose-refs.js"
 
 const NavigationMenuContext = createContext(null)
 const NavigationMenuItemContext = createContext(null)
@@ -45,6 +47,7 @@ export function NavigationMenu({
   const timerRef = useRef(null)
   const closedAtRef = useRef(0)
   const navRef = useRef(null)
+  const refs = useComposedRefs(navRef, props.ref)
 
   const valueRef = useRef(current)
   valueRef.current = current
@@ -174,7 +177,16 @@ export function NavigationMenu({
 
   return (
     <NavigationMenuContext.Provider value={ctx}>
-      <nav ref={navRef} className={cn("navigation-menu", className)} data-viewport={useViewport ? "" : undefined} {...props}>
+      <nav
+        className={cn("navigation-menu", className)}
+        data-viewport={useViewport ? "" : undefined}
+        {...props}
+        ref={refs}
+        onBlur={composeHandlers(props.onBlur, (event) => {
+          if (current === "" || !event.relatedTarget) return
+          if (!navRef.current?.contains(event.relatedTarget)) closeNow()
+        })}
+      >
         {children}
       </nav>
     </NavigationMenuContext.Provider>
@@ -183,6 +195,7 @@ export function NavigationMenu({
 
 export function NavigationMenuList({ onKeyDown, className, ...props }) {
   const listRef = useRef(null)
+  const refs = useComposedRefs(listRef, props.ref)
   const dir = useDirection()
   const nextKey = dir === "rtl" ? "ArrowLeft" : "ArrowRight"
   const prevKey = dir === "rtl" ? "ArrowRight" : "ArrowLeft"
@@ -204,10 +217,10 @@ export function NavigationMenuList({ onKeyDown, className, ...props }) {
 
   return (
     <ul
-      ref={listRef}
       className={cn("navigation-menu-list", className)}
       onKeyDown={handleKeyDown}
       {...props}
+      ref={refs}
     />
   )
 }
@@ -245,7 +258,7 @@ export function NavigationMenuTrigger({
 }) {
   const { value, setValue, scheduleOpen, scheduleClose, cancelSchedule, closeNow, registerTrigger } =
     useContext(NavigationMenuContext)
-  const { itemValue, triggerRef, contentId, focusFirstRef } =
+  const { itemValue, triggerRef, contentRef, contentId, focusFirstRef } =
     useContext(NavigationMenuItemContext)
   const open = value === itemValue
 
@@ -257,6 +270,7 @@ export function NavigationMenuTrigger({
     },
     [triggerRef, registerTrigger, itemValue]
   )
+  const refs = useComposedRefs(callbackRef, props.ref)
 
   const wasOpenRef = useRef(false)
 
@@ -281,8 +295,12 @@ export function NavigationMenuTrigger({
     if (event.defaultPrevented) return
     if (event.key === "ArrowDown") {
       event.preventDefault()
-      focusFirstRef.current = true
       cancelSchedule()
+      if (open) {
+        contentRef.current?.querySelector(".navigation-menu-link")?.focus()
+        return
+      }
+      focusFirstRef.current = true
       setValue(itemValue)
     } else if (event.key === "Escape" && open) {
       closeNow()
@@ -304,7 +322,6 @@ export function NavigationMenuTrigger({
 
   return (
     <Comp
-      ref={callbackRef}
       type={typeof Comp === "string" && Comp !== "button" ? undefined : "button"}
       aria-expanded={open ? "true" : "false"}
       aria-controls={contentId}
@@ -316,6 +333,7 @@ export function NavigationMenuTrigger({
       onPointerEnter={handlePointerEnter}
       onPointerLeave={handlePointerLeave}
       {...props}
+      ref={refs}
     >
       {children}
       <svg
@@ -349,6 +367,7 @@ export function NavigationMenuContent({
   } = useContext(NavigationMenuContext)
   const { itemValue, triggerRef, contentRef, contentId, focusFirstRef } =
     useContext(NavigationMenuItemContext)
+  const refs = useComposedRefs(contentRef, props.ref)
   const open = value === itemValue
 
   // ------ Viewport-less (popover) mode — original task-15 behaviour ------
@@ -415,15 +434,15 @@ export function NavigationMenuContent({
 
   const panel = (
     <div
-      ref={contentRef}
       id={contentId}
       data-state={open ? "open" : "closed"}
       data-motion={motionAttr}
       className={cn("navigation-menu-content", className)}
       onKeyDown={handleKeyDown}
-      onPointerEnter={cancelSchedule}
-      onPointerLeave={scheduleClose}
       {...props}
+      ref={refs}
+      onPointerEnter={composeHandlers(props.onPointerEnter, cancelSchedule)}
+      onPointerLeave={composeHandlers(props.onPointerLeave, scheduleClose)}
     >
       {children}
     </div>
@@ -459,6 +478,7 @@ function NavigationMenuContentPopover({
   children,
   ...props
 }) {
+  const refs = useComposedRefs(contentRef, props.ref)
   const setValueRef = useRef(setValue)
   setValueRef.current = setValue
 
@@ -510,15 +530,15 @@ function NavigationMenuContentPopover({
 
   return (
     <div
-      ref={contentRef}
       id={contentId}
       popover="auto"
       data-state={open ? "open" : "closed"}
       className={cn("navigation-menu-content", className)}
       onKeyDown={handleKeyDown}
-      onPointerEnter={cancelSchedule}
-      onPointerLeave={scheduleClose}
       {...props}
+      ref={refs}
+      onPointerEnter={composeHandlers(props.onPointerEnter, cancelSchedule)}
+      onPointerLeave={composeHandlers(props.onPointerLeave, scheduleClose)}
     >
       {children}
     </div>
@@ -569,6 +589,7 @@ export function NavigationMenuViewport({ className, ...props }) {
     },
     [setViewportEl]
   )
+  const refs = useComposedRefs(callbackRef, props.ref)
 
   // --- Size measurement: drive --viewport-width/--viewport-height ---
   const prevSizeRef = useRef(null) // tracks whether we've ever measured
@@ -630,10 +651,10 @@ export function NavigationMenuViewport({ className, ...props }) {
   return (
     <div className="navigation-menu-viewport-wrapper" data-state={open ? "open" : "closed"}>
       <div
-        ref={callbackRef}
         data-state={open ? "open" : "closed"}
         className={cn("navigation-menu-viewport", className)}
         {...props}
+        ref={refs}
       />
     </div>
   )
@@ -649,6 +670,7 @@ export function NavigationMenuViewport({ className, ...props }) {
 export function NavigationMenuIndicator({ className, children, ...props }) {
   const { value } = useContext(NavigationMenuContext)
   const ref = useRef(null)
+  const refs = useComposedRefs(ref, props.ref)
   const open = value !== ""
 
   const positionIndicator = useCallback(() => {
@@ -679,11 +701,11 @@ export function NavigationMenuIndicator({ className, children, ...props }) {
 
   return (
     <li
-      ref={ref}
       aria-hidden="true"
       data-state={open ? "open" : "closed"}
       className={cn("navigation-menu-indicator", className)}
       {...props}
+      ref={refs}
     >
       {children ?? <div className="navigation-menu-indicator-arrow" />}
     </li>

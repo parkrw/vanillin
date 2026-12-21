@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from "react"
 import { cn } from "../../lib/cn.js"
 import { bandScale, extent, linearScale, niceTicks, resolveDomain } from "../../lib/chart-math.js"
 import { boxStats, finiteSorted } from "../../lib/chart-stats.js"
+import { useComposedRefs } from "../../lib/compose-refs.js"
 import {
   ActiveIndexContext,
   LayoutContext,
@@ -167,6 +168,7 @@ export function BoxPlot({
     indexAt: model.indexAt,
     syncId,
   })
+  const refs = useComposedRefs(layoutRef, props.ref)
   // A horizontal plot lists its boxes down the screen, so up and down step as
   // well. Arrows are handled here rather than by the shared handler so that an
   // index with no box here (one a larger synced chart handed over) counts as
@@ -191,7 +193,7 @@ export function BoxPlot({
     <LayoutContext.Provider value={model}>
       <ActiveIndexContext.Provider value={activeIndex}>
         <PointerContext.Provider value={pointer}>
-          <div ref={layoutRef} className={cn("chart-layout chart-boxplot", className)} data-layout={layout} {...props}>
+          <div className={cn("chart-layout chart-boxplot", className)} data-layout={layout} {...props} ref={refs}>
             {legendTop ? legendEl : null}
             <div className="chart-plot" ref={plotRef}>
               <svg

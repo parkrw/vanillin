@@ -1,4 +1,5 @@
 import { openRoute } from "./route.mjs"
+import { mounter } from "./helpers/mount.mjs"
 
 export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
   await openRoute(page, baseUrl, "tour-callout")
@@ -383,5 +384,21 @@ await test("server rendering a step with links leaves the links in the markup", 
     await page.keyboard.press("Escape")
     await page.waitForFunction(() => !document.querySelector("dialog[open]"))
     eq(await page.locator(".tour-callout").count(), 0, "the callout went with it")
+  })
+
+  await openRoute(page, baseUrl, "tour-callout")
+  const mount = mounter({ page, repoRoot })
+
+  await test("Skip and Next never submit a form around the callout", async () => {
+    await mount(["ui/tour-callout/tour-callout.jsx"], ({ React, h, kit, log }) => () => {
+      const anchorRef = React.useRef(null)
+      return h("form", { onSubmit: (event) => { event.preventDefault(); log.push("submit") } },
+        h("span", { ref: anchorRef }, "Anchor"),
+        h(kit.TourCallout, { anchorRef, step: 1, of: 2, title: "Tour", onNext: () => log.push("next"), onSkip: () => log.push("skip") }, "Body"))
+    }, async ({ at, log }) => {
+      await at(".tour-callout").getByRole("button", { name: "Next" }).click()
+      await at(".tour-callout").getByRole("button", { name: "Skip" }).click()
+      eq(await log(), '["next","skip"]', "each did its own job alone")
+    })
   })
 }

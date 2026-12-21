@@ -11,6 +11,7 @@ import { cn } from "../../lib/cn.js"
 import { commandScore } from "../../lib/command-score.js"
 import { useControllableState } from "../../lib/use-controllable-state.js"
 import { useHighlight } from "../../lib/use-highlight.js"
+import { useComposedRefs } from "../../lib/compose-refs.js"
 import {
   Dialog,
   DialogContent,
@@ -220,6 +221,7 @@ export function CommandInput({
     loop,
     vimBindings,
   } = useContext(CommandContext)
+  const refs = useComposedRefs(inputRef, props.ref)
 
   // Controlled search mirrors into root state, which is what items filter
   // against — one source of truth for both rendering and filtering.
@@ -262,6 +264,7 @@ export function CommandInput({
   const handleKeyDown = (event) => {
     onKeyDown?.(event)
     if (event.defaultPrevented) return
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return
     switch (event.key) {
       case "ArrowDown":
         event.preventDefault()
@@ -319,7 +322,6 @@ export function CommandInput({
         <path d="m21 21-4.3-4.3" />
       </svg>
       <input
-        ref={inputRef}
         type="text"
         role="combobox"
         aria-expanded="true"
@@ -333,6 +335,7 @@ export function CommandInput({
         onChange={handleChange}
         onKeyDown={handleKeyDown}
         {...props}
+        ref={refs}
       />
     </div>
   )
@@ -343,6 +346,7 @@ export function CommandInput({
 export function CommandList({ className, children, ...props }) {
   const { value, setValue, search, setEmpty, ids, listRef, listId, label, loadingCount } =
     useContext(CommandContext)
+  const refs = useComposedRefs(listRef, props.ref)
 
   // Layout effect, so the first paint never flashes the empty state before
   // items have registered. `ids` is a dep because an item whose value comes
@@ -367,12 +371,12 @@ export function CommandList({ className, children, ...props }) {
 
   return (
     <div
-      ref={listRef}
       id={listId}
       role="listbox"
       aria-label={label}
       className={cn("command-list", className)}
       {...props}
+      ref={refs}
     >
       {children}
     </div>
@@ -388,6 +392,7 @@ export function CommandEmpty({ className, ...props }) {
 export function CommandGroup({ heading, forceMount, className, children, ...props }) {
   const headingId = useId()
   const groupRef = useRef(null)
+  const refs = useComposedRefs(groupRef, props.ref)
   const { search, shouldFilter, getGroupScore } = useContext(CommandContext)
 
   // Set CSS order on the group based on its best item's score.
@@ -405,12 +410,12 @@ export function CommandGroup({ heading, forceMount, className, children, ...prop
 
   return (
     <div
-      ref={groupRef}
       role="group"
       aria-labelledby={heading != null ? headingId : undefined}
       data-force-mount={forceMount ? "" : undefined}
       className={cn("command-group", className)}
       {...props}
+      ref={refs}
     >
       {heading != null && (
         <div id={headingId} className="command-group-heading">
@@ -447,6 +452,7 @@ export function CommandItem({
   } = useContext(CommandContext)
   const id = useId()
   const itemRef = useRef(null)
+  const refs = useComposedRefs(itemRef, props.ref)
   const [text, setText] = useState("")
   // cmdk infers a missing value from the item's text content.
   const value = itemValue ?? text
@@ -497,7 +503,6 @@ export function CommandItem({
 
   return (
     <div
-      ref={itemRef}
       id={id}
       role="option"
       hidden={visible ? undefined : true}
@@ -509,6 +514,7 @@ export function CommandItem({
       onPointerMove={handlePointerMove}
       {...(disabled ? { "aria-disabled": "true", "data-disabled": "" } : {})}
       {...props}
+      ref={refs}
     >
       {children}
     </div>
