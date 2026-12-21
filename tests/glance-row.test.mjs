@@ -2,7 +2,9 @@ import { openRoute } from "./route.mjs"
 
 const KEY = "vanillin-demo:glance"
 
-export default async function run({ page, baseUrl, test, eq, near }) {
+export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
+  const kitUrl = `/@fs/${repoRoot.replace(/^\//, "")}ui/glance-row/glance-row.jsx`
+  const panelUrl = `/@fs/${repoRoot.replace(/^\//, "")}ui/panel/panel.jsx`
   await openRoute(page, baseUrl, "glance-row")
   const clear = () => page.evaluate((key) => localStorage.removeItem(key), KEY)
   const reopen = async () => {
@@ -172,6 +174,158 @@ export default async function run({ page, baseUrl, test, eq, near }) {
       eq(ltr.left > 50, true)
       const rtl = await gaps("gr-rtl")
       near(rtl.left, 0, 1)
+    })
+    await test("one pick reports once, refocusing the shown tab reports nothing, and a stored view beats defaultValue", async () => {
+      const got = await page.evaluate(async ({ kitUrl, key }) => {
+        const react = await import("/@id/react")
+        const { createElement: h } = react.createElement ? react : react.default
+        const dom = await import("/@id/react-dom/client")
+        const { createRoot } = dom.createRoot ? dom : dom.default
+        const { GlanceRow } = await import(kitUrl)
+        const frames = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+        const views = ["a", "b", "c"].map((value) => ({ value, label: value, render: () => `view ${value}` }))
+        const shown = (host) => host.querySelector('[role="tabpanel"]')?.textContent
+        const calls = []
+        const mount = async (props) => {
+          const host = document.createElement("div")
+          document.body.append(host)
+          const root = createRoot(host)
+          root.render(h(GlanceRow, { views, label: "Views", ...props }))
+          await frames()
+          return { host, done: () => { root.unmount(); host.remove() } }
+        }
+        const out = {}
+
+        const free = await mount({ defaultValue: "b", onValueChange: (v) => calls.push(v), className: "mine", style: { color: "red" }, id: "own" })
+        const row = free.host.firstElementChild
+        out.root = [row.className, row.style.color, row.id, row.style.getPropertyValue("--glance-row-height")]
+        out.first = shown(free.host)
+        const tabs = [...free.host.querySelectorAll('[role="tab"]')]
+        tabs[1].focus()
+        await frames()
+        out.refocus = [...calls]
+        tabs[2].focus()
+        await frames()
+        tabs[2].click()
+        await frames()
+        out.picked = [...calls]
+        out.after = shown(free.host)
+        free.done()
+
+        localStorage.setItem(key, "c")
+        const kept = await mount({ defaultValue: "b", storageKey: key })
+        out.stored = shown(kept.host)
+        kept.done()
+
+        const unknown = await mount({ value: "gone", storageKey: key })
+        out.unknown = shown(unknown.host)
+        unknown.done()
+
+        const none = await mount({ views: [] })
+        out.none = none.host.childElementCount
+        none.done()
+
+        const own = Object.getOwnPropertyDescriptor(window, "localStorage")
+        Object.defineProperty(window, "localStorage", { configurable: true, get() { throw new Error("blocked") } })
+        try {
+          const blocked = await mount({ storageKey: key })
+          out.blocked = [shown(blocked.host)]
+          blocked.host.querySelectorAll('[role="tab"]')[1].click()
+          await frames()
+          out.blocked.push(shown(blocked.host))
+          blocked.done()
+        } finally {
+          Object.defineProperty(window, "localStorage", own)
+        }
+        localStorage.removeItem(key)
+        return out
+      }, { kitUrl, key: KEY })
+      eq(json(got.root), json(["tabs glance-row mine", "red", "own", "290px"]))
+      eq(got.first, "view b")
+      eq(json(got.refocus), "[]")
+      eq(json(got.picked), json(["c"]))
+      eq(got.after, "view c")
+      eq(got.stored, "view c")
+      eq(got.unknown, "view a", "a controlled row ignores storage")
+      eq(got.none, 0)
+      eq(json(got.blocked), json(["view a", "view b"]))
+    })
+
+    await test("a view's tools reach the tab line once each, and a panel inside the view keeps its own", async () => {
+      const got = await page.evaluate(async ({ kitUrl, panelUrl }) => {
+        const react = await import("/@id/react")
+        const { createElement: h } = react.createElement ? react : react.default
+        const dom = await import("/@id/react-dom/client")
+        const { createRoot } = dom.createRoot ? dom : dom.default
+        const { GlanceRow } = await import(kitUrl)
+        const { Panel, PanelTools } = await import(panelUrl)
+        const frames = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done))))
+        const tool = (name) => h(PanelTools, { key: name }, h("input", { "aria-label": name }))
+        const views = [
+          { value: "a", label: "A", render: () => h("div", null, tool("one"), tool("two"), h(Panel, { title: "Inner" }, tool("inner"))) },
+          { value: "b", label: "B", render: () => h("p", null, "no tools") },
+        ]
+        const host = document.createElement("div")
+        document.body.append(host)
+        const root = createRoot(host)
+        root.render(h(GlanceRow, { views, label: "Views" }))
+        await frames()
+        const names = (selector) => [...host.querySelectorAll(`${selector} input`)].map((el) => el.getAttribute("aria-label"))
+        const out = { line: names(".glance-row-tools"), inner: names(".panel-head"), all: names("") }
+        host.querySelectorAll('[role="tab"]')[1].click()
+        await frames()
+        out.cleared = host.querySelectorAll(".glance-row-tools, input").length
+        host.querySelectorAll('[role="tab"]')[0].click()
+        await frames()
+        out.back = names(".glance-row-tools")
+        root.unmount()
+        host.remove()
+        return out
+      }, { kitUrl, panelUrl })
+      eq(json(got.line), json(["one", "two"]))
+      eq(json(got.inner), json(["inner"]))
+      eq(got.all.length, 3)
+      eq(got.cleared, 0)
+      eq(json(got.back), json(["one", "two"]))
+    })
+
+    await test("a server-rendered row with a stored view hydrates without a mismatch", async () => {
+      const { createServer } = await import("vite")
+      const { default: react } = await import("@vitejs/plugin-react")
+      const { renderToString } = await import("react-dom/server")
+      const { createElement } = await import("react")
+      const views = ["a", "b"].map((value) => ({ value, label: value, render: () => `view ${value}` }))
+      const vite = await createServer({ root: repoRoot, configFile: false, plugins: [react()], appType: "custom", logLevel: "silent", server: { middlewareMode: true, hmr: false } })
+      let html
+      try {
+        const { GlanceRow } = await vite.ssrLoadModule("/ui/glance-row/glance-row.jsx")
+        html = renderToString(createElement(GlanceRow, { views, label: "Views", storageKey: KEY }))
+      } finally {
+        await vite.close()
+      }
+      eq(html.includes("view a"), true, "precondition: the server draws the first view")
+      const out = await page.evaluate(async ({ html, kitUrl, key }) => {
+        const react = await import("/@id/react")
+        const { createElement } = react.createElement ? react : react.default
+        const dom = await import("/@id/react-dom/client")
+        const { hydrateRoot } = dom.hydrateRoot ? dom : dom.default
+        const { GlanceRow } = await import(kitUrl)
+        const views = ["a", "b"].map((value) => ({ value, label: value, render: () => `view ${value}` }))
+        localStorage.setItem(key, "b")
+        const host = document.createElement("div")
+        host.innerHTML = html
+        document.body.append(host)
+        const errors = []
+        const root = hydrateRoot(host, createElement(GlanceRow, { views, label: "Views", storageKey: key }), { onRecoverableError: (e) => errors.push(e.message) })
+        await new Promise((r) => setTimeout(r, 100))
+        const text = host.querySelector('[role="tabpanel"]').textContent
+        root.unmount()
+        host.remove()
+        localStorage.removeItem(key)
+        return { errors, text }
+      }, { html, kitUrl, key: KEY })
+      eq(json(out.errors), "[]")
+      eq(out.text, "view b")
     })
   } finally {
     await clear()
