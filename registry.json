@@ -584,6 +584,23 @@
         "format.js"
       ]
     },
+    "glance-row": {
+      "type": "ui",
+      "files": [
+        "glance-row.css",
+        "glance-row.jsx"
+      ],
+      "requires": [
+        "button",
+        "panel",
+        "tabs",
+        "tooltip"
+      ],
+      "lib": [
+        "cn.js",
+        "use-controllable-state.js"
+      ]
+    },
     "hover-card": {
       "type": "ui",
       "files": [

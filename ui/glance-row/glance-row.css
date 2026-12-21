@@ -1,0 +1,45 @@
+@import "../button/button.css";
+@import "../panel/panel.css";
+@import "../tabs/tabs.css";
+@import "../tooltip/tooltip.css";
+
+.glance-row {
+  container: vanillin-glance-row / inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.glance-row-bar,
+.glance-row-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.glance-row-tools {
+  max-inline-size: 100%;
+  margin-inline-start: auto;
+}
+
+.glance-row-ranges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.glance-row-body {
+  display: flow-root;
+}
+
+@container vanillin-glance-row (width >= 64rem) {
+  .glance-row-body > * {
+    min-block-size: var(--glance-row-height);
+  }
+
+  .glance-row-body > *,
+  .glance-row-body > .card-row > .card-row-grid {
+    grid-auto-rows: minmax(var(--glance-row-height), auto);
+  }
+}
