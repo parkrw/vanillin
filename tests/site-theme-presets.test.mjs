@@ -177,7 +177,7 @@ export default async function run({ page, baseUrl, test, eq }) {
       eq(await page.evaluate((key) => localStorage.getItem(key), KEY), null, "nothing is stored")
     })
   } finally {
-    // Every suite shares this page and origin: a theme left in storage would restyle all that follow.
+    // On Chrome and Firefox every suite shares this page and origin: a theme left in storage would restyle all that follow.
     await forget()
     await page.goto("about:blank")
   }

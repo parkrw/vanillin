@@ -821,6 +821,6 @@ export default async function run({ page, baseUrl, test, eq }) {
     await page.evaluate(() => document.documentElement.classList.remove("dark"))
   })
 
-  // Restore the page other suites expect after this file's #button detour.
+  // On Chrome and Firefox later suites get this page: undo this file's #button detour.
   await page.goto(baseUrl)
 }

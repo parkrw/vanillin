@@ -2,8 +2,8 @@ import { readFileSync } from "node:fs"
 
 // Chromium takes the clipboard grants. WebKit knows neither permission, writes
 // to the machine's own pasteboard and refuses readText to a script, so there
-// an in-page stand-in holds what the kit wrote. Every later suite shares this
-// page, so the stand-in is removed when this one ends.
+// an in-page stand-in holds what the kit wrote. On Firefox every later suite
+// shares this page, so the stand-in is removed when this one ends.
 const clipboardAccess = async (page, origin) => {
   if (page.context().browser().browserType().name() === "chromium") {
     await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin })

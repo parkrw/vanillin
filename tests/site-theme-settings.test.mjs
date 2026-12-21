@@ -329,7 +329,7 @@ export default async function run({ page, baseUrl, test, eq }) {
       eq(item.x + item.width <= stage.x, true, `Roomy ends at ${item.x + item.width}, the stage starts at ${stage.x}`)
     })
   } finally {
-    // Every suite shares this page and origin: a theme left in storage would restyle all that follow.
+    // On Chrome and Firefox every suite shares this page and origin: a theme left in storage would restyle all that follow.
     await forget()
     await page.goto("about:blank")
     await page.setViewportSize({ width: 1280, height: 720 })
