@@ -239,9 +239,10 @@
   line-height: 1.25;
 }
 
+/* The leading text has a zero basis, so it is gone before the arrows narrow. */
 .data-table-pagination--compact > .data-table-page-controls {
   position: relative;
-  flex-shrink: 0;
+  min-inline-size: 0;
 }
 
 /* Read out on a page change; the text between the arrows is what shows. */
@@ -256,9 +257,21 @@
 
 .data-table-pagination--compact .data-table-page-nav {
   gap: 0;
+  min-inline-size: 0;
+}
+
+.data-table-pagination--compact .data-table-tool-anchor {
+  flex-shrink: 1;
+  inline-size: max(24px, var(--control-height-sm));
+  min-inline-size: 24px;
+}
+
+.data-table-pagination--compact .data-table-tool.btn--sm {
+  inline-size: 100%;
 }
 
 .data-table-pagination--compact .data-table-page-size {
+  flex: none;
   padding-inline: var(--space-1);
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;

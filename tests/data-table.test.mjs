@@ -2098,9 +2098,10 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       host.style.padding = "2rem"
       document.querySelector("main").prepend(host)
       const data = ["Designer", "Engineer", "PM"].map((role) => ({ role }))
+      const options = data.map(({ role }) => ({ value: role, label: role === "Designer" ? h("em", null, role) : role }))
       const columns = [{ accessorKey: "role", header: "Role" }]
       const Probe = () => h("div", { className: "data-table-toolbar data-table-toolbar--icons" },
-        h(DataTableFacetedFilter, { column: useDataTable({ data, columns }).getColumn("role"), title: "Role", iconOnly: true }))
+        h(DataTableFacetedFilter, { column: useDataTable({ data, columns }).getColumn("role"), title: "Role", iconOnly: true, options }))
       const root = createRoot(host, { identifierPrefix: "dt-filter-probe-" })
       root.render(h(Probe))
       window.__filterProbe = () => { root.unmount(); host.remove() }
@@ -2119,7 +2120,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       eq(await trigger.getAttribute("aria-label"), "Filter by Role")
       eq(await dot.count(), 0, "no dot while nothing is picked")
       await pick(/Designer/)
-      eq(await trigger.getAttribute("aria-label"), "Filter by Role: Designer")
+      eq(await trigger.getAttribute("aria-label"), "Filter by Role: Designer", "an element label is named by its value")
       const painted = () => dot.evaluate((el) => {
         const r = el.getBoundingClientRect()
         const s = getComputedStyle(el)
@@ -2249,6 +2250,57 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     } finally {
       await page.evaluate(() => window.__pagerProbe())
     }
+  })
+
+  await test("pager: with first and last buttons in a 200px column the arrows narrow, none under 24px, and nothing passes the edge", async () => {
+    const pager = page.locator('[data-pg="dt-demo-pager"]')
+    const measure = (width) => pager.evaluate((el, width) => {
+      el.style.inlineSize = width
+      const right = el.getBoundingClientRect().right
+      const buttons = [...el.querySelectorAll(".data-table-page-nav button")].map((b) => b.getBoundingClientRect())
+      el.style.inlineSize = ""
+      return { widths: buttons.map((b) => b.width), tops: new Set(buttons.map((b) => b.top)).size, past: buttons.at(-1).right - right }
+    }, width)
+    const arrows = (m) => m.widths.filter((_, i) => i !== 2)
+    eq(arrows(await measure("")).join(","), "32,32,32,32", "precondition: full size with room")
+    const narrow = await measure("200px")
+    eq(narrow.past < 0.6, true, `${narrow.past}px past the edge`)
+    eq(narrow.tops, 1, "one line")
+    eq(arrows(narrow).every((w) => w >= 24 && w < 32), true, `arrows ${arrows(narrow)}`)
+  })
+
+  await test("icon buttons: one with no name warns once, and one named by label or aria-label does not", async () => {
+    const warned = await page.evaluate(async (tableUrl) => {
+      const reactModule = await import("/@id/react")
+      const h = reactModule.createElement ?? reactModule.default.createElement
+      const domModule = await import("/@id/react-dom/client")
+      const createRoot = domModule.createRoot ?? domModule.default.createRoot
+      const { DataTableToolButton } = await import(tableUrl)
+      const host = document.createElement("div")
+      document.body.appendChild(host)
+      const root = createRoot(host, { identifierPrefix: "dt-tool-probe-" })
+      const settle = () => new Promise((resolve) => setTimeout(resolve, 60))
+      const original = console.warn
+      const counts = []
+      let count = 0
+      console.warn = (...args) => { if (String(args[0]).includes("<DataTableToolButton> has no label")) count++ }
+      try {
+        for (const [key, props] of Object.entries({ none: {}, blank: { label: " " }, label: { label: "Sort" }, aria: { "aria-label": "Sort" } })) {
+          count = 0
+          root.render(h(DataTableToolButton, { key, ...props }))
+          await settle()
+          root.render(h(DataTableToolButton, { key, ...props, "data-again": "" }))
+          await settle()
+          counts.push(`${key} ${count}`)
+        }
+      } finally {
+        console.warn = original
+        root.unmount()
+        host.remove()
+      }
+      return counts.join(", ")
+    }, kit("ui/data-table/data-table.jsx"))
+    eq(warned, "none 1, blank 1, label 0, aria 0")
   })
 
   await test("pager: under RTL the text keeps its order and the arrows flip", async () => {

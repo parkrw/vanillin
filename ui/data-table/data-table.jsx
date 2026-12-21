@@ -134,6 +134,22 @@ function CloseIcon() {
 const physicalAlign = (dir, align) =>
   dir === "rtl" && align !== "center" ? (align === "end" ? "start" : "end") : align
 
+// A blank string names nothing, so it must not count as a label.
+const nonEmpty = (value) => typeof value === "string" && value.trim() !== ""
+
+function useNameWarning(label, props, message) {
+  const warnedRef = useRef(false)
+  const named = nonEmpty(label) || nonEmpty(props["aria-label"]) || nonEmpty(props["aria-labelledby"])
+  useEffect(() => {
+    if (process.env.NODE_ENV !== "production") {
+      if (!named && !warnedRef.current) {
+        warnedRef.current = true
+        console.warn(message)
+      }
+    }
+  })
+}
+
 /**
  * Square ghost icon button for a `.data-table-toolbar--icons` row. `label` is
  * its accessible name and its tooltip. A menu or popover trigger takes the look
@@ -143,6 +159,11 @@ const physicalAlign = (dir, align) =>
  */
 export function DataTableToolButton({ label, className, children, ...props }) {
   const [named, setNamed] = useState(false)
+  useNameWarning(
+    label,
+    props,
+    '<DataTableToolButton> has no label. An icon alone announces as an unnamed button: pass a label, such as "Columns".'
+  )
   return (
     <Tooltip open={named} onOpenChange={setNamed}>
       <TooltipTrigger
@@ -357,7 +378,9 @@ export function DataTableFacetedFilter({ column, title, options: optionsProp, ic
   }
 
   const labelOf = (value) => options.find((o) => o.value === value)?.label ?? value
-  const picked = selected.size <= 2 ? [...selected].map(labelOf).join(", ") : `${selected.size} selected`
+  // A label can be an element, which has no text to put in a name.
+  const nameOf = (value) => (typeof labelOf(value) === "object" ? value : labelOf(value))
+  const picked = selected.size <= 2 ? [...selected].map(nameOf).join(", ") : `${selected.size} selected`
 
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
@@ -845,9 +868,6 @@ function Ellipsis() {
   )
 }
 
-// A blank string names nothing, so it must not count as a label.
-const nonEmpty = (value) => typeof value === "string" && value.trim() !== ""
-
 /**
  * Per-row "…" trigger opening a menu of the caller's `DropdownMenuItem`s.
  * `label` is the trigger's accessible name, such as `Actions for Alice`: a
@@ -859,20 +879,12 @@ const nonEmpty = (value) => typeof value === "string" && value.trim() !== ""
  */
 export function DataTableRowActions({ label, align = "end", className, onClick, children, ...props }) {
   const dir = useDirection()
-  const warnedRef = useRef(false)
-  const named = nonEmpty(label) || nonEmpty(props["aria-label"]) || nonEmpty(props["aria-labelledby"])
-
-  useEffect(() => {
-    if (process.env.NODE_ENV !== "production") {
-      if (!named && !warnedRef.current) {
-        warnedRef.current = true
-        console.warn(
-          "<DataTableRowActions> has no label. Every row's trigger announces as the same " +
-            'unnamed button: pass a per-row label, such as "Actions for Alice".'
-        )
-      }
-    }
-  })
+  useNameWarning(
+    label,
+    props,
+    "<DataTableRowActions> has no label. Every row's trigger announces as the same " +
+      'unnamed button: pass a per-row label, such as "Actions for Alice".'
+  )
 
   return (
     <DropdownMenu>
