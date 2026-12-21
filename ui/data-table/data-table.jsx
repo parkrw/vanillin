@@ -195,8 +195,8 @@ export function DataTableToolButton({ label, className, children, ...props }) {
           variant="ghost"
           size="sm"
           className={cn("data-table-tool", className)}
-          aria-label={label}
           {...props}
+          aria-label={name}
         >
           {children}
         </Button>

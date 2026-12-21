@@ -408,6 +408,30 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     }
   })
 
+  await test("a cramped open search shows no tooltip over its hidden icon", async () => {
+    await openHome(320)
+    try {
+      const stage = page.locator(".pg-sb-stage")
+      await openSearch()
+      await stage.locator(".data-table-search[data-cramped]").waitFor()
+      const anchor = stage.locator(".data-table-search > .data-table-tool-anchor")
+      eq(await anchor.locator("button").evaluate((el) => getComputedStyle(el).visibility), "hidden", "precondition: the icon is hidden")
+      const at = await anchor.evaluate((el) => {
+        el.scrollIntoView({ block: "center", behavior: "instant" })
+        const r = el.getBoundingClientRect()
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+      })
+      await page.mouse.move(0, 0)
+      await settleFrames()
+      await page.mouse.move(at.x, at.y)
+      await page.waitForTimeout(300)
+      eq(await stage.locator(".data-table-search .tooltip:popover-open").count(), 0, "tooltips over the hidden icon")
+    } finally {
+      await page.mouse.move(0, 0)
+      await openHome()
+    }
+  })
+
   await test("the board's table picks its rows per page from the pager's menu", async () => {
     await openHome()
     const stage = page.locator(".pg-sb-stage")

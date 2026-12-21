@@ -2389,6 +2389,43 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     }
   })
 
+  await test("icon buttons: a blank or undefined aria-label leaves label as the name", async () => {
+    const names = await page.evaluate(async (tableUrl) => {
+      const reactModule = await import("/@id/react")
+      const h = reactModule.createElement ?? reactModule.default.createElement
+      const domModule = await import("/@id/react-dom/client")
+      const createRoot = domModule.createRoot ?? domModule.default.createRoot
+      const { DataTableToolButton } = await import(tableUrl)
+      const host = document.createElement("div")
+      document.body.appendChild(host)
+      const root = createRoot(host, { identifierPrefix: "dt-name-probe-" })
+      try {
+        root.render(h("div", null,
+          h(DataTableToolButton, { label: "Sort", "aria-label": undefined }),
+          h(DataTableToolButton, { label: "Sort", "aria-label": "" })))
+        await new Promise((resolve) => setTimeout(resolve, 100))
+        return [...host.querySelectorAll("button")].map((b) => b.getAttribute("aria-label") || "none").join(",")
+      } finally {
+        root.unmount()
+        host.remove()
+      }
+    }, kit("ui/data-table/data-table.jsx"))
+    eq(names, "Sort,Sort")
+  })
+
+  await test("icon search: leaving the window keeps an empty field open, and an Escape that ends a composition keeps the text", async () => {
+    await searchIcon.click()
+    await searchInput.evaluate((el) => el.dispatchEvent(new FocusEvent("focusout", { bubbles: true })))
+    await page.waitForTimeout(400)
+    eq(await focusName(), "INPUT Search contacts", "precondition: the input is still the active element")
+    eq(await searchField.getAttribute("data-state"), "open", "open after the window's blur")
+    await page.keyboard.type("bob")
+    await searchInput.evaluate((el) => el.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", isComposing: true, bubbles: true, cancelable: true })))
+    await page.waitForTimeout(100)
+    eq(await searchInput.inputValue(), "bob", "the composing Escape left the text")
+    await closeSearch()
+  })
+
   await test("icon buttons: they are square and at least 24px at the smallest control scale and density", async () => {
     const sizes = () => icons.locator(".data-table-tool").evaluateAll((els) => els.map((el) => { const r = el.getBoundingClientRect(); return [r.width, r.height] }))
     eq((await sizes()).every(([w, h]) => w === 32 && h === 32), true, "2rem at the default scale")

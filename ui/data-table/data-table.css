@@ -71,7 +71,7 @@
   min-inline-size: max(24px, var(--control-height-sm));
 }
 
-.data-table-search[data-state="open"] .data-table-tool {
+.data-table-search[data-state="open"] > .data-table-tool-anchor {
   visibility: hidden;
 }
 
