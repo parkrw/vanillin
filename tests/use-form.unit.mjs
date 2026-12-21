@@ -1430,7 +1430,7 @@ await test("submit hands over the values its rules judged, not a later edit", as
   await submit
   eq(sent?.email, "free@x.io", "the approved email")
   eq(sent?.code, "1", "and the code it was submitted with")
-  eq(seen.join(), "1,free@x.io", "a later rule judges the same copy")
+  eq(seen.slice(0, 2).join(), "1,free@x.io", "a later rule judges the same copy, before any check of the edit")
   eq(control.getValues("email"), "taken@x.io", "the edit stays in the form")
 })
 
@@ -1573,11 +1573,47 @@ await test("max: a datetime-local timestamp is read in the zone its limit is", a
   }
 })
 
+await test("a row removed while a rule runs never reaches onValid unchecked", async () => {
+  const control = createFormControl({ defaultValues: { rows: [{ n: "a" }, { n: "" }] } })
+  const slow = gate()
+  const input = () => ({ nodeName: "INPUT", type: "text", value: "" })
+  control.register("rows.0.n", { validate: () => slow.promise }).ref(input())
+  const detach = control.register("rows.1.n", { required: "Required" }).ref(input())
+  let sent
+  let refused
+  const submit = control.handleSubmit((v) => (sent = v), (errors) => (refused = JSON.stringify(errors)))()
+  control.setValue("rows", [{ n: "a" }])
+  detach()
+  await Promise.resolve()
+  slow.release(true)
+  await submit
+  eq(sent, undefined, "the submitted rows failed a rule")
+  eq(refused, '{"rows":[null,{"n":{"type":"required","message":"Required"}}]}', "onInvalid is told which")
+  eq(JSON.stringify(control._formState.errors), "{}", "the row on the page has no error")
+  eq(control._formState.isValid, true, "and the form as it stands is valid")
+})
+
+await test("a field fixed while a rule runs does not get the old value's error", async () => {
+  const control = createFormControl({ defaultValues: { email: "a@x.io", name: "", city: "" } })
+  const slow = gate()
+  control.register("email", { validate: () => slow.promise })
+  control.register("name", { required: "Name" })
+  control.register("city", { required: "City" })
+  let refused
+  const submit = control.handleSubmit(() => {}, (errors) => (refused = Object.keys(errors).join()))()
+  control.setValue("name", "Ada")
+  slow.release(true)
+  await submit
+  eq(refused, "name,city", "the submit judged what it was given")
+  eq(Object.keys(control._formState.errors).join(), "city", "only the field still empty shows an error")
+  eq(control._formState.isValid, false)
+})
+
 await test("a field inside a registered group stays out of a submit already running", async () => {
   const control = createFormControl({ defaultValues: { address: { city: "Old" } } })
   const slow = gate()
   let seen
-  control.register("address", { validate: async (v) => ((await slow.promise), (seen = v.city), true) })
+  control.register("address", { validate: async (v) => ((await slow.promise), (seen ??= v.city), true) })
   control.register("address.city")
   let sent
   const submit = control.handleSubmit((v) => (sent = v))()

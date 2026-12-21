@@ -1303,6 +1303,23 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     eq(shown, "Add a row|")
   })
 
+  await test("replacing a failing row with a valid one makes the form valid", async () => {
+    const state = await page.evaluate(async () => {
+      const p = window.__ufInputs
+      const tick = () => new Promise((r) => setTimeout(r, 50))
+      const read = () => `${!!p.form.control._formState.errors.rows}:${p.form.control._formState.isValid}`
+      p.form.clearErrors()
+      p.rows.replace([{ n: "" }])
+      await tick()
+      await p.form.trigger()
+      const before = read()
+      p.rows.replace([{ n: "ok" }])
+      await tick()
+      return `${before} ${read()}`
+    })
+    eq(state, "true:false false:true")
+  })
+
   await page.evaluate(() => {
     window.__ufInputs.unmount()
     delete window.__ufInputs
