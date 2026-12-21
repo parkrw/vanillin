@@ -381,6 +381,33 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     })
   }
 
+  await test("a tap outside an empty cramped search closes it, and a tap on a row control still lands", async () => {
+    const context = await page.context().browser().newContext({ hasTouch: true, isMobile: true, viewport: { width: 320, height: 844 } })
+    try {
+      const phone = await context.newPage()
+      await phone.goto(`${baseUrl}/#home`)
+      const stage = phone.locator(".pg-sb-stage")
+      const field = stage.locator(".data-table-search-field")
+      const open = async () => {
+        await stage.getByRole("button", { name: "Search services" }).tap()
+        await stage.locator(".data-table-search[data-cramped] input:focus").waitFor()
+        await phone.waitForTimeout(450)
+      }
+      await open()
+      await stage.locator(".pg-sb-stage-head p").tap()
+      await field.waitFor({ state: "detached", timeout: 3000 })
+      eq(await phone.evaluate(() => document.activeElement.tagName), "BODY", "the tap took focus")
+
+      await open()
+      const expand = stage.getByRole("button", { name: /^Details for/ }).first()
+      await expand.tap()
+      await field.waitFor({ state: "detached", timeout: 3000 })
+      eq(await expand.getAttribute("aria-expanded"), "true", "the tapped row opened")
+    } finally {
+      await context.close()
+    }
+  })
+
   await test("the board's table picks its rows per page from the pager's menu", async () => {
     await openHome()
     const stage = page.locator(".pg-sb-stage")

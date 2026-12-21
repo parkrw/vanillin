@@ -338,6 +338,19 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     eq(await pageInfo(), "Page 1 of 2", "size change resets the index")
   })
 
+  await test("picking the page size already in use keeps the page", async () => {
+    const pager = page.locator('[data-pg="dt-pager"]')
+    await pager.getByLabel("Next page").click()
+    eq(await pageInfo(), "Page 2 of 2", "precondition: on page 2")
+    try {
+      await pickPageSize("dt-pager", 10)
+      eq(await pageInfo(), "Page 2 of 2", "the size did not change, so the page holds")
+    } finally {
+      const previous = pager.getByLabel("Previous page")
+      if (await previous.isEnabled()) await previous.click()
+    }
+  })
+
   await test("page-size menu lists exactly the offered sizes and follows the table", async () => {
     await page.locator('[data-pg="dt-demo-pager"]').waitFor()
     const before = await listPageSizes("dt-demo-pager")

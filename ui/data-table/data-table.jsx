@@ -245,9 +245,10 @@ export function DataTableSearch({
     const leave = () => setOpened(document.activeElement === inputRef.current)
     if (!cramped || !document.querySelector(":active")) return leave()
     // Closing gives the row under the icons back, and would move the target of
-    // the press that took focus before its click: wait for the release.
-    for (const type of ["pointerup", "pointercancel"]) {
-      window.addEventListener(type, () => setTimeout(leave), { once: true })
+    // the press that took focus before its click: wait for the release. A tap
+    // moves focus after its pointerup, on the mouse events that follow it.
+    for (const type of ["mouseup", "dragend"]) {
+      window.addEventListener(type, () => setTimeout(leave), { once: true, capture: true })
     }
   }
 
@@ -838,7 +839,7 @@ export function DataTablePagination({
               </DropdownMenuTrigger>
               <DropdownMenuContent align={physicalAlign(dir, "end")} aria-label="Rows per page">
                 <DropdownMenuLabel>Rows per page</DropdownMenuLabel>
-                <DropdownMenuRadioGroup value={pageSize} onValueChange={(size) => table.setPageSize(size)}>
+                <DropdownMenuRadioGroup value={pageSize} onValueChange={(size) => size !== pageSize && table.setPageSize(size)}>
                   {sizes.map((size) => (
                     <DropdownMenuRadioItem key={size} value={size}>
                       {size}
