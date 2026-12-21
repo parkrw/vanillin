@@ -1337,6 +1337,46 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     eq(state, "false false")
   })
 
+  await test("a nested list keeps its rows when the outer list drops an earlier one", async () => {
+    const probe = await page.evaluate(async (url) => {
+      const reactModule = await import("/@id/react")
+      const React = reactModule.default ?? reactModule
+      const domModule = await import("/@id/react-dom/client")
+      const createRoot = domModule.createRoot ?? domModule.default.createRoot
+      const { useForm, useFieldArray } = await import(url)
+      const h = React.createElement
+      const tick = () => new Promise((r) => setTimeout(r, 50))
+      let rows
+      function Row({ control, index }) {
+        const items = useFieldArray({ control, name: `rows.${index}.items` })
+        return h("p", null, items.fields.map((item) => h("i", { key: item.id, "data-sku": item.sku }, item.sku)))
+      }
+      function List() {
+        const { control } = useForm({
+          defaultValues: { rows: [{ items: [{ sku: "a" }] }, { items: [{ sku: "b" }, { sku: "c" }] }] },
+        })
+        rows = useFieldArray({ control, name: "rows" })
+        return h("div", null, rows.fields.map((row, index) => h(Row, { key: row.id, control, index })))
+      }
+      const host = document.body.appendChild(document.createElement("div"))
+      const root = createRoot(host)
+      root.render(h(List))
+      await tick()
+      const shown = () => [...host.querySelectorAll("i")].map((el) => el.textContent).join()
+      const before = shown()
+      const node = host.querySelector('[data-sku="b"]')
+      rows.remove(0)
+      await tick()
+      const result = { before, after: shown(), kept: node === host.querySelector('[data-sku="b"]') }
+      root.unmount()
+      host.remove()
+      return result
+    }, formUrl)
+    eq(probe.before, "a,b,c", "precondition")
+    eq(probe.after, "b,c", "precondition: the first outer row is gone")
+    eq(probe.kept, true, "the surviving nested rows are not remounted")
+  })
+
   await page.evaluate(() => {
     window.__ufInputs.unmount()
     delete window.__ufInputs
