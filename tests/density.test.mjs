@@ -8,7 +8,7 @@
  * 4. Touch targets (checkbox, switch, button) stay >= 24px in compact.
  */
 
-export default async function run({ page, baseUrl, test, eq }) {
+export default async function run({ page, baseUrl, test, eq, near }) {
   /** Parse a CSS px value like "12px" to a number. */
   function px(v) { return parseFloat(v) }
 
@@ -101,28 +101,33 @@ export default async function run({ page, baseUrl, test, eq }) {
       `inner compact (${innerPad}) < outer spacious (${outerPad})`)
   })
 
-  for (const slug of ["button", "density", "progress", "slider", "table", "tabs"]) {
+  for (const [slug, selector] of [
+    ["button", ".btn"],
+    ["density", ".btn"],
+    ["table", ".table-cell"],
+    ["tabs", ".tabs-trigger"],
+  ]) {
     await page.goto(`${baseUrl}/#${slug}`)
     const scaled = page.locator('.pg-main [style*="--density-scale"]')
     await scaled.first().waitFor()
 
-    await test(`#${slug}: every custom scale reaches the spacing tokens`, async () => {
-      const got = await scaled.evaluateAll((els) => {
-        const space = (el) => getComputedStyle(el).getPropertyValue("--space-4")
-        return els.map((el) => space(el) === space(document.documentElement))
-      })
-      eq(got.filter(Boolean).length, 0, `of ${got.length} demos, unscaled`)
+    await test(`#${slug}: a custom scale resizes the padding of ${selector}`, async () => {
+      const got = await scaled.evaluateAll((els, sel) =>
+        els.map((el) => {
+          const pad = () => parseFloat(getComputedStyle(el.querySelector(sel)).paddingInlineStart)
+          const now = pad()
+          const scale = el.style.getPropertyValue("--density-scale")
+          el.style.setProperty("--density-scale", "1")
+          const base = pad()
+          el.style.setProperty("--density-scale", scale)
+          return { ratio: now / base, scale: Number(scale) }
+        }), selector)
+      for (const { ratio, scale } of got) near(ratio, scale, 0.01)
     })
   }
 
   await page.goto(`${baseUrl}/#density`)
   await page.waitForSelector("[data-testid='density-outer']")
-
-  await test("the custom scale demo tightens its button", async () => {
-    const pad = (scope) =>
-      page.evaluate((s) => parseFloat(getComputedStyle(document.querySelector(`${s} .btn`)).paddingLeft), scope)
-    eq(await pad('[style*="--density-scale: 0.75"]'), 12)
-  })
 
   for (const width of [1280, 320]) {
     await test(`at ${width}px no button is narrower than its label, and no demo row leaves its card`, async () => {

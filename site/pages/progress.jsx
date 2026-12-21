@@ -243,32 +243,6 @@ import "./ui/progress/progress.css"
         </ComponentPreview>
       </section>
 
-      <section className="pg-section">
-        <h3>Density</h3>
-        <p>
-          The bar height scales with <code>--density-scale</code>. Use a
-          tighter density for inline indicators and a larger one when the
-          bar is the primary visual element.
-        </p>
-        <ComponentPreview code={`<div data-density="comfortable" style={{ "--density-scale": "0.75" }}>
-  <Progress value={60} aria-label="Compact" />
-</div>
-<Progress value={60} aria-label="Default density" />
-<div data-density="comfortable" style={{ "--density-scale": "1.5" }}>
-  <Progress value={60} aria-label="Spacious" />
-</div>`}>
-          <div style={{ width: "60%", display: "flex", flexDirection: "column", gap: "1rem" }}>
-            <div data-density="comfortable" style={{ "--density-scale": "0.75" }}>
-              <Progress value={60} aria-label="Compact" />
-            </div>
-            <Progress value={60} aria-label="Default density" />
-            <div data-density="comfortable" style={{ "--density-scale": "1.5" }}>
-              <Progress value={60} aria-label="Spacious" />
-            </div>
-          </div>
-        </ComponentPreview>
-      </section>
-
       <ApiReference props={[
         { name: "value", type: "number | null", description: "Current progress value. Omit or pass null for indeterminate." },
         { name: "max", type: "number", default: "100", description: "Maximum value" },
