@@ -253,6 +253,17 @@ export default async function run({ page, baseUrl, test, eq: strictEq, near }) {
     eq(await press(name, "ArrowRight"), [1], "left and right still step")
     await page.locator(`${pg(name)} .chart-surface`).evaluate((el) => el.blur())
   })
+
+  await test("box plot: up and down do nothing on a vertical chart", async () => {
+    const name = "boxplot-default"
+    await focusSurface(name)
+    eq(await press(name, "ArrowRight"), [1], "precondition: the arrows reach the chart")
+    eq(await press(name, "ArrowDown"), [1])
+    eq(await press(name, "ArrowUp"), [1])
+    await press(name, "Escape")
+    await page.locator(`${pg(name)} .chart-surface`).evaluate((el) => el.blur())
+  })
+
   await test("box plot: right to left keeps the boxes left to right, and the arrows follow the screen", async () => {
     const name = "boxplot-rtl"
     eq(await page.locator(pg(name)).evaluate((el) => getComputedStyle(el).direction), "rtl", "the fixture is right to left")

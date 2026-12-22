@@ -3252,4 +3252,57 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       eq(await log(), "[]", "a release after the unmount commits nothing")
     })
   })
+
+  const orders = async (values, options = {}) => {
+    const isDate = values[0] instanceof Date
+    const cfg = { values: isDate ? values.map((v) => v.getTime()) : values, isDate, options }
+    let orders
+    await mountParts(["lib/use-data-table.js"], { toString: () => `({ kit, probe }) => {
+      const cfg = ${JSON.stringify(cfg)}
+      const data = cfg.values.map((v) => ({ v: cfg.isDate ? new Date(v) : v }))
+      const columns = [{ accessorKey: "v" }]
+      return () => { probe.table = kit.useDataTable({ data, columns, initialPageSize: 50, ...cfg.options }); return null }
+    }` }, async () => {
+      const sorted = async (desc) => {
+        await page.evaluate((desc) => window.__probe.table.getColumn("v").toggleSorting(desc), desc)
+        await page.waitForTimeout(50)
+        return page.evaluate(() => window.__probe.table.getRowModel().rows.map((row) => {
+          const value = row.isGrouped ? row.groupValue : row.original.v
+          return value instanceof Date ? value.toISOString().slice(0, 10) : value
+        }))
+      }
+      orders = { asc: await sorted(false), desc: await sorted(true) }
+    })
+    return orders
+  }
+  const list = (values) => JSON.stringify(values)
+
+  await test("text sorts the way people read it: case aside, numbers by size, accents beside their letter", async () => {
+    const names = await orders(["Zed", "alice", null, "item10", "Bob", "item2", "école", "Eve", "dan"])
+    eq(list(names.asc), list(["alice", "Bob", "dan", "école", "Eve", "item2", "item10", "Zed", null]))
+    eq(list(names.desc), list(["Zed", "item10", "item2", "Eve", "école", "dan", "Bob", "alice", null]), "blanks stay last")
+    const ties = await orders(["b", "Resume", "résumé", "resume", "a"])
+    eq(list(ties.asc), list(["a", "b", "Resume", "résumé", "resume"]), "equal but for case and accents: the data's order")
+    eq(list(ties.desc), list(["Resume", "résumé", "resume", "b", "a"]), "in both directions")
+  })
+
+  await test("numbers, ISO dates and Date objects sort by value, and a version reads as whole numbers", async () => {
+    const both = async (shuffled, asc) => {
+      const got = await orders(shuffled)
+      eq(list(got.asc), list(asc))
+      eq(list(got.desc), list([...asc].reverse()))
+    }
+    await both([10, -2, 9.5, 1.1, 1.09], [-2, 1.09, 1.1, 9.5, 10])
+    await both(["2026-10-01", "2025-12-31", "2026-02-28", "2026-02-03"], ["2025-12-31", "2026-02-03", "2026-02-28", "2026-10-01"])
+    await both([new Date("2026-10-01"), new Date("2025-12-31"), new Date("2026-02-03")], ["2025-12-31", "2026-02-03", "2026-10-01"])
+    await both(["1.10", "1.9", "1.2"], ["1.2", "1.9", "1.10"])
+  })
+
+  await test("group headers order as sorted rows do, blanks last", async () => {
+    const groups = await orders(["Zed", "item10", null, "alice", "item2", "Bob"], { initialGrouping: ["v"] })
+    eq(list(groups.asc), list(["alice", "Bob", "item2", "item10", "Zed", null]))
+    eq(list(groups.desc), list(["Zed", "item10", "item2", "Bob", "alice", null]))
+    const sizes = await orders([10, 9, 100], { initialGrouping: ["v"] })
+    eq(list(sizes.asc), list([9, 10, 100]), "number groups go by size")
+  })
 }

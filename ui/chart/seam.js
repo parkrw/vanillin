@@ -80,7 +80,7 @@ function broadcast(syncId, from, index) {
  * the point is in the other chart's coordinates, so its tooltip anchors on
  * its own layout. It clears only an index it was handed, never its own.
  */
-export function useActiveIndex({ count, defaultIndex, indexAt, trigger = "hover", syncId, nav }) {
+export function useActiveIndex({ count, defaultIndex, indexAt, trigger = "hover", syncId, nav, upDownSteps = false }) {
   const [activeIndex, setActiveIndex] = useState(() => (Number.isInteger(defaultIndex) ? defaultIndex : null))
   const [activeSeries, setActiveSeries] = useState(null)
   const [pointer, setPointer] = useState({ source: "default", point: null })
@@ -153,15 +153,17 @@ export function useActiveIndex({ count, defaultIndex, indexAt, trigger = "hover"
   const onKeyDown = (event) => {
     const current = activeSeries ?? nav?.implicit
     const total = nav && current != null ? nav.countOf(current) : count
+    const key = (upDownSteps && { ArrowUp: "ArrowLeft", ArrowDown: "ArrowRight" }[event.key]) || event.key
     // Up and Down pick a series, and a pie or scatter whose leading series is empty can still have another.
-    if (!total && event.key !== "ArrowUp" && event.key !== "ArrowDown") return
+    if (!total && key !== "ArrowUp" && key !== "ArrowDown") return
+    const from = activeIndex != null && activeIndex < total ? activeIndex : null
     let next
-    switch (event.key) {
+    switch (key) {
       case "ArrowRight":
-        next = Math.min(total - 1, (activeIndex ?? -1) + 1)
+        next = Math.min(total - 1, (from ?? -1) + 1)
         break
       case "ArrowLeft":
-        next = Math.max(0, (activeIndex ?? total) - 1)
+        next = Math.max(0, (from ?? total) - 1)
         break
       case "Home":
         next = 0
@@ -171,9 +173,9 @@ export function useActiveIndex({ count, defaultIndex, indexAt, trigger = "hover"
         break
       case "ArrowUp":
       case "ArrowDown": {
-        const order = nav ? nav.order(activeIndex ?? 0) : []
+        const order = nav ? nav.order(Math.min(activeIndex ?? 0, total - 1)) : []
         if (!order.length) return
-        const down = event.key === "ArrowDown"
+        const down = key === "ArrowDown"
         const at = order.indexOf(current)
         const target = at < 0 ? order[down ? 0 : order.length - 1] : order[Math.max(0, Math.min(order.length - 1, at + (down ? 1 : -1)))]
         event.preventDefault()
