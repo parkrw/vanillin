@@ -428,10 +428,12 @@
   inset-inline-end: -3px;
   width: 7px;
   cursor: col-resize;
+  touch-action: none;
   z-index: 10;
 }
 
 .pg-sidebar-handle:hover,
+.pg-sidebar-handle:focus-visible,
 .pg-sidebar-handle:active {
   background: color-mix(in oklab, var(--pg-accent) 35%, transparent);
 }
@@ -632,10 +634,12 @@ button.pg-nav-link {
   inset-inline-start: -3px;
   width: 7px;
   cursor: col-resize;
+  touch-action: none;
   z-index: 10;
 }
 
 .pg-rail-handle:hover,
+.pg-rail-handle:focus-visible,
 .pg-rail-handle:active {
   background: color-mix(in oklab, var(--pg-accent) 35%, transparent);
 }

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs"
 import { openRoute } from "./route.mjs"
 
-export default async function run({ page, baseUrl, test, eq }) {
+export default async function run({ page, baseUrl, test, eq, near }) {
   const { categories, docsGroups, registry } = await import(new URL("../site/registry.js", import.meta.url))
 
   await test("empty hash routes to the home page", async () => {
@@ -1027,14 +1027,17 @@ export default async function run({ page, baseUrl, test, eq }) {
   await test("a fault in the shell itself leaves a retry panel, never an empty root", async () => {
     await inFreshContext(async (fresh) => {
       await openRoute(fresh, baseUrl, "button")
-      eq(await fresh.locator(".error-boundary").count(), 0, "the shell renders while storage works")
+      eq(await fresh.locator(".error-boundary").count(), 0, "the shell renders without the fault")
 
       await fresh.addInitScript(() => {
-        Object.defineProperty(window, "localStorage", {
-          get() {
-            throw new DOMException("denied", "SecurityError")
-          },
-        })
+        const matchMedia = window.matchMedia.bind(window)
+        // The top bar reads this query as it renders, outside the page's own boundary.
+        window.matchMedia = (query) => {
+          const list = matchMedia(query)
+          if (query === "(max-width: 45rem)")
+            Object.defineProperty(list, "matches", { get() { throw new Error("denied") } })
+          return list
+        }
       })
       await fresh.reload()
       await fresh.locator("#root > .error-boundary").waitFor()
@@ -1094,6 +1097,205 @@ export default async function run({ page, baseUrl, test, eq }) {
       })
       await fresh.waitForTimeout(1000)
       eq(await logo.isVisible(), true, "the shell survives an offline chunk failure")
+    })
+  })
+
+  const dragHandle = async (target, name, dx, { release = true } = {}) => {
+    const handle = await target.locator(`[data-pg="${name}"]`).boundingBox()
+    const x = handle.x + handle.width / 2
+    const y = handle.y + handle.height / 2
+    await target.mouse.move(x, y)
+    await target.mouse.down()
+    await target.mouse.move(x + dx, y, { steps: 3 })
+    if (release) await target.mouse.up()
+  }
+  const widthOf = async (target, selector) => (await target.locator(selector).boundingBox()).width
+  const RAILS = [
+    { name: "sidebar-handle", panel: ".pg-sidebar", key: "pg-sidebar-width", min: 180, max: 400, initial: 230, grow: 1 },
+    { name: "rail-handle", panel: '[data-pg="rail"]', key: "pg-rail-width", min: 160, max: 360, initial: 220, grow: -1 },
+  ]
+  const isDark = (target) => target.evaluate(() => document.documentElement.classList.contains("dark"))
+
+  await test("a docs page renders with storage blocked, and its rails and dark mode still work", async () => {
+    await inFreshContext(async (fresh) => {
+      await fresh.addInitScript(() => {
+        for (const name of ["localStorage", "sessionStorage"])
+          Object.defineProperty(window, name, {
+            get() {
+              throw new DOMException("denied", "SecurityError")
+            },
+          })
+      })
+      await openRoute(fresh, baseUrl, "button")
+      eq(await fresh.locator(".error-boundary").count(), 0, "no error panel")
+      await fresh.locator('[data-pg="rail"]').waitFor()
+      for (const { name, panel, initial, grow } of RAILS) {
+        eq(await widthOf(fresh, panel), initial, `${name}: starts at its default`)
+        await dragHandle(fresh, name, grow * 50)
+        near(await widthOf(fresh, panel), initial + 50, 1, `${name}: follows the drag`)
+      }
+      const before = await isDark(fresh)
+      await fresh.click(".pg-theme-toggle")
+      eq(await isDark(fresh), !before, "the mode toggle still switches")
+    })
+  })
+
+  await test("a canceled drag lets go of the rail", async () => {
+    await inFreshContext(async (fresh) => {
+      await openRoute(fresh, baseUrl, "button")
+      await fresh.locator('[data-pg="rail"]').waitFor()
+      await fresh.evaluate(() =>
+        window.addEventListener("pointerdown", (event) => { window.__pointerId = event.pointerId }, true))
+      for (const { name, panel, initial, grow } of RAILS) {
+        await dragHandle(fresh, name, grow * 40, { release: false })
+        near(await widthOf(fresh, panel), initial + 40, 1, `${name}: precondition: the drag is live`)
+        await fresh.evaluate(() =>
+          window.dispatchEvent(new PointerEvent("pointercancel", { pointerId: window.__pointerId })))
+        const held = await widthOf(fresh, panel)
+        await fresh.mouse.move(640, 400)
+        eq(await widthOf(fresh, panel), held, `${name}: a move after the cancel resizes nothing`)
+        eq(await fresh.evaluate(() => document.body.style.cursor), "", `${name}: the cursor is handed back`)
+        await fresh.mouse.up()
+      }
+    })
+  })
+
+  await test("each rail resizes by keyboard, shows its focus and keeps its width through a reload", async () => {
+    await inFreshContext(async (fresh) => {
+      await openRoute(fresh, baseUrl, "button")
+      for (const { name, panel, key, min, max, initial, grow } of RAILS) {
+        const handle = fresh.locator(`[data-pg="${name}"]`)
+        await handle.waitFor()
+        eq(await widthOf(fresh, panel), initial, `${name}: starts at its default`)
+        eq(await fresh.evaluate((k) => localStorage.getItem(k), key), null, `${name}: an untouched width is not stored`)
+        eq(await handle.evaluate((el) => getComputedStyle(el).touchAction), "none", `${name}: a touch drag is not a pan`)
+
+        const [wider, narrower] = grow > 0 ? ["ArrowRight", "ArrowLeft"] : ["ArrowLeft", "ArrowRight"]
+        await handle.focus()
+        await fresh.keyboard.press("Home")
+        eq(await widthOf(fresh, panel), min, `${name}: Home`)
+        await fresh.keyboard.press(wider)
+        eq(await widthOf(fresh, panel), min + 10, `${name}: ${wider}`)
+        await fresh.keyboard.press(narrower)
+        eq(await widthOf(fresh, panel), min, `${name}: ${narrower}`)
+        await fresh.keyboard.press("End")
+        eq(await widthOf(fresh, panel), max, `${name}: End`)
+        await fresh.keyboard.press(narrower)
+
+        const ring = await handle.evaluate((el) => {
+          const { outlineStyle, outlineWidth, backgroundColor } = getComputedStyle(el)
+          return { outlineStyle, outlineWidth, backgroundColor }
+        })
+        eq(`${ring.outlineStyle} ${ring.outlineWidth}`, "solid 2px", `${name}: focus ring`)
+        eq(ring.backgroundColor === "rgba(0, 0, 0, 0)", false, `${name}: the focused strip is filled`)
+
+        await fresh.reload()
+        await handle.waitFor()
+        eq(await widthOf(fresh, panel), max - 10, `${name}: width after a reload`)
+      }
+
+      for (const bound of ["min", "max"]) {
+        await fresh.evaluate(([rails, b]) => rails.forEach((r) => localStorage.setItem(r.key, r[b])), [RAILS, bound])
+        await fresh.reload()
+        await fresh.locator('[data-pg="rail"]').waitFor()
+        for (const rail of RAILS) eq(await widthOf(fresh, rail.panel), rail[bound], `${rail.name}: a stored ${bound} holds`)
+      }
+
+      for (const bad of ["9999", "10", "wide", ""]) {
+        await fresh.evaluate(([keys, value]) => keys.forEach((k) => localStorage.setItem(k, value)), [RAILS.map((r) => r.key), bad])
+        await fresh.reload()
+        await fresh.locator('[data-pg="rail"]').waitFor()
+        for (const { name, panel, initial } of RAILS)
+          eq(await widthOf(fresh, panel), initial, `${name}: a stored ${JSON.stringify(bad)} reads as the default`)
+      }
+    })
+  })
+
+  const recordFirstRender = (target) =>
+    target.addInitScript(() => {
+      new MutationObserver((_, observer) => {
+        if (!document.querySelector("#root > *")) return
+        observer.disconnect()
+        window.__darkAtFirstRender = document.documentElement.classList.contains("dark")
+      }).observe(document, { childList: true, subtree: true })
+    })
+  const firstRenderDark = async (target) => {
+    await target.waitForFunction(() => window.__darkAtFirstRender !== undefined)
+    return target.evaluate(() => window.__darkAtFirstRender)
+  }
+
+  await test("a chosen mode holds from the first render after a reload, on the standalone pages too", async () => {
+    await inFreshContext(async (fresh) => {
+      await recordFirstRender(fresh)
+      for (const [system, chosen] of [["light", true], ["dark", false]]) {
+        await fresh.emulateMedia({ colorScheme: system })
+        await openRoute(fresh, baseUrl, "button")
+        await fresh.evaluate(() => localStorage.removeItem("pg-dark"))
+        await fresh.reload()
+        await openRoute(fresh, baseUrl, "button")
+        eq(await firstRenderDark(fresh), !chosen, `precondition: ${system} system, nothing chosen`)
+        await fresh.click(".pg-theme-toggle")
+        eq(await isDark(fresh), chosen, "the toggle switched")
+
+        await fresh.reload()
+        await openRoute(fresh, baseUrl, "button")
+        eq(await firstRenderDark(fresh), chosen, `${system} system: the choice after a reload`)
+        for (const entry of ["console.html", "order.html"]) {
+          await fresh.goto(`${baseUrl}/${entry}`)
+          eq(await firstRenderDark(fresh), chosen, `${system} system: ${entry}`)
+        }
+      }
+    })
+  })
+
+  await test("with no choice stored, or an unknown one, the site follows the system scheme", async () => {
+    await inFreshContext(async (fresh) => {
+      await recordFirstRender(fresh)
+      await openRoute(fresh, baseUrl, "button")
+      for (const stored of [null, "maybe", ""]) {
+        for (const system of ["dark", "light"]) {
+          await fresh.emulateMedia({ colorScheme: system })
+          await fresh.evaluate((value) =>
+            value === null ? localStorage.removeItem("pg-dark") : localStorage.setItem("pg-dark", value), stored)
+          await fresh.reload()
+          await openRoute(fresh, baseUrl, "button")
+          eq(await firstRenderDark(fresh), system === "dark", `${JSON.stringify(stored)} stored, ${system} system`)
+          eq(await fresh.evaluate(() => localStorage.getItem("pg-dark")), stored, "loading stores no choice")
+        }
+      }
+    })
+  })
+
+  await test("the document title names the page", async () => {
+    await inFreshContext(async (fresh) => {
+      await openRoute(fresh, baseUrl, "button")
+      for (const [route, title] of [
+        ["button", "Button · vanillin"],
+        ["cli", "CLI · vanillin"],
+        ["console", "Console demo · vanillin"],
+        ["home", "vanillin"],
+        ["order", "Order demo · vanillin"],
+        ["video", "vanillin"],
+        ["no-such-page", "vanillin"],
+        ["constructor", "vanillin"],
+      ]) {
+        await fresh.evaluate((hash) => { location.hash = hash }, route)
+        await fresh.waitForFunction((expected) => document.title === expected, title, { timeout: 5000 })
+          .catch(async () => eq(await fresh.title(), title, `#${route}`))
+      }
+    })
+  })
+
+  await test("the console and order demos render without previous and next links", async () => {
+    await inFreshContext(async (fresh) => {
+      await openRoute(fresh, baseUrl, "button")
+      const links = fresh.locator('[data-pg="page-prev"], [data-pg="page-next"]')
+      eq(await links.count(), 2, "precondition: a docs page has both")
+      for (const [route, demo] of [["console", ".pg-main--console .ck-console"], ["order", '.pg-main--order [data-pg="order"]']]) {
+        await fresh.evaluate((hash) => { location.hash = hash }, route)
+        await fresh.locator(demo).first().waitFor()
+        eq(await links.count(), 0, `#${route}`)
+      }
     })
   })
 }

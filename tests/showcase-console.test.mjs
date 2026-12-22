@@ -1282,8 +1282,11 @@ export default async function run({ page, baseUrl, test, eq, near }) {
   await test("on console.html the theme button changes the page's theme and names no navbar", async () => {
     const toggle = console_.locator(".ck-theme-toggle")
     const isDark = () => page.evaluate(() => document.documentElement.classList.contains("dark"))
+    // The button stores its choice, which beats the emulated scheme on the next load.
+    const forgetChoice = () => page.evaluate(() => localStorage.removeItem("pg-dark"))
     try {
       for (const colorScheme of ["light", "dark"]) {
+        await forgetChoice()
         await page.emulateMedia({ colorScheme })
         await page.goto(`${baseUrl}/console.html`)
         await toggle.waitFor()
@@ -1305,6 +1308,7 @@ export default async function run({ page, baseUrl, test, eq, near }) {
         eq(await isDark(), dark, "a second click flips it back")
       }
     } finally {
+      await forgetChoice()
       await page.emulateMedia({ colorScheme: "light" })
     }
   })

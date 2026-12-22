@@ -1,9 +1,7 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useState } from "react"
 import { docs } from "./registry.js"
+import { useStoredWidth } from "./storage.js"
 
-const RAIL_MIN = 160
-const RAIL_MAX = 360
-const RAIL_DEFAULT = 220
 const SCROLL_SETTLE_MS = 500
 
 function slugify(text) {
@@ -114,38 +112,12 @@ function useActiveHeading(headings, route) {
 export function TableOfContents({ route }) {
   const headings = useHeadings(route)
   const [activeId, pick] = useActiveHeading(headings, route)
-  const [width, setWidth] = useState(() => {
-    const stored = Number(localStorage.getItem("pg-rail-width"))
-    return stored >= RAIL_MIN && stored <= RAIL_MAX ? stored : RAIL_DEFAULT
-  })
-  const widthRef = useRef(width)
-
-  const startResize = (e) => {
-    e.preventDefault()
-    const startX = e.clientX
-    const startWidth = widthRef.current
-    const onMove = (ev) => {
-      const next = Math.min(RAIL_MAX, Math.max(RAIL_MIN, startWidth - (ev.clientX - startX)))
-      widthRef.current = next
-      setWidth(next)
-    }
-    const onUp = () => {
-      window.removeEventListener("pointermove", onMove)
-      window.removeEventListener("pointerup", onUp)
-      document.body.style.removeProperty("cursor")
-      document.body.style.removeProperty("user-select")
-      localStorage.setItem("pg-rail-width", String(widthRef.current))
-    }
-    document.body.style.cursor = "col-resize"
-    document.body.style.userSelect = "none"
-    window.addEventListener("pointermove", onMove)
-    window.addEventListener("pointerup", onUp)
-  }
+  const { size, handleProps } = useStoredWidth("pg-rail-width", { min: 160, max: 360, initial: 220, reverse: true })
 
   if (!headings.length) return null
 
   return (
-    <aside className="pg-rail" style={{ "--pg-rail-w": `${width}px` }} data-pg="rail">
+    <aside className="pg-rail" style={{ "--pg-rail-w": `${size}px` }} data-pg="rail">
       <nav className="pg-rail-nav" aria-label="On this page">
         <div className="pg-rail-label">On this page</div>
         <ul className="pg-rail-list">
@@ -167,14 +139,7 @@ export function TableOfContents({ route }) {
           ))}
         </ul>
       </nav>
-      <div
-        className="pg-rail-handle"
-        onPointerDown={startResize}
-        role="separator"
-        aria-orientation="vertical"
-        aria-label="Resize table of contents"
-        data-pg="rail-handle"
-      />
+      <div {...handleProps} className="pg-rail-handle" aria-label="Resize table of contents" data-pg="rail-handle" />
     </aside>
   )
 }
