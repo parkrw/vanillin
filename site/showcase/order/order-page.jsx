@@ -33,6 +33,8 @@ const firstOrder = () => {
   return orderFromLocation().order ?? saved ?? newOrder()
 }
 
+const labelOf = (vdc) => vdc.name.trim() || "unnamed"
+
 const linkNotOpened = () => toast.error("Link not opened", { description: "The order in it could not be read; the link may have been cut short." })
 
 // The next draft keeps who the users are and where, not what the last vDC held.
@@ -85,7 +87,7 @@ export function OrderPage({ consoleHref = "#console" }) {
     for (const { vdc, issues: found } of problems) {
       if (vdc.id === draft.id) continue
       for (const [field, message] of found) {
-        if (field !== "access") all.set(`${vdc.id}:${field}`, `${vdc.name || "unnamed"}: ${message}`)
+        if (field !== "access") all.set(`${vdc.id}:${field}`, `${labelOf(vdc)}: ${message}`)
         else if (!all.has("access")) all.set("access", message)
       }
     }
@@ -173,9 +175,10 @@ export function OrderPage({ consoleHref = "#console" }) {
   const blockOnIssues = (verb, found) => {
     if (found.size === 0) return false
     setReviewed(true)
-    toast.error(`Fix ${found.size} problem${found.size === 1 ? "" : "s"} before you ${verb}`, { description: [...found.values()][0] })
     const bad = firstBadStep(found)
-    goTo(bad, [...found.keys()].find((field) => stepOfField(field) === bad))
+    const field = [...found.keys()].find((f) => stepOfField(f) === bad)
+    toast.error(`Fix ${found.size} problem${found.size === 1 ? "" : "s"} before you ${verb}`, { description: found.get(field) })
+    goTo(bad, field)
     return true
   }
 
@@ -303,7 +306,7 @@ export function OrderPage({ consoleHref = "#console" }) {
   }, [replaceOrder])
 
   const problemCount = `${orderIssues.size} problem${orderIssues.size === 1 ? "" : "s"} to fix first.`
-  const [firstProblem] = problems.map(({ vdc, issues: found }) => `${vdc.name || "unnamed"}: ${[...found.values()][0]}`)
+  const [firstProblem] = problems.map(({ vdc, issues: found }) => `${labelOf(vdc)}: ${[...found.values()][0]}`)
   const deployReason = editing
     ? `${draft.name} is out of the order while you edit it; add it back first.`
     : firstProblem

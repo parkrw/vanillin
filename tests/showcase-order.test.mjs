@@ -2060,10 +2060,31 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     eq(await order.locator(".ck-order-provision").count(), 0, "a click on Deploy applies the typed count first")
   })
 
+  await test("Add vDC on an invalid draft adds nothing, names the problem on the earliest step and opens it there", async () => {
+    await reset()
+    await goTab("Checkout", "checkout")
+    await importRecord(record("BAD NAME!!", [{ ...machine(1, KEYED), size: "standard-8", count: 99 }]))
+    await goTab("Location", "location")
+    await order.locator(".ck-order-add-vdc").click()
+    await toastWith("The machines draw 792 GHz")
+    await panel("infrastructure").waitFor()
+    eq(await order.locator('.ck-order-table tr[data-row="vdc"]').count(), 1, "nothing joined the order")
+
+    const locked = record("locked", [machine(1, login({ password: "" }))])
+    locked.order.draft.storage = { t1: 0, t2: 0, t3: 0, t4: 0 }
+    await goTab("Checkout", "checkout")
+    await importRecord(locked)
+    await order.locator(".ck-order-add-vdc").click()
+    await toastWith("vm-01: Twelve characters at least.")
+    await accessDialog.waitFor()
+    await page.keyboard.press("Escape")
+    await noneLeft(".ck-access-dialog")
+  })
+
   await test("two vDCs of one name are each reported", async () => {
     await reset()
     await goTab("Checkout", "checkout")
-    await importRecord(record("other", [], [{ id: "vdc-1", name: "web" }, { id: "vdc-2", name: "web" }]))
+    await importRecord(record("other", [], [{ id: "vdc-1", name: "web" }, { id: "vdc-2", name: "web " }]))
     const why = "web: Another vDC in this order is already called web."
     eq(await texts(order.locator(".ck-order-gate-list li > span")), `${why} | ${why}`)
     eq(await deployReason.textContent(), why)
@@ -2077,7 +2098,13 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     const error = order.locator('.ck-slider-row[data-field="ips"] .ck-order-error')
     const flag = tab("Infrastructure").locator(".ck-order-step-flag")
     eq(await error.count(), 0, "no machines, no addresses needed")
-    await addVm()
+    // An import clears which fields were touched, so the switch alone must
+    // bring the error up.
+    const none = record("no-ips", [machine(1, KEYED)])
+    none.order.draft.ips = 0
+    await goTab("Checkout", "checkout")
+    await importRecord(none)
+    await goTab("Infrastructure", "infrastructure")
     eq(await error.count(), 0, "a machine without one needs none")
     await order.locator('[aria-label="Settings for vm-01"]').click()
     await order.locator("#vm-1-ip").click()
