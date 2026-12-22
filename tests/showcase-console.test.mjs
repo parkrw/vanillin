@@ -1266,6 +1266,7 @@ export default async function run({ page, baseUrl, test, eq, near }) {
           await handle.focus()
           eq(await style(handle, "outlineStyle"), "solid", `${label}: ring on focus`)
           eq(await style(handle, "outlineWidth"), "2px", label)
+          eq(await style(handle, "outlineOffset"), "-2px", `${label}: the ring stays inside the handle`)
           const ratio = contrastRatio(
             await style(handle, "outlineColor"),
             await style(console_.locator(surface), "backgroundColor"),
