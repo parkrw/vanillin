@@ -15,6 +15,7 @@ import { join, basename } from "node:path"
 import { fileURLToPath } from "node:url"
 import { deriveLibDeps, deriveLibs, deriveRequires, hashFile, hashBytes, readManifest, STYLESHEETS } from "../scripts/manifest.mjs"
 import { buildRegistry } from "../scripts/build-registry.mjs"
+import * as engine from "../lib/use-data-table.js"
 import { mergeFile, resolveClosure, createPickerState, pickerHandleKey, pickerLines, drivePicker, pickerSelection, readKey } from "../bin/van.mjs"
 
 const repoRoot = fileURLToPath(new URL("..", import.meta.url))
@@ -3430,10 +3431,14 @@ function libKit() {
   return kit
 }
 
-test("add data-table brings its engine", (dir) => {
+test("add data-table brings its engine, and the component exports it", (dir) => {
   project(dir)
   assert.equal(van(dir, "add", "data-table").code, 0)
   assert.ok(existsSync(join(dir, "lib/use-data-table.js")))
+  const jsx = readFileSync(join(dir, "ui/data-table/data-table.jsx"), "utf8")
+  const names = /^export \{([^}]*)\} from "\.\.\/\.\.\/lib\/use-data-table\.js"$/m.exec(jsx)?.[1].split(",").map((name) => name.trim())
+  assert.deepEqual(names?.sort(), ["flexRender", "useDataTable"])
+  for (const name of names) assert.equal(typeof engine[name], "function", `the engine has no ${name}`)
 })
 
 test("add takes a lib file by name and brings the lib files it imports", (dir) => {

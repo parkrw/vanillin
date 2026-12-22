@@ -163,13 +163,20 @@ npx --no van diff --all`} />
       <h3>update</h3>
 
       <p>
-        Merge upstream changes into installed components, and bring{" "}
-        <code>lib/</code> files added by name up to date. Unmodified
+        Merge upstream changes into installed components. Unmodified
         files are overwritten directly and new kit files are added. A
         file the kit removed is deleted if you never edited it, and kept
         if you did. Files where both sides changed go through a 3-way
         merge using <code>git merge-file</code>: clean merges land
         automatically, conflicts get markers for you to resolve.
+      </p>
+
+      <p>
+        A <code>lib/</code> file is never merged. One you never edited is
+        replaced when the kit changes it. One that both sides changed is
+        reported as a conflict and kept until you
+        pass <code>--overwrite</code>, which does not save your side. One the
+        kit removed stays where it is.
       </p>
 
       <p>

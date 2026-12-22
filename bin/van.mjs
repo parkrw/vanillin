@@ -9,7 +9,7 @@
  *
  *   van init                 scaffold van.config.json + stylesheets
  *   van add <name…>          copy components or lib/ files, and their dependencies
- *   van update [slug…]       merge upstream changes into installed files
+ *   van update [slug…]       bring installed files up to date with the kit
  *   van diff [slug]          what you edited vs what upstream changed
  *   van build                regenerate the theme CSS from the config
  *   van list                 available components, marking installed ones
@@ -1896,7 +1896,7 @@ const USAGE = `${bold("van")} — zero-dependency React components, copied into 
   van add <name…>           copy components, or lib/ files such as schema.js,
                             and their dependencies
   van add --all             copy every component you don't have yet
-  van update [slug…]        merge upstream changes into installed files
+  van update [slug…]        bring installed files up to date with the kit
   van diff [slug]           show local edits vs upstream changes
   van build                 regenerate the theme CSS from ${CONFIG_FILE}
   van list                  list components, marking installed ones
