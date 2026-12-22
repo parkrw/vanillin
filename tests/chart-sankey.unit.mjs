@@ -222,6 +222,41 @@ test("a box too small for nodeWidth and nodePadding keeps every node inside it",
   assert.ok(roomy.nodes[1].height > 0, "padding that fits leaves the sinks a height")
 })
 
+const fan = (count) => {
+  const ids = Array.from({ length: count }, (_, i) => `t${i}`)
+  return sankeyLayout({
+    nodes: ["s", ...ids].map((id) => ({ id })),
+    links: ids.map((target) => ({ source: "s", target, value: 1 })),
+    width: 300,
+    height: 300,
+  })
+}
+
+test("a crowded column keeps every node and band visible, inside the box and apart", () => {
+  for (const count of [39, 200]) {
+    const out = fan(count)
+    for (const n of out.nodes) {
+      assert.ok(n.height > 0, `${n.id} of ${count} has height ${n.height}`)
+      assert.ok(n.y0 >= -1e-9 && n.y1 <= 300 + 1e-9, `${n.id} of ${count} y [${n.y0}, ${n.y1}]`)
+    }
+    for (const l of out.links) assert.ok(l.width > 0, `link ${l.index} of ${count} has width ${l.width}`)
+    const sinks = out.columns[1].map((i) => out.nodes[i])
+    assert.equal(sinks.length, count)
+    for (let k = 1; k < count; k++) assert.ok(sinks[k].y0 >= sinks[k - 1].y1 - 1e-9, `${sinks[k].id} of ${count} starts below ${sinks[k - 1].id}`)
+  }
+})
+
+test("padding that fits in half the height is drawn as given", () => {
+  const out = fan(19)
+  const height = (300 - 18 * 8) / 19
+  out.columns[1].forEach((i, k) => {
+    near(out.nodes[i].height, height, out.nodes[i].id)
+    near(out.nodes[i].y0, k * (height + 8), out.nodes[i].id)
+  })
+  near(out.nodes[0].height, 300 - 18 * 8)
+  for (const n of fan(1).nodes) assert.deepEqual([n.y0, n.y1], [0, 300], "one node per column takes the whole height")
+})
+
 test("a box narrower than its columns' node widths keeps columns apart and bands running left to right", () => {
   const ids = ["a", "b", "c", "d", "e", "f"]
   const out = sankeyLayout({ nodes: ids.map((id) => ({ id })), links: ids.slice(1).map((target, i) => ({ source: ids[i], target, value: 1 })), width: 60, height: 40 })

@@ -254,6 +254,27 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
     eq(JSON.stringify(probe), JSON.stringify([["NaN", "$NaN"], ["0", "$0.00"], ["NaN", "$NaN"]]))
   })
 
+  await test("formatCost shows each currency's own decimals, and more only under its smallest unit", async () => {
+    const probe = await page.evaluate(async (url) => {
+      const { formatCost } = await import(url)
+      const cost = (value, currency, bounds) => formatCost(value, { locale: "en-US", currency, ...bounds }).replace(/\s/g, " ")
+      return {
+        own: [cost(1234.57, "JPY"), cost(1234.57, "KWD"), cost(12.4, "USD"), cost(0, "USD"), cost(-5, "USD"), cost(0, "JPY")],
+        edge: [cost(0.01, "USD"), cost(1, "JPY"), cost(0.001, "KWD")],
+        under: [cost(0.0035, "USD"), cost(0.0000012, "USD"), cost(-0.0035, "USD"), cost(0.5, "JPY"), cost(0.0035, "JPY"), cost(0.0005, "KWD")],
+        least: [cost(1234.57, "JPY", { minimumFractionDigits: 1 }), cost(1.5, "KWD", { minimumFractionDigits: 4 }), cost(1.5, "KWD", { minimumFractionDigits: 1 })],
+        most: [cost(1234.57, "JPY", { maximumFractionDigits: 2 }), cost(1234.57, "KWD", { maximumFractionDigits: 1 }), cost(0.5, "JPY", { maximumFractionDigits: 1 })],
+        unset: cost(1234.57, "JPY", { minimumFractionDigits: null, maximumFractionDigits: null }),
+      }
+    }, fsUrl("lib/format.js"))
+    eq(probe.own.join(" | "), "¥1,235 | KWD 1,234.570 | $12.40 | $0.00 | -$5.00 | ¥0")
+    eq(probe.edge.join(" | "), "$0.01 | ¥1 | KWD 0.001", "exactly one smallest unit is an ordinary amount")
+    eq(probe.under.join(" | "), "$0.0035 | $0.0000012 | -$0.0035 | ¥0.50 | ¥0.0035 | KWD 0.0005", "less than one unit never reads as zero")
+    eq(probe.least.join(" | "), "¥1,234.6 | KWD 1.5000 | KWD 1.5", "a minimum alone")
+    eq(probe.most.join(" | "), "¥1,234.57 | KWD 1,234.6 | ¥0.5", "a maximum alone")
+    eq(probe.unset, "¥1,235", "null bounds are unset")
+  })
+
   await test("RelativeTime reads the injected now instead of the clock", async () => {
     const probe = await page.evaluate(async (formatUrl) => {
       const reactModule = await import("/@id/react")

@@ -225,8 +225,9 @@ import "./ui/format/format.css"
               <div>
                 <p>
                   Wraps <code>Intl.NumberFormat</code> currency style. The
-                  default is 2 fraction digits for normal prices, scaling up
-                  automatically for micro-prices so cloud per-request billing
+                  default is the currency's own count of fraction digits, 2 for
+                  USD and 0 for JPY, scaling up automatically below its
+                  smallest unit so cloud per-request billing
                   like <code>$0.0000012/req</code> renders all significant
                   digits instead of rounding to <code>$0.00</code>.
                 </p>
