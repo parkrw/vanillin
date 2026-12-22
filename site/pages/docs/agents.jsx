@@ -67,7 +67,7 @@ export default function AgentsPage() {
         </li>
       </ul>
 
-      <CodeBlock language="bash" code={`$ van build
+      <CodeBlock language="bash" code={`$ npx --no van build
 error Config validation failed:
   - unknown theme key "bogus"
   - theme.radius must be a string or an object`} />

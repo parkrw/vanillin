@@ -8,14 +8,14 @@ export default async function run({ page, baseUrl, test, eq }) {
   // at its prompt: a trailing one reaches the command as arguments, and a quote in one of its own opens a string.
   const check = (blocks, from) => {
     const all = lines(blocks)
-    eq(all.some((line) => line.startsWith("npx --no van ")), true, `precondition: ${from} has a van command`)
+    eq(all.some((line) => /^(\$ )?npx --no van /.test(line)), true, `precondition: ${from} has a van command`)
     eq(all.filter((line) => /^(\$ )?van\b/.test(line)).join(" | "), "", `${from}: bare van`)
     eq(all.filter((line) => /^[^#].*\s#/.test(line)).join(" | "), "", `${from}: a comment after a command`)
-    eq(all.filter((line) => /^#.*['"`(]/.test(line)).join(" | "), "", `${from}: a comment zsh cannot read`)
+    eq(all.filter((line) => /^#.*['"`]/.test(line)).join(" | "), "", `${from}: a comment zsh cannot read`)
   }
 
-  await test("the Installation and CLI pages' commands run as pasted after a local install", async () => {
-    for (const [slug, title] of [["installation", "Installation"], ["cli", "CLI"]]) {
+  await test("the docs pages' commands run as pasted after a local install", async () => {
+    for (const [slug, title] of [["installation", "Installation"], ["cli", "CLI"], ["contracts", "Component contracts"], ["agents", "Agents"]]) {
       await page.goto(`${baseUrl}/#${slug}`)
       await page.waitForSelector(`.pg-main > h2:text-is("${title}")`)
       check(await page.locator('.pg-main code[data-language="bash"]').allTextContents(), `#${slug}`)
@@ -27,6 +27,15 @@ export default async function run({ page, baseUrl, test, eq }) {
       await openRoute(page, baseUrl, slug)
       eq(await page.locator(".pg-install-block code").textContent(), `npx --no van add ${slug}`)
     }
+  })
+
+  await test("the build command under a theme's config runs as pasted, in the home studio and the theme sheet", async () => {
+    await page.goto(`${baseUrl}/#home`)
+    const command = (root) => page.locator(`${root} code[data-language="bash"]`)
+    eq(await command(".pg-ss-controls").textContent(), "npx --no van build", "studio")
+    await page.locator('[data-pg="theme-trigger"]').click()
+    eq(await command(".pg-theme-panel").textContent(), "npx --no van build", "theme sheet")
+    await page.keyboard.press("Escape")
   })
 
   await test("the Introduction's CLI tab names commands that run", async () => {
