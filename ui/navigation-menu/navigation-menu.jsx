@@ -352,51 +352,26 @@ export function NavigationMenuTrigger({
   )
 }
 
-export function NavigationMenuContent({
-  side = "bottom",
-  align = "start",
-  sideOffset = 6,
+export function NavigationMenuContent(props) {
+  const { useViewport } = useContext(NavigationMenuContext)
+  return useViewport ? <NavigationMenuContentViewport {...props} /> : <NavigationMenuContentPopover {...props} />
+}
+
+function NavigationMenuContentViewport({
+  side,
+  align,
+  sideOffset,
   onKeyDown,
   className,
   children,
   ...props
 }) {
-  const {
-    value, setValue, scheduleClose, cancelSchedule, closeNow,
-    useViewport, viewportEl, motionDirection,
-  } = useContext(NavigationMenuContext)
+  const { value, scheduleClose, cancelSchedule, closeNow, viewportEl, motionDirection } =
+    useContext(NavigationMenuContext)
   const { itemValue, triggerRef, contentRef, contentId, focusFirstRef } =
     useContext(NavigationMenuItemContext)
   const refs = useComposedRefs(contentRef, props.ref)
   const open = value === itemValue
-
-  // ------ Viewport-less (popover) mode — original task-15 behaviour ------
-  if (!useViewport) {
-    return (
-      <NavigationMenuContentPopover
-        side={side}
-        align={align}
-        sideOffset={sideOffset}
-        onKeyDown={onKeyDown}
-        className={className}
-        open={open}
-        itemValue={itemValue}
-        triggerRef={triggerRef}
-        contentRef={contentRef}
-        contentId={contentId}
-        focusFirstRef={focusFirstRef}
-        setValue={setValue}
-        scheduleClose={scheduleClose}
-        cancelSchedule={cancelSchedule}
-        closeNow={closeNow}
-        {...props}
-      >
-        {children}
-      </NavigationMenuContentPopover>
-    )
-  }
-
-  // ------ Viewport mode — content portals into the shared viewport ------
 
   // Compute data-motion for directional slide.
   const motionAttr = (() => {
@@ -455,29 +430,20 @@ export function NavigationMenuContent({
   return createPortal(panel, viewportEl)
 }
 
-/**
- * The original per-item popover content panel (viewport={false}).
- * Extracted to keep the branching in NavigationMenuContent clean.
- */
+/** The original per-item popover content panel (viewport={false}). */
 function NavigationMenuContentPopover({
-  side,
-  align,
-  sideOffset,
+  side = "bottom",
+  align = "start",
+  sideOffset = 6,
   onKeyDown,
   className,
-  open,
-  itemValue,
-  triggerRef,
-  contentRef,
-  contentId,
-  focusFirstRef,
-  setValue,
-  scheduleClose,
-  cancelSchedule,
-  closeNow,
   children,
   ...props
 }) {
+  const { value, setValue, scheduleClose, cancelSchedule, closeNow } = useContext(NavigationMenuContext)
+  const { itemValue, triggerRef, contentRef, contentId, focusFirstRef } =
+    useContext(NavigationMenuItemContext)
+  const open = value === itemValue
   const refs = useComposedRefs(contentRef, props.ref)
   const setValueRef = useRef(setValue)
   setValueRef.current = setValue

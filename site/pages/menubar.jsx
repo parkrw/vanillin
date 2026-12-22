@@ -434,7 +434,7 @@ import "./ui/menubar/menubar.css"
       <ApiReference props={[
         { name: "value", type: "string", description: "On MenubarMenu, a unique value identifying the menu" },
         { name: "onSelect", type: "(event) => void", description: "On MenubarItem, fires on activation" },
-        { name: "disabled", type: "boolean", default: "false", description: "On MenubarItem, skipped by arrow nav and not activatable" },
+        { name: "disabled", type: "boolean", default: "false", description: "On MenubarItem, skipped by arrow nav and not activatable; on MenubarSubTrigger, its submenu does not open either" },
         { name: "variant", type: '"default" | "destructive"', default: '"default"', description: "On MenubarItem, destructive colours the item for an action that deletes or cannot be undone" },
         { name: "checked", type: "boolean", description: "On MenubarCheckboxItem, controlled checked state" },
         { name: "onCheckedChange", type: "(checked: boolean) => void", description: "On MenubarCheckboxItem, called when toggled" },

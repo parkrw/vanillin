@@ -4,6 +4,9 @@
 // Every assertion here reads an outcome — clipboard contents, accessible name,
 // live-region text, laid-out geometry. Nothing inspects the handler.
 
+import { mounter } from "./helpers/mount.mjs"
+import { openRoute } from "./route.mjs"
+
 const ARN = "arn:aws:iam::123456789012:role/console-readonly"
 const CONNECTION =
   "postgres://svc_reporting:s3cr3t@db-prod-eu-west-1.internal:5432/analytics"
@@ -41,7 +44,7 @@ export default async function run(context) {
   }
 }
 
-async function suite({ page, baseUrl, test, eq }) {
+async function suite({ page, baseUrl, repoRoot, test, eq }) {
   await page.goto(`${baseUrl}/#copy-field`)
   await page.locator('[data-pg="cf-default"] .copy-field').waitFor()
 
@@ -241,5 +244,87 @@ async function suite({ page, baseUrl, test, eq }) {
     const reveal = await field("cf-secret").first().locator(".copy-field-reveal").boundingBox()
     const copy = await copyBtn("cf-secret").first().boundingBox()
     eq(reveal.y === copy.y && reveal.x + reveal.width <= copy.x, true, `reveal at ${reveal.x}, ${reveal.y}; copy at ${copy.x}, ${copy.y}`)
+  })
+
+  await openRoute(page, baseUrl, "copy-field")
+  const mount = mounter({ page, repoRoot })
+  const KIT = ["ui/copy-field/copy-field.jsx", "ui/stat-tile/stat-tile.jsx", "ui/dialog/dialog.jsx"]
+
+  // Plain HTTP has no navigator.clipboard. The copy event's selection is what
+  // the browser puts on the clipboard.
+  const withoutClipboard = async (define, use) => {
+    await page.evaluate(() => {
+      window.__clipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard")
+      Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined })
+      window.__copied = []
+      window.__onCopy = () => {
+        const el = document.activeElement
+        window.__copied.push(el.matches("textarea") ? el.value.slice(el.selectionStart, el.selectionEnd) : String(getSelection()))
+      }
+      document.addEventListener("copy", window.__onCopy)
+    })
+    try {
+      await mount(KIT, define, use)
+    } finally {
+      await page.evaluate(() => {
+        document.removeEventListener("copy", window.__onCopy)
+        if (window.__clipboard) Object.defineProperty(navigator, "clipboard", window.__clipboard)
+        else delete navigator.clipboard
+        delete window.__clipboard
+        delete window.__copied
+        delete window.__onCopy
+      })
+    }
+  }
+  const copied = () => page.evaluate(() => window.__copied.splice(0).join())
+
+  const places = {
+    "on the page": ({ h, kit }) => () => [
+      h(kit.CopyField, { key: 1, value: "field-value" }),
+      h(kit.StatTile, { key: 2, label: "IP", value: "tile-value", copy: true }),
+    ],
+    "in a modal dialog": ({ h, kit }) => () =>
+      h(kit.Dialog, { defaultOpen: true }, h(kit.DialogContent, { "aria-label": "Keys" },
+        h(kit.CopyField, { value: "field-value" }),
+        h(kit.StatTile, { label: "IP", value: "tile-value", copy: true }))),
+    "in a dialog over another": ({ h, kit }) => () =>
+      h(kit.Dialog, { defaultOpen: true }, h(kit.DialogContent, { "aria-label": "Outer" },
+        h(kit.Dialog, null, h(kit.DialogTrigger, { id: "deeper" }, "Deeper"), h(kit.DialogContent, { "aria-label": "Inner" },
+          h(kit.CopyField, { value: "field-value" }),
+          h(kit.StatTile, { label: "IP", value: "tile-value", copy: true }))))),
+  }
+  for (const [place, define] of Object.entries(places)) {
+    await test(`without the async clipboard, a copy ${place} carries the value and keeps focus on the button`, async () => {
+      await withoutClipboard(define, async ({ at }) => {
+        if (place.includes("over")) await at("#deeper").click()
+        for (const [selector, value] of [[".copy-field-btn", "field-value"], [".stat-tile-copy", "tile-value"]]) {
+          await at(selector).click()
+          eq(await copied(), value, `${selector}: a click`)
+          await at(selector).focus()
+          await page.keyboard.press("Enter")
+          eq(await copied(), value, `${selector}: Enter`)
+          eq(await at(selector).evaluate((el) => document.activeElement === el), true, `${selector}: focus is back`)
+        }
+        eq(await page.locator("body > textarea, dialog > textarea").count(), 0, "nothing is left behind")
+      })
+    })
+  }
+
+  await test("a copy that cannot select its text never says Copied", async () => {
+    await withoutClipboard(places["on the page"], async ({ at }) => {
+      const state = async () => {
+        await at(".copy-field-btn").evaluate((el) => el.click())
+        await page.waitForTimeout(60)
+        return at(".copy-field").getAttribute("data-state")
+      }
+      await page.evaluate(() => (document.body.inert = true))
+      try {
+        eq(await state(), "idle")
+      } finally {
+        await page.evaluate(() => (document.body.inert = false))
+      }
+      await at(".copy-field-btn").click()
+      await at('.copy-field[data-state="copied"]').waitFor()
+    })
   })
 }

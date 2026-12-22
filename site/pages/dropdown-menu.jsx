@@ -370,7 +370,7 @@ import "./ui/dropdown-menu/dropdown-menu.css"
 
       <ApiReference props={[
         { name: "onSelect", type: "(event) => void", description: "On DropdownMenuItem, fires on activation; preventDefault keeps the menu open" },
-        { name: "disabled", type: "boolean", default: "false", description: "On DropdownMenuItem, skipped by arrow nav and not activatable" },
+        { name: "disabled", type: "boolean", default: "false", description: "On DropdownMenuItem, skipped by arrow nav and not activatable; on DropdownMenuSubTrigger, its submenu does not open either" },
         { name: "variant", type: '"default" | "destructive"', default: '"default"', description: "On DropdownMenuItem, destructive colours the item for an action that deletes or cannot be undone" },
         { name: "checked", type: "boolean", description: "On DropdownMenuCheckboxItem, controlled checked state" },
         { name: "onCheckedChange", type: "(checked: boolean) => void", description: "On DropdownMenuCheckboxItem, called when toggled" },
