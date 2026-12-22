@@ -75,8 +75,9 @@ function defaultLayout(cs) {
 function fillTo100(sizes, weights, caps) {
   const rest = 100 - total(sizes)
   const sum = total(weights)
-  if (sum <= 0 || sum + rest < 0) return null
-  const next = sizes.map((size, i) => size + (rest * weights[i]) / sum)
+  if (sum <= 0 || sum + rest < -1e-6) return null
+  const ratio = Math.max(rest / sum, -1)
+  const next = sizes.map((size, i) => size + ratio * weights[i])
   const over = next.map(
     (size, i) => rest > 0 && weights[i] > 0 && size > caps[i]
   )
@@ -242,14 +243,14 @@ export function ResizablePanelGroup({
 
   // Commit sizes to React state and fire callbacks.
   const commitSizes = useCallback(
-    (sizes, { isMount = false } = {}) => {
+    (sizes, { save = true } = {}) => {
       const prevSizes = sizesRef.current
       sizesRef.current = sizes
       setVersion((v) => v + 1)
       onLayoutRef.current?.(sizes)
 
       // Fire per-panel callbacks (onResize, onCollapse, onExpand) but not on mount.
-      if (!isMount && prevSizes) {
+      if (prevSizes) {
         const order = orderRef.current
         const cs = order.map((el) => panelsRef.current.get(el) || {})
         for (let i = 0; i < order.length; i++) {
@@ -277,7 +278,7 @@ export function ResizablePanelGroup({
         }
       }
 
-      if (!isMount) persistLayout(sizes)
+      if (save) persistLayout(sizes)
     },
     [persistLayout]
   )
@@ -376,7 +377,7 @@ export function ResizablePanelGroup({
     const sizes = saved?.length === order.length ? saved : fitLayout(known, cs)
 
     if (prevSizes) sizesRef.current = known
-    commitSizes(sizes, { isMount: !prevSizes })
+    commitSizes(sizes, { save: false })
   })
 
   // Clean up debounce timers on unmount.

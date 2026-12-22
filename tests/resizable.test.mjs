@@ -691,6 +691,24 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     })
   })
 
+  await test("minimums that add up to exactly 100 all hold", async () => {
+    await withPanels({
+      panels: { a: { defaultSize: 10.4, minSize: 10 }, b: { defaultSize: 89.6, minSize: 30 }, c: { defaultSize: 60, minSize: 60 } },
+      first: ["a", "b"],
+    }, async () => {
+      await show("a", "b", "c")
+      eq(JSON.stringify(await layout()), "[10,30,60]")
+    })
+    const third = { defaultSize: 50, minSize: 100 / 3 }
+    await withPanels({
+      panels: { a: third, b: third, c: { defaultSize: 100 / 3, minSize: 100 / 3 } },
+      first: ["a", "b"],
+    }, async () => {
+      await show("a", "b", "c")
+      eq(JSON.stringify(await layout()), "[33.3,33.3,33.3]")
+    })
+  })
+
   await test("when the minimums do not fit, every open panel shrinks to total 100", async () => {
     await withPanels({
       panels: { a: { defaultSize: 50, minSize: 45 }, b: { defaultSize: 50, minSize: 45 }, c: { defaultSize: 100, minSize: 20 } },
@@ -773,6 +791,25 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       })
       await withPanels({ ...setup, first: ["a", "b", "c"] }, async () => {
         eq(JSON.stringify(await layout()), "[25,35,40]", "a fresh mount restores it too")
+      })
+    } finally {
+      await clear()
+    }
+  })
+
+  await test("a set of panels nobody resized is not saved", async () => {
+    const clear = () => page.evaluate(() => {
+      for (const key of Object.keys(localStorage)) if (key.startsWith("vanillin:resizable:probe-unresized")) localStorage.removeItem(key)
+    })
+    await clear()
+    try {
+      await withPanels({ panels: ABC, first: ["a", "b"], group: { autoSaveId: "probe-unresized" } }, async () => {
+        await show("a", "b", "c")
+        await page.waitForTimeout(200)
+        await show("a", "b")
+        await page.evaluate(() => window.__probe.group.setLayout([30, 70]))
+        await show("a", "b", "c")
+        eq(JSON.stringify(await layout()), "[25,55,20]")
       })
     } finally {
       await clear()
