@@ -184,7 +184,8 @@ export function receiptOf(vdc, vms, cost = vdcCost(vdc, vms)) {
 export const USERNAME_RE = /^[a-z_][a-z0-9_-]{0,31}$/
 
 /* Why a machine's access cannot ship, or null. The dialog validates with
-   this before it closes, so only an import can carry the problem in. */
+   this before it closes, so only an import, a link or a saved draft can
+   carry the problem in. */
 export function accessIssue(access = ACCESS_DEFAULTS) {
   if (access.method === "ssh") {
     const key = access.sshKey.trim()
