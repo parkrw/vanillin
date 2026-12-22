@@ -437,7 +437,7 @@ export default function PrimitivesPage() {
     <>
       <h2>Primitives</h2>
       <p>
-        The shared <code>lib/</code> hooks that every component builds on. Use them directly when building custom components that need anchored positioning, keyboard navigation, animated mount/unmount, or layer dismissal, without pulling in a finished UI component you would have to reskin.
+        The shared <code>lib/</code> hooks that every component builds on. Use them directly when building custom components that need anchored positioning, keyboard navigation, animated mount/unmount, or layer dismissal, without pulling in a finished UI component you would have to reskin. Copy one by its file name, as in <code>npx --no van add use-focus-trap.js</code>; the <code>lib/</code> files it imports come with it.
       </p>
 
       <section className="pg-section">

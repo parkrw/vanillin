@@ -66,9 +66,9 @@ export default function CliPage() {
       <h3>add</h3>
 
       <p>
-        Copy one or more components and their transitive dependencies.
-        Slugs are validated against the registry; unknown names fail
-        immediately.
+        Copy one or more components, or <code>lib/</code> files, and their
+        transitive dependencies. Names are validated against the registry;
+        unknown names fail immediately.
       </p>
 
       <CodeBlock language="bash" code={`van add button dialog card
@@ -87,6 +87,23 @@ van add --dry-run      # print what would be written, write nothing`} />
         takes no slugs, and covers only what you are missing unless you add{" "}
         <code>--overwrite</code>, which brings installed components down
         again as well.
+      </p>
+
+      <p>
+        A name with its extension is a <code>lib/</code> file, for one you
+        import yourself. The <code>lib/</code> files it imports come with it,
+        and one call can name both kinds. A name without an extension is
+        always a component.
+      </p>
+
+      <CodeBlock language="bash" code="npx --no van add schema.js use-form.js" />
+
+      <p>
+        <code>lib/.van.json</code> lists these files
+        under <code>added</code>, and <code>diff</code> and{" "}
+        <code>update</code> with no names cover them and what they import. To
+        drop one, delete it: <code>update</code> brings it back only when
+        another installed file imports it.
       </p>
 
       <p>
@@ -116,10 +133,10 @@ van add --dry-run      # print what would be written, write nothing`} />
       <h3>diff</h3>
 
       <p>
-        Compare installed components against the kit. Reports which
-        files you edited, which the kit changed since you copied them,
-        and which are both. Exits non-zero when anything differs, so it
-        works as a CI drift check.
+        Compare installed components, and <code>lib/</code> files added by
+        name, against the kit. Reports which files you edited, which the
+        kit changed since you copied them, and which are both. Exits
+        non-zero when anything differs, so it works as a CI drift check.
       </p>
 
       <CodeBlock language="bash" code={`van diff              # all installed components
@@ -141,7 +158,8 @@ van diff --all        # include unchanged files in output`} />
       <h3>update</h3>
 
       <p>
-        Merge upstream changes into installed components. Unmodified
+        Merge upstream changes into installed components, and bring{" "}
+        <code>lib/</code> files added by name up to date. Unmodified
         files are overwritten directly and new kit files are added. A
         file the kit removed is deleted if you never edited it, and kept
         if you did. Files where both sides changed go through a 3-way
@@ -252,7 +270,7 @@ van update --overwrite  # take the kit's copy where both sides changed`} />
           flag or name the command does not use, a{" "}
           <code>--cwd</code> directory that does not exist, an
           invalid <code>van.config.json</code>, an <code>add</code> that
-          skipped a component you edited, an <code>add</code> or{" "}
+          skipped a file you edited, an <code>add</code> or{" "}
           <code>update</code> over files from a newer kit, an{" "}
           <code>update</code> that left a conflict or a failure, and a{" "}
           <code>diff</code> that found a difference. <code>update</code> still exits 0 past a component

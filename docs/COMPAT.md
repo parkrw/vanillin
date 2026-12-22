@@ -37,7 +37,7 @@ There are no ranges to resolve: a project picks a tag (`npm i -D github:parkrw/v
 
 **`lib/`.** Every copied component imports from `lib/`, and `van update` keeps `lib/` current beside components a consumer may have edited. An edited component still calling the old signature of an updated primitive is a break the consumer cannot see coming, so signatures are covered from 1.0.0.
 
-**Formats.** Each format carries `schemaVersion`. A change to its shape bumps that number, and the CLI keeps a reader for the previous version, so a project written by the last major still reads. A file whose `schemaVersion` is newer than the CLI knows is refused before anything is written, with a message saying to update the kit. A sidecar that does not parse is refused the same way, by name. A file with no `schemaVersion` reads as 1.
+**Formats.** Each format carries `schemaVersion`. A change to its shape bumps that number, and the CLI keeps a reader for the previous version, so a project written by the last major still reads. A file whose `schemaVersion` is newer than the CLI knows is refused before anything is written, with a message saying to update the kit. A sidecar that does not parse is refused the same way, by name. A file with no `schemaVersion` reads as 1. `lib/.van.json` has an optional `added`, the sorted names of the `lib/` files `van add` installed by name. `van diff` and `van update` with no names cover each one still on disk and in the kit, with its imports; every other file in `lib/` is covered only while an installed component imports it, so one a removed component left behind is ignored.
 
 ## What is not covered
 
