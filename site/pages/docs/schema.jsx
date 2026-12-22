@@ -33,8 +33,10 @@ export default function SchemaPage() {
         validation library shipped with the kit. It provides a
         zod-shaped API so form validation has an answer that needs no
         external package. Pair it with <code>schemaResolver</code> to
-        plug directly into <code>useForm</code>.
+        plug directly into <code>useForm</code>. Copy both files by name:
       </p>
+
+      <CodeBlock language="bash" code="npx --no van add schema.js use-form.js" />
 
       <CodeBlock language="jsx" code={`import { s, schemaResolver } from "../lib/schema.js"
 import { useForm } from "../lib/use-form.js"

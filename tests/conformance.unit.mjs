@@ -1357,8 +1357,8 @@ test("substrate: recorded hashes match the files on disk", () => {
 })
 
 test("substrate: lib/ coverage equals the registry lib union", () => {
-  // A lib file no component references is an orphan a consumer can never
-  // receive; a referenced file missing from lib/ breaks `van add` outright.
+  // `van add` looks up every lib file in the registry, so one missing there
+  // reaches no consumer; one listed but missing from lib/ breaks `van add`.
   const union = Object.keys(JSON.parse(readFileSync(kitRegistryPath, "utf8")).lib).sort()
   const onDisk = listLibFiles(join(repoRoot, "lib"))
   const errors = []

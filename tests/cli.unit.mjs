@@ -15,6 +15,7 @@ import { join, basename } from "node:path"
 import { fileURLToPath } from "node:url"
 import { deriveLibDeps, deriveLibs, deriveRequires, hashFile, hashBytes, readManifest, STYLESHEETS } from "../scripts/manifest.mjs"
 import { buildRegistry } from "../scripts/build-registry.mjs"
+import * as engine from "../lib/use-data-table.js"
 import { mergeFile, resolveClosure, createPickerState, pickerHandleKey, pickerLines, drivePicker, pickerSelection, readKey } from "../bin/van.mjs"
 
 const repoRoot = fileURLToPath(new URL("..", import.meta.url))
@@ -3407,6 +3408,309 @@ test("picker: draws only when both ends are a terminal, with line wrap off while
   assert.equal(piped.status, 1)
   assert.match(piped.stderr, /nothing to add/)
   assert.equal(piped.stdout, "")
+})
+
+// ── lib/ files by name ──────────────────────────────────────────────
+
+const added = (dir) => readManifest(join(dir, "lib")).added
+const libText = (dir, file) => readFileSync(join(dir, "lib", file), "utf8")
+
+/** lib/ sources at version `n`: x imports y, and z stands alone. */
+const libAt = (n) => ({
+  lib: {
+    "x.js": `import { y } from "./y.js"\nexport const x = ${n}\n`,
+    "y.js": `export const y = ${n}\n`,
+    "z.js": `export const z = ${n}\n`,
+  },
+})
+
+/** A kit at 0.2.0 with x, y and z at 1, and a widget that uses none of them. */
+function libKit() {
+  const kit = makeKit("0.1.0", { seed: { "s.jsx": "s\n" } })
+  kit.publish("0.2.0", { widget: { "a.jsx": "a\n" } }, libAt(1))
+  return kit
+}
+
+test("add data-table brings its engine, and the component exports it", (dir) => {
+  project(dir)
+  assert.equal(van(dir, "add", "data-table").code, 0)
+  assert.ok(existsSync(join(dir, "lib/use-data-table.js")))
+  const jsx = readFileSync(join(dir, "ui/data-table/data-table.jsx"), "utf8")
+  const names = /^export \{([^}]*)\} from "\.\.\/\.\.\/lib\/use-data-table\.js"$/m.exec(jsx)?.[1].split(",").map((name) => name.trim())
+  assert.deepEqual(names?.sort(), ["flexRender", "useDataTable"])
+  for (const name of names) assert.equal(typeof engine[name], "function", `the engine has no ${name}`)
+})
+
+test("add takes a lib file by name and brings the lib files it imports", (dir) => {
+  project(dir)
+  const r = van(dir, "add", "use-drag-resize.js")
+  assert.equal(r.code, 0, r.all)
+  for (const file of ["use-drag-resize.js", "direction.jsx", "use-controllable-state.js"]) assert.ok(existsSync(join(dir, "lib", file)), file)
+  assert.ok(!existsSync(join(dir, "ui")), "a lib file brought a component")
+  assert.deepEqual(added(dir), ["use-drag-resize.js"])
+})
+
+test("a lib file added where no kit stylesheet is installed is a match, and update adds none", (dir) => {
+  assert.equal(van(dir, "add", "schema.js").code, 0)
+  const before = snapshot(dir)
+  const diff = van(dir, "diff")
+  assert.equal(diff.code, 0, diff.all)
+  const update = van(dir, "update")
+  assert.equal(update.code, 0, update.all)
+  assert.deepEqual(snapshot(dir), before)
+})
+
+test("beside an added lib file, update leaves a globals.css of your own alone and still follows the kit's recorded sheets", (dir) => {
+  const [mine, kits] = ["mine", "kits"].map((name) => join(dir, name))
+  mkdirSync(join(mine, "styles"), { recursive: true })
+  writeFileSync(join(mine, "styles/globals.css"), "body { color: red }\n")
+  assert.equal(van(mine, "add", "schema.js").code, 0)
+  const own = van(mine, "update", "--overwrite")
+  assert.equal(own.code, 0, own.all)
+  assert.equal(readFileSync(join(mine, "styles/globals.css"), "utf8"), "body { color: red }\n")
+
+  mkdirSync(kits)
+  assert.equal(van(kits, "init").code, 0)
+  assert.equal(van(kits, "add", "schema.js").code, 0)
+  rmSync(join(kits, "styles/typeset.css"))
+  assert.equal(van(kits, "diff").code, 1)
+  assert.equal(van(kits, "update").code, 0)
+  assert.ok(existsSync(join(kits, "styles/typeset.css")))
+})
+
+test("a component and a lib file land in one add, and a bare name stays the component", (dir) => {
+  project(dir)
+  const both = van(dir, "add", "badge", "schema.js")
+  assert.equal(both.code, 0, both.all)
+  assert.ok(existsSync(join(dir, "ui/badge/badge.jsx")))
+  assert.ok(existsSync(join(dir, "lib/schema.js")))
+  assert.equal(van(dir, "add", "format").code, 0)
+  assert.ok(existsSync(join(dir, "ui/format/format.jsx")))
+  assert.deepEqual(added(dir), ["schema.js"])
+})
+
+test("an unknown, inherited or path-like lib name is refused before anything is written", (dir) => {
+  project(dir)
+  const before = snapshot(dir)
+  for (const name of ["nope.js", "schema", "Schema.js", "lib/schema.js", "../lib/schema.js", "constructor", "__proto__", "hasOwnProperty"]) {
+    const r = van(dir, "add", "schema.js", "badge", name)
+    assert.equal(r.code, 1, `accepted ${name}`)
+    assert.ok(r.err.includes(`unknown component "${name}"`), r.all)
+  }
+  assert.deepEqual(snapshot(dir), before)
+})
+
+test("add --dry-run of a lib file names it and writes nothing", (dir) => {
+  project(dir)
+  const before = snapshot(dir)
+  const r = van(dir, "add", "schema.js", "--dry-run")
+  assert.equal(r.code, 0, r.all)
+  assert.match(r.out, /lib\/schema\.js new/)
+  assert.deepEqual(snapshot(dir), before)
+})
+
+test("add skips a lib file you edited until --overwrite", (dir) => {
+  project(dir)
+  assert.equal(van(dir, "add", "schema.js").code, 0)
+  appendFileSync(join(dir, "lib/schema.js"), "// mine\n")
+  const refused = van(dir, "add", "schema.js")
+  assert.equal(refused.code, 1, refused.all)
+  assert.match(refused.err, /skipped schema\.js/)
+  assert.match(refused.err, /van diff/)
+  assert.match(libText(dir, "schema.js"), /mine/)
+  assert.equal(van(dir, "add", "schema.js", "--overwrite").code, 0)
+  assert.doesNotMatch(libText(dir, "schema.js"), /mine/)
+})
+
+test("a lib file add skipped is not remembered as asked for", (dir) => {
+  project(dir)
+  mkdirSync(join(dir, "lib"))
+  writeFileSync(join(dir, "lib/schema.js"), "// mine\n")
+  const r = van(dir, "add", "schema.js", "view-transition.js")
+  assert.equal(r.code, 1, r.all)
+  assert.doesNotMatch(r.err, /van diff/, "the hint names a command that does not cover the file")
+  assert.deepEqual(added(dir), ["view-transition.js"])
+})
+
+test("a lib file already identical to the kit's is remembered", (dir) => {
+  project(dir)
+  mkdirSync(join(dir, "lib"))
+  cpSync(join(repoRoot, "lib/schema.js"), join(dir, "lib/schema.js"))
+  assert.equal(van(dir, "add", "schema.js").code, 0)
+  assert.deepEqual(added(dir), ["schema.js"])
+})
+
+test("a later add or update keeps the lib files asked for before, sorted and once each", (dir) => {
+  const kit = libKit()
+  project(dir)
+  for (const names of [["z.js"], ["x.js", "x.js"], ["z.js"], ["widget"]]) assert.equal(kit.van(dir, "add", ...names).code, 0)
+  assert.deepEqual(added(dir), ["x.js", "z.js"])
+  kit.publish("0.3.0", { widget: { "a.jsx": "a\n" } }, libAt(2))
+  assert.equal(kit.van(dir, "update").code, 0)
+  assert.deepEqual(added(dir), ["x.js", "z.js"])
+})
+
+test("under rsc a lib file added by name gets its use client directive, and diff calls it a match", (dir) => {
+  project(dir, { rsc: true })
+  assert.equal(van(dir, "add", "direction.jsx").code, 0)
+  assert.match(libText(dir, "direction.jsx"), /^"use client"\n/)
+  assert.equal(van(dir, "update").code, 0)
+  const r = van(dir, "diff")
+  assert.equal(r.code, 0, r.all)
+})
+
+test("diff and update follow an added lib file and its imports, with and without components", (dir) => {
+  for (const components of [[], ["widget"]]) {
+    const app = join(dir, String(components.length))
+    mkdirSync(app)
+    project(app)
+    const kit = libKit()
+    assert.equal(kit.van(app, "add", ...components, "x.js", "z.js").code, 0)
+    writeFileSync(join(app, "lib/z.js"), "mine\n")
+
+    const next = libAt(2).lib
+    next["x.js"] += 'export { w } from "./w.js"\n'
+    kit.publish("0.3.0", { widget: { "a.jsx": "a\n" } }, { lib: { ...next, "z.js": libAt(1).lib["z.js"], "w.js": "export const w = 2\n" } })
+    const diff = kit.van(app, "diff")
+    assert.equal(diff.code, 1, diff.all)
+    for (const file of ["x", "y"]) assert.match(diff.out, new RegExp(`lib/${file}\\.js — upstream changed`))
+    assert.match(diff.out, /lib\/w\.js — missing/)
+
+    const r = kit.van(app, "update")
+    assert.equal(r.code, 0, r.all)
+    assert.equal(libText(app, "x.js"), next["x.js"])
+    assert.equal(libText(app, "y.js"), next["y.js"])
+    assert.equal(libText(app, "w.js"), "export const w = 2\n")
+    assert.equal(libText(app, "z.js"), "mine\n", "update replaced a file only the consumer edited")
+  }
+})
+
+test("an added lib file that both sides changed is a conflict until --overwrite", (dir) => {
+  const kit = libKit()
+  project(dir)
+  assert.equal(kit.van(dir, "add", "z.js").code, 0)
+  writeFileSync(join(dir, "lib/z.js"), "mine\n")
+  kit.publish("0.3.0", {}, libAt(2))
+  assert.equal(kit.van(dir, "update").code, 1)
+  assert.equal(libText(dir, "z.js"), "mine\n")
+  assert.equal(kit.van(dir, "update", "--overwrite").code, 0)
+  assert.equal(libText(dir, "z.js"), libAt(2).lib["z.js"])
+})
+
+test("diff and update close on what they covered when lib files were added", (dir) => {
+  const kit = libKit()
+  project(dir)
+  const closing = (command) => {
+    const r = kit.van(dir, command)
+    assert.equal(r.code, 0, r.all)
+    return r.out.trim()
+  }
+  assert.equal(kit.van(dir, "add", "z.js").code, 0)
+  assert.equal(kit.van(dir, "update").code, 0)
+  assert.equal(closing("diff"), "✓ 1 lib file matches kit v0.2.0")
+  assert.equal(closing("update"), "✓ all lib files up to date")
+  assert.equal(kit.van(dir, "add", "widget", "x.js").code, 0)
+  assert.equal(closing("diff"), "✓ 1 component and 2 lib files match kit v0.2.0")
+  assert.equal(closing("update"), "✓ all components and lib files up to date")
+})
+
+test("a named diff or update covers that component and no added lib file", (dir) => {
+  const kit = libKit()
+  project(dir)
+  assert.equal(kit.van(dir, "add", "widget", "z.js").code, 0)
+  assert.equal(kit.van(dir, "update").code, 0)
+  kit.publish("0.3.0", { widget: { "a.jsx": "a\n" } }, libAt(2))
+  assert.equal(kit.van(dir, "diff", "widget").code, 0)
+  assert.equal(kit.van(dir, "update", "widget").code, 0)
+  assert.equal(libText(dir, "z.js"), libAt(1).lib["z.js"])
+})
+
+test("a deleted added lib file stays gone, and one another added file imports comes back", (dir) => {
+  const kit = libKit()
+  project(dir)
+  assert.equal(kit.van(dir, "add", "x.js", "z.js").code, 0)
+  rmSync(join(dir, "lib/z.js"))
+  rmSync(join(dir, "lib/y.js"))
+  kit.publish("0.3.0", { widget: { "a.jsx": "a\n" } }, libAt(2))
+  const r = kit.van(dir, "update")
+  assert.equal(r.code, 0, r.all)
+  assert.ok(!existsSync(join(dir, "lib/z.js")), "update restored a file the consumer deleted")
+  assert.equal(libText(dir, "y.js"), libAt(2).lib["y.js"])
+  assert.equal(kit.van(dir, "diff").code, 0)
+
+  rmSync(join(dir, "lib/x.js"))
+  const none = kit.van(dir, "update")
+  assert.equal(none.code, 1, none.all)
+  assert.match(none.err, /no vanillin components found/)
+  assert.ok(!existsSync(join(dir, "lib/x.js")))
+})
+
+test("a lib file left by a removed component is ignored beside an added one", (dir) => {
+  const kit = makeKit("0.1.0", { seed: { "s.jsx": "s\n" } })
+  const gadget = { "b.jsx": 'import { y } from "../../lib/y.js"\n' }
+  kit.publish("0.2.0", { gadget }, libAt(1))
+  project(dir)
+  assert.equal(kit.van(dir, "add", "gadget", "z.js").code, 0)
+  rmSync(join(dir, "ui/gadget"), { recursive: true })
+  kit.publish("0.3.0", { gadget }, libAt(2))
+  assert.equal(kit.van(dir, "update").code, 0)
+  assert.equal(libText(dir, "z.js"), libAt(2).lib["z.js"])
+  assert.equal(libText(dir, "y.js"), libAt(1).lib["y.js"])
+})
+
+test("an added lib file the kit dropped is left alone", (dir) => {
+  const kit = libKit()
+  project(dir)
+  assert.equal(kit.van(dir, "add", "x.js", "z.js").code, 0)
+  rmSync(join(kit.root, "lib/z.js"))
+  const { "z.js": _, ...rest } = libAt(2).lib
+  kit.publish("0.3.0", {}, { lib: rest })
+  const r = kit.van(dir, "update")
+  assert.equal(r.code, 0, r.all)
+  assert.equal(libText(dir, "x.js"), rest["x.js"])
+  assert.equal(libText(dir, "z.js"), libAt(1).lib["z.js"])
+  assert.equal(kit.van(dir, "diff").code, 0)
+})
+
+test("add and update refuse an older kit over a lib file added by name", (dir) => {
+  const kit = makeKit("0.1.0", { seed: { "s.jsx": "s\n" } })
+  project(dir)
+  kit.publish("0.10.0", {}, libAt(2))
+  assert.equal(kit.van(dir, "add", "z.js").code, 0)
+  kit.publish("0.9.0", {}, libAt(1))
+  for (const command of [["add", "z.js"], ["update"]]) {
+    const r = kit.van(dir, ...command)
+    assert.equal(r.code, 1, r.all)
+    assert.match(r.err, /lib is from kit v0\.10\.0/)
+    assert.equal(libText(dir, "z.js"), libAt(2).lib["z.js"])
+  }
+  assert.equal(kit.van(dir, "add", "z.js", "--overwrite").code, 0)
+  assert.equal(libText(dir, "z.js"), libAt(1).lib["z.js"])
+})
+
+test("a lib/.van.json with no added list, or a broken one, covers no lib file by name", (dir) => {
+  const kit = makeKit("0.1.0", { seed: { "s.jsx": "s\n" } })
+  const widget = { "a.jsx": 'import { z } from "../../lib/z.js"\n' }
+  kit.publish("0.2.0", { widget }, libAt(1))
+  project(dir)
+  assert.equal(kit.van(dir, "add", "widget").code, 0)
+  assert.ok(!("added" in readManifest(join(dir, "lib"))), "a component's lib file was recorded as asked for")
+  rmSync(join(dir, "ui/widget"), { recursive: true })
+  writeFileSync(join(dir, "evil.js"), "mine\n")
+  kit.publish("0.3.0", { widget }, libAt(2))
+  for (const value of [undefined, "z.js", 7, null, {}, ["../evil.js", "constructor", "", null, ["z.js"]]]) {
+    if (value !== undefined) setKey(join(dir, "lib/.van.json"), "added", value)
+    for (const command of ["diff", "update"]) {
+      const r = kit.van(dir, command)
+      assert.equal(r.code, 1, `${command} with ${JSON.stringify(value)}: ${r.all}`)
+      assert.match(r.err, /no vanillin components found/)
+    }
+  }
+  assert.equal(readFileSync(join(dir, "evil.js"), "utf8"), "mine\n")
+  assert.equal(libText(dir, "z.js"), libAt(1).lib["z.js"])
+  setKey(join(dir, "lib/.van.json"), "added", "z.js")
+  assert.equal(kit.van(dir, "add", "x.js").code, 0)
+  assert.deepEqual(added(dir), ["x.js"])
 })
 
 // ── summary ─────────────────────────────────────────────────────────

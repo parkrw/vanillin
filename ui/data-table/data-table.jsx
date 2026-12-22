@@ -35,6 +35,8 @@ import { composeHandlers } from "../../lib/compose-handlers.js"
 import { useComposedRefs } from "../../lib/compose-refs.js"
 import { useShortcuts } from "../shortcuts/shortcuts.jsx"
 
+export { useDataTable, flexRender } from "../../lib/use-data-table.js"
+
 // ── Inline SVG sort icons ───────────────────────────────────────────
 
 function ArrowUpDown() {

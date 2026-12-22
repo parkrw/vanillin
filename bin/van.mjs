@@ -8,8 +8,8 @@
  * Copy-paste stays the distribution model — this is just a faster hand.
  *
  *   van init                 scaffold van.config.json + stylesheets
- *   van add <slug…>          copy components and their dependencies
- *   van update [slug…]       merge upstream changes into installed components
+ *   van add <name…>          copy components or lib/ files, and their dependencies
+ *   van update [slug…]       bring installed files up to date with the kit
  *   van diff [slug]          what you edited vs what upstream changed
  *   van build                regenerate the theme CSS from the config
  *   van list                 available components, marking installed ones
@@ -449,14 +449,15 @@ export function injectClient(project, bytes, rel) {
 /**
  * Resolve the transitive closure of components and lib/ primitives to copy.
  *
- * Slugs are allowlisted against the registry rather than sanitised: they come
- * from argv and become filesystem paths, and "is it a known component" is a
- * stronger check than any string filter.
+ * Names are allowlisted against the registry rather than sanitised: they come
+ * from argv and become filesystem paths, and "is it a known component or lib/
+ * file" is a stronger check than any string filter.
  */
-export function resolveClosure(registry, slugs) {
+export function resolveClosure(registry, names) {
+  const files = names.filter((name) => Object.hasOwn(registry.lib, name))
   const components = []
   const seen = new Set()
-  const queue = [...slugs]
+  const queue = names.filter((name) => !files.includes(name))
 
   while (queue.length) {
     const slug = queue.shift()
@@ -468,7 +469,7 @@ export function resolveClosure(registry, slugs) {
     queue.push(...entry.requires)
   }
 
-  return { components: components.sort(), lib: [...libClosureFor(registry, components)].sort() }
+  return { components: components.sort(), lib: [...libClosureFor(registry, components, files)].sort() }
 }
 
 /**
@@ -497,7 +498,7 @@ export function fileState(expected, targetPath, recordedHash) {
  * file on disk is not this kit's copy: lowering it would let a later run take
  * that file back unasked.
  */
-export function recordSubstrate(project, registry, rel, vouched) {
+export function recordSubstrate(project, registry, rel, vouched, asked = []) {
   const dir = join(project.root, rel)
   const existing = readManifest(dir) || {}
   const files = { ...existing.files, ...vouched }
@@ -507,8 +508,16 @@ export function recordSubstrate(project, registry, rel, vouched) {
   const staysNewer =
     newerKit(existing, registry) && Object.keys(files).some((file) => existsSync(join(dir, file)) && !isKitCopy(file))
   const { kitVersion, source } = staysNewer ? existing : registry
+  const added = asked.length ? { added: [...new Set([...addedNames(existing), ...asked])].sort() } : {}
   mkdirSync(dir, { recursive: true })
-  writeManifest(dir, { ...existing, schemaVersion: MANIFEST_SCHEMA_VERSION, kitVersion, source, files })
+  writeManifest(dir, { ...existing, schemaVersion: MANIFEST_SCHEMA_VERSION, kitVersion, source, files, ...added })
+}
+
+const addedNames = (manifest) => (Array.isArray(manifest?.added) ? manifest.added.filter((name) => typeof name === "string") : [])
+
+function addedLibFiles(project, registry) {
+  const dir = join(project.root, project.paths.lib)
+  return addedNames(readManifest(dir)).filter((file) => Object.hasOwn(registry.lib, file) && existsSync(join(dir, file)))
 }
 
 function planComponent(project, registry, slug) {
@@ -610,8 +619,8 @@ function refuseOlderKit(project, registry, slugs, substrates) {
  * kitVersions, which is exactly the diamond problem the manifest format
  * refused. Other components in the same add still proceed.
  */
-export function planAdd(project, registry, slugs) {
-  const { components, lib } = resolveClosure(registry, slugs)
+export function planAdd(project, registry, names) {
+  const { components, lib } = resolveClosure(registry, names)
   const plan = { components: [], lib: [] }
 
   for (const slug of components) plan.components.push(planComponent(project, registry, slug))
@@ -1221,7 +1230,7 @@ function cmdAdd(project, slugs) {
     vouchedLib[f.file] = hashBytes(f.contents)
   }
   if (plan.lib.length) {
-    recordSubstrate(project, registry, lib, vouchedLib)
+    recordSubstrate(project, registry, lib, vouchedLib, slugs.filter((name) => Object.hasOwn(vouchedLib, name)))
   }
   // Installed ones first: `--all` picks what is missing, so while an update to
   // a dependency is unfinished, whatever needs it must still count as missing.
@@ -1235,7 +1244,10 @@ function cmdAdd(project, slugs) {
     const names = [...blocked.map((c) => `${c.slug} (${c.edited.join(", ")})`), ...blockedLib.map((f) => f.file)]
     console.error("")
     console.error(`${red("skipped")} ${names.join(", ")}`)
-    console.error(dim("you have local edits there. `van diff` to see them, `van add --overwrite` to replace them"))
+    const installed = [...installedSlugs(project)].filter((slug) => registry.components[slug])
+    const followed = libFilesFor(project, registry, installed, addedLibFiles(project, registry))
+    const diffShows = blocked.length || blockedLib.some((f) => followed.has(f.file))
+    console.error(dim(`you have local edits there. ${diffShows ? "`van diff` to see them, " : ""}\`van add --overwrite\` to replace them`))
     process.exit(1)
   }
 }
@@ -1283,10 +1295,10 @@ export function diffComponent(project, registry, slug) {
   return { slug, kitVersion: manifest?.kitVersion || null, source: manifest?.source ?? null, tracked: manifest !== null, requires, missing, files }
 }
 
-/** The lib/ files these components pull in, transitively. */
-export function libClosureFor(registry, slugs) {
+/** The lib/ files these components pull in, and `files` themselves, transitively. */
+export function libClosureFor(registry, slugs, files = []) {
   const out = new Set()
-  const queue = slugs.flatMap((s) => registry.components[s].lib)
+  const queue = [...files, ...slugs.flatMap((s) => registry.components[s].lib)]
   while (queue.length) {
     const file = queue.shift()
     if (out.has(file)) continue
@@ -1297,12 +1309,12 @@ export function libClosureFor(registry, slugs) {
   return out
 }
 
-/** The lib/ files a run over `targets` answers for: their own, and those of the dependencies van installed. */
-function libFilesFor(project, registry, targets, installs = new Map()) {
+/** The lib/ files a run answers for: those of `targets`, of the dependencies van installed, and `added` with its imports. */
+function libFilesFor(project, registry, targets, added, installs = new Map()) {
   const deps = resolveClosure(registry, targets).components.filter(
     (slug) => installs.get(slug) || existsSync(join(project.root, project.paths.ui, slug, ".van.json")),
   )
-  return libClosureFor(registry, [...targets, ...deps])
+  return libClosureFor(registry, [...targets, ...deps], added)
 }
 
 /**
@@ -1380,11 +1392,11 @@ function updateSubstrate(project, registry, dirRel, files, contentsFor) {
         say(`  ${green("+")} ${path} ${dim("new")}`)
         break
 
-      // An installed component imports this file, so a missing copy is a build
+      // An installed file imports this one, so a missing copy is a build
       // break already; restoring it destroys nothing.
       case "deleted":
         take()
-        say(`  ${green("+")} ${path} ${dim("restored — an installed component imports it")}`)
+        say(`  ${green("+")} ${path} ${dim("restored — an installed file imports it")}`)
         break
 
       case "upstream-changed":
@@ -1476,7 +1488,7 @@ const DIFF_LABEL = {
 }
 
 // Substrate reads two states differently from a component. An absent lib file
-// is not a file the kit added — an installed component imports it, so it is missing.
+// is not a file the kit added — an installed file imports it, so it is missing.
 const SUBSTRATE_LABEL = {
   ...DIFF_LABEL,
   absent: () => "missing — run `van update`",
@@ -1484,8 +1496,9 @@ const SUBSTRATE_LABEL = {
 }
 
 /**
- * The components a diff or update covers: every installed one, or the named
- * ones with the dependencies van installed for them.
+ * What a diff or update covers: every installed component and added lib/ file,
+ * or the named components with the dependencies van installed for them. With
+ * only added files, styles/ counts once it holds a sheet van recorded.
  */
 function pickTargets(project, registry, slugs) {
   const installed = installedSlugs(project)
@@ -1496,17 +1509,21 @@ function pickTargets(project, registry, slugs) {
     }
     const tracked = (slug) => installed.has(slug) && readManifest(join(project.root, project.paths.ui, slug)) !== null
     const targets = resolveClosure(registry, slugs).components.filter((slug) => slugs.includes(slug) || tracked(slug))
-    return { targets, retired: [] }
+    return { targets, retired: [], added: [], substrates: substrateDirs(project) }
   }
   const targets = [...installed].filter((slug) => registry.components[slug]).sort()
   const retired = retiredSlugs(project, registry, installed)
-  if (!targets.length && !retired.length) fail(`no vanillin components found in ${project.paths.ui}`)
-  return { targets, retired }
+  const added = addedLibFiles(project, registry)
+  if (!targets.length && !retired.length && !added.length) fail(`no vanillin components found in ${project.paths.ui}`)
+  const styles = join(project.root, project.paths.styles)
+  const recorded = existsSync(join(styles, ".van.json")) ? readManifest(styles)?.files : null
+  const usesStyles = targets.length || retired.length || STYLESHEETS.some((file) => recorded?.[file])
+  return { targets, retired, added, substrates: substrateDirs(project).filter((s) => s.files !== STYLESHEETS || usesStyles) }
 }
 
 function cmdDiff(project, slugs) {
   const registry = loadRegistry()
-  const { targets, retired } = pickTargets(project, registry, slugs)
+  const { targets, retired, added, substrates } = pickTargets(project, registry, slugs)
 
   let differing = 0
   const missing = new Set()
@@ -1531,8 +1548,8 @@ function cmdDiff(project, slugs) {
 
   // Substrate drift, same vocabulary. Reported here because a stale lib/ file
   // breaks a component that `van diff` otherwise calls a match.
-  const libClosure = libFilesFor(project, registry, targets)
-  for (const { rel, files, contentsFor } of substrateDirs(project)) {
+  const libClosure = libFilesFor(project, registry, targets, added)
+  for (const { rel, files, contentsFor } of substrates) {
     const dir = join(project.root, rel)
     const recorded = readManifest(dir)?.files || {}
     const lines = []
@@ -1548,8 +1565,9 @@ function cmdDiff(project, slugs) {
   }
 
   if (!differing && !missing.size && !retired.length) {
-    const n = targets.length
-    say(`${green("✓")} ${n} component${n === 1 ? " matches" : "s match"} kit v${registry.kitVersion}`)
+    const count = (n, noun) => (n ? [`${n} ${noun}${n === 1 ? "" : "s"}`] : [])
+    const covered = [...count(targets.length, "component"), ...count(added.length, "lib file")].join(" and ")
+    say(`${green("✓")} ${covered} ${targets.length + added.length === 1 ? "matches" : "match"} kit v${registry.kitVersion}`)
     return
   }
 
@@ -1573,7 +1591,7 @@ function kitChangelog(project) {
 
 async function cmdUpdate(project, slugs) {
   const registry = loadRegistry()
-  const { targets, retired } = pickTargets(project, registry, slugs)
+  const { targets, retired, added, substrates } = pickTargets(project, registry, slugs)
   const toInstall = new Map()
   const willInstall = (slug) => {
     if (toInstall.has(slug) || existsSync(join(project.root, project.paths.ui, slug))) return
@@ -1581,8 +1599,8 @@ async function cmdUpdate(project, slugs) {
     registry.components[slug].requires.forEach(willInstall)
   }
   for (const slug of targets) diffComponent(project, registry, slug).missing.forEach(willInstall)
-  const libFiles = libFilesFor(project, registry, targets, toInstall)
-  refuseOlderKit(project, registry, targets, substrateDirs(project).map((s) => ({ ...s, files: s.files || [...libFiles] })))
+  const libFiles = libFilesFor(project, registry, targets, added, toInstall)
+  refuseOlderKit(project, registry, targets, substrates.map((s) => ({ ...s, files: s.files || [...libFiles] })))
   const findBase = baseFinder()
 
   let updated = 0
@@ -1590,7 +1608,8 @@ async function cmdUpdate(project, slugs) {
   let failed = 0
 
   sayRetired(retired)
-  const upToDate = `${green("✓")} all components up to date${retired.length ? dim(` (${retired.length} no longer in the kit)`) : ""}`
+  const covered = [(targets.length || !added.length) && "components", added.length && "lib files"].filter(Boolean).join(" and ")
+  const upToDate = `${green("✓")} all ${covered} up to date${retired.length ? dim(` (${retired.length} no longer in the kit)`) : ""}`
   sayDeprecated(registry, targets)
 
   const installs = new Map()
@@ -1799,10 +1818,10 @@ async function cmdUpdate(project, slugs) {
     }
   }
 
-  const libClosure = libFilesFor(project, registry, targets, installs)
+  const libClosure = libFilesFor(project, registry, targets, added, installs)
   // lib/ and styles/ are substrate: not components, but shipped from the kit
   // and hash-tracked the same way, so an update reaches them too.
-  for (const { rel, files, contentsFor } of substrateDirs(project)) {
+  for (const { rel, files, contentsFor } of substrates) {
     const result = updateSubstrate(project, registry, rel, files || [...libClosure], contentsFor)
     updated += result.updated
     conflicted += result.conflicted
@@ -1878,9 +1897,10 @@ function cmdBuild(project) {
 const USAGE = `${bold("van")} — zero-dependency React components, copied into your project.
 
   van init                  scaffold ${CONFIG_FILE} and the stylesheets
-  van add <slug…>           copy components and their dependencies
+  van add <name…>           copy components, or lib/ files such as schema.js,
+                            and their dependencies
   van add --all             copy every component you don't have yet
-  van update [slug…]        merge upstream changes into installed components
+  van update [slug…]        bring installed files up to date with the kit
   van diff [slug]           show local edits vs upstream changes
   van build                 regenerate the theme CSS from ${CONFIG_FILE}
   van list                  list components, marking installed ones
