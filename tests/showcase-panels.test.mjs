@@ -37,7 +37,7 @@ export default async function run(context) {
   }
 }
 
-async function suite({ page, baseUrl, test, eq }) {
+async function suite({ page, baseUrl, test, eq, near }) {
   const FIXTURE = `${baseUrl}/showcase/panels/fixture.html`
 
   const dismissToasts = async () => {
@@ -154,7 +154,7 @@ async function suite({ page, baseUrl, test, eq }) {
     await place.filter({ hasText: "1 / 2" }).waitFor()
   })
 
-  await test("the tickets pager keeps one line, inside its card, at 390 and 1440", async () => {
+  await test("the tickets pager keeps one row, inside its card, at 390 and 1440", async () => {
     const viewport = page.viewportSize()
     try {
       for (const width of [1440, 390]) {
@@ -171,7 +171,8 @@ async function suite({ page, baseUrl, test, eq }) {
           }
         })
         eq(m.text.right <= m.nav.left, true, `${width}: the count ends (${m.text.right}) before the arrows start (${m.nav.left})`)
-        eq(Math.round(m.root.height), Math.round(m.nav.height), `${width}: nothing wraps under the arrows`)
+        near(m.text.top + m.text.height / 2, m.nav.top + m.nav.height / 2, 1, `${width}: one row`)
+        near(m.root.height, m.nav.height, 1, `${width}: nothing wraps under the arrows`)
         eq(m.root.left >= m.card.left && m.nav.right <= m.card.right, true, `${width}: inside the card`)
         eq(m.sideways, 0, `${width}: no sideways scroll`)
       }
