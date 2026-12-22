@@ -8,9 +8,9 @@ import { AccessDialog } from "./access-dialog.jsx"
 import { StepFooter, StripActions } from "./form.jsx"
 import { OrderTable } from "./order-table.jsx"
 import { PriceCard } from "./price-card.jsx"
-import { BASE_STEPS, STEPS, firstBadStep, fitOrderPools, issuesByStep, issuesOf, money, newDraft, newOrder, newVm, nextStepOf, orderTotals, receiptOf, siteName, stepIndex, stepOfField, vdcCost, vmWithoutAccess } from "./pricing.js"
+import { BASE_STEPS, STEPS, accessIssue, firstBadStep, fitOrderPools, issuesByStep, issuesOf, money, newDraft, newOrder, newVm, nextStepOf, orderTotals, receiptOf, siteName, stepIndex, stepOfField, vdcCost, vmWithoutAccess } from "./pricing.js"
 import { ProvisioningPanel, ReviewStep, deployLabelFor } from "./review.jsx"
-import { clearSavedOrder, loadSavedOrder, orderFromLocation, saveOrder } from "./share.js"
+import { clearSavedOrder, dropLink, loadSavedOrder, orderFromLocation, saveOrder } from "./share.js"
 import { AddonsStep, BcdrStep, InfrastructureStep, LocationStep, StorageStep } from "./steps.jsx"
 import "../../../ui/button/button.css"
 import "../../../ui/tabs/tabs.css"
@@ -28,7 +28,9 @@ const STEP_ICONS = { location: MapPinIcon, infrastructure: CpuIcon, storage: Dat
 // Typing a name is not yet a decision; it waits for blur.
 const TOUCH_ON_BLUR = new Set(["name"])
 
-const firstOrder = () => orderFromLocation() ?? loadSavedOrder() ?? newOrder()
+const firstOrder = () => orderFromLocation().order ?? loadSavedOrder() ?? newOrder()
+
+const linkNotOpened = () => toast.error("Link not opened", { description: "The order in it could not be read; the link may have been cut short." })
 
 // The next draft keeps who the users are and where, not what the last vDC held.
 const freshDraft = (o) => {
@@ -62,16 +64,26 @@ export function OrderPage({ consoleHref = "#console" }) {
     return () => observer.disconnect()
   }, [])
 
+  const unchangedRef = useRef(order)
   useEffect(() => {
-    saveOrder(order)
+    if (unchangedRef.current) {
+      if (order === unchangedRef.current || JSON.stringify(order) === JSON.stringify(unchangedRef.current)) return
+      unchangedRef.current = null
+    }
+    if (saveOrder(order)) dropLink()
   }, [order])
 
   const cost = useMemo(() => vdcCost(draft, vms), [draft, vms])
   const receipt = useMemo(() => receiptOf(draft, vms, cost), [draft, vms, cost])
   const issues = useMemo(() => issuesOf(draft, vms, vdcs), [draft, vms, vdcs])
+  const lockedVm = useMemo(() => [draft, ...vdcs].map((v) => vmWithoutAccess(v.id, vms)).find(Boolean), [draft, vdcs, vms])
+  const orderIssues = useMemo(
+    () => (lockedVm ? new Map([...issues, ["access", `${lockedVm.name}: ${accessIssue(lockedVm.access)}`]]) : issues),
+    [issues, lockedVm]
+  )
   const visibleIssues = useMemo(
-    () => (reviewed ? issues : new Map([...issues].filter(([field]) => touched.has(field)))),
-    [issues, reviewed, touched]
+    () => (reviewed ? orderIssues : new Map([...orderIssues].filter(([field]) => touched.has(field)))),
+    [orderIssues, reviewed, touched]
   )
   const stepCounts = useMemo(() => issuesByStep(visibleIssues), [visibleIssues])
   const totals = useMemo(() => orderTotals(order), [order])
@@ -102,8 +114,7 @@ export function OrderPage({ consoleHref = "#console" }) {
   const goTo = useCallback(
     (target, field) => {
       if (field === "access") {
-        const vm = vmWithoutAccess(draft.id, vms)
-        if (vm) setAccessRequest({ vdcId: vm.vdc, vmId: vm.id })
+        if (lockedVm) setAccessRequest({ vdcId: lockedVm.vdc, vmId: lockedVm.id })
         return
       }
       setStep(target)
@@ -118,7 +129,7 @@ export function OrderPage({ consoleHref = "#console" }) {
         )
       }
     },
-    [touch, draft.id, vms]
+    [touch, lockedVm]
   )
 
   const nextStep = nextStepOf(step)
@@ -137,18 +148,18 @@ export function OrderPage({ consoleHref = "#console" }) {
     el.focus({ preventScroll: true })
   }
 
-  /* Only a valid draft joins the order, so committed vDCs never carry an
-     error; an invalid one shows every error and lands on the first. */
-  const blockOnIssues = (verb) => {
-    if (issues.size === 0) return false
+  /* Only a valid draft joins the order; an invalid one shows every error
+     and lands on the first. */
+  const blockOnIssues = (verb, found) => {
+    if (found.size === 0) return false
     setReviewed(true)
-    toast.error(`Fix ${issues.size} problem${issues.size === 1 ? "" : "s"} before you ${verb}`, { description: [...issues.values()][0] })
-    goTo(firstBadStep(issues), [...issues.keys()][0])
+    toast.error(`Fix ${found.size} problem${found.size === 1 ? "" : "s"} before you ${verb}`, { description: [...found.values()][0] })
+    goTo(firstBadStep(found), [...found.keys()][0])
     return true
   }
 
   const addVdc = () => {
-    if (blockOnIssues("add it to the order")) return
+    if (blockOnIssues("add it to the order", issues)) return
     setOrder((o) => ({ ...o, vdcs: [...o.vdcs, o.draft], editing: null, ...freshDraft(o) }))
     setTouched(new Set())
     setReviewed(false)
@@ -246,30 +257,47 @@ export function OrderPage({ consoleHref = "#console" }) {
     })
   }, [])
 
-  const importOrder = (next) => {
+  const replaceOrder = useCallback((next) => {
     setOrder(next)
     setDeployed(null)
     setTouched(new Set())
     setReviewed(false)
+    setAccessRequest(null)
+  }, [])
+  const importOrder = (next) => {
+    unchangedRef.current = null
+    replaceOrder(next)
   }
   const resetOrder = () => {
     clearSavedOrder()
-    setOrder(newOrder())
-    setDeployed(null)
-    setTouched(new Set())
-    setReviewed(false)
+    importOrder(newOrder())
     setStep("location")
   }
 
+  useEffect(() => {
+    const { linked, order: opened } = orderFromLocation()
+    if (linked && !opened) linkNotOpened()
+    const followLocation = () => {
+      const { linked, order: opened } = orderFromLocation()
+      if (linked && !opened) return linkNotOpened()
+      if (!linked && !unchangedRef.current) return
+      const next = firstOrder()
+      unchangedRef.current = next
+      replaceOrder(next)
+    }
+    window.addEventListener("hashchange", followLocation)
+    return () => window.removeEventListener("hashchange", followLocation)
+  }, [replaceOrder])
+
   const deployReason = editing
     ? `${draft.name} is out of the order while you edit it; add it back first.`
-    : issues.size > 0
-      ? `${issues.size} problem${issues.size === 1 ? "" : "s"} to fix first.`
+    : orderIssues.size > 0
+      ? `${orderIssues.size} problem${orderIssues.size === 1 ? "" : "s"} to fix first.`
       : null
   const canDeploy = !deployReason && !deployed
   const deployLabel = deployLabelFor(totals)
   const deploy = () => {
-    if (editing || blockOnIssues("deploy")) return
+    if (editing || blockOnIssues("deploy", orderIssues)) return
     const all = [...vdcs, draft]
     setDeployed({ vdcs: all, vms, total: totals.total })
     toast.success("Deploying", { description: `${all.length} vDC${all.length === 1 ? "" : "s"} · ${money(totals.total)}/mo` })
@@ -293,7 +321,7 @@ export function OrderPage({ consoleHref = "#console" }) {
     checkout: deployed ? (
       <ProvisioningPanel deployed={deployed} consoleHref={consoleHref} onReset={resetOrder} />
     ) : (
-      <ReviewStep order={order} patch={patch} touch={touch} errors={visibleIssues} issues={issues} onGo={goTo} onImport={importOrder} />
+      <ReviewStep order={order} patch={patch} touch={touch} errors={visibleIssues} issues={orderIssues} onGo={goTo} onImport={importOrder} />
     ),
   }
   const foot = (

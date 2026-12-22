@@ -1664,13 +1664,14 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     eq(decodeURIComponent(mail.slice("mailto:?subject=".length).split("&")[0]), "Acme Cloud order: 1 vDC, $685.00/mo")
     eq(decodeURIComponent(mail.split("&body=")[1]).includes("imported-vdc · DFW Cage 6 · 60 GHz · 64 GB · 750 GB · None — $685.00/mo"), true)
 
-    // The hash wins over the store; the store holds the order between visits.
+    // The link shows its order and saves nothing: a plain visit has its own.
     await clearStore()
     await arrive(hash)
     eq(await draftName.textContent(), "imported-vdc", "the link restored the order")
     await arrive()
-    eq(await draftName.textContent(), "imported-vdc", "the store restored it")
+    eq(await draftName.textContent(), "vdc-01", "the link saved nothing")
     eq(await panel("location").count(), 1, "arrival is on Location")
+    await arrive(hash)
 
     // Deploy: five stages, then the ways in and the payload.
     await goTab("Checkout", "checkout")
@@ -1694,10 +1695,295 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     eq(payload.vdcs[0].name, "imported-vdc")
     eq(payload.vdcs[0].cpu_ghz, 60)
     eq(payload.vdcs[0].machines.length, 1)
+    const refuseCopy = (refuse) =>
+      page.evaluate((no) => {
+        Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: () => (no ? Promise.reject(new Error("refused")) : Promise.resolve()) } })
+      }, refuse)
+    const copyPayload = provision.locator(".ck-order-payload-head .btn")
+    await refuseCopy(true)
+    await copyPayload.click()
+    await toastWith("Copy refused")
+    await refuseCopy(false)
+    await copyPayload.click()
+    await toastWith("Payload copied")
     await provision.locator(".ck-order-footer .btn", { hasText: "Start another order" }).click()
     await panel("location").waitFor()
     eq(await draftName.textContent(), "vdc-01")
     eq(await total.textContent(), "$605.00")
+    eq(await page.evaluate(() => window.location.hash), "#order", "the new order took the link out of the URL")
+    eq(await page.evaluate(() => JSON.parse(localStorage.getItem("vanillin.order.draft")).order.draft.name), "vdc-01", "and is the one saved")
+  })
+
+  // Stored drafts, links and files in the shape share.js writes them.
+  const PASSWORD = "correct-horse-battery"
+  const SCRIPT = "#!/bin/sh\necho boot-token-91"
+  const login = (over = {}) => ({ method: "password", username: "deploy", sshKey: "", password: PASSWORD, script: SCRIPT, ...over })
+  const machine = (n, access, vdc = "vdc-1") => ({ id: `vm-${n}`, vdc, name: `vm-0${n}`, size: "standard-2", image: "Ubuntu 24.04 LTS", count: 1, access })
+  const record = (name, vms = [], vdcs = []) => ({ format: 1, order: { vdcs, vms, draft: { id: `vdc-${vdcs.length + 1}`, name }, seq: vdcs.length + 1, vmSeq: vms.length } })
+  const encodeLink = (value) => Buffer.from(JSON.stringify(value)).toString("base64url")
+  const decodeLink = (url) => JSON.parse(Buffer.from(url.split("o=")[1], "base64url").toString("utf8"))
+  const storedText = () => page.evaluate(() => localStorage.getItem("vanillin.order.draft"))
+  const storedName = async () => JSON.parse(await storedText())?.order.draft.name
+  const seedStore = (value) => page.evaluate((v) => localStorage.setItem("vanillin.order.draft", JSON.stringify(v)), value)
+  const locationHash = () => page.evaluate(() => window.location.hash)
+  const mailBody = async () => decodeURIComponent((await order.locator(".ck-order-email").getAttribute("href")).split("&body=")[1])
+  const importRecord = async (value) => {
+    const file = join(tmpdir(), `vanillin-record-order-${Date.now()}.json`)
+    writeFileSync(file, JSON.stringify(value))
+    await order.locator(".ck-order-import-input").setInputFiles(file)
+    await toastWith("Order imported")
+  }
+  const openAccess = async (vm) => {
+    await order.locator(`[aria-label="Actions for ${vm}"]`).click()
+    await page.locator('.dropdown-menu[data-state="open"] .dropdown-menu-item', { hasText: "Access" }).click()
+    await accessDialog.waitFor()
+  }
+  const holdsSecret = (text) => text.includes(PASSWORD) || text.includes("boot-token-91")
+
+  await test("a password and a startup script stay in the form, out of the link, the mail, the file and the saved draft", async () => {
+    await reset()
+    await goTab("Checkout", "checkout")
+    await importRecord(record("secret-vdc", [machine(1, login())]))
+    eq((await order.locator('[data-section="share"] .ck-order-hint').textContent()).includes("Passwords and startup scripts stay out of links and files."), true, "the section says so")
+    await order.locator(".ck-order-copy-link").click()
+    await order.locator(".ck-order-link").waitFor()
+    const [json] = await Promise.all([page.waitForEvent("download"), order.locator(".ck-order-export-json").click()])
+    const outputs = {
+      link: decodeLink(await locationHash()),
+      mail: decodeLink(await mailBody()),
+      file: JSON.parse(readFileSync(await json.path(), "utf8")),
+      store: JSON.parse(await storedText()),
+    }
+    for (const [name, value] of Object.entries(outputs)) {
+      eq(value.order.draft.name, "secret-vdc", `the ${name} holds the order`)
+      eq(value.order.vms[0].access.username, "deploy", `the ${name} keeps the username`)
+      eq(holdsSecret(JSON.stringify(value)), false, `the ${name} holds neither secret`)
+    }
+    await openAccess("vm-01")
+    eq(await accessDialog.locator("#ck-order-password").inputValue(), PASSWORD, "the form kept the password")
+    eq(await accessDialog.locator("#ck-order-script").inputValue(), SCRIPT, "and the script")
+    await page.reload()
+    await order.waitFor()
+    await openAccess("vm-01")
+    eq(await accessDialog.locator("#ck-order-username").inputValue(), "deploy", "the login came back")
+    eq(await accessDialog.locator("#ck-order-password").inputValue(), "", "without its password")
+    await page.keyboard.press("Escape")
+    await noneLeft(".ck-access-dialog")
+  })
+
+  await test("a draft saved with a password loads, its record is rewritten without it, and no vDC deploys until the password is typed again", async () => {
+    await reset()
+    const legacy = record("vdc-02", [machine(1, login())], [{ id: "vdc-1", name: "vdc-01", access: login() }])
+    await seedStore(legacy)
+    eq(holdsSecret(await storedText()), true, "the old record holds them")
+    await arrive()
+    eq(await draftName.textContent(), "vdc-02", "the draft loaded")
+    eq(await storedName(), "vdc-02", "the record is still there")
+    eq(holdsSecret(await storedText()), false, "without its secrets")
+    await page.reload()
+    await order.waitFor()
+    await goTab("Checkout", "checkout")
+    eq(await cta.isDisabled(), true, "a vDC already in the order waits for its machine's password")
+    const issue = order.locator('.ck-order-issue[data-field="access"]')
+    await issue.waitFor()
+    eq(await issue.textContent(), "vm-01: Twelve characters at least.")
+    await issue.click()
+    await accessDialog.waitFor()
+    eq(await accessDialog.locator(".dialog-title").textContent(), "Access to vm-01")
+    await accessDialog.locator("#ck-order-password").fill(PASSWORD)
+    await accessDialog.locator(".ck-access-confirm").click()
+    await noneLeft(".ck-access-dialog")
+    await noneLeft('.ck-order-issue[data-field="access"]')
+    eq(await cta.isDisabled(), false, "and deploys once it has one")
+    eq(holdsSecret(await storedText()), false, "the new password is not saved either")
+  })
+
+  await test("an edit made after Copy link survives a reload and takes o= out of the URL, on #order and on order.html", async () => {
+    for (const [path, bare, linked] of [["/#order", "#order", "#order?o="], ["/order.html", "", "#o="]]) {
+      await reset()
+      await page.goto("about:blank")
+      await page.goto(`${baseUrl}${path}`)
+      await order.waitFor()
+      await goTab("Checkout", "checkout")
+      await page.evaluate(() => {
+        window.__hashChanges = 0
+        window.addEventListener("hashchange", () => window.__hashChanges++)
+      })
+      await order.locator(".ck-order-copy-link").click()
+      await order.locator(".ck-order-link").waitFor()
+      eq((await locationHash()).startsWith(linked), true, `${path}: the link is in the URL`)
+      eq(await page.evaluate(() => window.__hashChanges), 0, `${path}: copying opens nothing`)
+      await order.locator("#ck-order-name").fill("edited-vdc")
+      await page.waitForFunction((h) => window.location.hash === h, bare)
+      eq(await page.evaluate(() => window.location.href.includes("#")), bare !== "", `${path}: no bare hash is left`)
+      await page.reload()
+      await order.waitFor()
+      eq(await draftName.textContent(), "edited-vdc", `${path}: the edit is there`)
+    }
+  })
+
+  await test("a link leaves the visitor's own draft in the store until the order changes", async () => {
+    await reset()
+    await seedStore(record("mine"))
+    await arrive(`#order?o=${encodeLink(record("theirs", [machine(1, { method: "ssh", sshKey: SSH_KEY })]))}`)
+    eq(await draftName.textContent(), "theirs", "the link shows")
+    eq(await storedName(), "mine", "the store holds the visitor's draft")
+    // An emptied count falls back to the 1 it held: a new object, no change.
+    await order.locator('[aria-label="Count of vm-01"]').fill("")
+    await page.waitForTimeout(100)
+    eq(await storedName(), "mine", "a control that changes nothing saves nothing")
+    eq((await locationHash()).startsWith("#order?o="), true, "and leaves the link in the URL")
+    await order.locator('[aria-label="Count of vm-01"]').fill("2")
+    await page.waitForFunction(() => window.location.hash === "#order")
+    eq(await storedName(), "theirs", "the first change saves the order on the page")
+    eq(JSON.parse(await storedText()).order.vms[0].count, 2)
+  })
+
+  await test("a link opened over the mounted order loads it in place, closes a dialog on the old order, and saves nothing", async () => {
+    await reset()
+    await seedStore(record("mine", [machine(1, { method: "ssh", sshKey: SSH_KEY })]))
+    await arrive()
+    await page.evaluate(() => {
+      window.__samePage = true
+    })
+    await openAccess("vm-01")
+    const link = `#order?o=${encodeLink(record("theirs", [machine(1, login({ password: "", script: "" }))]))}`
+    await page.evaluate((h) => {
+      window.location.hash = h
+    }, link)
+    await order.locator('tr[data-row="vdc"][data-draft] .data-table-group-label', { hasText: "theirs" }).waitFor()
+    await noneLeft(".ck-access-dialog")
+    eq(await page.evaluate(() => window.__samePage), true, "no reload")
+    eq(await storedName(), "mine", "the store holds the visitor's draft")
+    await page.evaluate(() => {
+      window.location.hash = "#order?o=not-an-order"
+    })
+    await toastWith("Link not opened")
+    eq(await draftName.textContent(), "theirs", "a link that cannot be read leaves the order alone")
+  })
+
+  await test("Back from a link opened over the order brings the visitor's own draft back", async () => {
+    await reset()
+    await seedStore(record("mine"))
+    await arrive()
+    eq(await draftName.textContent(), "mine", "the visitor's draft is on the page")
+    await page.evaluate((h) => {
+      window.location.hash = h
+    }, `#order?o=${encodeLink(record("theirs"))}`)
+    await order.locator('tr[data-row="vdc"][data-draft] .data-table-group-label', { hasText: "theirs" }).waitFor()
+    eq(await storedName(), "mine", "opening the link saved nothing")
+    await page.evaluate(() => window.history.back())
+    await page.waitForFunction(() => window.location.hash === "#order")
+    await page.waitForTimeout(100)
+    eq(await draftName.textContent(), "mine", "#order shows the visitor's own draft again")
+  })
+
+  await test("an edited order stays, password and all, when the hash goes from its copied link to a bare #order", async () => {
+    await reset()
+    await goTab("Checkout", "checkout")
+    await importRecord(record("mine", [machine(1, login())]))
+    await order.locator(".ck-order-copy-link").click()
+    await order.locator(".ck-order-link").waitFor()
+    eq((await locationHash()).startsWith("#order?o="), true, "the link is in the URL")
+    await page.evaluate(() => {
+      window.location.hash = "#order"
+    })
+    await page.waitForFunction(() => window.location.hash === "#order")
+    await page.waitForTimeout(100)
+    eq(await draftName.textContent(), "mine", "the order stayed")
+    await openAccess("vm-01")
+    eq(await accessDialog.locator("#ck-order-password").inputValue(), PASSWORD, "with the password typed on this visit")
+    await page.keyboard.press("Escape")
+    await noneLeft(".ck-access-dialog")
+  })
+
+  await test("the mail carries the link whole or not at all, and says where to get it", async () => {
+    await reset()
+    await goTab("Checkout", "checkout")
+    const longKey = `ssh-rsa ${"A".repeat(700)} you@laptop`
+    await importRecord(record("long-keys", [1, 2, 3].map((n) => machine(n, { method: "ssh", sshKey: longKey }))))
+    await order.locator("tr[data-row=\"vdc\"][data-draft] .data-table-group-label", { hasText: "long-keys" }).waitFor()
+    const body = await mailBody()
+    eq(/https?:|o=/.test(body), false, "no part of a URL")
+    eq(/^long-keys · .*\/mo$/m.test(body) && /^Total \$.* with estimated tax\.$/m.test(body), true, "the whole summary")
+    eq(body.includes("Copy link or Download JSON"), true, body.slice(-120))
+    await order.locator("#ck-order-name").fill("n".repeat(2000))
+    await page.waitForFunction(() => !document.querySelector(".ck-order-email").href.includes("long-keys"))
+    eq((await mailBody()).length <= 1800, true, "one name longer than the mail still fits")
+    // Fifty vDCs outgrow the mail by their summary alone: it ends on a whole line.
+    const many = Array.from({ length: 49 }, (_, i) => ({ id: `vdc-${i + 1}`, name: `vdc-number-${i + 1}` }))
+    await importRecord(record("last-vdc", [], many))
+    await page.waitForFunction(() => document.querySelector(".ck-order-email").href.includes("vdc-number-1"))
+    const cut = await mailBody()
+    eq(cut.length <= 1800, true, String(cut.length))
+    const [lines, note] = cut.split("\n\n")
+    eq(lines.split("\n").every((line) => /^vdc-number-\d+ · .*\/mo$/.test(line)), true, lines.slice(-120))
+    eq(note.includes("Copy link or Download JSON"), true, note)
+  })
+
+  await test("the share field goes when the order it links to does, and a link closes a running deploy", async () => {
+    await reset()
+    await goTab("Checkout", "checkout")
+    await order.locator(".ck-order-copy-link").click()
+    await order.locator(".ck-order-link").waitFor()
+    await order.locator("#ck-order-name").fill("renamed")
+    await page.waitForFunction(() => window.location.hash === "#order")
+    eq(await order.locator(".ck-order-link").count(), 0, "an edit leaves no stale link to copy")
+    await cta.click()
+    await order.locator(".ck-order-provision").waitFor()
+    await page.evaluate((h) => {
+      window.location.hash = h
+    }, `#order?o=${encodeLink(record("theirs"))}`)
+    await noneLeft(".ck-order-provision")
+    eq(await draftName.textContent(), "theirs")
+  })
+
+  await test("an edit the store refuses keeps the link in the URL", async () => {
+    await reset()
+    await goTab("Checkout", "checkout")
+    await order.locator(".ck-order-copy-link").click()
+    await order.locator(".ck-order-link").waitFor()
+    await page.evaluate(() => {
+      Storage.prototype.setItem = () => {
+        throw new DOMException("full", "QuotaExceededError")
+      }
+    })
+    await order.locator("#ck-order-name").fill("unsaved")
+    await order.locator('tr[data-row="vdc"][data-draft] .data-table-group-label', { hasText: "unsaved" }).waitFor()
+    await page.waitForTimeout(100)
+    eq((await locationHash()).startsWith("#order?o="), true, "a reload still finds the order that was linked")
+  })
+
+  await test("a link that cannot be read says so and falls back to the saved draft, else a new order", async () => {
+    await reset()
+    eq(await page.locator(".toast").count(), 0, "no link, no word about one")
+    await seedStore(record("mine"))
+    for (const garbled of ["%%%garbled", ""]) {
+      await arrive(`#order?o=${garbled}`)
+      await toastWith("Link not opened")
+      eq(await page.locator('.toast[data-type="error"]').count(), 1)
+      eq(await draftName.textContent(), "mine", "the saved draft")
+    }
+    await clearStore()
+    await arrive("#order?o=%%%garbled")
+    await toastWith("Link not opened")
+    eq(await draftName.textContent(), "vdc-01", "a new order")
+  })
+
+  await test("Copy link says when the clipboard refuses, and the link waits in its field", async () => {
+    await reset()
+    await goTab("Checkout", "checkout")
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: () => Promise.reject(new Error("refused")) } })
+    })
+    await order.locator(".ck-order-copy-link").click()
+    await toastWith("Link ready")
+    eq((await order.locator(".ck-order-link .copy-field-value").textContent()).includes("#order?o="), true)
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: () => Promise.resolve() } })
+    })
+    await order.locator(".ck-order-copy-link").click()
+    await toastWith("Link copied")
   })
 
   await test("arriving at #order from #console lays out as a fresh load does, though the kit's sheets then load after console.css", async () => {
