@@ -70,8 +70,7 @@ export function OrderPage({ consoleHref = "#console" }) {
       if (order === unchangedRef.current || JSON.stringify(order) === JSON.stringify(unchangedRef.current)) return
       unchangedRef.current = null
     }
-    saveOrder(order)
-    dropLink()
+    if (saveOrder(order)) dropLink()
   }, [order])
 
   const cost = useMemo(() => vdcCost(draft, vms), [draft, vms])

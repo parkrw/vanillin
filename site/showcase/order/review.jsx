@@ -27,7 +27,7 @@ import "../../../ui/toggle-group/toggle-group.css"
 const stamp = () => new Date().toISOString().slice(0, 10)
 
 export function ReviewStep({ order, patch, touch, errors, issues, onGo, onImport }) {
-  const [link, setLink] = useState(null)
+  const [shared, setShared] = useState(null)
   const fileRef = useRef(null)
   const { draft } = order
   const billing = BILLING_TERMS.find((t) => t.id === draft.billing)
@@ -37,7 +37,7 @@ export function ReviewStep({ order, patch, touch, errors, issues, onGo, onImport
   const copyLink = () => {
     const url = shareUrlFor(order)
     showUrl(url)
-    setLink(url)
+    setShared({ order, url })
     writeClipboard(url).then(
       () => toast("Link copied", { description: "The order is in the URL; anyone with it opens the same prices." }),
       () => toast("Link ready", { description: "Copy it from the field below." })
@@ -133,7 +133,7 @@ export function ReviewStep({ order, patch, touch, errors, issues, onGo, onImport
             }}
           />
         </div>
-        {link && <CopyField value={link} label="Share link" truncate="end" className="ck-order-link" />}
+        {shared?.order === order && <CopyField value={shared.url} label="Share link" truncate="end" className="ck-order-link" />}
       </OrderSection>
     </>
   )

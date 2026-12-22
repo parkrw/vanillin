@@ -1710,6 +1710,8 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     await panel("location").waitFor()
     eq(await draftName.textContent(), "vdc-01")
     eq(await total.textContent(), "$605.00")
+    eq(await page.evaluate(() => window.location.hash), "#order", "the new order took the link out of the URL")
+    eq(await page.evaluate(() => JSON.parse(localStorage.getItem("vanillin.order.draft")).order.draft.name), "vdc-01", "and is the one saved")
   })
 
   // Stored drafts, links and files in the shape share.js writes them.
@@ -1870,6 +1872,9 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     eq(/https?:|o=/.test(body), false, "no part of a URL")
     eq(/^long-keys · .*\/mo$/m.test(body) && /^Total \$.* with estimated tax\.$/m.test(body), true, "the whole summary")
     eq(body.includes("Copy link or Download JSON"), true, body.slice(-120))
+    await order.locator("#ck-order-name").fill("n".repeat(2000))
+    await page.waitForFunction(() => !document.querySelector(".ck-order-email").href.includes("long-keys"))
+    eq((await mailBody()).length <= 1800, true, "one name longer than the mail still fits")
     // Fifty vDCs outgrow the mail by their summary alone: it ends on a whole line.
     const many = Array.from({ length: 49 }, (_, i) => ({ id: `vdc-${i + 1}`, name: `vdc-number-${i + 1}` }))
     await importRecord(record("last-vdc", [], many))
@@ -1879,6 +1884,39 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     const [lines, note] = cut.split("\n\n")
     eq(lines.split("\n").every((line) => /^vdc-number-\d+ · .*\/mo$/.test(line)), true, lines.slice(-120))
     eq(note.includes("Copy link or Download JSON"), true, note)
+  })
+
+  await test("the share field goes when the order it links to does, and a link closes a running deploy", async () => {
+    await reset()
+    await goTab("Checkout", "checkout")
+    await order.locator(".ck-order-copy-link").click()
+    await order.locator(".ck-order-link").waitFor()
+    await order.locator("#ck-order-name").fill("renamed")
+    await page.waitForFunction(() => window.location.hash === "#order")
+    eq(await order.locator(".ck-order-link").count(), 0, "an edit leaves no stale link to copy")
+    await cta.click()
+    await order.locator(".ck-order-provision").waitFor()
+    await page.evaluate((h) => {
+      window.location.hash = h
+    }, `#order?o=${encodeLink(record("theirs"))}`)
+    await noneLeft(".ck-order-provision")
+    eq(await draftName.textContent(), "theirs")
+  })
+
+  await test("an edit the store refuses keeps the link in the URL", async () => {
+    await reset()
+    await goTab("Checkout", "checkout")
+    await order.locator(".ck-order-copy-link").click()
+    await order.locator(".ck-order-link").waitFor()
+    await page.evaluate(() => {
+      Storage.prototype.setItem = () => {
+        throw new DOMException("full", "QuotaExceededError")
+      }
+    })
+    await order.locator("#ck-order-name").fill("unsaved")
+    await order.locator('tr[data-row="vdc"][data-draft] .data-table-group-label', { hasText: "unsaved" }).waitFor()
+    await page.waitForTimeout(100)
+    eq((await locationHash()).startsWith("#order?o="), true, "a reload still finds the order that was linked")
   })
 
   await test("a link that cannot be read says so and falls back to the saved draft, else a new order", async () => {

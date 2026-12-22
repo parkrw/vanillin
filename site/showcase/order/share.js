@@ -85,7 +85,7 @@ function mailBody(order) {
   const linked = `${summary}\n\nOpen it here: ${shareUrlFor(order)}`
   if (linked.length <= MAIL_MAX) return linked
   const room = MAIL_MAX - MAIL_NO_LINK.length
-  const fitted = summary.length <= room ? summary : summary.slice(0, summary.lastIndexOf("\n", room)).trimEnd()
+  const fitted = summary.length <= room ? summary : summary.slice(0, Math.max(0, summary.lastIndexOf("\n", room))).trimEnd()
   return fitted + MAIL_NO_LINK
 }
 
@@ -155,8 +155,10 @@ export function loadSavedOrder() {
 export function saveOrder(order) {
   try {
     localStorage.setItem(ORDER_KEY, JSON.stringify(envelope(order)))
+    return true
   } catch {
     /* private mode or full: the order lives in memory for this visit */
+    return false
   }
 }
 
