@@ -287,6 +287,24 @@ test("regex / email / url", () => {
   assert.equal(s.string().url().safeParse("not a url").success, false)
 })
 
+test("email() accepts and rejects the same addresses at every dot and @ position", () => {
+  const email = s.string().email()
+  for (const value of ["a@b.com", "a@sub.b.co", "a@b..c", "a@.b.c"]) {
+    assert.ok(email.safeParse(value).success, value)
+  }
+  for (const value of ["a@b", "a@b.", "@b.c", "a b@c.d", "a@b@c.d", ""]) {
+    assert.equal(email.safeParse(value).success, false, JSON.stringify(value))
+  }
+})
+
+test("email() rejects a 100 KB run of dots without stalling", () => {
+  const value = "a@" + ".".repeat(1e5) + " "
+  const start = performance.now()
+  assert.equal(s.string().email().safeParse(value).success, false)
+  const ms = performance.now() - start
+  assert.ok(ms < 2000, `took ${Math.round(ms)} ms`)
+})
+
 test("url() reports invalid rather than throwing where URL.canParse is missing", async () => {
   // Safari <17 and Node <18.17 have no URL.canParse, and the old bare call made
   // the validator itself throw — so a bad URL crashed the form instead of
