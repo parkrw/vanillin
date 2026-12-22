@@ -4143,6 +4143,8 @@
 .ck-rail-item:focus-visible,
 .ck-rail-btn:focus-visible,
 .ck-rail-toggle:focus-visible,
+.ck-resize:focus-visible,
+.ck-taskbar-grip:focus-visible,
 .ck-taskbar-bar:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: -2px;

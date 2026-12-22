@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { useCallback, useLayoutEffect, useRef, useState } from "react"
 import { useControllableState } from "../../../lib/use-controllable-state.js"
+import { useDragResize } from "../../../lib/use-drag-resize.js"
 import { Toaster } from "../../../ui/toast/toast.jsx"
 import { TooltipProvider } from "../../../ui/tooltip/tooltip.jsx"
 import { findService } from "../console-data.js"
@@ -14,8 +15,7 @@ import "../../../ui/toast/toast.css"
 import "../../../ui/tooltip/tooltip.css"
 import "../console.css"
 
-/* Rail widths in px, the CloudKey console's: a pointer drag on a handle
-   writes them into the body grid's column variables. */
+/* Rail widths in px, the CloudKey console's. */
 const PRI_W = { initial: 210, min: 120, max: 400 }
 const SEC_W = { initial: 200, min: 100, max: 350 }
 const RAIL_COLLAPSED_W = 56
@@ -40,7 +40,16 @@ function fitRails(pri, sec, frame, priFolded, secFolded) {
   return [fitPri, fitSec]
 }
 
-export default function ConsoleShowcase({ orderHref = "#order", paletteOpen, onPaletteOpenChange }) {
+const resizeRail = (setWidth, max) => (width) =>
+  setWidth((kept) => (width > max - 1 ? Math.max(kept, width) : width))
+
+export default function ConsoleShowcase({
+  orderHref = "#order",
+  paletteOpen,
+  onPaletteOpenChange,
+  isDark,
+  onIsDarkChange,
+}) {
   const [view, setView] = useState({ svc: "overview", page: "Dashboard" })
   const [project, setProject] = useState("engineering")
   const [region, setRegion] = useState("Dallas")
@@ -54,7 +63,7 @@ export default function ConsoleShowcase({ orderHref = "#order", paletteOpen, onP
   const [secCollapsed, setSecCollapsed] = useState(false)
   const [priW, setPriW] = useState(PRI_W.initial)
   const [secW, setSecW] = useState(SEC_W.initial)
-  const [dragging, setDragging] = useState(null)
+  const [heldPriMax, setHeldPriMax] = useState(null)
   const frameRef = useRef(null)
   const [frameW, setFrameW] = useState(Infinity)
 
@@ -77,28 +86,6 @@ export default function ConsoleShowcase({ orderHref = "#order", paletteOpen, onP
     return () => ro.disconnect()
   }, [])
 
-  useEffect(() => {
-    if (!dragging) return
-    const onMove = (e) => {
-      const width = dragging.startW + e.clientX - dragging.startX
-      const bounds = dragging.rail === "pri" ? PRI_W : SEC_W
-      const next = clamp(width, { min: bounds.min, max: dragging.max })
-      if (dragging.rail === "pri") setPriW(next)
-      else setSecW(next)
-    }
-    const onUp = () => setDragging(null)
-    window.addEventListener("pointermove", onMove)
-    window.addEventListener("pointerup", onUp)
-    document.body.style.cursor = "col-resize"
-    document.body.style.userSelect = "none"
-    return () => {
-      window.removeEventListener("pointermove", onMove)
-      window.removeEventListener("pointerup", onUp)
-      document.body.style.cursor = ""
-      document.body.style.userSelect = ""
-    }
-  }, [dragging])
-
   const svc = findService(view.svc)
   const category = svc.category
   const [priEdge, secEdge] = fitRails(
@@ -111,29 +98,32 @@ export default function ConsoleShowcase({ orderHref = "#order", paletteOpen, onP
 
   /* A drag stops where the main column's floor begins, so a rail can never be
      dragged into space the frame does not have. */
-  const dragMax = (rail) => {
-    const bounds = rail === "pri" ? PRI_W : SEC_W
-    const other = rail === "pri" ? secEdge : priEdge
-    return Math.max(bounds.min, Math.min(bounds.max, frameW - MAIN_MIN - other))
-  }
+  const dragMax = (bounds, otherEdge) => clamp(frameW - MAIN_MIN - otherEdge, bounds)
+  const livePriMax = dragMax(PRI_W, secEdge)
+  const priMax = heldPriMax ?? livePriMax
+  const secMax = dragMax(SEC_W, priEdge)
+  const priResize = useDragResize({
+    size: priEdge,
+    onSizeChange: resizeRail(setPriW, priMax),
+    min: PRI_W.min,
+    max: priMax,
+  })
+  const secResize = useDragResize({
+    size: secEdge,
+    onSizeChange: resizeRail(setSecW, secMax),
+    min: SEC_W.min,
+    max: secMax,
+  })
+  useLayoutEffect(() => {
+    setHeldPriMax(priResize.dragging ? livePriMax : null)
+  }, [priResize.dragging])
 
-  const handle = (rail, edge, startW) => (
+  const handle = (resize, edge, label) => (
     <div
+      {...resize.handleProps}
       className="ck-resize"
       style={{ insetInlineStart: edge - 2 }}
-      data-dragging={dragging?.rail === rail || undefined}
-      onPointerDown={(e) => {
-        // The press must not start a text selection: the drag would stretch it
-        // across the rails, and WebKit turns the next press inside it into a
-        // native drag that ends the pointer stream, pointerup included. The
-        // drag effect's user-select lock on the body lands a render late, and
-        // WebKit ignores the unprefixed property anyway.
-        e.preventDefault()
-        setDragging({ rail, startX: e.clientX, startW, max: dragMax(rail) })
-      }}
-      role="separator"
-      aria-orientation="vertical"
-      aria-label={rail === "pri" ? "Resize primary sidebar" : "Resize secondary sidebar"}
+      aria-label={label}
     />
   )
 
@@ -154,6 +144,8 @@ export default function ConsoleShowcase({ orderHref = "#order", paletteOpen, onP
           setRegion={setRegion}
           orderHref={orderHref}
           onOpenPalette={() => setPalette(true)}
+          isDark={isDark}
+          onIsDarkChange={onIsDarkChange}
         />
         <div className="ck-body">
           <PriRail
@@ -185,8 +177,8 @@ export default function ConsoleShowcase({ orderHref = "#order", paletteOpen, onP
               </div>
             </div>
           </div>
-          {!priCollapsed && handle("pri", priEdge, priEdge)}
-          {!secCollapsed && handle("sec", priEdge + secEdge, secEdge)}
+          {!priCollapsed && handle(priResize, priEdge, "Resize primary sidebar")}
+          {!secCollapsed && handle(secResize, priEdge + secEdge, "Resize secondary sidebar")}
         </div>
         <ConsoleTaskbar />
         <ConsolePalette open={palette} onOpenChange={setPalette} onNavigate={navigate} orderHref={orderHref} />

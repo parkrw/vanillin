@@ -358,11 +358,8 @@ const SERVICE_ICONS = {
 export const serviceIcon = (svc) => SERVICE_ICONS[svc.id] ?? (svc.collapsible ? SiteIcon : LayersIcon)
 
 /* Order wizard: workloads, sharing, the table toolbar and the deploy flow. */
-export const CodeIcon = () => icon(<><polyline points="16 18 22 12 16 6" /><polyline points="8 6 2 12 8 18" /></>)
 export const DatabaseIcon = () =>
   icon(<><ellipse cx="12" cy="5" rx="9" ry="3" /><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3" /><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5" /></>)
-export const GpuIcon = () =>
-  icon(<><rect x="2" y="6" width="20" height="12" rx="2" /><circle cx="9" cy="12" r="3" /><path d="M15 9.5h4M15 12h4M15 14.5h4" /><path d="M6 18v3M18 18v3" /></>)
 export const ArrowDownIcon = () => icon(<><line x1="12" y1="5" x2="12" y2="19" /><polyline points="19 12 12 19 5 12" /></>, { strokeWidth: "2" })
 export const ShieldCheckIcon = () => icon(<><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /><path d="m9 12 2 2 4-4" /></>)
 export const PuzzleIcon = () =>
@@ -396,10 +393,6 @@ export const AlertCircleIcon = () =>
 export const CheckCircleIcon = () => icon(<><circle cx="12" cy="12" r="10" /><path d="m9 12 2 2 4-4" /></>, { strokeWidth: "2" })
 export const SparkleIcon = () =>
   icon(<><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" /><path d="M19 17l.7 1.8 1.8.7-1.8.7L19 22l-.7-1.8-1.8-.7 1.8-.7z" /></>)
-export const LockIcon = () => icon(<><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></>)
 export const CopyIcon = () => icon(<><rect x="9" y="9" width="13" height="13" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></>)
-export const FilterIcon = () => icon(<polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />)
 export const ImageIcon = () => icon(<><rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="8.5" cy="8.5" r="1.5" /><path d="m21 15-5-5L5 21" /></>)
-export const CameraIcon = () =>
-  icon(<><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" /><circle cx="12" cy="13" r="4" /></>)
 export { CpuIcon, DownloadIcon, GlobeIcon, GridIcon, LayersIcon, ShieldIcon, UserIcon }
