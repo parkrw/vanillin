@@ -165,4 +165,26 @@ export default async function run({ page, baseUrl, test, eq }) {
     eq(popoverLast, true, "precondition: popover.css comes after the component's stylesheet")
     eq(await page.locator(".date-picker-popover").first().evaluate((el) => getComputedStyle(el).paddingTop), "0px", "popover padding")
   })
+
+  for (const timezoneId of ["Europe/Berlin", "America/Los_Angeles"]) {
+    await test(`in ${timezoneId} the day, range and birthday print as picked`, async () => {
+      const context = await page.context().browser().newContext({ timezoneId })
+      try {
+        const there = await context.newPage()
+        await there.goto(`${baseUrl}/#date-picker`)
+        const at = (pg) => there.locator(`[data-pg="${pg}"]`)
+        const pick = async (demo, ...keys) => {
+          await at(`dp-${demo}-trigger`).click()
+          for (const key of keys) await at(`dp-${demo}-calendar`).locator(`[data-day-key="${key}"]`).click()
+          return at(`dp-${demo}-state`).textContent()
+        }
+        eq(await pick("single", "2026-01-15"), "2026-01-15")
+        eq(await pick("range", "2026-01-12", "2026-01-16"), "2026-01-12 → 2026-01-16")
+        eq(await pick("dob", "1990-01-15"), "1990-01-15")
+        eq(await there.evaluate(() => new Intl.DateTimeFormat().resolvedOptions().timeZone), timezoneId, "precondition: the page's time zone")
+      } finally {
+        await context.close()
+      }
+    })
+  }
 }

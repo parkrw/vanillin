@@ -121,7 +121,7 @@ const [date, setDate] = useState(null)
             <p className="pg-desc">
               Selected:{" "}
               <span data-pg="dp-typed-state">
-                {typedDate ? typedDate.toISOString().slice(0, 10) : "none"}
+                {typedDate ? typedDate.toLocaleDateString("en-CA") : "none"}
               </span>
             </p>
           </div>
@@ -135,7 +135,7 @@ import "./ui/date-input/date-input.css"
 
 const [date, setDate] = useState(null)
 
-<DateInput value={date} onValueChange={setDate} placeholder="Tomorrow, next friday, 12/25..." />`}>
+<DateInput value={date} onChange={setDate} placeholder="Tomorrow, next friday, 12/25..." />`}>
           <p style={{ fontSize: "0.875rem", color: "var(--muted-foreground)" }}>See the live demos below.</p>
         </ComponentPreview>
       </section>
@@ -177,7 +177,7 @@ const [date, setDate] = useState(null)
               Value:{" "}
               <span data-pg="dp-dt-state">
                 {dtDate
-                  ? `${dtDate.toISOString().slice(0, 10)} ${String(dtTime.hour).padStart(2, "0")}:${String(dtTime.minute).padStart(2, "0")}`
+                  ? `${dtDate.toLocaleDateString("en-CA")} ${String(dtTime.hour).padStart(2, "0")}:${String(dtTime.minute).padStart(2, "0")}`
                   : "no date"}
               </span>
             </p>

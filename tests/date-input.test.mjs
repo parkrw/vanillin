@@ -435,4 +435,34 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
       eq(await at(".junk input").getAttribute("aria-invalid"), "true")
     })
   })
+
+  for (const timezoneId of ["Europe/Berlin", "America/Los_Angeles"]) {
+    await test(`in ${timezoneId} a typed date and a picked day print as entered`, async () => {
+      const context = await page.context().browser().newContext({ timezoneId })
+      try {
+        const there = await context.newPage()
+        await there.goto(`${baseUrl}/#date-input`)
+        const at = (pg) => there.locator(`[data-pg="${pg}"]`)
+        await at("dp-typed-input").fill("3/4/2026")
+        await at("dp-typed-input").blur()
+        eq(await at("dp-typed-state").textContent(), "2026-03-04", "typed")
+        await at("dp-typed-trigger").click()
+        await at("dp-typed-calendar").locator('[data-day-key="2026-01-20"]').click()
+        eq(await at("dp-typed-state").textContent(), "2026-01-20", "picked")
+        await at("dp-dt-date").fill("3/4/2026")
+        await at("dp-dt-date").blur()
+        eq(await at("dp-dt-state").textContent(), "2026-03-04 09:00", "with a time")
+        eq(await there.evaluate(() => new Intl.DateTimeFormat().resolvedOptions().timeZone), timezoneId, "precondition: the page's time zone")
+      } finally {
+        await context.close()
+      }
+    })
+  }
+
+  await test("each DateInput sample sets the value through onChange, the prop the component has", async () => {
+    await openRoute(page, baseUrl, "date-input")
+    const usage = await page.locator(".pg-section", { has: page.locator('h3:text-is("Usage")') }).locator("code[data-language]").textContent()
+    eq(usage.includes("<DateInput value={date} onChange={setDate}"), true, usage)
+    eq(usage.includes("onValueChange"), false, usage)
+  })
 }
