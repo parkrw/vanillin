@@ -1119,11 +1119,12 @@ export default async function run({ page, baseUrl, test, eq, near }) {
   await test("a docs page renders with storage blocked, and its rails and dark mode still work", async () => {
     await inFreshContext(async (fresh) => {
       await fresh.addInitScript(() => {
-        Object.defineProperty(window, "localStorage", {
-          get() {
-            throw new DOMException("denied", "SecurityError")
-          },
-        })
+        for (const name of ["localStorage", "sessionStorage"])
+          Object.defineProperty(window, name, {
+            get() {
+              throw new DOMException("denied", "SecurityError")
+            },
+          })
       })
       await openRoute(fresh, baseUrl, "button")
       eq(await fresh.locator(".error-boundary").count(), 0, "no error panel")
@@ -1193,6 +1194,13 @@ export default async function run({ page, baseUrl, test, eq, near }) {
         eq(await widthOf(fresh, panel), max - 10, `${name}: width after a reload`)
       }
 
+      for (const bound of ["min", "max"]) {
+        await fresh.evaluate(([rails, b]) => rails.forEach((r) => localStorage.setItem(r.key, r[b])), [RAILS, bound])
+        await fresh.reload()
+        await fresh.locator('[data-pg="rail"]').waitFor()
+        for (const rail of RAILS) eq(await widthOf(fresh, rail.panel), rail[bound], `${rail.name}: a stored ${bound} holds`)
+      }
+
       for (const bad of ["9999", "10", "wide", ""]) {
         await fresh.evaluate(([keys, value]) => keys.forEach((k) => localStorage.setItem(k, value)), [RAILS.map((r) => r.key), bad])
         await fresh.reload()
@@ -1221,14 +1229,16 @@ export default async function run({ page, baseUrl, test, eq, near }) {
       await recordFirstRender(fresh)
       for (const [system, chosen] of [["light", true], ["dark", false]]) {
         await fresh.emulateMedia({ colorScheme: system })
-        await fresh.goto(`${baseUrl}/#button`)
+        await openRoute(fresh, baseUrl, "button")
         await fresh.evaluate(() => localStorage.removeItem("pg-dark"))
         await fresh.reload()
+        await openRoute(fresh, baseUrl, "button")
         eq(await firstRenderDark(fresh), !chosen, `precondition: ${system} system, nothing chosen`)
         await fresh.click(".pg-theme-toggle")
         eq(await isDark(fresh), chosen, "the toggle switched")
 
         await fresh.reload()
+        await openRoute(fresh, baseUrl, "button")
         eq(await firstRenderDark(fresh), chosen, `${system} system: the choice after a reload`)
         for (const entry of ["console.html", "order.html"]) {
           await fresh.goto(`${baseUrl}/${entry}`)
@@ -1241,13 +1251,14 @@ export default async function run({ page, baseUrl, test, eq, near }) {
   await test("with no choice stored, or an unknown one, the site follows the system scheme", async () => {
     await inFreshContext(async (fresh) => {
       await recordFirstRender(fresh)
-      await fresh.goto(`${baseUrl}/#button`)
+      await openRoute(fresh, baseUrl, "button")
       for (const stored of [null, "maybe", ""]) {
         for (const system of ["dark", "light"]) {
           await fresh.emulateMedia({ colorScheme: system })
           await fresh.evaluate((value) =>
             value === null ? localStorage.removeItem("pg-dark") : localStorage.setItem("pg-dark", value), stored)
           await fresh.reload()
+          await openRoute(fresh, baseUrl, "button")
           eq(await firstRenderDark(fresh), system === "dark", `${JSON.stringify(stored)} stored, ${system} system`)
           eq(await fresh.evaluate(() => localStorage.getItem("pg-dark")), stored, "loading stores no choice")
         }
@@ -1264,6 +1275,7 @@ export default async function run({ page, baseUrl, test, eq, near }) {
         ["console", "Console demo · vanillin"],
         ["home", "vanillin"],
         ["order", "Order demo · vanillin"],
+        ["video", "vanillin"],
         ["no-such-page", "vanillin"],
         ["constructor", "vanillin"],
       ]) {
