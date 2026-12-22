@@ -1,6 +1,7 @@
+import { mounter } from "./helpers/mount.mjs"
 import { openRoute } from "./route.mjs"
 
-export default async function run({ page, baseUrl, test, eq }) {
+export default async function run({ page, baseUrl, repoRoot, test, eq }) {
   await page.goto(`${baseUrl}/#time-picker`)
   await page.locator('[data-pg="dp-time-12h"]').waitFor()
 
@@ -241,5 +242,190 @@ export default async function run({ page, baseUrl, test, eq }) {
     await page.keyboard.type("7")
     eq(await state("dp-time-sec").textContent(), "09:07:07", "minute 07")
     eq(await page.evaluate(() => document.activeElement?.dataset?.segment), "second", "focus moved to second")
+  })
+
+  const mount = mounter({ page, repoRoot })
+  const type = async (at, segment, keys) => {
+    await at(`[data-segment="${segment}"]`).focus()
+    await page.keyboard.type(keys)
+  }
+  const shows = async (at, picker = "") =>
+    (await at(`${picker} .time-picker-segment`).evaluateAll((els) => els.map((el) => el.value))).join(" ")
+
+  // Every case runs with the picker owning its value and with a parent owning it.
+  const bounded = async (props, use) => {
+    for (const owned of [false, true]) {
+      await mount(["ui/time-picker/time-picker.jsx"], new Function(`return ({ React, h, kit, log, probe }) => () => {
+        const { start, ...props } = ${JSON.stringify(props)}
+        const [time, setTime] = React.useState(start)
+        probe.set = setTime
+        const pad = (n) => String(n).padStart(2, "0")
+        const onChange = (next) => { log.push(pad(next.hour) + ":" + pad(next.minute)); setTime(next) }
+        return h("div", null,
+          h(kit.TimePicker, { hour12: false, ...props, onChange, ...(${owned} ? { value: time } : { defaultValue: start }) }),
+          h("button", { id: "after" }, "After"))
+      }`)(), (probe) => use({ ...probe, owned, leave: () => probe.at("#after").focus() }))
+    }
+  }
+  const afternoon = { hour: 14, minute: 30, second: 0 }
+
+  await test("typing an hour under min on the way to one above it reports only the hour meant", async () => {
+    await bounded({ start: afternoon, min: { hour: 9, minute: 0 } }, async ({ at, log, leave }) => {
+      await type(at, "hour", "1")
+      eq(await shows(at), "01 30", "the digit is shown")
+      eq(await log(), "[]", "and not reported")
+      await page.keyboard.type("0")
+      eq(await shows(at), "10 30", "the minutes are kept")
+      await leave()
+      eq(await log(), '["10:30"]', "one change")
+    })
+  })
+
+  await test("a typed time still under min is clamped when focus leaves the picker", async () => {
+    await bounded({ start: afternoon, min: { hour: 9, minute: 0 } }, async ({ at, log, leave }) => {
+      await type(at, "hour", "1")
+      await at('[data-segment="minute"]').focus()
+      eq(await shows(at), "01 30", "moving between segments keeps it")
+      eq(await log(), "[]", "unreported")
+      await leave()
+      eq(await shows(at), "09 00", "clamped")
+      eq(await log(), '["09:00"]', "reported once")
+    })
+  })
+
+  await test("an hour under min waits for minutes that bring it inside", async () => {
+    await bounded({ start: { hour: 14, minute: 10, second: 0 }, min: { hour: 9, minute: 30 } }, async ({ at, log, leave }) => {
+      await type(at, "hour", "0940")
+      eq(await shows(at), "09 40")
+      await leave()
+      eq(await log(), '["09:40"]', "one change")
+    })
+  })
+
+  await test("a typed time over max is held, then clamped on leaving", async () => {
+    await bounded({ start: { hour: 9, minute: 15, second: 0 }, max: { hour: 17, minute: 0 } }, async ({ at, log, leave }) => {
+      await type(at, "hour", "9")
+      await type(at, "hour", "20")
+      eq(await shows(at), "20 15", "shown as typed")
+      await leave()
+      eq(await shows(at), "17 00", "clamped")
+      eq(await log(), '["09:15","02:15","17:00"]', "20:15 is never reported")
+    })
+  })
+
+  await test("typing A under min is held, and P brings the time back", async () => {
+    await bounded({ start: afternoon, min: { hour: 14, minute: 0 }, hour12: true }, async ({ at, log, leave }) => {
+      await type(at, "meridiem", "a")
+      eq(await shows(at), "02 30 AM", "AM is shown")
+      await type(at, "hour", "3")
+      eq(await log(), "[]", "nothing under min is reported")
+      await type(at, "meridiem", "p")
+      eq(await shows(at), "03 30 PM")
+      await leave()
+      eq(await log(), '["15:30"]', "one change")
+    })
+  })
+
+  await test("arrow keys step from the typed time and clamp at once", async () => {
+    await bounded({ start: afternoon, min: { hour: 9, minute: 0 } }, async ({ at, log, leave }) => {
+      await type(at, "hour", "08")
+      eq(await shows(at), "08 30", "precondition: held under min")
+      await at('[data-segment="hour"]').focus()
+      await page.keyboard.press("ArrowUp")
+      eq(await shows(at), "09 30", "a step up from 8")
+      await page.keyboard.press("ArrowDown")
+      eq(await shows(at), "09 00", "a step under min clamps")
+      await leave()
+      eq(await log(), '["09:30","09:00"]', "nothing is left to report")
+    })
+  })
+
+  await test("with no bounds every digit is reported, and leaving reports nothing more", async () => {
+    await bounded({ start: afternoon }, async ({ at, log, leave }) => {
+      await type(at, "hour", "1045")
+      await leave()
+      eq(await shows(at), "10 45")
+      eq(await log(), '["01:30","10:30","10:04","10:45"]')
+    })
+  })
+
+  await test("Enter clamps a held time, and the next digit starts a new entry", async () => {
+    await bounded({ start: afternoon, min: { hour: 9, minute: 0 } }, async ({ at, log }) => {
+      await type(at, "hour", "1")
+      await page.keyboard.press("Enter")
+      eq(await shows(at), "09 00", "a form submitted here sends what is shown")
+      eq(await log(), '["09:00"]')
+      await page.keyboard.type("1")
+      eq(await shows(at), "01 00", "1, not 11")
+    })
+  })
+
+  await test("a value the owner sets replaces a held time", async () => {
+    await bounded({ start: afternoon, min: { hour: 9, minute: 0 } }, async ({ at, log, leave, owned }) => {
+      if (!owned) return
+      await type(at, "hour", "1")
+      eq(await shows(at), "01 30", "precondition: held under min")
+      await page.evaluate(() => window.__probe.set({ hour: 12, minute: 15, second: 0 }))
+      await page.waitForFunction(() => document.querySelector('#probe [data-segment="hour"]').value === "12")
+      await leave()
+      eq(await shows(at), "12 15")
+      eq(await log(), "[]", "the held time is gone")
+    })
+  })
+
+  await test("disabling the picker drops a held time", async () => {
+    await mount(["ui/time-picker/time-picker.jsx"], ({ React, h, kit, log, probe }) => () => {
+      const [disabled, setDisabled] = React.useState(false)
+      probe.disable = () => setDisabled(true)
+      return h(kit.TimePicker, { hour12: false, disabled, min: { hour: 9, minute: 0 }, defaultValue: { hour: 14, minute: 30, second: 0 }, onChange: (next) => log.push(next.hour) })
+    }, async ({ at }) => {
+      await type(at, "hour", "1")
+      eq(await shows(at), "01 30", "precondition: held under min")
+      await page.evaluate(() => window.__probe.disable())
+      await page.waitForFunction(() => document.querySelector('#probe [data-segment="hour"]').disabled)
+      eq(/^(14 30|09 00)$/.test(await shows(at)), true, "an allowed time is shown")
+    })
+  })
+
+  await test("an owner that moves focus on a change keeps the typed time", async () => {
+    await mount(["ui/time-picker/time-picker.jsx"], ({ React, h, kit, log }) => () => {
+      const [time, setTime] = React.useState({ hour: 14, minute: 30, second: 0 })
+      const onChange = (next) => { log.push(next.hour); setTime(next); document.querySelector("#probe #after").focus() }
+      return h("div", null,
+        h(kit.TimePicker, { hour12: false, min: { hour: 9, minute: 0 }, value: time, onChange }),
+        h("button", { id: "after" }, "After"))
+    }, async ({ at, log }) => {
+      await type(at, "hour", "10")
+      eq(await shows(at), "10 30")
+      eq(await log(), "[10]", "the held 1 is not committed after it")
+    })
+  })
+
+  await test("the caller's onBlur sees the clamped time", async () => {
+    await mount(["ui/time-picker/time-picker.jsx"], ({ h, kit, log }) => () => h("div", null,
+      h(kit.TimePicker, {
+        hour12: false, min: { hour: 9, minute: 0 }, defaultValue: { hour: 14, minute: 30, second: 0 },
+        onChange: (next) => log.push(next.hour), onBlur: () => log.push("blur"),
+      }),
+      h("button", { id: "after" }, "After")), async ({ at, log }) => {
+      await type(at, "hour", "1")
+      await at("#after").focus()
+      eq(await log(), '[9,"blur"]')
+    })
+  })
+
+  await test("the hour cycle follows the locale prop, then DirectionProvider, then en-US", async () => {
+    await mount(["ui/time-picker/time-picker.jsx", "lib/direction.jsx"], ({ h, kit }) => () => {
+      const picker = (id, props) => h("div", { id }, h(kit.TimePicker, { defaultValue: { hour: 14, minute: 30, second: 0 }, ...props }))
+      return h("div", null,
+        h(kit.DirectionProvider, { locale: "de-DE" }, picker("german"), picker("prop", { locale: "en-US" })),
+        h(kit.DirectionProvider, null, picker("unset")),
+        picker("bare"))
+    }, async ({ at }) => {
+      eq(await shows(at, "#german"), "14 30", "24-hour under de-DE")
+      eq(await shows(at, "#prop"), "02 30 PM", "the prop wins")
+      eq(await shows(at, "#unset"), "02 30 PM", "a provider with no locale")
+      eq(await shows(at, "#bare"), "02 30 PM", "no provider")
+    })
   })
 }

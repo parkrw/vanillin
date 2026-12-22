@@ -429,6 +429,7 @@
         "cn.js",
         "compose-handlers.js",
         "compose-refs.js",
+        "direction.jsx",
         "parse-date.js",
         "use-controllable-state.js"
       ]
@@ -1244,6 +1245,7 @@
       "requires": [],
       "lib": [
         "cn.js",
+        "direction.jsx",
         "use-controllable-state.js"
       ]
     },

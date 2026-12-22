@@ -397,4 +397,25 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
       await page.waitForFunction(() => document.querySelector("#probe b").textContent === "Pick a date")
     })
   })
+
+  await test("dates are read and shown in the locale prop's order, then DirectionProvider's, then en-US", async () => {
+    await mount(["ui/date-input/date-input.jsx", "lib/direction.jsx"], ({ h, kit, log }) => () => {
+      const field = (className, props) => h(kit.DateInput, { className, onChange: (date) => log.push([date.getMonth() + 1, date.getDate()].join("/")), ...props })
+      return h("div", null,
+        h(kit.DirectionProvider, { locale: "de-DE" }, field("german"), field("prop", { locale: "en-US" })),
+        h(kit.DirectionProvider, null, field("unset")),
+        field("bare"))
+    }, async ({ at, log }) => {
+      const enter = async (name, text) => {
+        await at(`.${name} input`).fill(text)
+        await at(`.${name} input`).blur()
+        return at(`.${name} input`).inputValue()
+      }
+      eq(await enter("german", "04.03.2026"), "04.03.2026", "4 March, as German writes it")
+      eq(await enter("prop", "3/4/26"), "Mar 4, 2026", "the prop wins")
+      eq(await enter("unset", "3/4/26"), "Mar 4, 2026", "a provider with no locale")
+      eq(await enter("bare", "3/4/26"), "Mar 4, 2026", "no provider")
+      eq(await log(), '["3/4","3/4","3/4","3/4"]', "each is 4 March")
+    })
+  })
 }
