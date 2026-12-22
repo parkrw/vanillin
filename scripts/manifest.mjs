@@ -14,9 +14,10 @@ import { schemaVersionError } from "./config-schema.mjs"
 /** The .van.json format this kit reads and writes. Absent means 1. */
 export const MANIFEST_SCHEMA_VERSION = 1
 
-// Canonical key order for deterministic output. A substrate sidecar carries
-// only schemaVersion/kitVersion/source/files, and writeManifest skips absent
-// keys, so both shapes order deterministically from this one list.
+// Canonical key order for deterministic output. A substrate sidecar has no
+// name or requires, and writeManifest skips absent keys, so both shapes order
+// from this one list. A consumer's lib/ sidecar can also hold `added`, which
+// follows these.
 const CANONICAL_KEYS = ["schemaVersion", "name", "kitVersion", "source", "requires", "files"]
 
 /**
