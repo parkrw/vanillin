@@ -1162,6 +1162,10 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     eq(await sizes(), "400,350", "the rails paint the sizes their handles report")
     await settled()
     near((await rect(console_.locator(".ck-taskbar-panel"))).height, 480, 1, "and so does the task panel")
+    await console_.locator(".ck-taskbar-bar").click()
+    await grip.waitFor({ state: "detached" })
+    await openTasks()
+    eq(await grip.getAttribute("aria-valuenow"), "480", "a reopened panel keeps its height")
   })
 
   await test("a canceled pointer ends the drag", async () => {
