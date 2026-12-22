@@ -1405,7 +1405,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     })
   })
 
-  await test("arrows typed in a field inside a slide stay with the field", async () => {
+  await test("arrows a field or a widget inside a slide uses leave the slide alone", async () => {
     await mount(["ui/carousel/carousel.jsx"], ({ h, kit }) => () =>
       h("div", null, ["horizontal", "vertical"].map((orientation) =>
         h(kit.Carousel, { key: orientation, orientation, id: orientation }, h(kit.CarouselContent, { style: { height: 90 } },
@@ -1414,6 +1414,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
             h("textarea", { defaultValue: "abc", rows: 1 }),
             h("select", { defaultValue: "b" }, ["a", "b", "c"].map((v) => h("option", { key: v }, v))),
             h("p", { contentEditable: true, suppressContentEditableWarning: true }, "abc"),
+            h("div", { role: "slider", "aria-valuenow": 1, tabIndex: 0, onKeyDown: (e) => e.preventDefault() }),
             h("button", { type: "button" }, "Plain")),
           [2, 3].map((n) => h(kit.CarouselItem, { key: n }, h("div", { style: { height: 90 } }, n))))))),
     async ({ at }) => {
@@ -1434,6 +1435,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       for (const [id, key] of [["horizontal", "ArrowRight"], ["vertical", "ArrowDown"]]) {
         for (const sel of ["input", "textarea", "select", "p"])
           eq(await press(id, sel, key), true, `${id} ${sel}: the browser keeps the arrow`)
+        await press(id, "[role=slider]", key)
         await page.waitForTimeout(300)
         eq(await scrolled(id), 0, `${id}: the slide stays`)
 

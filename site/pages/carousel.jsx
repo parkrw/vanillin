@@ -40,7 +40,7 @@ export default function CarouselPage() {
       <section className="pg-section">
         <h3>Default</h3>
         <p className="pg-prose">
-          Arrow key presses and button clicks add up while a slide is still scrolling: two quick presses move two slides. Arrow keys pressed in an input, textarea, select or editable text inside a slide stay with that field.
+          Arrow key presses and button clicks add up while a slide is still scrolling: two quick presses move two slides. Arrow keys pressed in an input, textarea, select or editable text inside a slide stay with that field, and a widget that calls <code>preventDefault()</code> on an arrow keeps it.
         </p>
         <ComponentPreview code={`<Carousel>
   <CarouselContent>

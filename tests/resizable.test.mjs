@@ -685,15 +685,31 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     })
   })
 
+  await test("sizes follow panels that swap places, and a replacement takes its own", async () => {
+    await withPanels({
+      panels: { ...ABC, a: { defaultSize: 30, minSize: 10 }, b: { defaultSize: 70, minSize: 10 } },
+      first: ["a", "b"],
+    }, async ({ log }) => {
+      await show("b", "a")
+      eq(JSON.stringify(await layout()), "[70,30]")
+      await paintsLayout("width", "swapped")
+      eq(await log(), "[]", "a move is not a resize")
+      await show("c", "a")
+      eq(JSON.stringify(await layout()), "[20,80]")
+      eq(await log(), '[["a","resize",80]]')
+    })
+  })
+
   await test("the last panel standing fills the group, even from collapsed", async () => {
     await withPanels({
       panels: { a: { defaultSize: 0, minSize: 15, collapsible: true }, b: { defaultSize: 100 } },
       first: ["a", "b"],
-    }, async ({ at }) => {
+    }, async ({ at, log }) => {
       eq(await at("#a").getAttribute("data-state"), "collapsed", "precondition")
       await show("a")
       eq(JSON.stringify(await layout()), "[100]")
       eq(await at("#a").getAttribute("data-state"), "expanded")
+      eq(await log(), '[["a","resize",100],["a","expand"]]')
     })
   })
 

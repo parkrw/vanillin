@@ -232,6 +232,7 @@ export function Carousel({
 
   const onKeyDown = useCallback(
     (e) => {
+      if (e.defaultPrevented) return
       if (e.target.isContentEditable || e.target.matches("input, textarea, select")) return
       let action
       if (vertical) {
