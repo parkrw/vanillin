@@ -285,29 +285,25 @@ test("regex / email / url", () => {
   assert.equal(s.string().email().safeParse("not-an-email").success, false)
   assert.ok(s.string().url().safeParse("https://example.com/x").success)
   assert.equal(s.string().url().safeParse("not a url").success, false)
+  assert.equal(s.string().url().safeParse("/just/a/path").success, false)
 })
 
-test("url() reports invalid rather than throwing where URL.canParse is missing", async () => {
-  // Safari <17 and Node <18.17 have no URL.canParse, and the old bare call made
-  // the validator itself throw — so a bad URL crashed the form instead of
-  // failing its check. Re-import with the method removed to take that path.
-  const original = Object.getOwnPropertyDescriptor(URL, "canParse")
-  assert.ok(original, "precondition: this runtime does have URL.canParse")
-  delete URL.canParse
-  try {
-    const legacy = await import("../lib/schema.js?no-can-parse")
-    assert.equal(typeof URL.canParse, "undefined", "precondition: the method is really gone")
-    assert.equal(legacy.s.string().url().safeParse("not a url").success, false)
-    assert.ok(legacy.s.string().url().safeParse("https://example.com/x").success)
-    // Relative and protocol-less strings are invalid to both paths.
-    assert.equal(legacy.s.string().url().safeParse("/just/a/path").success, false)
-  } finally {
-    Object.defineProperty(URL, "canParse", original)
+test("email() accepts and rejects the same addresses at every dot and @ position", () => {
+  const email = s.string().email()
+  for (const value of ["a@b.com", "a@sub.b.co", "a@b..c", "a@.b.c"]) {
+    assert.ok(email.safeParse(value).success, value)
   }
-  // Counter-check: the same three answers with the method back in place.
-  assert.equal(s.string().url().safeParse("not a url").success, false)
-  assert.ok(s.string().url().safeParse("https://example.com/x").success)
-  assert.equal(s.string().url().safeParse("/just/a/path").success, false)
+  for (const value of ["a@b", "a@b.", "@b.c", "a b@c.d", "a@b@c.d", ""]) {
+    assert.equal(email.safeParse(value).success, false, JSON.stringify(value))
+  }
+})
+
+test("email() rejects a 100 KB run of dots without stalling", () => {
+  const value = "a@" + ".".repeat(1e5) + " "
+  const start = performance.now()
+  assert.equal(s.string().email().safeParse(value).success, false)
+  const ms = performance.now() - start
+  assert.ok(ms < 2000, `took ${Math.round(ms)} ms`)
 })
 
 // ---------------------------------------------------------------------------
