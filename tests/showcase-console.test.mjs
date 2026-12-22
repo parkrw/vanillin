@@ -44,6 +44,22 @@ export default async function run({ page, baseUrl, test, eq, near }) {
       return c
     }, [token, host])
 
+  const pager = console_.locator(".ck-view .data-table-pagination")
+  const pagerPlace = pager.locator(".data-table-page-size")
+  const pagerText = pager.locator(".data-table-selection-count")
+  const pageRows = console_.locator(".ck-view .ck-table tbody tr")
+  const pagerReads = async () => {
+    const arrows = await pager.getByRole("button", { name: /^(Previous|Next) page$/ }).evaluateAll((els) => els.map((el) => (el.disabled ? "off" : "on")).join())
+    return [await pagerPlace.textContent(), arrows, await pageRows.count()].join(" | ")
+  }
+  const pageSizeMenu = page.locator('.dropdown-menu[aria-label="Rows per page"]:popover-open')
+  const pickPageSize = async (size) => {
+    await pagerPlace.click()
+    await pageSizeMenu.getByRole("menuitemradio", { name: String(size), exact: true }).click()
+    await pageSizeMenu.waitFor({ state: "hidden" })
+    await pagerPlace.filter({ hasText: `${size} rows` }).waitFor()
+  }
+
   await test("brand reads Acme Cloud with no release badge and no trace of the old name", async () => {
     eq(await console_.locator(".ck-brand-name").textContent(), "Acme Cloud")
     eq(await console_.locator(".ck-brand-app").textContent(), "Console")
@@ -310,37 +326,53 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     await console_.locator(".ck-page-count", { hasText: "10 virtual machines in engineering" }).waitFor()
   })
 
-  await test("rows per page drives the pager: choosing 20 shows every row and returns to page 1", async () => {
-    const rows = console_.locator(".ck-table tbody tr")
-    const pager = console_.locator(".ck-table-pager")
-    const select = pager.locator(".ck-page-size select")
-    eq(await select.inputValue(), "5")
-    eq((await select.locator("option").allTextContents()).join(","), "5,10,20,50")
-    eq(await rows.count(), 5)
-    eq(await pager.textContent().then((t) => t.includes("Page 1 of 2")), true, await pager.textContent())
+  await test("the pager: the arrows stop at each end, the size menu changes the rows and returns to page 1, and a filter with no rows reads page 1 of 1", async () => {
+    const hint = "0 of 10 selected · right-click a row for its actions"
+    eq(await pagerReads(), "1 / 2 · 5 rows | off,on | 5")
+    eq(await pagerText.textContent(), hint)
+    await pagerPlace.click()
+    eq((await pageSizeMenu.getByRole("menuitemradio").allTextContents()).join(","), "5,10,20,50")
+    await page.keyboard.press("Escape")
+    await pageSizeMenu.waitFor({ state: "hidden" })
 
-    await pager.locator("button", { hasText: "Next" }).click()
-    await pager.locator("span", { hasText: "Page 2 of 2" }).waitFor()
-    eq(await rows.count(), 5, "precondition: page 2 holds the other five")
+    await pager.getByLabel("Next page").click()
+    await pagerPlace.filter({ hasText: "2 / 2" }).waitFor()
+    eq(await pagerReads(), "2 / 2 · 5 rows | on,off | 5", "precondition: page 2 holds the other five")
+    eq(await pagerText.textContent(), hint, "the count holds on the last page")
     eq(await console_.locator(".ck-cell-link").first().textContent(), "db-prod-01")
+    await pager.getByLabel("Previous page").click()
+    await pagerPlace.filter({ hasText: "1 / 2" }).waitFor()
+    eq(await console_.locator(".ck-cell-link").first().textContent(), "web-prod-01", "previous goes back")
+    await pager.getByLabel("Next page").click()
+    await pagerPlace.filter({ hasText: "2 / 2" }).waitFor()
 
-    await select.selectOption("20")
-    await pager.locator("span", { hasText: "Page 1 of 1" }).waitFor()
-    eq(await rows.count(), 10, "twenty per page shows all ten engineering machines")
+    await pickPageSize(20)
+    eq(await pagerReads(), "1 / 1 · 20 rows | off,off | 10", "twenty per page shows all ten engineering machines, both arrows off")
     eq(await console_.locator(".ck-cell-link").first().textContent(), "web-prod-01", "back on page 1")
-    eq(await pager.locator("button", { hasText: "Next" }).isDisabled(), true)
-    // Counter-precondition: the select really drove the engine, not a re-render.
-    await select.selectOption("5")
-    await pager.locator("span", { hasText: "Page 1 of 2" }).waitFor()
-    eq(await rows.count(), 5)
+    // Counter-precondition: the menu really drove the engine, not a re-render.
+    await pickPageSize(5)
+    eq(await pagerReads(), "1 / 2 · 5 rows | off,on | 5")
+
+    await pager.getByLabel("Next page").click()
+    await pagerPlace.filter({ hasText: "2 / 2" }).waitFor()
+    await console_.locator(".ck-filter").fill("no such machine")
+    await console_.locator(".ck-table-empty").waitFor()
+    await pagerPlace.filter({ hasText: "1 / 1" }).waitFor()
+    eq(await pagerReads(), "1 / 1 · 5 rows | off,off | 1", "a filter with no rows, from page 2: the one row says so")
+    await console_.locator(".ck-filter").fill("")
+    await pagerPlace.filter({ hasText: "1 / 2" }).waitFor()
+
     // Simple tables carry the same control.
     await console_.locator(".ck-tabbar .tabs-trigger", { hasText: "Virtual Machine Sizes" }).click()
     await console_.locator(".ck-page-title", { hasText: "Virtual Machine Sizes" }).waitFor()
-    eq(await console_.locator(".ck-page-size select").inputValue(), "10")
-    eq(await console_.locator(".ck-table tbody tr").count(), 6)
-    await console_.locator(".ck-page-size select").selectOption("5")
-    await console_.locator(".ck-table-pager span", { hasText: "Page 1 of 2" }).waitFor()
-    eq(await console_.locator(".ck-table tbody tr").count(), 5)
+    eq(await pagerReads(), "1 / 1 · 10 rows | off,off | 6")
+    eq(await pagerText.textContent(), "6 sizes")
+    await pickPageSize(5)
+    eq(await pagerReads(), "1 / 2 · 5 rows | off,on | 5")
+    await pager.getByLabel("Next page").click()
+    await pagerPlace.filter({ hasText: "2 / 2" }).waitFor()
+    eq(await pagerReads(), "2 / 2 · 5 rows | on,off | 1")
+    eq(await pagerText.textContent(), "6 sizes")
     await console_.locator(".ck-nav-overview").click()
     await page.waitForSelector(".ck-stats")
   })
@@ -348,8 +380,8 @@ export default async function run({ page, baseUrl, test, eq, near }) {
   await test("the wheel scrolls the page over a data table just as it does beside it", async () => {
     await go("Virtual Data Centers", "Compute")
     await page.waitForSelector(".ck-cell-link")
-    await console_.locator(".ck-page-size select").selectOption("50")
-    await console_.locator(".ck-table-pager span", { hasText: "Page 1 of 1" }).waitFor()
+    await pickPageSize(50)
+    await pagerPlace.filter({ hasText: "1 / 1" }).waitFor()
     const scroller = console_.locator(".ck-scroller")
     const overflow = await scroller.evaluate((el) => el.scrollHeight - el.clientHeight)
     eq(overflow > 100, true, `precondition: the page overflows its scroller by ${overflow}px`)
@@ -1142,8 +1174,29 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
     await page.mouse.move(at.x, at.y)
     await page.mouse.down()
-    return (dx, dy) => page.mouse.move(at.x + dx, at.y + dy, { steps: 6 })
+    // WebKit answers a read sent straight after a move before React renders it.
+    return async (dx, dy) => {
+      await page.mouse.move(at.x + dx, at.y + dy, { steps: 6 })
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+    }
   }
+
+  await test("a table's pager keeps one row, inside its page, at 390 and 1440", async () => {
+    await freshConsole()
+    await go("Virtual Data Centers", "Compute")
+    await page.waitForSelector(".ck-cell-link")
+    for (const width of [1440, 390]) {
+      await atWidth(width, async () => {
+        const [text, nav, root, view] = await Promise.all([pagerText, pager.locator(".data-table-page-nav"), pager, console_.locator(".ck-view")].map(rect))
+        eq(text.right <= nav.left, true, `${width}: the count ends (${text.right}) before the arrows start (${nav.left})`)
+        near(text.top + text.height / 2, nav.top + nav.height / 2, 1, `${width}: one row`)
+        near(root.height, nav.height, 1, `${width}: nothing wraps under the arrows`)
+        eq(root.left >= view.left && nav.right <= view.right, true, `${width}: inside the page`)
+        eq(await pagerText.evaluate((el) => el.scrollHeight <= el.clientHeight), true, `${width}: the count is not cut`)
+        eq(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0, `${width}: no sideways scroll`)
+      })
+    }
+  })
 
   await test("arrows, Home and End resize each handle the way they point", async () => {
     await freshConsole()

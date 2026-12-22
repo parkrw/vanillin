@@ -4,14 +4,12 @@ import { Badge } from "../../../ui/badge/badge.jsx"
 import { Button } from "../../../ui/button/button.jsx"
 import { Card, CardContent, CardFooter, CardHeader } from "../../../ui/card/card.jsx"
 import { ContextMenu, ContextMenuContent, ContextMenuLabel, ContextMenuSeparator, ContextMenuTrigger } from "../../../ui/context-menu/context-menu.jsx"
-import { DataTableScroller, useDataTableHighlight } from "../../../ui/data-table/data-table.jsx"
+import { DataTablePagination, DataTableScroller, useDataTableHighlight } from "../../../ui/data-table/data-table.jsx"
 import { Density } from "../../../ui/density/density.jsx"
 import { Input } from "../../../ui/input/input.jsx"
 import { LiveValue } from "../../../ui/live-value/live-value.jsx"
 import { Separator } from "../../../ui/separator/separator.jsx"
 import { Menubar, MenubarCheckboxItem, MenubarContent, MenubarItem, MenubarLabel, MenubarMenu, MenubarRadioGroup, MenubarRadioItem, MenubarSeparator, MenubarTrigger } from "../../../ui/menubar/menubar.jsx"
-import { NativeSelect, NativeSelectOption } from "../../../ui/native-select/native-select.jsx"
-import { Pagination, PaginationContent, PaginationEllipsis, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from "../../../ui/pagination/pagination.jsx"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../../ui/select/select.jsx"
 import { SliderInput } from "../../../ui/slider/slider.jsx"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../../ui/table/table.jsx"
@@ -30,21 +28,20 @@ import "../../../ui/dropdown-menu/dropdown-menu.css"
 import "../../../ui/input/input.css"
 import "../../../ui/live-value/live-value.css"
 import "../../../ui/menubar/menubar.css"
-import "../../../ui/native-select/native-select.css"
-import "../../../ui/pagination/pagination.css"
 import "../../../ui/select/select.css"
 import "../../../ui/separator/separator.css"
 import "../../../ui/slider/slider.css"
 import "../../../ui/table/table.css"
 import "../../../ui/toggle/toggle.css"
 import "../../../ui/toggle-group/toggle-group.css"
+import "../../../ui/tooltip/tooltip.css"
 
 /* The order as one card: the tools in its header, every vDC a group row
    with its machines under it, the pager in its foot. It sits under the
    options on every step, so a change up there is a number moving here.
    Grouping, search, columns and paging come from lib/use-data-table; the
-   pager, the row-action trigger and the group row's per-column cells are
-   built here (#38, #39). */
+   row-action trigger and the group row's per-column cells are built here
+   (#38). */
 
 const IMAGES = [...new Set([...MACHINE_IMAGES.map((i) => i.name), ...SOFTWARE.map((s) => s.name)])]
 const PAGE_SIZES = [10, 25, 50, 100]
@@ -282,61 +279,6 @@ function VdcGroupRow({ row, factColumns, vdc, cost, isDraft, editing, empty, act
   )
 }
 
-function pageWindow(index, count) {
-  if (count <= 7) return [...Array(count).keys()]
-  const pages = new Set([0, count - 1, index - 1, index, index + 1].filter((p) => p >= 0 && p < count))
-  return [...pages].sort((a, b) => a - b)
-}
-
-/* ui/data-table ships no pagination footer (#39): page size, range, pages. */
-function TablePager({ table }) {
-  const { pageIndex, pageSize } = table.getState().pagination
-  const count = table.getPageCount()
-  const total = table.getRowCount()
-  const from = total === 0 ? 0 : pageIndex * pageSize + 1
-  const to = Math.min(total, (pageIndex + 1) * pageSize)
-  const pages = pageWindow(pageIndex, count)
-  return (
-    <div className="ck-order-pager">
-      <label className="ck-page-size">
-        Rows per page
-        <NativeSelect value={String(pageSize)} onChange={(e) => table.setPageSize(Number(e.target.value))} aria-label="Rows per page">
-          {PAGE_SIZES.map((n) => (
-            <NativeSelectOption key={n} value={String(n)}>{n}</NativeSelectOption>
-          ))}
-        </NativeSelect>
-      </label>
-      <span className="ck-order-pager-range">
-        {from}–{to} of {total} rows
-      </span>
-      <Pagination className="ck-order-pages">
-        <PaginationContent>
-          <PaginationItem>
-            <PaginationPrevious as="button" type="button" disabled={!table.getCanPreviousPage()} onClick={() => table.previousPage()} />
-          </PaginationItem>
-          {pages.map((p, i) => (
-            <Fragment key={p}>
-              {i > 0 && pages[i - 1] !== p - 1 && (
-                <PaginationItem>
-                  <PaginationEllipsis />
-                </PaginationItem>
-              )}
-              <PaginationItem>
-                <PaginationLink as="button" type="button" isActive={p === pageIndex} onClick={() => table.setPageIndex(p)}>
-                  {p + 1}
-                </PaginationLink>
-              </PaginationItem>
-            </Fragment>
-          ))}
-          <PaginationItem>
-            <PaginationNext as="button" type="button" disabled={!table.getCanNextPage()} onClick={() => table.nextPage()} />
-          </PaginationItem>
-        </PaginationContent>
-      </Pagination>
-    </div>
-  )
-}
-
 export function OrderTable({ ref, order, onAddVdc, onAddVm, onAccessVm, onPatchVm, onRemoveVm, onDuplicateVm, onEditVdc, onRemoveVdc, onDuplicateVdc }) {
   const { vdcs, draft, vms, editing } = order
   const all = useMemo(() => [...vdcs, draft], [vdcs, draft])
@@ -390,6 +332,9 @@ export function OrderTable({ ref, order, onAddVdc, onAddVm, onAccessVm, onPatchV
     table.getColumn("site").toggleVisibility(grouping !== "site")
   }, [grouping])
 
+  const { pageIndex, pageSize } = table.getState().pagination
+  const rowTotal = table.getRowCount()
+  const rowsBefore = Math.min(pageIndex, table.getPageCount() - 1) * pageSize
   const headers = table.getHeaderGroups()[0].headers
   const colSpan = headers.length
   const factColumns = headers.slice(2).map((h) => h.id)
@@ -612,7 +557,9 @@ export function OrderTable({ ref, order, onAddVdc, onAddVm, onAccessVm, onPatchV
           </ContextMenu>
         </CardContent>
         <CardFooter className="ck-order-card-foot">
-          <TablePager table={table} />
+          <DataTablePagination table={table} pageSizeOptions={PAGE_SIZES}>
+            {Math.min(rowsBefore + 1, rowTotal)}–{Math.min(rowsBefore + pageSize, rowTotal)} of {rowTotal} rows
+          </DataTablePagination>
           <p className="ck-option-desc ck-order-table-hint">
             Right-click any row for its actions, or use the (…) at its end, where each machine's access is set; its other options open under its chevron.
           </p>

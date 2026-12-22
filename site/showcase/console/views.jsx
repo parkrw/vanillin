@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "../../../ui/card/card.
 import { Checkbox } from "../../../ui/checkbox/checkbox.jsx"
 import { ContextMenu, ContextMenuContent, ContextMenuLabel, ContextMenuSeparator, ContextMenuTrigger } from "../../../ui/context-menu/context-menu.jsx"
 import { CopyField } from "../../../ui/copy-field/copy-field.jsx"
-import { DataTableColumnHeader, DataTableFacetedFilter, DataTableScroller } from "../../../ui/data-table/data-table.jsx"
+import { DataTableColumnHeader, DataTableFacetedFilter, DataTablePagination, DataTableScroller } from "../../../ui/data-table/data-table.jsx"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "../../../ui/empty/empty.jsx"
 import { Input } from "../../../ui/input/input.jsx"
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle } from "../../../ui/item/item.jsx"
@@ -116,35 +116,7 @@ function instanceColumns(onDetails) {
   ]
 }
 
-/* Every paginated table shares one footer: a rows-per-page select beside the
-   pager, both driving the same useDataTable instance. */
 const PAGE_SIZES = [5, 10, 20, 50]
-
-function TableFooter({ table, children }) {
-  const { pageIndex, pageSize } = table.getState().pagination
-  return (
-    <div className="ck-table-foot">
-      <span>{children}</span>
-      <div className="ck-table-pager">
-        <label className="ck-page-size">
-          Rows per page
-          <select value={pageSize} onChange={(e) => table.setPageSize(Number(e.target.value))}>
-            {PAGE_SIZES.map((n) => <option key={n} value={n}>{n}</option>)}
-          </select>
-        </label>
-        <span>Page {pageIndex + 1} of {Math.max(table.getPageCount(), 1)}</span>
-        <ButtonGroup>
-          <Button variant="outline" size="sm" onClick={() => table.previousPage()} disabled={!table.getCanPreviousPage()}>
-            Prev
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => table.nextPage()} disabled={!table.getCanNextPage()}>
-            Next
-          </Button>
-        </ButtonGroup>
-      </div>
-    </div>
-  )
-}
 
 export function InstancesView({ project, onDetails }) {
   const data = useMemo(
@@ -269,7 +241,7 @@ export function InstancesView({ project, onDetails }) {
           )}
         </ContextMenuContent>
       </ContextMenu>
-      <TableFooter table={table}>{selected} of {data.length} selected · right-click a row for its actions</TableFooter>
+      <DataTablePagination table={table} pageSizeOptions={PAGE_SIZES}>{selected} of {data.length} selected · right-click a row for its actions</DataTablePagination>
     </div>
   )
 }
@@ -314,7 +286,7 @@ export function SimpleTable({ title, count, cols, rows, actions, children }) {
           </TableBody>
         </Table>
       </DataTableScroller>
-      <TableFooter table={table}>{count}</TableFooter>
+      <DataTablePagination table={table} pageSizeOptions={PAGE_SIZES}>{count}</DataTablePagination>
     </div>
   )
 }
