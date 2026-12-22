@@ -40,7 +40,7 @@ export default function CarouselPage() {
       <section className="pg-section">
         <h3>Default</h3>
         <p className="pg-prose">
-          Arrow key presses and button clicks add up while a slide is still scrolling: two quick presses move two slides.
+          Arrow key presses and button clicks add up while a slide is still scrolling: two quick presses move two slides. Arrow keys pressed in an input, textarea, select or editable text inside a slide stay with that field.
         </p>
         <ComponentPreview code={`<Carousel>
   <CarouselContent>
@@ -352,7 +352,9 @@ import "./ui/carousel/carousel.css"
         </p>
         <ComponentPreview code={`import { Autoplay } from "./ui/carousel/plugins/autoplay"
 
-<Carousel opts={{ loop: true }} plugins={[Autoplay({ delay: 3000 })]}>
+const plugins = useMemo(() => [Autoplay({ delay: 3000 })], [])
+
+<Carousel opts={{ loop: true }} plugins={plugins}>
   <CarouselContent>
     {items.map((item, i) => (
       <CarouselItem key={i}>{item}</CarouselItem>
@@ -399,7 +401,7 @@ useEffect(() => {
         { name: "orientation", type: '"horizontal" | "vertical"', default: '"horizontal"', description: "Scroll axis" },
         { name: "opts.align", type: '"start" | "center" | "end"', default: '"start"', description: "Scroll-snap alignment on each slide" },
         { name: "opts.loop", type: "boolean", default: "false", description: "Wrap navigation at both ends via cloned slides" },
-        { name: "plugins", type: "Plugin[]", description: "Array of plugin instances (e.g. Autoplay)" },
+        { name: "plugins", type: "Plugin[]", description: "Array of plugin instances (e.g. Autoplay). Memoize it: a new array restarts every plugin, so an inline one restarts autoplay on each render" },
         { name: "setApi", type: "(api) => void", description: "Receives the imperative API for external control" },
         { name: "className", type: "string", description: "Additional CSS classes" },
       ]} />

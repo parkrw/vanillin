@@ -1,4 +1,6 @@
-export default async function run({ page, baseUrl, test, eq, near }) {
+import { mounter } from "./helpers/mount.mjs"
+
+export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
   await page.goto(`${baseUrl}/#resizable`)
   await page.mouse.move(0, 0)
 
@@ -493,5 +495,273 @@ export default async function run({ page, baseUrl, test, eq, near }) {
 
     const afterOne = await panelDim("r-horizontal", "h-one")
     eq(afterOne > beforeOne, true, "drag from handle center resized panel")
+  })
+  // ——— Panels that come and go ———
+
+  const mount = mounter({ page, repoRoot })
+  const KIT = ["ui/resizable/resizable.jsx", "lib/direction.jsx"]
+
+  /** Renders the panels named in `probe.show(ids)`, a handle between each two. */
+  const changing = ({ React, h, kit, log, probe }) => {
+    const { panels, first, group = {}, dir = "ltr", nested } = window.__resizable
+    const Late = ({ children }) => {
+      const [on, setOn] = React.useState(false)
+      probe.late = setOn
+      return on ? children : null
+    }
+    const panelOf = (id) =>
+      h(kit.ResizablePanel, {
+        key: id, id, ...panels[id],
+        onResize: (size) => log.push([id, "resize", Math.round(size)]),
+        onCollapse: () => log.push([id, "collapse"]),
+        onExpand: () => log.push([id, "expand"]),
+      }, id)
+    return () => {
+      const [ids, show] = React.useState(first)
+      probe.show = show
+      const vertical = group.direction === "vertical"
+      const tree = h("div", { dir, style: { width: 400, height: vertical ? 400 : 60 } },
+        h(kit.ResizablePanelGroup, { ...group, ref: (api) => { probe.group = api } },
+          ids.flatMap((id, i) => [
+            i > 0 && h(kit.ResizableHandle, { key: `${id}-handle`, id: `${id}-handle` }),
+            panelOf(id),
+          ]),
+          nested && h(Late, null, h(kit.ResizableHandle, { id: `${nested}-handle` }), panelOf(nested))))
+      return h(kit.DirectionProvider, { dir }, tree)
+    }
+  }
+
+  const withPanels = async (setup, use) => {
+    await page.evaluate((s) => { window.__resizable = s }, setup)
+    try {
+      await mount(KIT, changing, use)
+    } finally {
+      await page.evaluate(() => { delete window.__resizable })
+    }
+  }
+  const show = async (...ids) => {
+    await page.evaluate((ids) => window.__probe.show(ids), ids)
+    await page.waitForFunction(
+      (ids) => [...document.querySelectorAll("#probe [data-panel]")].map((el) => el.id).join() === ids.join(),
+      ids
+    )
+  }
+  const layout = () => page.evaluate(() => window.__probe.group.getLayout().map((s) => Math.round(s * 10) / 10))
+  const total = () => page.evaluate(() => window.__probe.group.getLayout().reduce((a, b) => a + b, 0))
+  /** Each panel's share of the space the panels have, as painted. */
+  const painted = (axis = "width") =>
+    page.evaluate((axis) => {
+      const px = [...document.querySelectorAll("#probe [data-panel]")].map((el) => el.getBoundingClientRect()[axis])
+      const sum = px.reduce((a, b) => a + b, 0)
+      return px.map((p) => Math.round((p / sum) * 1000) / 10)
+    }, axis)
+  const paintsLayout = async (axis, label) => {
+    const [want, got] = [await layout(), await painted(axis)]
+    eq(got.length, want.length, `${label}: every panel has a size`)
+    want.forEach((size, i) => near(got[i], size, 0.6, `${label}: panel ${i} is painted at its size`))
+  }
+  const ABC = { a: { defaultSize: 50, minSize: 10 }, b: { defaultSize: 50, minSize: 10 }, c: { defaultSize: 20, minSize: 10 } }
+
+  for (const [name, group, dir, grow, axis] of [
+    ["horizontal", {}, "ltr", "ArrowRight", "width"],
+    ["rtl", {}, "rtl", "ArrowLeft", "width"],
+    ["vertical", { direction: "vertical" }, "ltr", "ArrowDown", "height"],
+  ]) {
+    await test(`${name}: a panel added later takes its size, its handle works, and removing it gives the space back`, async () => {
+      await withPanels({ panels: ABC, first: ["a", "b"], group, dir }, async ({ at }) => {
+        await show("a", "b", "c")
+        eq(JSON.stringify(await layout()), "[40,40,20]")
+        await paintsLayout(axis, "added")
+
+        await at("#c-handle").focus()
+        await page.keyboard.press(grow)
+        eq(JSON.stringify(await layout()), "[40,45,15]", "the arrow key moves the new handle")
+
+        const box = await at("#c-handle").boundingBox()
+        const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
+        const back = axis === "height" ? [x, y - 40] : [x + (dir === "rtl" ? 40 : -40), y]
+        await page.mouse.move(x, y)
+        await page.mouse.down()
+        await page.mouse.move(...back, { steps: 4 })
+        await page.mouse.up()
+        const [, b, c] = await layout()
+        near(c, 25.4, 0.5, "the drag widens the new panel by the 40px it moved")
+        near(b + c, 60, 0.2, "and takes them from its neighbour")
+        await paintsLayout(axis, "dragged")
+
+        await show("a", "b")
+        near(await total(), 100, 0.001, "the rest fill the group")
+        await paintsLayout(axis, "removed")
+      })
+    })
+  }
+
+  await test("a panel added before the first leaves each size with its own panel", async () => {
+    await withPanels({
+      panels: { ...ABC, a: { defaultSize: 30, minSize: 10 }, b: { defaultSize: 70, minSize: 10 } },
+      first: ["a", "b"],
+    }, async ({ log }) => {
+      await show("c", "a", "b")
+      eq(JSON.stringify(await layout()), "[20,25,55]", "a gives 5 and b 15, by their room above 10")
+      await paintsLayout("width", "prepended")
+      eq(await log(), '[["a","resize",25],["b","resize",55]]', "the known panels hear their new sizes, the new one nothing")
+    })
+  })
+
+  await test("a panel that mounts and unmounts inside a child component joins and leaves the layout", async () => {
+    await withPanels({ panels: ABC, first: ["a", "b"], nested: "c" }, async ({ at }) => {
+      await page.evaluate(() => window.__probe.late(true))
+      await at("#c").waitFor()
+      eq(JSON.stringify(await layout()), "[40,40,20]")
+      await paintsLayout("width", "joined")
+      eq(await at("#c-handle").getAttribute("aria-valuenow"), "40", "its handle reports the panel before it")
+      await page.evaluate(() => window.__probe.late(false))
+      await at("#c").waitFor({ state: "detached" })
+      eq(JSON.stringify(await layout()), "[50,50]")
+      await paintsLayout("width", "left")
+    })
+  })
+
+  await test("a collapsed panel stays collapsed as panels come and go", async () => {
+    await withPanels({
+      panels: { a: { defaultSize: 4, minSize: 15, collapsible: true, collapsedSize: 4 }, b: { defaultSize: 96, minSize: 40 }, c: { defaultSize: 56 } },
+      first: ["a", "b"],
+    }, async ({ at, log }) => {
+      eq(await at("#a").getAttribute("data-state"), "collapsed", "precondition")
+      await show("a", "b", "c")
+      eq(JSON.stringify(await layout()), "[4,40,56]", "b gives all of it and stops at its minimum")
+      await show("a", "b")
+      eq(JSON.stringify(await layout()), "[4,96]", "with b at its minimum, b still takes it all back")
+      eq(await at("#a").getAttribute("data-state"), "collapsed")
+      eq(await log(), '[["b","resize",40],["b","resize",96]]')
+    })
+  })
+
+  await test("panels that join a group mounted empty lay out as a first mount", async () => {
+    await withPanels({ panels: ABC, first: [], nested: "c" }, async ({ at, log }) => {
+      eq(JSON.stringify(await layout()), "[]", "precondition: mounted empty")
+      await page.evaluate(() => window.__probe.late(true))
+      await at("#c").waitFor()
+      eq(JSON.stringify(await layout()), "[20]")
+      eq(await log(), "[]", "no callback on a first layout")
+      await page.evaluate(() => window.__probe.show(["a", "b"]))
+      await at("#a").waitFor()
+      near(await total(), 100, 0.001)
+      await paintsLayout("width", "filled")
+    })
+  })
+
+  await test("a new panel with no defaultSize takes an equal share, within its maxSize", async () => {
+    await withPanels({
+      panels: { a: { defaultSize: 50 }, b: { defaultSize: 50 }, c: {}, d: { maxSize: 10 } },
+      first: ["a", "b"],
+    }, async () => {
+      await show("a", "b", "c")
+      eq(JSON.stringify(await layout()), "[33.3,33.3,33.3]")
+      await show("a", "b", "c", "d")
+      eq(JSON.stringify(await layout()), "[30,30,30,10]")
+      near(await total(), 100, 0.001)
+    })
+  })
+
+  await test("a removed panel's space passes a neighbour at its maxSize by", async () => {
+    await withPanels({
+      panels: { a: { defaultSize: 20, minSize: 10, maxSize: 25 }, b: { defaultSize: 30, minSize: 10 }, c: { defaultSize: 50 } },
+      first: ["a", "b", "c"],
+    }, async () => {
+      await show("a", "b")
+      eq(JSON.stringify(await layout()), "[25,75]")
+    })
+  })
+
+  await test("when minimums leave too little room, every open panel shrinks to total 100", async () => {
+    await withPanels({
+      panels: { a: { defaultSize: 50, minSize: 45 }, b: { defaultSize: 50, minSize: 45 }, c: { defaultSize: 100 } },
+      first: ["a", "b"],
+    }, async () => {
+      await show("a", "b", "c")
+      eq(JSON.stringify(await layout()), "[25,25,50]")
+      await paintsLayout("width", "crowded")
+    })
+  })
+
+  await test("the last panel standing fills the group, even from collapsed", async () => {
+    await withPanels({
+      panels: { a: { defaultSize: 0, minSize: 15, collapsible: true }, b: { defaultSize: 100 } },
+      first: ["a", "b"],
+    }, async ({ at }) => {
+      eq(await at("#a").getAttribute("data-state"), "collapsed", "precondition")
+      await show("a")
+      eq(JSON.stringify(await layout()), "[100]")
+      eq(await at("#a").getAttribute("data-state"), "expanded")
+    })
+  })
+
+  await test("a panel that arrives mid-drag keeps its size, and the drag carries on", async () => {
+    await withPanels({ panels: ABC, first: ["a", "b"] }, async ({ at }) => {
+      const box = await at("#b-handle").boundingBox()
+      const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      await page.mouse.move(x + 20, y, { steps: 2 })
+      await show("a", "b", "c")
+      const [a] = await layout()
+      await page.mouse.move(x + 21, y)
+      await page.mouse.move(x + 41, y, { steps: 2 })
+      await page.mouse.up()
+      const after = await layout()
+      eq(after.length, 3)
+      near(after[0] - a, 5.2, 0.6, "a grows by the last 20px")
+      eq(after[2], 20, "c keeps its size")
+      near(await total(), 100, 0.001)
+    })
+  })
+
+  await test("autoSaveId restores each set of panels to its own layout", async () => {
+    const clear = () => page.evaluate(() => {
+      for (const key of Object.keys(localStorage)) if (key.startsWith("vanillin:resizable:probe-sets")) localStorage.removeItem(key)
+    })
+    const set = (...sizes) => page.evaluate((s) => window.__probe.group.setLayout(s), sizes)
+    await clear()
+    try {
+      const setup = { panels: ABC, first: ["a", "b"], group: { autoSaveId: "probe-sets" } }
+      await withPanels(setup, async () => {
+        await page.evaluate(() => {
+          window.__probe.group.setLayout([30, 70])
+          window.__probe.show(["a", "b", "c"])
+        })
+        await page.locator("#probe #c").waitFor()
+        await set(25, 35, 40)
+        await page.waitForTimeout(200)
+        await show("a", "b")
+        eq(JSON.stringify(await layout()), "[30,70]", "saved though c arrived before the write was due")
+        await show("a", "b", "c")
+        eq(JSON.stringify(await layout()), "[25,35,40]")
+      })
+      await withPanels({ ...setup, first: ["a", "b", "c"] }, async () => {
+        eq(JSON.stringify(await layout()), "[25,35,40]", "a fresh mount restores it too")
+      })
+    } finally {
+      await clear()
+    }
+  })
+
+  await test("a group with autoSaveId works unsaved where storage is blocked", async () => {
+    await page.evaluate(() => {
+      Object.defineProperty(window, "localStorage", {
+        configurable: true,
+        get() { throw new DOMException("blocked", "SecurityError") },
+      })
+    })
+    try {
+      await withPanels({ panels: ABC, first: ["a", "b"], group: { autoSaveId: "probe-blocked" } }, async ({ at }) => {
+        eq(await at("[data-panel]").count(), 2, "the panels render")
+        await at("#b-handle").focus()
+        await page.keyboard.press("ArrowRight")
+        eq(JSON.stringify(await layout()), "[55,45]")
+      })
+    } finally {
+      await page.evaluate(() => { delete window.localStorage })
+    }
   })
 }
