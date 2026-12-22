@@ -1038,4 +1038,56 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       await page.waitForFunction(() => !document.querySelector('#probe [role="menu"]').matches(":popover-open"))
     })
   })
+
+  const subMenus = ({ h, kit }) => () =>
+    h(kit.DropdownMenu, null, h(kit.DropdownMenuTrigger, { id: "open" }, "Open"),
+      h(kit.DropdownMenuContent, null,
+        h(kit.DropdownMenuItem, { id: "first" }, "First"),
+        ["off", "on"].map((id) =>
+          h(kit.DropdownMenuSub, { key: id },
+            // pointer-events back on, as for a tooltip that says why it is off, so the mouse reaches the handlers.
+            h(kit.DropdownMenuSubTrigger, { id, disabled: id === "off", style: { pointerEvents: "auto" } }, id),
+            h(kit.DropdownMenuSubContent, { id: `${id}-menu` }, h(kit.DropdownMenuItem, { id: `${id}-item` }, "Item"))))))
+  const focused = () => page.evaluate(() => document.activeElement.id)
+  const shown = (selector) => page.locator(`${selector}:popover-open`).count()
+
+  await test("arrow keys skip a disabled submenu trigger, and an enabled one still opens", async () => {
+    await mount(["ui/dropdown-menu/dropdown-menu.jsx"], subMenus, async ({ at }) => {
+      await at("#open").focus()
+      await page.keyboard.press("ArrowDown")
+      eq(await focused(), "first")
+      await page.keyboard.press("ArrowDown")
+      eq(await focused(), "on", "past the disabled one")
+      await page.keyboard.press("ArrowUp")
+      eq(await focused(), "first", "and back past it")
+      eq(await at("#off").getAttribute("aria-disabled"), "true")
+      eq(await at("#on").getAttribute("aria-disabled"), null)
+      await page.keyboard.press("End")
+      await page.keyboard.press("ArrowRight")
+      await page.waitForSelector("#on-menu:popover-open")
+      eq(await focused(), "on-item")
+    })
+  })
+
+  await test("a disabled submenu trigger opens by no click, key or hover, and takes no focus from the pointer", async () => {
+    await mount(["ui/dropdown-menu/dropdown-menu.jsx"], subMenus, async ({ at }) => {
+      await at("#open").focus()
+      await page.keyboard.press("ArrowDown")
+      await at("#off").hover({ force: true })
+      await page.waitForTimeout(200)
+      eq(await shown("#off-menu"), 0, "hover")
+      eq(await focused(), "first", "the pointer moves no focus onto it")
+      await at("#off").click({ force: true })
+      await page.waitForTimeout(60)
+      eq(await shown("#off-menu"), 0, "click")
+      await at("#off").focus()
+      for (const key of ["ArrowRight", "Enter"]) {
+        await page.keyboard.press(key)
+        await page.waitForTimeout(60)
+        eq(await shown("#off-menu"), 0, key)
+      }
+      await at("#on").hover()
+      await page.waitForSelector("#on-menu:popover-open")
+    })
+  })
 }

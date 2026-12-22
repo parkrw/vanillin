@@ -40,6 +40,7 @@ const SIDEBAR_WIDTH = "16rem"
 const SIDEBAR_WIDTH_MOBILE = "18rem"
 const SIDEBAR_WIDTH_ICON = "3rem"
 const SIDEBAR_KEYBOARD_SHORTCUT = "b"
+const shortcutEvents = new WeakSet()
 
 // ---------------------------------------------------------------------------
 // Context
@@ -115,7 +116,9 @@ export function SidebarProvider({
   toggleRef.current = toggleSidebar
   useEffect(() => {
     const handler = (e) => {
+      if (e.defaultPrevented && !shortcutEvents.has(e)) return
       if (e.key === SIDEBAR_KEYBOARD_SHORTCUT && (e.metaKey || e.ctrlKey)) {
+        shortcutEvents.add(e)
         e.preventDefault()
         toggleRef.current()
       }

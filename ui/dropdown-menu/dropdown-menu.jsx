@@ -487,7 +487,7 @@ export function DropdownMenuSub({ open, defaultOpen = false, onOpenChange, child
   )
 }
 
-export function DropdownMenuSubTrigger({ className, onClick, onKeyDown, onPointerEnter, onPointerMove, onPointerLeave, children, ...props }) {
+export function DropdownMenuSubTrigger({ disabled = false, className, onClick, onKeyDown, onPointerEnter, onPointerMove, onPointerLeave, children, ...props }) {
   const { open, subTriggerRef, subContentId, scheduleOpen, scheduleClose, openNow } =
     useContext(DropdownMenuSubContext)
   const refs = useComposedRefs(subTriggerRef, props.ref)
@@ -496,7 +496,7 @@ export function DropdownMenuSubTrigger({ className, onClick, onKeyDown, onPointe
 
   const handleKeyDown = (event) => {
     onKeyDown?.(event)
-    if (event.defaultPrevented) return
+    if (event.defaultPrevented || disabled) return
     if (event.key === openKey || event.key === "Enter") {
       event.preventDefault()
       event.stopPropagation()
@@ -506,17 +506,17 @@ export function DropdownMenuSubTrigger({ className, onClick, onKeyDown, onPointe
 
   const handleClick = (event) => {
     onClick?.(event)
-    if (!event.defaultPrevented && !open) openNow()
+    if (!event.defaultPrevented && !disabled && !open) openNow()
   }
 
   const handlePointerEnter = (event) => {
     onPointerEnter?.(event)
-    if (!event.defaultPrevented && event.pointerType !== "touch") scheduleOpen()
+    if (!event.defaultPrevented && !disabled && event.pointerType !== "touch") scheduleOpen()
   }
 
   const handlePointerMove = (event) => {
     onPointerMove?.(event)
-    if (event.defaultPrevented || event.pointerType !== "mouse") return
+    if (event.defaultPrevented || event.pointerType !== "mouse" || disabled) return
     if (document.activeElement !== event.currentTarget) event.currentTarget.focus()
   }
 
@@ -546,6 +546,7 @@ export function DropdownMenuSubTrigger({ className, onClick, onKeyDown, onPointe
       onPointerEnter={handlePointerEnter}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
+      {...(disabled ? { "aria-disabled": "true", "data-disabled": "" } : {})}
       {...props}
       ref={refs}
     >

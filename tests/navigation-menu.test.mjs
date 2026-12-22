@@ -634,4 +634,43 @@ export default async function run({ page, baseUrl, test, eq, near, repoRoot }) {
       eq(await at("#one").getAttribute("aria-expanded"), "false")
     })
   })
+
+  await test("a menu that switches between a shared and a per-item panel opens in both, and the ref follows", async () => {
+    await mount(["ui/navigation-menu/navigation-menu.jsx"], ({ React, h, kit, probe }) => () => {
+      const [viewport, setViewport] = React.useState(true)
+      probe.panel = React.useRef(null)
+      return [
+        h(kit.NavigationMenu, { key: 1, viewport },
+          h(kit.NavigationMenuList, null,
+            h(kit.NavigationMenuItem, { value: "one" },
+              h(kit.NavigationMenuTrigger, { id: "one" }, "One"),
+              h(kit.NavigationMenuContent, { id: "panel", ref: probe.panel }, h(kit.NavigationMenuLink, { href: "#navigation-menu", id: "one-link" }, "Link")))),
+          viewport && h(kit.NavigationMenuViewport, { id: "shared" })),
+        h("button", { key: 2, id: "flip", onClick: () => setViewport((now) => !now) }, "Flip"),
+      ]
+    }, async ({ at }) => {
+      for (const shared of [true, false, true]) {
+        eq(await at("#one").count(), 1, "the tree is alive")
+        await at("#one").focus()
+        await page.keyboard.press("Enter")
+        await at("#one-link").waitFor({ state: "visible" })
+        eq(await at("#shared #panel").count(), shared ? 1 : 0, "the panel is in the shared viewport or its own popover")
+        eq(await at("#panel").evaluate((el) => el === window.__probe.panel.current), true, "the ref holds the panel on screen")
+        await page.keyboard.press("Escape")
+        await at('#one[aria-expanded="false"]').waitFor()
+        await at("#flip").evaluate((el) => el.click())
+        await page.waitForTimeout(60)
+      }
+
+      await at("#one").focus()
+      await page.keyboard.press("Enter")
+      await at("#one-link").waitFor({ state: "visible" })
+      const before = await at("#shared").count()
+      await at("#flip").evaluate((el) => el.click())
+      await page.waitForTimeout(60)
+      eq(await at("#shared").count(), 1 - before, "precondition: the mode changed under an open panel")
+      eq(await at("#one").getAttribute("aria-expanded"), "true")
+      eq(await at("#one-link").isVisible(), true, "an open panel stays open across the switch")
+    })
+  })
 }

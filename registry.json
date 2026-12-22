@@ -467,6 +467,7 @@
         "compose-refs.js",
         "scroll-lock.js",
         "use-controllable-state.js",
+        "use-part-ids.js",
         "use-presence.js",
         "use-return-focus.js"
       ]
@@ -892,7 +893,8 @@
         "cn.js",
         "compose-refs.js",
         "use-anchor-position.js",
-        "use-controllable-state.js"
+        "use-controllable-state.js",
+        "use-part-ids.js"
       ]
     },
     "progress": {
@@ -1424,6 +1426,7 @@
     "use-form-reset.js": [],
     "use-form.js": [],
     "use-highlight.js": [],
+    "use-part-ids.js": [],
     "use-presence.js": [],
     "use-return-focus.js": [],
     "use-roving-focus.js": [],

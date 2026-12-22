@@ -297,7 +297,7 @@ import "./ui/context-menu/context-menu.css"
       </section>
 
       <ApiReference props={[
-        { name: "disabled", type: "boolean", default: "false", description: "On ContextMenuTrigger, lets the native context menu through instead" },
+        { name: "disabled", type: "boolean", default: "false", description: "On ContextMenuTrigger, lets the native context menu through instead; on ContextMenuItem, skipped by arrow nav and not activatable; on ContextMenuSubTrigger, its submenu does not open either" },
         { name: "onSelect", type: "(event) => void", description: "On ContextMenuItem, fires on click or Enter; preventDefault keeps the menu open" },
         { name: "variant", type: '"default" | "destructive"', default: '"default"', description: "On ContextMenuItem, destructive colours the item for an action that deletes or cannot be undone" },
         { name: "checked", type: "boolean", description: "On ContextMenuCheckboxItem, controlled checked state" },

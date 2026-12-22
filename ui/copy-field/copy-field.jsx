@@ -142,11 +142,15 @@ export async function writeClipboard(text) {
   area.setAttribute("readonly", "")
   area.style.position = "fixed"
   area.style.insetInlineStart = "-9999px"
-  document.body.appendChild(area)
-  area.select()
   let ok = false
   try {
-    ok = document.execCommand("copy")
+    for (const host of [document.body, ...document.querySelectorAll("dialog:modal")]) {
+      host.appendChild(area)
+      area.focus({ preventScroll: true })
+      if (document.activeElement === area) break
+    }
+    area.select()
+    ok = document.activeElement === area && document.execCommand("copy")
   } finally {
     area.remove()
     focused?.focus({ preventScroll: true })

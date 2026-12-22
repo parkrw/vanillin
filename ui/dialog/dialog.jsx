@@ -3,9 +3,7 @@ import {
   useContext,
   useEffect,
   useId,
-  useLayoutEffect,
   useRef,
-  useState,
 } from "react"
 import { cn } from "../../lib/cn.js"
 import { useControllableState } from "../../lib/use-controllable-state.js"
@@ -14,6 +12,7 @@ import { useReturnFocus } from "../../lib/use-return-focus.js"
 import { useScrollLock } from "../../lib/scroll-lock.js"
 import { composeHandlers } from "../../lib/compose-handlers.js"
 import { useComposedRefs } from "../../lib/compose-refs.js"
+import { usePartIds } from "../../lib/use-part-ids.js"
 
 const DialogContext = createContext(null)
 const DialogContentContext = createContext(null)
@@ -95,52 +94,7 @@ export function DialogContent({
   useScrollLock(present)
   useReturnFocus(present, openerRef)
 
-  // A dangling aria-labelledby is worse than none: it suppresses the fallback
-  // naming chain, so an untitled dialog announces as unnamed instead of
-  // falling back to its content. DialogTitle/DialogDescription mint those ids
-  // from children, so only a committed subtree can be checked — hence a
-  // layout effect (before paint) rather than render-time state.
-  const [wired, setWired] = useState({ title: true, description: true })
-  const warnedRef = useRef(false)
-  // Each attribute is judged on its own: `??` would let an empty
-  // aria-labelledby mask a real aria-label, and an empty value of either
-  // names nothing, so it must not silence the warning.
-  const nonEmpty = (value) => typeof value === "string" && value.trim() !== ""
-  const namedByConsumer = nonEmpty(props["aria-labelledby"]) || nonEmpty(props["aria-label"])
-
-  // No dep array: the parts can appear or disappear on any re-render, and two
-  // getElementById reads are DOM reads only, so they force no layout.
-  useLayoutEffect(() => {
-    // Closed means the parts are not rendered, so there is nothing to read and
-    // nothing to warn about — a titleless dialog reports the first time it opens.
-    if (!present) return
-    // Existence is not enough: a reference to an empty element names nothing,
-    // so <DialogTitle>{undefined}</DialogTitle> must count as absent. Element
-    // content counts alongside text, because an image-only title still carries a
-    // name (alt, aria-label) that textContent cannot see — unless it is aria-hidden.
-    const named = (id) => {
-      const el = document.getElementById(id)
-      if (el === null) return false
-      if (el.textContent.trim() !== "") return true
-      // No text, so any name has to come from element content — and content
-      // that is entirely aria-hidden is invisible to AT and names nothing.
-      return Array.from(el.children).some((child) => child.getAttribute("aria-hidden") !== "true")
-    }
-    const title = named(titleId)
-    const description = named(descriptionId)
-    setWired((prev) =>
-      prev.title === title && prev.description === description ? prev : { title, description }
-    )
-    if (process.env.NODE_ENV !== "production") {
-      if (!title && !namedByConsumer && !warnedRef.current) {
-        warnedRef.current = true
-        console.warn(
-          "<DialogContent> has no <DialogTitle>. Screen readers will announce an unnamed " +
-            "dialog — add a DialogTitle, or aria-label on DialogContent."
-        )
-      }
-    }
-  })
+  const partIds = usePartIds(titleId, descriptionId, props, "Dialog", present)
 
   // Plain useEffect, declared after useReturnFocus: its effect must run
   // first, while the trigger still has focus, before showModal() moves it.
@@ -152,8 +106,7 @@ export function DialogContent({
   if (!present) return null
   return (
     <dialog
-      aria-labelledby={wired.title ? titleId : undefined}
-      aria-describedby={wired.description ? descriptionId : undefined}
+      {...partIds}
       data-state={open ? "open" : "closed"}
       className={cn("dialog", className)}
       {...props}

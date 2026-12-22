@@ -195,7 +195,7 @@ export default function SidebarPage() {
   return (
     <>
       <h2>Sidebar</h2>
-      <p>A collapsible navigation panel with icon-only, offcanvas, and floating modes. Swaps to a sheet on mobile via <code>matchMedia</code>, persists state in a cookie, and toggles with <Kbd>Cmd+B</Kbd>.</p>
+      <p>A collapsible navigation panel with icon-only, offcanvas, and floating modes. Swaps to a sheet on mobile via <code>matchMedia</code>, persists state in a cookie, and toggles with <Kbd>Cmd+B</Kbd>, unless a focused editor takes that key for bold.</p>
 
       <InstallSnippet slug="sidebar" />
 

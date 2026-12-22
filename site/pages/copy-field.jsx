@@ -22,7 +22,9 @@ export default function CopyFieldPage() {
       <p>
         A read-only identifier with a one-click copy — resource IDs, ARNs,
         connection strings. The full <code>value</code> always reaches the
-        clipboard, whatever the field paints.
+        clipboard, whatever the field paints. On a plain HTTP page, where
+        browsers withhold the async clipboard, it still copies, inside a modal
+        dialog too.
       </p>
 
       <InstallSnippet slug="copy-field" />

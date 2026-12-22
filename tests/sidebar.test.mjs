@@ -1,3 +1,6 @@
+import { mounter } from "./helpers/mount.mjs"
+import { openRoute } from "./route.mjs"
+
 export default async function run({ page, baseUrl, test, eq, near, repoRoot }) {
   await page.goto(`${baseUrl}/#sidebar`)
 
@@ -335,5 +338,44 @@ export default async function run({ page, baseUrl, test, eq, near, repoRoot }) {
     eq(probe.toggledState, "collapsed", "the trigger still toggles")
     eq(probe.reopenedState, "expanded", "and toggles back")
     eq(probe.cookieAfterToggle, "true", "the change is written back for the server to read")
+  })
+
+  // Away from the sidebar page, whose own providers answer the shortcut too.
+  await openRoute(page, baseUrl, "composer")
+  const mount = mounter({ page, repoRoot })
+
+  await test("Cmd+B in a composer bolds text and leaves the sidebar and its cookie alone", async () => {
+    await mount(["ui/sidebar/sidebar.jsx", "ui/composer/composer.jsx", "ui/shortcuts/shortcuts.jsx"], ({ h, kit, probe }) => () => {
+      probe.chord = kit.sendKeys().split("+")[0]
+      return [
+        h(kit.SidebarProvider, { key: 1 },
+          h(kit.Sidebar, null, "Nav"),
+          h(kit.Composer, { label: "Reply", onSend: () => true }),
+          h("button", { id: "outside" }, "Outside")),
+        h(kit.SidebarProvider, { key: 2 }, h(kit.Sidebar, { side: "right" }, "Details")),
+      ]
+    }, async ({ at }) => {
+      const bold = `${await page.evaluate(() => window.__probe.chord)}+b`
+      const state = () => at(".sidebar-wrapper").evaluateAll((els) => els.map((el) => el.dataset.state).join())
+      const cookie = () => page.evaluate(() => document.cookie.match(/sidebar_state=([^;]*)/)?.[1])
+      await page.evaluate(() => (document.cookie = "sidebar_state=untouched; path=/"))
+      try {
+        await at(".composer-box").focus()
+        await page.keyboard.press(bold)
+        await page.keyboard.type("hi")
+        eq(await at(".composer-box :is(b, strong)").textContent(), "hi", "the text is bold")
+        eq(await state(), "expanded,expanded")
+        eq(await cookie(), "untouched")
+
+        await at("#outside").focus()
+        await page.keyboard.press(bold)
+        eq(await state(), "collapsed,collapsed", "outside the editor the shortcut still toggles every sidebar")
+        eq(await cookie(), "false")
+        await page.keyboard.press(bold)
+        eq(await state(), "expanded,expanded")
+      } finally {
+        await page.evaluate(() => (document.cookie = "sidebar_state=; path=/; max-age=0"))
+      }
+    })
   })
 }

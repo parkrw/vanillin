@@ -211,7 +211,7 @@ import "./ui/navigation-menu/navigation-menu.css"
       <ApiReference props={[
         { name: "value", type: "string", description: "Controlled open item value" },
         { name: "onValueChange", type: "(value: string) => void", description: "Called when the open item changes" },
-        { name: "viewport", type: "boolean", default: "true", description: "Use a shared viewport (true) or per-item popovers (false)" },
+        { name: "viewport", type: "boolean", default: "true", description: "Use a shared viewport (true) or per-item popovers (false); can change while mounted" },
         { name: "delayDuration", type: "number", default: "200", description: "Milliseconds before opening on hover" },
         { name: "closeDelay", type: "number", default: "150", description: "Milliseconds grace period before closing on leave" },
       ]} />
