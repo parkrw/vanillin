@@ -182,4 +182,28 @@ export default async function run({ page, baseUrl, test, eq, near }) {
       eq(await textUnderButton(install), 0, "install line under the button in RTL")
     })
   })
+
+  await test("without the async clipboard, a code block in the theme sheet still copies its text", async () => {
+    await openHome(page)
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined })
+      document.addEventListener("copy", () => {
+        window.__copied = document.activeElement.value
+      })
+    })
+    eq(await page.evaluate(() => navigator.clipboard), undefined, "precondition: no async clipboard")
+    await page.locator('[data-pg="theme-trigger"]').click()
+    try {
+      const block = page.locator(".pg-theme-panel .pg-code-block").first()
+      await block.waitFor()
+      eq(await page.locator("dialog.pg-theme-panel").evaluate((el) => el.matches(":modal")), true, "precondition: the sheet is modal")
+      await block.hover()
+      await block.locator(".pg-code-copy").click()
+      await block.getByRole("button", { name: /^(Copied|Copy failed)$/ }).waitFor({ timeout: 5000 })
+      eq(await block.locator(".pg-code-copy").getAttribute("aria-label"), "Copied")
+      eq(await page.evaluate(() => window.__copied), await block.locator("code").textContent())
+    } finally {
+      await page.keyboard.press("Escape")
+    }
+  })
 }
