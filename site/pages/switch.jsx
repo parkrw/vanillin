@@ -165,7 +165,7 @@ import "./ui/switch/switch.css"
         { name: "checked", type: "boolean", description: "Controlled checked state" },
         { name: "defaultChecked", type: "boolean", default: "false", description: "Initial checked state (uncontrolled)" },
         { name: "onCheckedChange", type: "(checked: boolean) => void", description: "Called when the checked state changes" },
-        { name: "name", type: "string", description: "Form field name; a switch that is on and enabled submits under it, and a form reset returns an uncontrolled one to defaultChecked" },
+        { name: "name", type: "string", description: "Form field name; a switch that is on and enabled submits under it, and a form reset returns a named, uncontrolled one to defaultChecked" },
         { name: "value", type: "string", default: '"on"', description: "What the switch submits when it is on" },
         { name: "form", type: "string", description: "Id of the form to submit with, for a control placed outside it" },
         { name: "className", type: "string", description: "Additional CSS classes" },

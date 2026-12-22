@@ -441,4 +441,21 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       eq(await at("#plan-a").getAttribute("tabindex"), "0", "and Tab lands on it")
     })
   })
+
+  await test("a reset to no selection still reports a string, and an untouched group reports nothing", async () => {
+    await mount(["ui/radio-group/radio-group.jsx"], ({ h, kit, log }) => () =>
+      h("form", null, ["plan", "still"].map((name) =>
+        h(kit.RadioGroup, { key: name, name, onValueChange: (value) => log.push([name, value]) },
+          h(kit.RadioGroupItem, { value: "", id: `${name}-none` }),
+          h(kit.RadioGroupItem, { value: "a", id: `${name}-a` }))),
+        h("button", { type: "reset" }, "Reset")),
+    async ({ at, log }) => {
+      await at("#plan-a").click()
+      eq(await log(), '[["plan","a"]]', "precondition: the pick reports")
+      await at("[type=reset]").click()
+      await page.waitForTimeout(80)
+      eq(await log(), '[["plan","a"],["plan",""]]')
+      eq(await at('[aria-checked="true"]').count(), 0, "nothing is checked, an empty-string item included")
+    })
+  })
 }

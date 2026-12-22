@@ -245,7 +245,7 @@ const [budget, setBudget] = useState([100, 400])
         { name: "tickLabels", type: "boolean", default: "false", description: "Writes each mark's value beside it, shortened (2.5K) in the DirectionProvider's locale" },
         { name: "orientation", type: '"horizontal" | "vertical"', default: '"horizontal"', description: "Axis of the slider" },
         { name: "disabled", type: "boolean", default: "false", description: "Prevents interaction" },
-        { name: "name", type: "string", description: "Form field name; each thumb submits its value under it, so FormData.getAll reads a range. A form reset returns an uncontrolled slider to defaultValue" },
+        { name: "name", type: "string", description: "Form field name; each thumb submits its value under it, so FormData.getAll reads a range. A form reset returns a named, uncontrolled slider to defaultValue" },
         { name: "form", type: "string", description: "Id of the form to submit with, for a control placed outside it" },
         { name: "aria-label", type: "string", description: "Names each thumb; a range appends \"minimum\" and \"maximum\"" },
         { name: "aria-labelledby", type: "string", description: "Names each thumb from the referenced element, with the same range suffix" },

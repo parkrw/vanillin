@@ -30,7 +30,7 @@ export function RadioGroup({
   const [current, setValue] = useControllableState({
     value,
     defaultValue,
-    onChange: onValueChange,
+    onChange: (next) => onValueChange?.(next ?? ""),
   })
   useRovingFocus(ref, { orientation: "both", selector: '[role="radio"]' })
   const formOwnerRef = useRef(null)

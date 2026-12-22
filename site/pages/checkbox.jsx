@@ -50,7 +50,7 @@ import "./ui/checkbox/checkbox.css"
           </div>
         </ComponentPreview>
         <p className="pg-desc">
-          Space and Enter both toggle it, and the checked state is reported through <code>aria-checked</code>. With a <code>name</code>, a checked box submits with its form, as a native one does; an indeterminate one submits nothing. Resetting the form returns an uncontrolled one to <code>defaultChecked</code>.
+          Space and Enter both toggle it, and the checked state is reported through <code>aria-checked</code>. With a <code>name</code>, a checked box submits with its form, as a native one does; an indeterminate one submits nothing. Resetting the form returns a named, uncontrolled one to <code>defaultChecked</code>.
         </p>
       </section>
 
