@@ -141,6 +141,13 @@ export default async function run({ page, baseUrl, test, eq, near }) {
       await block.getByRole("button", { name: "Copy failed" }).waitFor({ timeout: 5000 })
       eq(await page.evaluate(() => window.__asked), true, "precondition: the clipboard refused")
       await block.getByRole("button", { name: "Copy code" }).waitFor({ timeout: 5000 })
+      await block.locator(".pg-code-copy").click()
+      await block.getByRole("button", { name: "Copy failed" }).waitFor({ timeout: 5000 })
+      await page.evaluate(() => {
+        navigator.clipboard.writeText = async () => {}
+      })
+      await block.locator(".pg-code-copy").click()
+      await block.getByRole("button", { name: "Copied" }).waitFor({ timeout: 5000 })
       eq(errors.join("; "), "")
     } finally {
       page.off("pageerror", note)
@@ -170,6 +177,9 @@ export default async function run({ page, baseUrl, test, eq, near }) {
       await install.waitFor()
       eq(await install.locator("code").textContent(), "npx --no van add attachment-viewer")
       eq(await textUnderButton(install), 0, "install line under the button")
+      await phone.evaluate(() => (document.documentElement.dir = "rtl"))
+      eq(await install.evaluate((el) => getComputedStyle(el).direction), "rtl", "precondition: the block reads right to left")
+      eq(await textUnderButton(install), 0, "install line under the button in RTL")
     })
   })
 }
