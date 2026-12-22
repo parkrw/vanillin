@@ -425,4 +425,22 @@ export default async function run({ page, baseUrl, test, eq, near, repoRoot }) {
       eq(await log(), '["ArrowDown"]')
     })
   })
+
+  await test("a value with no matching item submits and passes required; an empty one does neither", async () => {
+    await mount(["ui/select/select.jsx"], ({ React, h, kit, probe }) => () => {
+      const [regions, setRegions] = React.useState(["us-east"])
+      probe.load = setRegions
+      const select = (name, defaultValue) => h(kit.Select, { name, required: true, defaultValue },
+        h(kit.SelectTrigger, { id: name }, h(kit.SelectValue)),
+        h(kit.SelectContent, null, regions.map((v) => h(kit.SelectItem, { key: v, value: v }, v.toUpperCase()))))
+      return h("div", null, h("form", { id: "set" }, select("region", "eu-west")), h("form", { id: "unset" }, select("zone", "")))
+    }, async ({ at }) => {
+      const sent = (id) => at(`#${id}`).evaluate((form) => JSON.stringify([[...new FormData(form)], form.checkValidity()]))
+      eq(await sent("set"), '[[["region","eu-west"]],true]')
+      eq(await sent("unset"), '[[["zone",""]],false]')
+      await page.evaluate(() => window.__probe.load(["us-east", "eu-west"]))
+      await page.waitForFunction(() => document.querySelector("#probe #region").textContent.startsWith("EU-WEST"))
+      eq(await sent("set"), '[[["region","eu-west"]],true]', "and still once its item loads")
+    })
+  })
 }

@@ -8,6 +8,10 @@ export function Switch({
   checked,
   defaultChecked = false,
   onCheckedChange,
+  name,
+  value,
+  form,
+  disabled,
   className,
   onClick,
   ...props
@@ -20,6 +24,9 @@ export function Switch({
   return (
     <button
       type="button"
+      value={value}
+      form={form}
+      disabled={disabled}
       role="switch"
       aria-checked={isChecked}
       data-state={isChecked ? "checked" : "unchecked"}
@@ -31,6 +38,9 @@ export function Switch({
       {...props}
     >
       <span className="switch-thumb" />
+      {name && isChecked === true && !disabled && (
+        <input type="hidden" name={name} value={value ?? "on"} form={form} />
+      )}
     </button>
   )
 }

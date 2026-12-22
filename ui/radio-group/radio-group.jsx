@@ -17,6 +17,8 @@ export function RadioGroup({
   defaultValue,
   onValueChange,
   variant = "default",
+  name,
+  form,
   className,
   onKeyDownCapture,
   ...props
@@ -31,7 +33,7 @@ export function RadioGroup({
   })
   useRovingFocus(ref, { orientation: "both", selector: '[role="radio"]' })
   return (
-    <RadioGroupContext.Provider value={{ current, setValue, variant, keydown }}>
+    <RadioGroupContext.Provider value={{ current, setValue, variant, keydown, name, form }}>
       <div
         role="radiogroup"
         className={cn("radio-group", variant === "segmented" && "radio-group--segmented", className)}
@@ -46,13 +48,14 @@ export function RadioGroup({
   )
 }
 
-export function RadioGroupItem({ value, className, onClick, onFocus, children, ...props }) {
-  const { current, setValue, variant, keydown } = useContext(RadioGroupContext)
+export function RadioGroupItem({ value, disabled, className, onClick, onFocus, children, ...props }) {
+  const { current, setValue, variant, keydown, name, form } = useContext(RadioGroupContext)
   const checked = current === value
   return (
     <button
       type="button"
       role="radio"
+      disabled={disabled}
       aria-checked={checked}
       data-state={checked ? "checked" : "unchecked"}
       className={cn("radio-group-item", className)}
@@ -67,6 +70,7 @@ export function RadioGroupItem({ value, className, onClick, onFocus, children, .
       {...props}
     >
       {variant === "segmented" ? children : <span className="radio-group-indicator" />}
+      {name && checked && !disabled && <input type="hidden" name={name} value={value} form={form} />}
     </button>
   )
 }

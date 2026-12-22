@@ -1,4 +1,7 @@
-export default async function run({ page, baseUrl, test, eq }) {
+import { mounter } from "./helpers/mount.mjs"
+import { openRoute } from "./route.mjs"
+
+export default async function run({ page, baseUrl, repoRoot, test, eq }) {
   await page.goto(`${baseUrl}/#checkbox`)
   await page.waitForSelector(".checkbox")
 
@@ -53,5 +56,29 @@ export default async function run({ page, baseUrl, test, eq }) {
   await test("aria-invalid is forwarded", async () => {
     const invalid = page.locator('[aria-label="Invalid"]')
     eq(await invalid.getAttribute("aria-invalid"), "true")
+  })
+
+  await openRoute(page, baseUrl, "checkbox")
+  const mount = mounter({ page, repoRoot })
+
+  await test("a named checkbox submits with its form only while checked and enabled", async () => {
+    await mount(["ui/checkbox/checkbox.jsx"], ({ h, kit }) => () =>
+      h("div", null,
+        h("form", { id: "sent" },
+          h(kit.Checkbox, { id: "terms", name: "terms" }),
+          h(kit.Checkbox, { name: "news", value: "weekly", defaultChecked: true }),
+          h(kit.Checkbox, { name: "mixed", checked: "indeterminate" }),
+          h(kit.Checkbox, { name: "off", defaultChecked: true, disabled: true }),
+          h("fieldset", { disabled: true }, h(kit.Checkbox, { name: "fenced", defaultChecked: true })),
+          h(kit.Checkbox, { defaultChecked: true })),
+        h(kit.Checkbox, { name: "outside", form: "sent", defaultChecked: true })),
+    async ({ at }) => {
+      const sent = () => at("form").evaluate((form) => JSON.stringify([...new FormData(form)]))
+      eq(await sent(), '[["news","weekly"],["outside","on"]]')
+      await at("#terms").click()
+      eq(await sent(), '[["terms","on"],["news","weekly"],["outside","on"]]', "checked")
+      await at("#terms").click()
+      eq(await sent(), '[["news","weekly"],["outside","on"]]', "unchecked again")
+    })
   })
 }

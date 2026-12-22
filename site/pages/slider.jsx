@@ -126,8 +126,9 @@ import "./ui/slider/slider.css"
         <h3>Fine Step</h3>
         <p>
           A fractional <code>step</code> works for precision controls.
-          The value is rounded to the step's decimal places so 0.1 steps
-          never produce 0.30000000000000004.
+          The value is rounded to the decimal places of <code>step</code> or{" "}
+          <code>min</code>, whichever has more, so 0.1 steps never produce
+          0.30000000000000004.
         </p>
         <ComponentPreview code={`<Slider defaultValue={[0.5]} min={0} max={1} step={0.1} aria-label="Opacity" />`}>
           <div style={{ width: "60%" }}>
@@ -206,8 +207,8 @@ const [budget, setBudget] = useState([100, 400])
         <p>
           <code>onValueChange</code> fires on every move (drag, click,
           key). <code>onValueCommit</code> fires only when the interaction
-          ends (pointer release, after each keypress). Use it for
-          expensive operations like network requests.
+          ends (pointer release, a touch the browser cancels, after each
+          keypress). Use it for expensive operations like network requests.
         </p>
         <ComponentPreview code={`<Slider
   defaultValue={[50]}
@@ -235,7 +236,7 @@ const [budget, setBudget] = useState([100, 400])
         { name: "value", type: "number[]", description: "Controlled value. One entry per thumb." },
         { name: "defaultValue", type: "number[]", description: "Initial value (uncontrolled)" },
         { name: "onValueChange", type: "(value: number[]) => void", description: "Called on every value change (drag, click, key)" },
-        { name: "onValueCommit", type: "(value: number[]) => void", description: "Called on pointer-up and after each key change" },
+        { name: "onValueCommit", type: "(value: number[]) => void", description: "Called when a drag ends and after each key change" },
         { name: "min", type: "number", default: "0", description: "Minimum value" },
         { name: "max", type: "number", default: "100", description: "Maximum value" },
         { name: "step", type: "number", default: "1", description: "Step increment" },
@@ -244,6 +245,8 @@ const [budget, setBudget] = useState([100, 400])
         { name: "tickLabels", type: "boolean", default: "false", description: "Writes each mark's value beside it, shortened (2.5K) in the DirectionProvider's locale" },
         { name: "orientation", type: '"horizontal" | "vertical"', default: '"horizontal"', description: "Axis of the slider" },
         { name: "disabled", type: "boolean", default: "false", description: "Prevents interaction" },
+        { name: "name", type: "string", description: "Form field name; each thumb submits its value under it, so FormData.getAll reads a range" },
+        { name: "form", type: "string", description: "Id of the form to submit with, for a control placed outside it" },
         { name: "aria-label", type: "string", description: "Names each thumb; a range appends \"minimum\" and \"maximum\"" },
         { name: "aria-labelledby", type: "string", description: "Names each thumb from the referenced element, with the same range suffix" },
         { name: "className", type: "string", description: "Additional CSS classes" },

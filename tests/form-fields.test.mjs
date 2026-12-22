@@ -401,4 +401,18 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
       eq(await page.evaluate(() => JSON.stringify(window.__probe.control._formState.touchedFields)), "{}")
     })
   })
+
+  await test("bound controls add nothing of their own to the form's data", async () => {
+    await mount(["ui/form-fields/form-fields.jsx", "lib/use-form.js"], ({ h, kit }) => () => {
+      const { control } = kit.useForm({ defaultValues: { name: "Al", agree: true, live: true, size: "s" } })
+      return h("form", null,
+        h(kit.TextField, { control, name: "name", label: "Name" }),
+        h(kit.CheckboxField, { control, name: "agree", label: "Agree" }),
+        h(kit.SwitchField, { control, name: "live", label: "Live" }),
+        h(kit.RadioGroupField, { control, name: "size", label: "Size", items: [{ value: "s", label: "S" }] }))
+    }, async ({ at }) => {
+      eq(await at('[data-state="checked"]').count(), 3, "precondition: all three hold a value")
+      eq(await at("form").evaluate((form) => JSON.stringify([...new FormData(form)])), '[["name","Al"]]')
+    })
+  })
 }

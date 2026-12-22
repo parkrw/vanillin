@@ -1,4 +1,7 @@
-export default async function run({ page, baseUrl, test, eq, near }) {
+import { mounter } from "./helpers/mount.mjs"
+import { openRoute } from "./route.mjs"
+
+export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
   await page.goto(`${baseUrl}/#switch`)
   await page.waitForSelector(".switch")
 
@@ -77,5 +80,28 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     const off = await thumbTravel("sw-rtl-off")
     eq(off.delta > 0, true, "unchecked rtl thumb sits at the right of the track")
     eq(off.overflowsTrack, false, "unchecked rtl thumb within its track")
+  })
+
+  await openRoute(page, baseUrl, "switch")
+  const mount = mounter({ page, repoRoot })
+
+  await test("a named switch submits with its form only while on and enabled", async () => {
+    await mount(["ui/switch/switch.jsx"], ({ h, kit }) => () =>
+      h("div", null,
+        h("form", { id: "sent" },
+          h(kit.Switch, { id: "terms", name: "terms" }),
+          h(kit.Switch, { name: "news", value: "weekly", defaultChecked: true }),
+          h(kit.Switch, { name: "off", defaultChecked: true, disabled: true }),
+          h("fieldset", { disabled: true }, h(kit.Switch, { name: "fenced", defaultChecked: true })),
+          h(kit.Switch, { defaultChecked: true })),
+        h(kit.Switch, { name: "outside", form: "sent", defaultChecked: true })),
+    async ({ at }) => {
+      const sent = () => at("form").evaluate((form) => JSON.stringify([...new FormData(form)]))
+      eq(await sent(), '[["news","weekly"],["outside","on"]]')
+      await at("#terms").click()
+      eq(await sent(), '[["terms","on"],["news","weekly"],["outside","on"]]', "on")
+      await at("#terms").click()
+      eq(await sent(), '[["news","weekly"],["outside","on"]]', "off again")
+    })
   })
 }

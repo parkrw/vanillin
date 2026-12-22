@@ -949,12 +949,13 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
   })
 
   await test("disabled takes no typing, and the keypad fits the numbers", async () => {
-    await renderBound("keypads", { value: [0], inputs: [{ disabled: true }, { step: 0.5 }, { min: -10 }] })
+    await renderBound("keypads", { value: [0], inputs: [{ disabled: true }, { step: 0.5 }, { min: -10 }, { min: 0.5 }] })
     eq(await field("keypads", 0).isDisabled(), true)
     eq(await field("keypads", 1).isDisabled(), false)
     eq(await field("keypads", 0).getAttribute("inputmode"), "numeric")
     eq(await field("keypads", 1).getAttribute("inputmode"), "decimal")
     eq(await field("keypads", 2).getAttribute("inputmode"), null, "phone keypads for numeric and decimal lack a minus")
+    eq(await field("keypads", 3).getAttribute("inputmode"), "decimal", "whole steps from 0.5 are never whole")
   })
 
   await test("a slider and its inputs share one label", async () => {
@@ -1029,6 +1030,77 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       eq(JSON.parse(held).length > 1, true, "precondition: the drag moved the thumb")
       await page.mouse.move(box.x + box.width, y, { steps: 3 })
       eq(await log(), held, "a move after release changes nothing")
+    })
+  })
+
+  await test("steps land on the grid that starts at min, free of float noise", async () => {
+    await mount(["ui/slider/slider.jsx"], ({ h, kit }) => () =>
+      h("div", null, [
+        ["half", { min: 0.5, max: 5, step: 1 }],
+        ["quarter", { min: 0.25, max: 5, step: 0.5 }],
+        ["tiny", { min: 0, max: 1e-6, step: 1e-7 }],
+        ["tenth", { min: 0, max: 1, step: 0.1 }],
+      ].map(([id, props]) => h(kit.Slider, { key: id, id, "aria-label": id, ...props }))),
+    async ({ at }) => {
+      for (const [id, landings] of [
+        ["half", ["1.5", "2.5", "3.5"]],
+        ["quarter", ["0.75", "1.25", "1.75"]],
+        ["tiny", ["1e-7", "2e-7", "3e-7"]],
+        ["tenth", ["0.1", "0.2", "0.3"]],
+      ]) {
+        const handle = at(`#${id} [role=slider]`)
+        await handle.focus()
+        for (const landing of landings) {
+          await page.keyboard.press("ArrowRight")
+          eq(await handle.getAttribute("aria-valuenow"), landing, id)
+        }
+      }
+    })
+  })
+
+  await test("a canceled pointer commits once and lets the thumb go", async () => {
+    await mount(["ui/slider/slider.jsx"], ({ h, kit, log }) => () =>
+      h("div", { style: { width: 200, padding: 20 } },
+        h(kit.Slider, { defaultValue: [0], "aria-label": "Volume", onValueCommit: (value) => log.push(value[0]) })),
+    async ({ at, log }) => {
+      const slider = at(".slider")
+      const handle = at("[role=slider]")
+      const box = await slider.boundingBox()
+      const y = box.y + box.height / 2
+      await page.mouse.move(box.x + 20, y)
+      await page.mouse.down()
+      await page.mouse.move(box.x + box.width / 2, y, { steps: 3 })
+      const held = await handle.getAttribute("aria-valuenow")
+      eq(Number(held) > 20, true, "precondition: the drag moved the thumb")
+      eq(await slider.getAttribute("data-dragging"), "", "precondition: mid-drag")
+      eq(await log(), "[]", "precondition: nothing committed yet")
+      // A canceled pointer is no longer active, so releasing its capture throws.
+      await slider.dispatchEvent("pointercancel", { pointerId: 999, bubbles: true })
+      // No pointerup yet: a canceled touch never sends one.
+      await page.mouse.move(box.x + box.width, y, { steps: 3 })
+      eq(await handle.getAttribute("aria-valuenow"), held, "a later move changes nothing")
+      eq(await slider.getAttribute("data-dragging"), null)
+      await page.mouse.up()
+      eq(await log(), `[${held}]`, "one commit, of the value shown")
+    })
+  })
+
+  await test("a named slider submits each thumb's value under its name", async () => {
+    await mount(["ui/slider/slider.jsx"], ({ h, kit }) => () =>
+      h("div", null,
+        h("form", { id: "sent" },
+          h(kit.Slider, { id: "volume", name: "volume", defaultValue: 30, "aria-label": "Volume" }),
+          h(kit.Slider, { name: "price", defaultValue: [20, 80], "aria-label": "Price" }),
+          h(kit.Slider, { name: "off", defaultValue: 5, disabled: true, "aria-label": "Off" }),
+          h("fieldset", { disabled: true }, h(kit.Slider, { name: "fenced", defaultValue: 5, "aria-label": "Fenced" })),
+          h(kit.Slider, { defaultValue: 5, "aria-label": "Unnamed" })),
+        h(kit.Slider, { name: "outside", form: "sent", "aria-label": "Outside" })),
+    async ({ at }) => {
+      const sent = () => at("form").evaluate((form) => JSON.stringify([...new FormData(form)]))
+      eq(await sent(), '[["volume","30"],["price","20"],["price","80"],["outside","0"]]')
+      await at("#volume [role=slider]").focus()
+      await page.keyboard.press("ArrowRight")
+      eq(await sent(), '[["volume","31"],["price","20"],["price","80"],["outside","0"]]', "a moved thumb")
     })
   })
 }

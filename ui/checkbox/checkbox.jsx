@@ -9,6 +9,10 @@ export function Checkbox({
   checked,
   defaultChecked = false,
   onCheckedChange,
+  name,
+  value,
+  form,
+  disabled,
   className,
   onClick,
   ...props
@@ -25,6 +29,9 @@ export function Checkbox({
   return (
     <button
       type="button"
+      value={value}
+      form={form}
+      disabled={disabled}
       role="checkbox"
       aria-checked={isChecked === "indeterminate" ? "mixed" : isChecked}
       data-state={dataState}
@@ -45,6 +52,9 @@ export function Checkbox({
           <path d="M20 6 9 17l-5-5" />
         </svg>
       ) : null}
+      {name && isChecked === true && !disabled && (
+        <input type="hidden" name={name} value={value ?? "on"} form={form} />
+      )}
     </button>
   )
 }

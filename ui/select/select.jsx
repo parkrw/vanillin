@@ -164,6 +164,9 @@ export function Select({
           {Object.entries(labels).map(([v, l]) => (
             <option key={v} value={v}>{l}</option>
           ))}
+          {currentValue !== "" && !Object.hasOwn(labels, currentValue) && (
+            <option value={currentValue}>{currentValue}</option>
+          )}
         </select>
       )}
     </SelectContext.Provider>
@@ -667,61 +670,11 @@ export function SelectSeparator({ className, ...props }) {
 
 const SCROLL_SPEED = 3 // px per animation frame
 
-export function SelectScrollUpButton({ className, children, ...props }) {
+function SelectScrollButton({ direction, className, children, ...props }) {
+  const up = direction === "up"
   const ctx = useContext(SelectContentContext)
   const { contentRef } = useContext(SelectContext)
-  const canScrollUp = ctx?.canScrollUp ?? false
-  const frameRef = useRef(0)
-
-  const startScroll = useCallback(() => {
-    const el = contentRef.current
-    if (!el || frameRef.current) return
-    const tick = () => {
-      el.scrollTop = Math.max(0, el.scrollTop - SCROLL_SPEED)
-      if (el.scrollTop > 0) frameRef.current = requestAnimationFrame(tick)
-      else frameRef.current = 0
-    }
-    frameRef.current = requestAnimationFrame(tick)
-  }, [contentRef])
-
-  const stopScroll = useCallback(() => {
-    cancelAnimationFrame(frameRef.current)
-    frameRef.current = 0
-  }, [])
-
-  useEffect(() => () => cancelAnimationFrame(frameRef.current), [])
-  useEffect(() => { if (!canScrollUp) stopScroll() }, [canScrollUp, stopScroll])
-
-  return (
-    <div
-      className={cn("select-scroll-button select-scroll-up-button", className)}
-      aria-hidden="true"
-      data-state={canScrollUp ? "visible" : "hidden"}
-      {...props}
-      onPointerEnter={composeHandlers(props.onPointerEnter, startScroll)}
-      onPointerLeave={composeHandlers(props.onPointerLeave, stopScroll)}
-    >
-      {children ?? (
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="m18 15-6-6-6 6" />
-        </svg>
-      )}
-    </div>
-  )
-}
-
-export function SelectScrollDownButton({ className, children, ...props }) {
-  const ctx = useContext(SelectContentContext)
-  const { contentRef } = useContext(SelectContext)
-  const canScrollDown = ctx?.canScrollDown ?? false
+  const canScroll = (up ? ctx?.canScrollUp : ctx?.canScrollDown) ?? false
   const frameRef = useRef(0)
 
   const startScroll = useCallback(() => {
@@ -729,12 +682,14 @@ export function SelectScrollDownButton({ className, children, ...props }) {
     if (!el || frameRef.current) return
     const tick = () => {
       const maxScroll = el.scrollHeight - el.clientHeight
-      el.scrollTop = Math.min(maxScroll, el.scrollTop + SCROLL_SPEED)
-      if (el.scrollTop < maxScroll) frameRef.current = requestAnimationFrame(tick)
-      else frameRef.current = 0
+      el.scrollTop = up
+        ? Math.max(0, el.scrollTop - SCROLL_SPEED)
+        : Math.min(maxScroll, el.scrollTop + SCROLL_SPEED)
+      const more = up ? el.scrollTop > 0 : el.scrollTop < maxScroll
+      frameRef.current = more ? requestAnimationFrame(tick) : 0
     }
     frameRef.current = requestAnimationFrame(tick)
-  }, [contentRef])
+  }, [contentRef, up])
 
   const stopScroll = useCallback(() => {
     cancelAnimationFrame(frameRef.current)
@@ -742,13 +697,17 @@ export function SelectScrollDownButton({ className, children, ...props }) {
   }, [])
 
   useEffect(() => () => cancelAnimationFrame(frameRef.current), [])
-  useEffect(() => { if (!canScrollDown) stopScroll() }, [canScrollDown, stopScroll])
+  useEffect(() => { if (!canScroll) stopScroll() }, [canScroll, stopScroll])
 
   return (
     <div
-      className={cn("select-scroll-button select-scroll-down-button", className)}
+      className={cn(
+        "select-scroll-button",
+        up ? "select-scroll-up-button" : "select-scroll-down-button",
+        className
+      )}
       aria-hidden="true"
-      data-state={canScrollDown ? "visible" : "hidden"}
+      data-state={canScroll ? "visible" : "hidden"}
       {...props}
       onPointerEnter={composeHandlers(props.onPointerEnter, startScroll)}
       onPointerLeave={composeHandlers(props.onPointerLeave, stopScroll)}
@@ -763,9 +722,17 @@ export function SelectScrollDownButton({ className, children, ...props }) {
           strokeLinejoin="round"
           aria-hidden="true"
         >
-          <path d="m6 9 6 6 6-6" />
+          <path d={up ? "m18 15-6-6-6 6" : "m6 9 6 6 6-6"} />
         </svg>
       )}
     </div>
   )
+}
+
+export function SelectScrollUpButton(props) {
+  return <SelectScrollButton {...props} direction="up" />
+}
+
+export function SelectScrollDownButton(props) {
+  return <SelectScrollButton {...props} direction="down" />
 }
