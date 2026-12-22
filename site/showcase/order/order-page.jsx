@@ -277,15 +277,16 @@ export function OrderPage({ consoleHref = "#console" }) {
   useEffect(() => {
     const { linked, order: opened } = orderFromLocation()
     if (linked && !opened) linkNotOpened()
-    const openLink = () => {
-      const { linked, order: next } = orderFromLocation()
-      if (!linked) return
-      if (!next) return linkNotOpened()
+    const followLocation = () => {
+      const { linked, order: opened } = orderFromLocation()
+      if (linked && !opened) return linkNotOpened()
+      if (!linked && !unchangedRef.current) return
+      const next = firstOrder()
       unchangedRef.current = next
       replaceOrder(next)
     }
-    window.addEventListener("hashchange", openLink)
-    return () => window.removeEventListener("hashchange", openLink)
+    window.addEventListener("hashchange", followLocation)
+    return () => window.removeEventListener("hashchange", followLocation)
   }, [replaceOrder])
 
   const deployReason = editing

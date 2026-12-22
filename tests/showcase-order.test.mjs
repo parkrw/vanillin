@@ -1862,6 +1862,22 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     eq(await draftName.textContent(), "theirs", "a link that cannot be read leaves the order alone")
   })
 
+  await test("Back from a link opened over the order brings the visitor's own draft back", async () => {
+    await reset()
+    await seedStore(record("mine"))
+    await arrive()
+    eq(await draftName.textContent(), "mine", "the visitor's draft is on the page")
+    await page.evaluate((h) => {
+      window.location.hash = h
+    }, `#order?o=${encodeLink(record("theirs"))}`)
+    await order.locator('tr[data-row="vdc"][data-draft] .data-table-group-label', { hasText: "theirs" }).waitFor()
+    eq(await storedName(), "mine", "opening the link saved nothing")
+    await page.evaluate(() => window.history.back())
+    await page.waitForFunction(() => window.location.hash === "#order")
+    await page.waitForTimeout(100)
+    eq(await draftName.textContent(), "mine", "#order shows the visitor's own draft again")
+  })
+
   await test("the mail carries the link whole or not at all, and says where to get it", async () => {
     await reset()
     await goTab("Checkout", "checkout")
