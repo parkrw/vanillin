@@ -709,6 +709,20 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     })
   })
 
+  await test("a crowded panel gets its minimum back once the minimums fit again", async () => {
+    await withPanels({
+      panels: { a: { defaultSize: 50, minSize: 45 }, b: { defaultSize: 50, minSize: 10 }, c: { defaultSize: 50, minSize: 50 } },
+      first: ["a", "b"],
+    }, async () => {
+      await show("a", "b", "c")
+      eq(JSON.stringify(await layout()), "[33.3,33.3,33.3]", "precondition: the minimums do not fit")
+      await show("a", "b")
+      const [a, b] = await layout()
+      near(a + b, 100, 0.2)
+      eq(a >= 45, true, `a is back at its minimum, got ${a}`)
+    })
+  })
+
   await test("when the minimums do not fit, every open panel shrinks to total 100", async () => {
     await withPanels({
       panels: { a: { defaultSize: 50, minSize: 45 }, b: { defaultSize: 50, minSize: 45 }, c: { defaultSize: 100, minSize: 20 } },
@@ -810,6 +824,85 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
         await page.evaluate(() => window.__probe.group.setLayout([30, 70]))
         await show("a", "b", "c")
         eq(JSON.stringify(await layout()), "[25,55,20]")
+      })
+    } finally {
+      await clear()
+    }
+  })
+
+  await test("a click on a handle that moves nothing saves nothing", async () => {
+    const clear = () => page.evaluate(() => {
+      for (const key of Object.keys(localStorage)) if (key.startsWith("vanillin:resizable:probe-click")) localStorage.removeItem(key)
+    })
+    await clear()
+    try {
+      await withPanels({ panels: ABC, first: ["a", "b"], group: { autoSaveId: "probe-click" } }, async ({ at }) => {
+        await show("a", "b", "c")
+        const box = await at("#c-handle").boundingBox()
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+        await page.mouse.down()
+        await page.mouse.up()
+        eq(JSON.stringify(await layout()), "[40,40,20]", "precondition: the click resized nothing")
+        await page.waitForTimeout(200)
+        await show("a", "b")
+        await page.evaluate(() => window.__probe.group.setLayout([30, 70]))
+        await show("a", "b", "c")
+        eq(JSON.stringify(await layout()), "[25,55,20]")
+      })
+    } finally {
+      await clear()
+    }
+  })
+
+  await test("a drag saves its layout", async () => {
+    const clear = () => page.evaluate(() => {
+      for (const key of Object.keys(localStorage)) if (key.startsWith("vanillin:resizable:probe-drag")) localStorage.removeItem(key)
+    })
+    await clear()
+    try {
+      const setup = { panels: ABC, first: ["a", "b"], group: { autoSaveId: "probe-drag" } }
+      let dragged
+      await withPanels(setup, async ({ at }) => {
+        const box = await at("#b-handle").boundingBox()
+        const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
+        await page.mouse.move(x, y)
+        await page.mouse.down()
+        await page.mouse.move(x + 40, y, { steps: 3 })
+        await page.mouse.up()
+        dragged = JSON.stringify(await layout())
+        eq(dragged !== "[50,50]", true, "precondition: the drag resized")
+        await page.waitForTimeout(200)
+      })
+      await withPanels(setup, async () => {
+        eq(JSON.stringify(await layout()), dragged)
+      })
+    } finally {
+      await clear()
+    }
+  })
+
+  await test("a set that returns before its write is due keeps its latest layout", async () => {
+    const clear = () => page.evaluate(() => {
+      for (const key of Object.keys(localStorage)) if (key.startsWith("vanillin:resizable:probe-pending")) localStorage.removeItem(key)
+    })
+    await clear()
+    try {
+      await withPanels({ panels: ABC, first: ["a", "b"], group: { autoSaveId: "probe-pending" } }, async () => {
+        const during = await page.evaluate(async () => {
+          const p = window.__probe
+          const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+          p.group.setLayout([40, 60])
+          await wait(200)
+          p.group.setLayout([30, 70])
+          p.show(["a", "b", "c"])
+          await wait(20)
+          const count = p.group.getLayout().length
+          p.show(["a", "b"])
+          await wait(20)
+          return count
+        })
+        eq(during, 3, "precondition: c joined")
+        eq(JSON.stringify(await layout()), "[30,70]")
       })
     } finally {
       await clear()

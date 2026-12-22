@@ -91,18 +91,19 @@ function fillTo100(sizes, weights, caps) {
 
 function fitLayout(known, cs) {
   if (known.every((size) => size == null)) return defaultLayout(cs)
-  const equal = cs.map(() => 100 / cs.length)
-  const sizes = known.map((size, i) => {
-    if (size != null) return size
-    const wanted = cs[i].defaultSize ?? equal[i]
-    return clampSize(wanted, cs[i], wanted)
+  const equal = 100 / cs.length
+  const sizes = cs.map((c, i) => {
+    const size = known[i] ?? c.defaultSize ?? equal
+    const col = c.collapsedSize ?? 0
+    if (c.collapsible && size <= col + 0.01) return col
+    return clampSize(size, c, size)
   })
   const room = sizes.map((size, i) =>
     Math.max(0, size - (cs[i].minSize ?? cs[i].collapsedSize ?? 0))
   )
   const knownRoom = room.map((size, i) => (known[i] == null ? 0 : size))
   const open = sizes.map((size, i) =>
-    cs[i].collapsible && size <= (cs[i].collapsedSize ?? 0) + 0.01 ? 0 : size
+    cs[i].collapsible && size === (cs[i].collapsedSize ?? 0) ? 0 : size
   )
   const caps = cs.map((c) => c.maxSize ?? 100)
   const uncapped = cs.map(() => Infinity)
@@ -111,7 +112,7 @@ function fitLayout(known, cs) {
     fillTo100(sizes, room, caps) ??
     fillTo100(sizes, open, caps) ??
     fillTo100(sizes, open, uncapped) ??
-    equal
+    cs.map(() => equal)
   )
 }
 
@@ -183,8 +184,8 @@ export function ResizablePanelGroup({
   const dir = useDirection()
   /** Bumped on every committed layout change; forces children to re-read. */
   const [version, setVersion] = useState(0)
-  /** Storage key → debounce timer for its write. */
-  const saveTimersRef = useRef({})
+  /** Storage key → { timer, sizes } of its debounced write. */
+  const pendingSavesRef = useRef({})
 
   // Resolve storage lazily — never touch localStorage at module scope.
   const getStorage = useCallback(() => {
@@ -233,10 +234,13 @@ export function ResizablePanelGroup({
       )
       if (ids.some((id) => id == null)) return
       const key = storageKey(autoSaveId, ids)
-      clearTimeout(saveTimersRef.current[key])
-      saveTimersRef.current[key] = setTimeout(() => {
+      const pending = pendingSavesRef.current
+      clearTimeout(pending[key]?.timer)
+      const timer = setTimeout(() => {
+        delete pending[key]
         writeStorage(s, key, sizes)
       }, SAVE_DEBOUNCE)
+      pending[key] = { timer, sizes }
     },
     [autoSaveId, getStorage]
   )
@@ -302,14 +306,15 @@ export function ResizablePanelGroup({
   const adjustImperative = useCallback(
     (handleIndex, rawDelta) => {
       const sizes = sizesRef.current
-      if (!sizes) return
+      if (!sizes) return false
       const d = resolveDelta(handleIndex, rawDelta, sizes, getConstraints())
-      if (Math.abs(d) < 0.01) return
+      if (Math.abs(d) < 0.01) return false
       const next = [...sizes]
       next[handleIndex] += d
       next[handleIndex + 1] -= d
       writeSizes(next)
       sizesRef.current = next
+      return true
     },
     [getConstraints, writeSizes]
   )
@@ -373,7 +378,9 @@ export function ResizablePanelGroup({
 
     const storage = autoSaveId ? getStorage() : null
     const key = storageKey(autoSaveId, cs.map((c) => c.id))
-    const saved = storage && readStorage(storage, key)
+    const saved =
+      pendingSavesRef.current[key]?.sizes ??
+      (storage && readStorage(storage, key))
     const sizes = saved?.length === order.length ? saved : fitLayout(known, cs)
 
     if (prevSizes) sizesRef.current = known
@@ -382,7 +389,10 @@ export function ResizablePanelGroup({
 
   // Clean up debounce timers on unmount.
   useEffect(
-    () => () => Object.values(saveTimersRef.current).forEach(clearTimeout),
+    () => () =>
+      Object.values(pendingSavesRef.current).forEach(({ timer }) =>
+        clearTimeout(timer)
+      ),
     []
   )
 
@@ -680,6 +690,7 @@ export function ResizableHandle({
         handleIndex: ctx.getHandleIndex(elRef.current),
         startSizes: [...ctx.sizesRef.current],
         order: ctx.orderRef.current,
+        resized: dragRef.current?.resized ?? false,
       }
     },
     [ctx]
@@ -718,7 +729,7 @@ export function ResizableHandle({
 
       // Reset to the drag-start snapshot, then apply the total delta.
       ctx.sizesRef.current = [...drag.startSizes]
-      ctx.adjustImperative(drag.handleIndex, pct)
+      if (ctx.adjustImperative(drag.handleIndex, pct)) drag.resized = true
     },
     [ctx, startDrag]
   )
@@ -733,7 +744,8 @@ export function ResizableHandle({
       if (el?.hasPointerCapture(event.pointerId))
         el.releasePointerCapture(event.pointerId)
 
-      if (ctx?.sizesRef.current) ctx.commitSizes([...ctx.sizesRef.current])
+      if (ctx?.sizesRef.current)
+        ctx.commitSizes([...ctx.sizesRef.current], { save: drag.resized })
 
       setDragState("inactive")
       document.body.style.cursor = ""
