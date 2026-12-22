@@ -1107,6 +1107,208 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     }
   })
 
+  const railHandle = (index) => console_.locator(".ck-resize").nth(index)
+  const grip = console_.locator(".ck-taskbar-grip")
+  const railWidth = async (rail) => Math.round((await rect(console_.locator(rail))).width)
+  const sizes = async () => [await railWidth(".ck-pri"), await railWidth(".ck-sec")].join()
+  const openTasks = async () => {
+    await console_.locator(".ck-taskbar-bar").click()
+    await grip.waitFor()
+    await console_.evaluate((el) => el.scrollIntoView({ block: "end" }))
+  }
+  const freshConsole = async () => {
+    await page.goto("about:blank")
+    await page.goto(`${baseUrl}/#console`)
+    await page.waitForSelector(".ck-console")
+  }
+  const atWidth = async (width, run) => {
+    const viewport = page.viewportSize()
+    const frameIs = (w) =>
+      page.waitForFunction((want) => document.querySelector(".ck-console").getBoundingClientRect().width === want, w)
+    const resize = async (size) => {
+      await page.setViewportSize(size)
+      await frameIs(size.width)
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+    }
+    try {
+      await resize({ width, height: viewport.height })
+      await run()
+    } finally {
+      await resize(viewport)
+    }
+  }
+  const grab = async (handle) => {
+    const box = await rect(handle)
+    const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+    await page.mouse.move(at.x, at.y)
+    await page.mouse.down()
+    return (dx, dy) => page.mouse.move(at.x + dx, at.y + dy, { steps: 6 })
+  }
+
+  await test("arrows, Home and End resize each handle the way they point", async () => {
+    await freshConsole()
+    await openTasks()
+    const press = async (handle, key) => {
+      await handle.focus()
+      await page.keyboard.press(key)
+      return Number(await handle.getAttribute("aria-valuenow"))
+    }
+    for (const [name, handle, keys] of [
+      ["primary rail", railHandle(0), { ArrowRight: 220, ArrowLeft: 210, Home: 120, End: 400 }],
+      ["secondary rail", railHandle(1), { ArrowRight: 210, ArrowLeft: 200, Home: 100, End: 350 }],
+      ["taskbar", grip, { ArrowUp: 230, ArrowDown: 220, Home: 96, End: 480 }],
+    ])
+      for (const [key, size] of Object.entries(keys)) eq(await press(handle, key), size, `${name}: ${key}`)
+    eq(await sizes(), "400,350", "the rails paint the sizes their handles report")
+    await settled()
+    near((await rect(console_.locator(".ck-taskbar-panel"))).height, 480, 1, "and so does the task panel")
+    await console_.locator(".ck-taskbar-bar").click()
+    await grip.waitFor({ state: "detached" })
+    await openTasks()
+    eq(await grip.getAttribute("aria-valuenow"), "480", "a reopened panel keeps its height")
+  })
+
+  await test("a canceled pointer ends the drag", async () => {
+    await freshConsole()
+    await openTasks()
+    await page.evaluate(() =>
+      window.addEventListener("pointerdown", (e) => (window.__pressed = e.pointerId), { capture: true }),
+    )
+    for (const [name, handle, size] of [
+      ["primary rail", railHandle(0), async () => railWidth(".ck-pri")],
+      ["secondary rail", railHandle(1), async () => railWidth(".ck-sec")],
+      ["taskbar", grip, async () => Number(await grip.getAttribute("aria-valuenow"))],
+    ]) {
+      const start = await size()
+      const moveTo = await grab(handle)
+      await moveTo(20, -20)
+      const dragged = await size()
+      eq(dragged, start + 20, `precondition: the ${name} follows the pointer`)
+      await handle.evaluate((el) =>
+        el.dispatchEvent(new PointerEvent("pointercancel", { pointerId: window.__pressed, bubbles: true })),
+      )
+      await moveTo(50, -50)
+      const after = await size()
+      await page.mouse.up()
+      eq(after, dragged, `the ${name} stops at the cancel`)
+      eq(await console_.locator("[data-dragging]").count(), 0, `the ${name} lets go`)
+    }
+  })
+
+  await test("in a narrow frame a rail stops at the main column's floor, by pointer and by End", async () => {
+    await freshConsole()
+    const mainWidth = () => railWidth(".ck-main")
+    await atWidth(900, async () => {
+      const moveTo = await grab(railHandle(0))
+      await moveTo(400, 0)
+      await page.mouse.up()
+      eq(await sizes(), "380,200", "the pointer stops the primary rail at the floor")
+      eq(await mainWidth(), 320)
+      await railHandle(0).focus()
+      await page.keyboard.press("Home")
+      eq(await sizes(), "120,200", "precondition: Home leaves room to grow")
+      await page.keyboard.press("End")
+      eq(await sizes(), "380,200", "End stops there too")
+      eq(await mainWidth(), 320)
+    })
+  })
+
+  await test("a rail squeezed by the frame keeps its dragged width through End and a drag past the stop", async () => {
+    await freshConsole()
+    for (const index of [0, 1]) {
+      await railHandle(index).focus()
+      await page.keyboard.press("End")
+    }
+    eq(await sizes(), "400,350", "precondition: both rails at their widest")
+    await atWidth(760, async () => {
+      eq(await sizes(), "340,100", "precondition: the frame squeezes both")
+      for (const index of [0, 1]) {
+        await railHandle(index).focus()
+        await page.keyboard.press("End")
+        const moveTo = await grab(railHandle(index))
+        await moveTo(50, 0)
+        await page.mouse.up()
+      }
+      eq(await sizes(), "340,100")
+    })
+    eq(await sizes(), "400,350", "widening gives both widths back")
+    await atWidth(900, async () => {
+      eq(await sizes(), "400,180", "precondition: the secondary rail has given ground")
+      const moveTo = await grab(railHandle(0))
+      await moveTo(-100, 0)
+      const narrowed = await sizes()
+      await moveTo(0, 0)
+      const back = await sizes()
+      await page.mouse.up()
+      eq(narrowed, "300,280", "the secondary rail takes the room the primary frees")
+      eq(back, "400,180", "and hands it back within the same drag")
+    })
+  })
+
+  await test("the resize handles take touch drags and show a focus ring in both schemes", async () => {
+    const { contrastRatio } = await import(new URL("../scripts/build-theme.mjs", import.meta.url))
+    await freshConsole()
+    await openTasks()
+    try {
+      for (const scheme of ["light", "dark"]) {
+        await page.evaluate((dark) => document.documentElement.classList.toggle("dark", dark), scheme === "dark")
+        await settled()
+        for (const [name, handle, surface] of [
+          ["primary rail", railHandle(0), ".ck-pri"],
+          ["secondary rail", railHandle(1), ".ck-sec"],
+          ["taskbar", grip, ".ck-taskbar"],
+        ]) {
+          const label = `${name}, ${scheme}`
+          eq(await style(handle, "touchAction"), "none", label)
+          await page.keyboard.press("Tab")
+          await console_.locator(".ck-search").focus()
+          eq(await style(handle, "outlineStyle"), "none", `${label}: no ring at rest`)
+          await handle.focus()
+          eq(await style(handle, "outlineStyle"), "solid", `${label}: ring on focus`)
+          eq(await style(handle, "outlineWidth"), "2px", label)
+          eq(await style(handle, "outlineOffset"), "-2px", `${label}: the ring stays inside the handle`)
+          const ratio = contrastRatio(
+            await style(handle, "outlineColor"),
+            await style(console_.locator(surface), "backgroundColor"),
+          )
+          eq(ratio >= 3, true, `${label}: ring contrast ${ratio.toFixed(2)}`)
+        }
+      }
+    } finally {
+      await page.evaluate(() => document.documentElement.classList.remove("dark"))
+    }
+  })
+
+  await test("on console.html the theme button changes the page's theme and names no navbar", async () => {
+    const toggle = console_.locator(".ck-theme-toggle")
+    const isDark = () => page.evaluate(() => document.documentElement.classList.contains("dark"))
+    try {
+      for (const colorScheme of ["light", "dark"]) {
+        await page.emulateMedia({ colorScheme })
+        await page.goto(`${baseUrl}/console.html`)
+        await toggle.waitFor()
+        const dark = colorScheme === "dark"
+        const label = (d) => (d ? "Switch to light theme" : "Switch to dark theme")
+        eq(await isDark(), dark, `precondition: the page starts ${colorScheme}`)
+        eq(await toggle.getAttribute("aria-label"), label(dark), "the button starts on the page's scheme")
+        await toggle.hover()
+        await page.waitForSelector('.tooltip[data-state="open"]')
+        eq(await page.locator('.tooltip[data-state="open"]').first().textContent(), label(dark), "the tooltip names the action")
+        const ground = await style(console_, "backgroundColor")
+        await toggle.click()
+        eq(await isDark(), !dark, "a click flips the root's class")
+        eq(await toggle.getAttribute("aria-label"), label(!dark), "and the label follows")
+        eq((await style(console_, "backgroundColor")) === ground, false, "and the console repaints")
+        eq(await page.locator(".toast").count(), 0, "no toast")
+        eq((await page.locator("body").textContent()).includes("navbar"), false, "no hint about a navbar")
+        await toggle.click()
+        eq(await isDark(), dark, "a second click flips it back")
+      }
+    } finally {
+      await page.emulateMedia({ colorScheme: "light" })
+    }
+  })
+
   // Hand any suite that shares the page after this file the console route.
   await page.goto(`${baseUrl}/#console`)
   await page.waitForSelector(".ck-console")

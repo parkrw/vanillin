@@ -17,8 +17,8 @@ import "../../../ui/separator/separator.css"
 import "../../../ui/toast/toast.css"
 import "../../../ui/tooltip/tooltip.css"
 
-/* The console's own toggle only rocks its lamp; the site's navbar owns the scheme. */
 const THEME_HINT = "Change the theme in the vanillin navbar at the top of the page"
+const THEME_LABELS = { toDark: "Switch to dark theme", toLight: "Switch to light theme" }
 /* The site owns the palette chord (site/app.jsx), so this search behaves like
    the vanillin site's own: same chord, same palette. The label follows the
    platform the same way site/app.jsx does — ⌘ on a Mac, Ctrl+ elsewhere. */
@@ -54,15 +54,19 @@ function ContextPill({ label, value, options, onChange, menuLabel }) {
   )
 }
 
-export function ConsoleTopbar({ project, setProject, region, setRegion, orderHref, onOpenPalette }) {
+export function ConsoleTopbar({ project, setProject, region, setRegion, orderHref, onOpenPalette, isDark, onIsDarkChange }) {
   const hint = searchHint()
   /* addToast never collapses ids — a repeated id would leave several toasts
      sharing one, and dismiss filters on equality, so it would then clear them
      all. Keep the last id and dismiss it instead, so repeated clicks show one
      hint rather than a stack. */
   const lastHint = useRef(null)
-  // Decorative only: the lamp flips, the page theme never moves.
   const [moon, setMoon] = useState(false)
+  const flipLamp = (next) => {
+    setMoon(next)
+    toast(THEME_HINT)
+  }
+  const themeLabel = isDark ? THEME_LABELS.toLight : THEME_LABELS.toDark
   return (
     <header className="ck-topbar">
       <div className="ck-brand">
@@ -96,15 +100,12 @@ export function ConsoleTopbar({ project, setProject, region, setRegion, orderHre
           <CartIcon />
           <span>Order a VDC</span>
         </a>
-        <Tip label={THEME_HINT} side="bottom">
+        <Tip label={onIsDarkChange ? themeLabel : THEME_HINT} side="bottom">
           <ModeToggle
             className="ck-topbar-btn ck-theme-toggle"
-            isDark={moon}
-            onIsDarkChange={(dark) => {
-              setMoon(dark)
-              toast(THEME_HINT)
-            }}
-            labels={{ toDark: "Switch to dark theme", toLight: "Switch to light theme" }}
+            isDark={onIsDarkChange ? isDark : moon}
+            onIsDarkChange={onIsDarkChange ?? flipLamp}
+            labels={THEME_LABELS}
           />
         </Tip>
         <Tooltip>

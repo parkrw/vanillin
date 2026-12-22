@@ -1,4 +1,5 @@
-import { useRef, useState } from "react"
+import { useState } from "react"
+import { useDragResize } from "../../../lib/use-drag-resize.js"
 import { useTicker } from "../../../lib/use-ticker.js"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "../../../ui/collapsible/collapsible.jsx"
 import { Progress } from "../../../ui/progress/progress.jsx"
@@ -6,7 +7,7 @@ import { Spinner } from "../../../ui/spinner/spinner.jsx"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../../ui/table/table.jsx"
 import { TASKS } from "../console-data.js"
 import { ChevronUpIcon } from "../icons.jsx"
-import { Dot, RowActions, TICK_MS, clamp } from "../shared.jsx"
+import { Dot, RowActions, TICK_MS } from "../shared.jsx"
 import "../../../ui/collapsible/collapsible.css"
 import "../../../ui/progress/progress.css"
 import "../../../ui/spinner/spinner.css"
@@ -30,9 +31,13 @@ const taskActions = (t) =>
 
 export function ConsoleTaskbar() {
   const [open, setOpen] = useState(false)
-  const [height, setHeight] = useState(TASKBAR_H.initial)
-  const [dragging, setDragging] = useState(false)
-  const drag = useRef(null)
+  const { size: height, dragging, handleProps } = useDragResize({
+    axis: "y",
+    reverse: true,
+    defaultSize: TASKBAR_H.initial,
+    min: TASKBAR_H.min,
+    max: TASKBAR_H.max,
+  })
   // The ticker is shared page-wide, so a bar's progress counts from the tick
   // the panel opened on: opening always shows the data's own figures first.
   const tick = useTicker(TICK_MS)
@@ -45,25 +50,6 @@ export function ConsoleTaskbar() {
   const running = TASKS.filter((t) => t.status === "Running").length
   const failed = TASKS.filter((t) => t.status === "Failed").length
 
-  const onGripDown = (e) => {
-    // As the rails' handles: no text selection for the next press to drag.
-    e.preventDefault()
-    drag.current = { startY: e.clientY, startH: height }
-    e.currentTarget.setPointerCapture(e.pointerId)
-    setDragging(true)
-  }
-  const onGripMove = (e) => {
-    if (!drag.current) return
-    const { startY, startH } = drag.current
-    setHeight(clamp(startH + (startY - e.clientY), TASKBAR_H))
-  }
-  const onGripUp = (e) => {
-    if (!drag.current) return
-    drag.current = null
-    e.currentTarget.releasePointerCapture(e.pointerId)
-    setDragging(false)
-  }
-
   return (
     <Collapsible
       className="ck-taskbar"
@@ -72,23 +58,11 @@ export function ConsoleTaskbar() {
         if (next) setOrigin(tick)
         setOpen(next)
       }}
-      data-dragging={dragging || undefined}
+      data-dragging={dragging ? "" : undefined}
       style={{ "--ck-taskbar-h": `${height}px` }}
     >
       {open && (
-        <div
-          className="ck-taskbar-grip"
-          role="separator"
-          aria-orientation="horizontal"
-          aria-label="Resize the task panel"
-          aria-valuenow={height}
-          aria-valuemin={TASKBAR_H.min}
-          aria-valuemax={TASKBAR_H.max}
-          onPointerDown={onGripDown}
-          onPointerMove={onGripMove}
-          onPointerUp={onGripUp}
-          onPointerCancel={onGripUp}
-        />
+        <div {...handleProps} className="ck-taskbar-grip" aria-label="Resize the task panel" />
       )}
       <CollapsibleTrigger className="ck-taskbar-bar">
         <Spinner className="ck-taskbar-spinner" />
