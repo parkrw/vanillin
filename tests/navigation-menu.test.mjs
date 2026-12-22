@@ -661,6 +661,16 @@ export default async function run({ page, baseUrl, test, eq, near, repoRoot }) {
         await at("#flip").evaluate((el) => el.click())
         await page.waitForTimeout(60)
       }
+
+      await at("#one").focus()
+      await page.keyboard.press("Enter")
+      await at("#one-link").waitFor({ state: "visible" })
+      const before = await at("#shared").count()
+      await at("#flip").evaluate((el) => el.click())
+      await page.waitForTimeout(60)
+      eq(await at("#shared").count(), 1 - before, "precondition: the mode changed under an open panel")
+      eq(await at("#one").getAttribute("aria-expanded"), "true")
+      eq(await at("#one-link").isVisible(), true, "an open panel stays open across the switch")
     })
   })
 }
