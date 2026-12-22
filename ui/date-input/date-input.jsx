@@ -1,5 +1,6 @@
 import { useRef, useState, useId } from "react"
 import { cn } from "../../lib/cn.js"
+import { useLocale } from "../../lib/direction.jsx"
 import { useControllableState } from "../../lib/use-controllable-state.js"
 import { parseDate, formatDateLocale } from "../../lib/parse-date.js"
 import { composeHandlers } from "../../lib/compose-handlers.js"
@@ -13,7 +14,7 @@ import { useComposedRefs } from "../../lib/compose-refs.js"
  * Props:
  *   value / defaultValue  — controlled / uncontrolled Date
  *   onChange              — (date: Date | null) => void
- *   locale                — BCP 47 tag (default "en-US")
+ *   locale                — BCP 47 tag
  *   placeholder           — input placeholder
  *   className             — extra class on the wrapper
  *   disabled              — disables the input
@@ -23,7 +24,7 @@ export function DateInput({
   value,
   defaultValue,
   onChange,
-  locale = "en-US",
+  locale: localeProp,
   placeholder = "Type a date…",
   className,
   disabled,
@@ -31,6 +32,8 @@ export function DateInput({
   onBlur,
   ...rest
 }) {
+  const providerLocale = useLocale()
+  const locale = localeProp ?? providerLocale ?? "en-US"
   const autoId = useId()
   const liveId = idProp ? `${idProp}-live` : `${autoId}-live`
 

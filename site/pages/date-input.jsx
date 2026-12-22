@@ -217,7 +217,7 @@ const [date, setDate] = useState(null)
         { name: "value", type: "Date | null", description: "Controlled date value" },
         { name: "defaultValue", type: "Date | null", description: "Initial value (uncontrolled)" },
         { name: "onChange", type: "(date: Date | null) => void", description: "Called when the parsed date changes" },
-        { name: "locale", type: "string", default: '"en-US"', description: "BCP 47 locale for parsing and formatting" },
+        { name: "locale", type: "string", default: '"en-US"', description: "BCP 47 locale for parsing and formatting; unset, it follows the nearest DirectionProvider's" },
         { name: "placeholder", type: "string", default: '"Type a date…"', description: "Input placeholder" },
         { name: "disabled", type: "boolean", description: "Disables the input" },
         { name: "className", type: "string", description: "Additional CSS classes" },
