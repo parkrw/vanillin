@@ -2315,4 +2315,56 @@ export default async function run({ page, baseUrl, test, eq, near, repoRoot }) {
       eq(await at("button.chart-legend-item").textContent(), "Visits")
     })
   })
+
+  const syncedPair = (extra = "") => ({ toString: () => `({ h, kit }) => () => {
+    const row = (n, i) => ({ n, v: i + 1, w: 9 - i })
+    const chart = (id, names) => h("div", { id, key: id }, h(kit.ChartContainer, { config: {}, style: { width: 400, height: 160 } },
+      h(kit.BarChart, { data: names.map(row), syncId: "probe-sync", accessibilityLayer: true },
+        h(kit.XAxis, { dataKey: "n" }), h(kit.Bar, { dataKey: "v" })${extra}, h(kit.ChartTooltip))))
+    return [chart("long", ["a", "b", "c", "d", "e", "f"]), chart("short", ["a", "b", "c"])]
+  }` })
+  const shortTipAfter = async (at, key) => {
+    await at("#long .chart-bar").last().hover()
+    await at("#long .chart-tooltip").waitFor()
+    eq((await at("#long .chart-tooltip").textContent()).startsWith("f"), true, "precondition: the long chart is on its sixth point")
+    eq(await at("#short .chart-tooltip").count(), 0, "precondition: the short chart has no such point")
+    await at("#short .chart-surface").evaluate((el) => el.focus({ preventScroll: true }))
+    await page.keyboard.press(key)
+    await at("#short .chart-tooltip").waitFor({ timeout: 2000 })
+    const text = await at("#short .chart-tooltip").textContent()
+    await page.keyboard.press("Escape")
+    await at("#long .chart-tooltip").waitFor({ state: "detached" })
+    await at("#short .chart-surface").evaluate((el) => el.blur())
+    await page.mouse.move(0, 0)
+    return text
+  }
+
+  await test("syncId: the first arrow in a chart shorter than its synced one lands on its last point, or its first", async () => {
+    await mount(chartPath, syncedPair(), async ({ at }) => {
+      eq((await shortTipAfter(at, "ArrowLeft")).slice(0, 1), "c", "back lands on the last")
+      eq((await shortTipAfter(at, "ArrowRight")).slice(0, 1), "a", "forward lands on the first")
+    })
+  })
+
+  await test("a chart with nothing to step to lets every arrow reach the page", async () => {
+    await mount(chartPath, ({ h, kit, log }) => () => {
+      const chart = (Root, props) => h("div", { key: Root.name, id: Root.name, onKeyDown: (event) => log.push(event.defaultPrevented) },
+        h(kit.ChartContainer, { config: {}, style: { width: 400, height: 120 } }, h(Root, { data: [], accessibilityLayer: true, ...props })))
+      return [chart(kit.FunnelChart), chart(kit.BoxPlot, { layout: "horizontal" }), chart(kit.CandlestickChart)]
+    }, async ({ at, log }) => {
+      const roots = ["#FunnelChart", "#BoxPlot", "#CandlestickChart"]
+      for (const root of roots) {
+        await at(`${root} .chart-surface`).focus()
+        for (const key of ["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight"]) await page.keyboard.press(key)
+      }
+      eq(await log(), JSON.stringify(Array(12).fill(false)))
+    })
+  })
+
+  await test("syncId: the first Up or Down in a chart shorter than its synced one picks a series at its last point", async () => {
+    await mount(chartPath, syncedPair(', h(kit.Bar, { dataKey: "w" })'), async ({ at }) => {
+      eq((await shortTipAfter(at, "ArrowDown")).slice(0, 1), "c")
+      eq((await shortTipAfter(at, "ArrowUp")).slice(0, 1), "c")
+    })
+  })
 }

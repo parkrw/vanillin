@@ -5,15 +5,15 @@
   "source": "github:parkrw/vanillin@v0.1.0",
   "requires": [],
   "files": {
-    "boxplot.jsx": "sha256-d/Rwe1bGxL/CzPvk2DG5MsFrYsNz1k8mgQrv82gMdhA=",
-    "candlestick.jsx": "sha256-uVqRGib3R+XIkW3zlgdR61BcMRgkhpL/BxqRZuSSdu4=",
+    "boxplot.jsx": "sha256-kRwF13mqyXDcPd2rpMkv9vGp6V8ksqPzh0dDrAj0ptw=",
+    "candlestick.jsx": "sha256-z2reeyQzuzZUB/T8jroEMIu9muaMg5zXVBJVtjNtGE0=",
     "chart.css": "sha256-c7Zc6J+uB5a9UnuO5DVSmqGUI2qbOHGL6eedvg+teng=",
     "chart.jsx": "sha256-eDntMbkEc3UOXGONlnbZAuMfnw6hjV66Hqmk5dnnZD0=",
-    "funnel.jsx": "sha256-fQYGiu8C84khgWVMVMT3UQJDNR6k3HCA+nBlxFxANcg=",
+    "funnel.jsx": "sha256-0Igzs45AYxPrgCBzKBJMHYqwV/jlMNMYXdA5acjHEeM=",
     "gauge.jsx": "sha256-mRuGXGjlfQZDJF2Zd0KBi7pMfMN79ezMOHuhmSdeiYc=",
     "heatmap.jsx": "sha256-TXcixZioJxGB0JbrZnhjxFxurod+dTyi3cVy4ZEkGW8=",
     "sankey.jsx": "sha256-YHT69GU7WM9BFt1lrQ2be7mViP6AJ3hGXLgZXNvUU+k=",
-    "seam.js": "sha256-TMtyKKbVjSZeupy6hg89/A2PUkz4Qo2G5ehnpR3B8KY=",
+    "seam.js": "sha256-GVw3l5o5fMMLsfpNgJCfrd6cyD+fTBGCmn5dx4onXAU=",
     "treemap.jsx": "sha256-yHQ85ofh/8VIH3QRzn9eCVWsYp3d8GGvfxJEu0cqBhY="
   }
 }

@@ -10,7 +10,7 @@ import { ToggleGroup, ToggleGroupItem } from "../../../ui/toggle-group/toggle-gr
 import { BILLING_TERMS } from "../console-data.js"
 import { CheckCircleIcon, DownloadIcon, LinkIcon, MailIcon, RocketIcon, SiteIcon, TerminalIcon, UploadIcon } from "../icons.jsx"
 import { Disclosure, InlineError, IssueGate, OrderSection } from "./form.jsx"
-import { money, siteName, siteOf, vdcCost } from "./pricing.js"
+import { money, siteName, siteOf } from "./pricing.js"
 import { download, mailtoHref, orderCsv, parseOrder, serializeOrder, shareUrlFor, showUrl } from "./share.js"
 import "../../../ui/button/button.css"
 import "../../../ui/copy-field/copy-field.css"
@@ -144,7 +144,7 @@ export function ReviewStep({ order, patch, touch, errors, issues, onGo, onImport
 const STAGES = ["Reserving capacity", "Carving the pools", "Attaching the network edge", "Writing images", "Booting machines"]
 const STAGE_MS = 700
 
-export function ProvisioningPanel({ deployed, consoleHref, onReset }) {
+export function ProvisioningPanel({ deployed, onReset }) {
   const [stage, setStage] = useState(0)
   useEffect(() => {
     if (stage >= STAGES.length) return
@@ -195,7 +195,6 @@ export function ProvisioningPanel({ deployed, consoleHref, onReset }) {
                 </div>
                 <CopyField value={`ssh ${user}@${ip}`} label="SSH" truncate="end" className="ck-order-copy" />
                 <CopyField value={ip} label="Public IPv4" truncate={false} className="ck-order-copy" />
-                <CopyField value={`${consoleHref}#vdc/${v.name}`} label="Console" truncate="end" className="ck-order-copy" />
               </div>
             )
           })}
@@ -222,4 +221,3 @@ export function ProvisioningPanel({ deployed, consoleHref, onReset }) {
 }
 
 export const deployLabelFor = (cost) => `Deploy — up to ${money(cost.totalWithTax)}/mo`
-export const orderCostOf = (vdcs, vms) => vdcs.reduce((sum, v) => sum + vdcCost(v, vms).total, 0)

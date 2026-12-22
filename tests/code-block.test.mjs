@@ -122,4 +122,88 @@ export default async function run({ page, baseUrl, test, eq, near }) {
       eq(await textUnderButton(long), 0, "scrolled lines under the button")
     })
   })
+
+  await test("a refused copy says so on the button, which then offers to copy again, and raises no page error", async () => {
+    await openHome(page)
+    const errors = []
+    const note = (error) => errors.push(error.message)
+    page.on("pageerror", note)
+    try {
+      await page.evaluate(() => {
+        navigator.clipboard.writeText = async () => {
+          window.__asked = true
+          throw new DOMException("Write permission denied.", "NotAllowedError")
+        }
+      })
+      const block = page.locator(studio).first()
+      await block.hover()
+      await block.getByRole("button", { name: "Copy code" }).click()
+      await block.getByRole("button", { name: "Copy failed" }).waitFor({ timeout: 5000 })
+      eq(await page.evaluate(() => window.__asked), true, "precondition: the clipboard refused")
+      await block.getByRole("button", { name: "Copy code" }).waitFor({ timeout: 5000 })
+      await block.locator(".pg-code-copy").click()
+      await block.getByRole("button", { name: "Copy failed" }).waitFor({ timeout: 5000 })
+      await page.evaluate(() => {
+        navigator.clipboard.writeText = async () => {}
+      })
+      await block.locator(".pg-code-copy").click()
+      await block.getByRole("button", { name: "Copied" }).waitFor({ timeout: 5000 })
+      eq(errors.join("; "), "")
+    } finally {
+      page.off("pageerror", note)
+    }
+  })
+
+  await test("without the async clipboard, as on a plain HTTP page, the button still copies the block's text", async () => {
+    await openHome(page)
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined })
+      document.addEventListener("copy", () => {
+        window.__copied = document.activeElement.value
+      })
+    })
+    eq(await page.evaluate(() => navigator.clipboard), undefined, "precondition: no async clipboard")
+    const block = page.locator(studio).first()
+    await block.hover()
+    await block.locator(".pg-code-copy").click()
+    await block.getByRole("button", { name: "Copied" }).waitFor({ timeout: 5000 })
+    eq(await page.evaluate(() => window.__copied), await block.locator("code").textContent())
+  })
+
+  await test("no component's install line runs under the copy button at 320", async () => {
+    await withTouch(320, async (phone) => {
+      await phone.goto(`${baseUrl}/#attachment-viewer`)
+      const install = phone.locator(".pg-install-block")
+      await install.waitFor()
+      eq(await install.locator("code").textContent(), "npx --no van add attachment-viewer")
+      eq(await textUnderButton(install), 0, "install line under the button")
+      await phone.evaluate(() => (document.documentElement.dir = "rtl"))
+      eq(await install.evaluate((el) => getComputedStyle(el).direction), "rtl", "precondition: the block reads right to left")
+      eq(await textUnderButton(install), 0, "install line under the button in RTL")
+    })
+  })
+
+  await test("without the async clipboard, a code block in the theme sheet still copies its text", async () => {
+    await openHome(page)
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined })
+      document.addEventListener("copy", () => {
+        window.__copied = document.activeElement.value
+      })
+    })
+    eq(await page.evaluate(() => navigator.clipboard), undefined, "precondition: no async clipboard")
+    await page.locator('[data-pg="theme-trigger"]').click()
+    try {
+      const block = page.locator(".pg-theme-panel .pg-code-block").first()
+      await block.waitFor()
+      eq(await page.locator("dialog.pg-theme-panel").evaluate((el) => el.matches(":modal")), true, "precondition: the sheet is modal")
+      await block.hover()
+      await block.locator(".pg-code-copy").click()
+      await block.getByRole("button", { name: /^(Copied|Copy failed)$/ }).waitFor({ timeout: 5000 })
+      eq(await block.locator(".pg-code-copy").getAttribute("aria-label"), "Copied")
+      eq(await page.evaluate(() => window.__copied), await block.locator("code").textContent())
+    } finally {
+      await page.keyboard.press("Escape")
+    }
+  })
 }

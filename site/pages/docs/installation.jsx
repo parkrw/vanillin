@@ -33,6 +33,14 @@ export default function InstallationPage() {
         step.
       </p>
 
+      <p>
+        Run <code>van</code> through <code>npx --no</code>, which uses the
+        copy your project installed and fails when there is none. Plain{" "}
+        <code>npx van</code> would download the unrelated <code>van</code>{" "}
+        package from npm. The one-off form above takes the place of{" "}
+        <code>npx --no van</code>.
+      </p>
+
       <h3>2. Scaffold the project</h3>
 
       <p>
@@ -41,7 +49,7 @@ export default function InstallationPage() {
         and copies the base stylesheets.
       </p>
 
-      <CodeBlock language="bash" code="van init" />
+      <CodeBlock language="bash" code="npx --no van init" />
 
       <p>
         It reads <code>package.json</code> for framework detection
@@ -89,9 +97,9 @@ import "./styles/van.css"`} />
         <code>dialog</code> and <code>button</code> with it.
       </p>
 
-      <CodeBlock language="bash" code={`van add button dialog card
+      <CodeBlock language="bash" code={`npx --no van add button dialog card
 # or add everything at once
-van add --all`} />
+npx --no van add --all`} />
 
       <p>
         Run bare <code>van add</code> in a terminal for an interactive
@@ -119,7 +127,7 @@ function App() {
         Edit <code>van.config.json</code> and regenerate:
       </p>
 
-      <CodeBlock language="bash" code="van build" />
+      <CodeBlock language="bash" code="npx --no van build" />
 
       <p>
         See <a href="#configuration">Configuration</a> for the full

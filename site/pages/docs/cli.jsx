@@ -12,7 +12,7 @@ export default function CliPage() {
         vanillin at runtime. Node 18.17 or newer, stdlib only, no dependencies.
       </p>
 
-      <CodeBlock language="bash" code="van <command> [options]" />
+      <CodeBlock language="bash" code="npx --no van <command> [options]" />
 
       <p>
         Install with <code>npm i -D github:parkrw/vanillin</code> to
@@ -37,7 +37,7 @@ export default function CliPage() {
         package, stops <code>init</code> before it writes anything.
       </p>
 
-      <CodeBlock language="bash" code="van init" />
+      <CodeBlock language="bash" code="npx --no van init" />
 
       <p>
         Writes <code>van.config.json</code> with detected{" "}
@@ -71,9 +71,11 @@ export default function CliPage() {
         unknown names fail immediately.
       </p>
 
-      <CodeBlock language="bash" code={`van add button dialog card
-van add --all          # every component you don't have yet
-van add --dry-run      # print what would be written, write nothing`} />
+      <CodeBlock language="bash" code={`npx --no van add button dialog card
+# every component not yet installed
+npx --no van add --all
+# print what would be written, write nothing
+npx --no van add --dry-run`} />
 
       <p>
         Run bare <code>van add</code> in a terminal for an interactive
@@ -139,9 +141,12 @@ van add --dry-run      # print what would be written, write nothing`} />
         non-zero when anything differs, so it works as a CI drift check.
       </p>
 
-      <CodeBlock language="bash" code={`van diff              # everything installed
-van diff button       # one component and its dependencies
-van diff --all        # include unchanged files in output`} />
+      <CodeBlock language="bash" code={`# everything installed
+npx --no van diff
+# one component and its dependencies
+npx --no van diff button
+# include unchanged files in output
+npx --no van diff --all`} />
 
       <p>
         File states: <strong>edited locally</strong> (your file
@@ -214,9 +219,12 @@ van diff --all        # include unchanged files in output`} />
         the command exits 1 when any file failed or is left in conflict.
       </p>
 
-      <CodeBlock language="bash" code={`van update            # everything installed
-van update button     # one component and its dependencies
-van update --overwrite  # take the kit's copy where both sides changed`} />
+      <CodeBlock language="bash" code={`# everything installed
+npx --no van update
+# one component and its dependencies
+npx --no van update button
+# take the kit copy where both sides changed
+npx --no van update --overwrite`} />
 
       <p>
         <code>--overwrite</code> replaces a file that both you and the kit
@@ -240,7 +248,7 @@ van update --overwrite  # take the kit's copy where both sides changed`} />
         line are lost.
       </p>
 
-      <CodeBlock language="bash" code="van build" />
+      <CodeBlock language="bash" code="npx --no van build" />
 
       <p>
         See <a href="#configuration">Configuration</a> for the full
@@ -254,7 +262,7 @@ van update --overwrite  # take the kit's copy where both sides changed`} />
         with a checkmark. Shows dependency information for each.
       </p>
 
-      <CodeBlock language="bash" code="van list" />
+      <CodeBlock language="bash" code="npx --no van list" />
 
       <h3>Without a terminal</h3>
 
@@ -314,7 +322,7 @@ van update --overwrite  # take the kit's copy where both sides changed`} />
         </li>
         <li><code>--silent</code>: suppress non-error output</li>
         <li><code>--no-color</code>: disable ANSI colour</li>
-        <li><code>--help</code>, <code>--version</code></li>
+        <li><code>--help</code>, <code>--version</code>: with no command, npx needs <code>npx --no -- van --help</code></li>
       </ul>
     </>
   )

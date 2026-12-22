@@ -25,7 +25,7 @@ const FIELD_STEP = {
   addons: "addons",
   name: "checkout",
 }
-export const stepOfField = (field) => FIELD_STEP[field] ?? "checkout"
+export const stepOfField = (field) => FIELD_STEP[field.split(":").at(-1)] ?? "checkout"
 
 export const money = (n) => n.toLocaleString("en-US", { style: "currency", currency: "USD" })
 export const siteName = (id) => ORDER_SITES.find((s) => s.id === id)?.name ?? id
@@ -105,9 +105,10 @@ export function vmDraw(vdcId, vms) {
           gb: d.gb + leadingNumber(size.ram) * v.count,
           disk: d.disk + leadingNumber(size.disk) * v.count,
           licensed: d.licensed + (isLicensed(v.image) ? v.count : 0),
+          ips: d.ips + (v.publicIp ? v.count : 0),
         }
       },
-      { count: 0, ghz: 0, gb: 0, disk: 0, licensed: 0 }
+      { count: 0, ghz: 0, gb: 0, disk: 0, licensed: 0, ips: 0 }
     )
 }
 
@@ -208,17 +209,21 @@ export function issuesOf(draft, vms, vdcs = []) {
   const name = (draft.name ?? "").trim()
   if (!name) issues.set("name", "Give the vDC a name.")
   else if (!NAME_RE.test(name)) issues.set("name", "Lower-case letters, digits and dashes only, starting with a letter.")
-  else if (vdcs.some((v) => v.id !== draft.id && v.name === name)) issues.set("name", `Another vDC in this order is already called ${name}.`)
+  else if (vdcs.some((v) => v.id !== draft.id && v.name.trim() === name)) issues.set("name", `Another vDC in this order is already called ${name}.`)
   if (!siteOf(draft.site)) issues.set("site", "Pick a site.")
   if (!softwareOf(draft.image) && !MACHINE_IMAGES.some((i) => i.name === draft.image)) issues.set("image", "Pick an image for new machines.")
   const draw = vmDraw(draft.id, vms)
-  const [cpuPool, ramPool] = POOLS
+  const [cpuPool, ramPool, ipPool] = POOLS
   const overdraw = (need, have, pool) =>
     need > pool.max
       ? `The machines draw ${need} ${pool.unit}; the ${pool.name} tops out at ${pool.max}. Remove a machine or shrink one.`
       : `The machines draw ${need} ${pool.unit}; the ${pool.name} holds ${have}. Grow the pool or shrink a machine.`
   if (draw.ghz > draft.cpu) issues.set("cpu", overdraw(draw.ghz, draft.cpu, cpuPool))
   if (draw.gb > draft.ram) issues.set("ram", overdraw(draw.gb, draft.ram, ramPool))
+  if (draw.ips > draft.ips) {
+    const fix = draw.ips > ipPool.max ? "Turn" : "Add addresses or turn"
+    issues.set("ips", `The machines need ${draw.ips} public IPv4; the vDC has ${draft.ips}. ${fix} Public IP off on a machine.`)
+  }
   const storageGb = STORAGE_TIERS.reduce((gb, t) => gb + draft.storage[t.id], 0)
   if (storageGb === 0 && draw.count > 0) issues.set("storage", "Machines need a boot volume: put storage on at least one tier.")
   else if (draw.disk > storageGb) issues.set("storage", `Boot volumes need ${draw.disk.toLocaleString("en-US")} GB; ${storageGb.toLocaleString("en-US")} GB is provisioned.`)
@@ -227,6 +232,11 @@ export function issuesOf(draft, vms, vdcs = []) {
   if (draft.protection !== "none" && draft.drSite === draft.site) issues.set("drSite", "The replica must live at a different site from the primary.")
   if (draft.ips === 0 && draft.addons.some((a) => a === "vpn" || a === "ddos")) issues.set("addons", "The VPN gateway and the DDoS shield need a public address.")
   return issues
+}
+
+export function problemVdcs({ vdcs, draft, vms }) {
+  const all = [...vdcs, draft]
+  return all.map((vdc) => ({ vdc, issues: issuesOf(vdc, vms, all) })).filter(({ issues }) => issues.size > 0)
 }
 
 export function issuesByStep(issues) {
@@ -349,6 +359,18 @@ export function sanitizeVm(raw, seq, vdcIds, vdcAccess = {}) {
   }
 }
 
+function withOwnIds(raws, vdcs, rawVms) {
+  const taken = new Set([...vdcs.map((v) => v.id), ...rawVms.map((vm) => vm?.vdc)])
+  return vdcs.map((vdc, i) => {
+    const holder = raws.findIndex((raw) => raw?.id === vdc.id)
+    if (holder === -1 || holder === i) return vdc
+    let n = 1
+    while (taken.has(`vdc-${n}`)) n++
+    taken.add(`vdc-${n}`)
+    return { ...vdc, id: `vdc-${n}` }
+  })
+}
+
 const MAX_VDCS = 50
 const MAX_VMS = 500
 
@@ -358,14 +380,15 @@ const MAX_VMS = 500
 export function sanitizeOrder(raw) {
   const src = raw?.order ?? raw
   if (!src || typeof src !== "object" || (!Array.isArray(src.vdcs) && !src.draft)) return null
-  const rawVdcs = (Array.isArray(src.vdcs) ? src.vdcs : []).slice(0, MAX_VDCS)
-  const vdcs = rawVdcs.map((v, i) => sanitizeVdc(v, i + 1))
-  const draft = sanitizeVdc(src.draft, vdcs.length + 1)
-  const ids = [...vdcs.map((v) => v.id), draft.id]
-  const vdcAccess = Object.fromEntries([...rawVdcs, src.draft].map((v, i) => [ids[i], v?.access]))
+  const raws = [...(Array.isArray(src.vdcs) ? src.vdcs : []).slice(0, MAX_VDCS), src.draft]
+  const rawVms = (Array.isArray(src.vms) ? src.vms : []).slice(0, MAX_VMS)
+  const all = withOwnIds(raws, raws.map((v, i) => sanitizeVdc(v, i + 1)), rawVms)
+  const vdcs = all.slice(0, -1)
+  const draft = all.at(-1)
+  const ids = all.map((v) => v.id)
+  const vdcAccess = Object.fromEntries(raws.map((v, i) => [ids[i], v?.access]))
   const seen = new Set()
-  const vms = (Array.isArray(src.vms) ? src.vms : [])
-    .slice(0, MAX_VMS)
+  const vms = rawVms
     .map((vm, i) => sanitizeVm(vm, i + 1, ids, vdcAccess))
     .filter((vm) => vm && !seen.has(vm.id) && seen.add(vm.id))
   const seq = Math.max(vdcs.length + 1, ...ids.map((id) => Number(id.slice(4)) || 0))

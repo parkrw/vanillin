@@ -394,4 +394,25 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
       eq((await at('select[aria-label="Month"]').evaluateAll((els) => els.map((el) => el.value))).join(), "4,5", "May and June")
     })
   })
+
+  for (const timezoneId of ["Europe/Berlin", "America/Los_Angeles"]) {
+    await test(`in ${timezoneId} the day and range print as picked`, async () => {
+      const context = await page.context().browser().newContext({ timezoneId })
+      try {
+        const there = await context.newPage()
+        await there.goto(`${baseUrl}/#calendar`)
+        const at = (pg) => there.locator(`[data-pg="${pg}"]`)
+        const pick = async (demo, ...keys) => {
+          for (const key of keys) await at(demo).locator(`[data-day-key="${key}"]`).click()
+          return at(`${demo}-state`).textContent()
+        }
+        eq(await pick("cal-single"), "2026-01-15", "the day the demo starts on")
+        eq(await pick("cal-single", "2026-01-20"), "2026-01-20")
+        eq(await pick("cal-range", "2026-01-12", "2026-01-16"), "2026-01-12 → 2026-01-16")
+        eq(await there.evaluate(() => new Intl.DateTimeFormat().resolvedOptions().timeZone), timezoneId, "precondition: the page's time zone")
+      } finally {
+        await context.close()
+      }
+    })
+  }
 }

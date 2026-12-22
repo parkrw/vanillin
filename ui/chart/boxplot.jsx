@@ -161,27 +161,16 @@ export function BoxPlot({
   }
 
   const tooltipEl = parts.tooltip
-  const { activeIndex, pointer, layoutRef, activate, surface, keyboard } = useActiveIndex({
+  const { activeIndex, pointer, layoutRef, surface, keyboard } = useActiveIndex({
     count: model.boxes.length,
     defaultIndex: tooltipEl?.props.defaultIndex,
     trigger: tooltipEl?.props.trigger,
     indexAt: model.indexAt,
     syncId,
+    upDownSteps: horizontal,
   })
   const refs = useComposedRefs(layoutRef, props.ref)
-  // A horizontal plot lists its boxes down the screen, so up and down step as
-  // well. Arrows are handled here rather than by the shared handler so that an
-  // index with no box here (one a larger synced chart handed over) counts as
-  // none, as the heatmap does: forward lands on the first box, back on the last.
-  const onKeyDown = (event) => {
-    const step = { ArrowLeft: -1, ArrowRight: 1, ...(horizontal ? { ArrowUp: -1, ArrowDown: 1 } : {}) }[event.key]
-    const count = model.boxes.length
-    if (step == null || !count) return keyboard.onKeyDown(event)
-    event.preventDefault()
-    const from = activeIndex != null && activeIndex < count ? activeIndex : null
-    activate(step > 0 ? Math.min(count - 1, (from ?? -1) + 1) : Math.max(0, (from ?? count) - 1), "keyboard")
-  }
-  const a11y = surfaceA11y(accessibilityLayer, ariaLabel != null || ariaLabelledBy != null, { ...keyboard, onKeyDown })
+  const a11y = surfaceA11y(accessibilityLayer, ariaLabel != null || ariaLabelledBy != null, keyboard)
 
   const legendEl = parts.legend
   const legendTop = legendEl && legendEl.props.verticalAlign === "top"

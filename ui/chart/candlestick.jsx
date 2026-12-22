@@ -145,17 +145,7 @@ function useSharedChart({ model, parts, syncId, accessibilityLayer, ariaLabel, a
       }
     }, [parts.unknown.length, parts.stray.length, parts.duplicates.length])
   }
-  // An index with no row here (one a longer synced chart handed over) counts as
-  // none, as in the box plot: forward lands on the first row, back on the last.
-  const onKeyDown = (event) => {
-    const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key]
-    const count = model.category.count
-    if (step == null || !count) return active.keyboard.onKeyDown(event)
-    event.preventDefault()
-    const from = active.activeIndex != null && active.activeIndex < count ? active.activeIndex : null
-    active.activate(step > 0 ? Math.min(count - 1, (from ?? -1) + 1) : Math.max(0, (from ?? count) - 1), "keyboard")
-  }
-  const a11y = surfaceA11y(accessibilityLayer, ariaLabel != null || ariaLabelledBy != null, { ...active.keyboard, onKeyDown })
+  const a11y = surfaceA11y(accessibilityLayer, ariaLabel != null || ariaLabelledBy != null, active.keyboard)
   return { ...active, a11y }
 }
 

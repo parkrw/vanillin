@@ -158,12 +158,13 @@ export default function ContractsPage() {
         as a CI drift check.
       </p>
 
-      <CodeBlock language="bash" code={`van diff
+      <CodeBlock language="bash" code={`npx --no van diff
 # button (installed from v0.1.0)
 #   button.jsx: up to date
 #   button.css: edited locally
 
-van diff --all    # include unchanged files in output`} />
+# include unchanged files in output
+npx --no van diff --all`} />
 
       <p>
         <code>van update</code> merges upstream changes into installed

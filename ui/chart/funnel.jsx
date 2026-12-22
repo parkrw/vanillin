@@ -172,27 +172,17 @@ export function FunnelChart({
   }
 
   const tooltipEl = parts.tooltip
-  const { activeIndex, pointer, layoutRef, activate, surface, keyboard } = useActiveIndex({
+  const { activeIndex, pointer, layoutRef, surface, keyboard } = useActiveIndex({
     count: model.stages.length,
     defaultIndex: tooltipEl?.props.defaultIndex,
     trigger: tooltipEl?.props.trigger,
     indexAt: model.indexAt,
     syncId,
+    upDownSteps: true,
   })
   const refs = useComposedRefs(layoutRef, props.ref)
-  // Stages run down the screen, so Up and Down step as well as Left and Right.
-  // An index with no stage here (one a larger synced chart handed over) counts
-  // as none: forward lands on the first stage, back on the last.
-  const onKeyDown = (event) => {
-    const step = { ArrowUp: -1, ArrowDown: 1, ArrowLeft: -1, ArrowRight: 1 }[event.key]
-    const count = model.stages.length
-    if (step == null || !count) return keyboard.onKeyDown(event)
-    event.preventDefault()
-    const from = activeIndex != null && activeIndex < count ? activeIndex : null
-    activate(step > 0 ? Math.min(count - 1, (from ?? -1) + 1) : Math.max(0, (from ?? count) - 1), "keyboard")
-  }
   const labelled = ariaLabel != null || ariaLabelledBy != null
-  const a11y = surfaceA11y(accessibilityLayer, labelled, { ...keyboard, onKeyDown })
+  const a11y = surfaceA11y(accessibilityLayer, labelled, keyboard)
   const ownSummary = accessibilityLayer && ariaDescribedBy == null
 
   const legendEl = parts.legend
