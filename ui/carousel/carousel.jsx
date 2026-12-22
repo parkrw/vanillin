@@ -59,37 +59,39 @@ export function Carousel({
     return el ? Array.from(el.querySelectorAll(":scope > .carousel-item")) : []
   }, [])
 
-  /** Measure distance between an item rect and the container rect at the given alignment. */
-  const alignDist = useCallback(
-    (cr, ir) => {
+  /** Compute the scroll offset delta to align a given element to the current snap alignment. */
+  const alignOffset = useCallback(
+    (el, item) => {
+      const cr = el.getBoundingClientRect()
+      const ir = item.getBoundingClientRect()
       if (vertical) {
-        if (align === "center") return Math.abs((ir.top + ir.height / 2) - (cr.top + cr.height / 2))
-        if (align === "end") return Math.abs(ir.bottom - cr.bottom)
-        return Math.abs(ir.top - cr.top)
+        if (align === "center") return (ir.top + ir.height / 2) - (cr.top + cr.height / 2)
+        if (align === "end") return ir.bottom - cr.bottom
+        return ir.top - cr.top
       }
       if (direction === "rtl") {
-        if (align === "center") return Math.abs((ir.left + ir.width / 2) - (cr.left + cr.width / 2))
-        if (align === "end") return Math.abs(ir.left - cr.left)
-        return Math.abs(ir.right - cr.right) // start in RTL = right edge
+        if (align === "center") return (ir.left + ir.width / 2) - (cr.left + cr.width / 2)
+        if (align === "end") return ir.left - cr.left
+        return ir.right - cr.right
       }
-      if (align === "center") return Math.abs((ir.left + ir.width / 2) - (cr.left + cr.width / 2))
-      if (align === "end") return Math.abs(ir.right - cr.right)
-      return Math.abs(ir.left - cr.left)
+      if (align === "center") return (ir.left + ir.width / 2) - (cr.left + cr.width / 2)
+      if (align === "end") return ir.right - cr.right
+      return ir.left - cr.left
     },
     [align, direction, vertical]
   )
 
   /** Item, clones included, whose snap edge is closest to the container's snap edge. */
   const nearestItem = useCallback(() => {
-    const cr = contentRef.current?.getBoundingClientRect()
+    const el = contentRef.current
     let best = null
     let bestDist = Infinity
     for (const item of getItems()) {
-      const dist = alignDist(cr, item.getBoundingClientRect())
+      const dist = Math.abs(alignOffset(el, item))
       if (dist < bestDist) { bestDist = dist; best = item }
     }
     return best
-  }, [alignDist, getItems])
+  }, [alignOffset, getItems])
 
   /** Index of the item closest to the snap edge; a clone gives the index of its source. */
   const snapIndex = useCallback(() => {
@@ -136,28 +138,6 @@ export function Carousel({
     announcedRef.current = selectedIndex
     emit("select")
   }, [emit, selectedIndex])
-
-  /** Compute the scroll offset delta to align a given element to the current snap alignment. */
-  const alignOffset = useCallback(
-    (el, item) => {
-      const cr = el.getBoundingClientRect()
-      const ir = item.getBoundingClientRect()
-      if (vertical) {
-        if (align === "center") return (ir.top + ir.height / 2) - (cr.top + cr.height / 2)
-        if (align === "end") return ir.bottom - cr.bottom
-        return ir.top - cr.top
-      }
-      if (direction === "rtl") {
-        if (align === "center") return (ir.left + ir.width / 2) - (cr.left + cr.width / 2)
-        if (align === "end") return ir.left - cr.left
-        return ir.right - cr.right
-      }
-      if (align === "center") return (ir.left + ir.width / 2) - (cr.left + cr.width / 2)
-      if (align === "end") return ir.right - cr.right
-      return ir.left - cr.left
-    },
-    [align, direction, vertical]
-  )
 
   const liveStepGoal = useCallback(() => {
     const goal = stepGoalRef.current
@@ -252,6 +232,8 @@ export function Carousel({
 
   const onKeyDown = useCallback(
     (e) => {
+      if (e.defaultPrevented) return
+      if (e.target.isContentEditable || e.target.matches("input, textarea, select")) return
       let action
       if (vertical) {
         if (e.key === "ArrowUp") action = "prev"

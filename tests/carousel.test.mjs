@@ -1404,4 +1404,48 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       eq(await log(), "[[1,true]]")
     })
   })
+
+  await test("arrows a field or a widget inside a slide uses leave the slide alone", async () => {
+    await mount(["ui/carousel/carousel.jsx"], ({ h, kit }) => () =>
+      h("div", null, ["horizontal", "vertical"].map((orientation) =>
+        h(kit.Carousel, { key: orientation, orientation, id: orientation }, h(kit.CarouselContent, { style: { height: 90 } },
+          h(kit.CarouselItem, null,
+            h("input", { defaultValue: "abc" }),
+            h("textarea", { defaultValue: "abc", rows: 1 }),
+            h("select", { defaultValue: "b" }, ["a", "b", "c"].map((v) => h("option", { key: v }, v))),
+            h("p", { contentEditable: true, suppressContentEditableWarning: true }, "abc"),
+            h("div", { role: "slider", "aria-valuenow": 1, tabIndex: 0, onKeyDown: (e) => e.preventDefault() }),
+            h("button", { type: "button" }, "Plain")),
+          [2, 3].map((n) => h(kit.CarouselItem, { key: n }, h("div", { style: { height: 90 } }, n))))))),
+    async ({ at }) => {
+      const scrolled = (id) => at(`#${id} .carousel-content`).evaluate((el) => Math.round(el.scrollLeft + el.scrollTop))
+      const press = async (id, sel, key) => {
+        await at(`#${id} ${sel}`).focus()
+        return at(`#${id} ${sel}`).evaluate((el, key) =>
+          el.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })), key)
+      }
+
+      await at("#horizontal input").focus()
+      await at("#horizontal input").evaluate((el) => el.setSelectionRange(1, 1))
+      await page.keyboard.press("ArrowRight")
+      eq(await at("#horizontal input").evaluate((el) => el.selectionStart), 2, "the caret moves")
+      await page.keyboard.press("ArrowLeft")
+      eq(await at("#horizontal input").evaluate((el) => el.selectionStart), 1, "and back")
+
+      for (const [id, key] of [["horizontal", "ArrowRight"], ["vertical", "ArrowDown"]]) {
+        for (const sel of ["input", "textarea", "select", "p"])
+          eq(await press(id, sel, key), true, `${id} ${sel}: the browser keeps the arrow`)
+        await press(id, "[role=slider]", key)
+        await page.waitForTimeout(300)
+        eq(await scrolled(id), 0, `${id}: the slide stays`)
+
+        await at(`#${id} button:text("Plain")`).focus()
+        await page.keyboard.press(key)
+        await page.waitForFunction((id) => {
+          const el = document.querySelector(`#probe #${id} .carousel-content`)
+          return el.scrollLeft + el.scrollTop > 50
+        }, id)
+      }
+    })
+  })
 }

@@ -102,7 +102,7 @@ import "./ui/resizable/resizable.css"
           </div>
         </ComponentPreview>
         <p className="pg-desc">
-          Panels need <code>id</code> only when the group persists its layout, but giving every panel one keeps the saved key stable if you reorder them.
+          Panels need <code>id</code> only when the group persists its layout, but giving every panel one keeps the saved key the same when the code around the group changes.
         </p>
       </section>
 
@@ -274,8 +274,9 @@ const [sidebarState, setSidebarState] = useState("expanded")
         <p>
           Pass <code>autoSaveId</code> to persist the layout to localStorage.
           Resize the panels below, then reload the page: the layout restores
-          without a flash. Storage is keyed by panel IDs and count, so a saved
-          3-panel layout is silently dropped if the group changes to 2 panels.
+          without a flash. A resize saves the layout for that list of
+          panel IDs, in order, so a group that goes from 3 panels to 2 and back
+          restores a 3-panel layout you have resized.
         </p>
         <ComponentPreview code={`<ResizablePanelGroup direction="horizontal" autoSaveId="demo-persistent">
   <ResizablePanel id="p-left" defaultSize={35} minSize={15}>
@@ -299,7 +300,7 @@ const [sidebarState, setSidebarState] = useState("expanded")
           </div>
         </ComponentPreview>
         <p className="pg-desc">
-          Writes are debounced, so dragging does not hammer localStorage. A layout whose stored payload no longer matches the panel list falls back to <code>defaultSize</code> rather than restoring something wrong.
+          Writes are debounced, so dragging does not hammer localStorage. A group that mounts with no layout saved for its panels starts from <code>defaultSize</code> rather than restoring something wrong. Where the browser blocks storage, the group works and saves nothing.
         </p>
       </section>
 
@@ -383,6 +384,9 @@ const [sidebarState, setSidebarState] = useState("expanded")
         </ComponentPreview>
         <p className="pg-desc">
           A drag moves the two panels either side of the handle and leaves the rest alone, so the group total always stays at 100.
+        </p>
+        <p className="pg-desc">
+          Panels can mount and unmount at any time. A new one takes its <code>defaultSize</code>, or an equal share without one, and the others make room in proportion to their size above <code>minSize</code>. If that is too little, the new panel shrinks toward its own <code>minSize</code> too, and only minimums that cannot fit together are broken. When one leaves, the others fill its space the same way. A collapsed panel stays collapsed while another panel is open. With <code>autoSaveId</code>, a layout already saved for the new list of panels wins.
         </p>
       </section>
 

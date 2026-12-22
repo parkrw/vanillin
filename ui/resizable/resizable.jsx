@@ -55,12 +55,93 @@ function resolveDelta(idx, raw, sizes, cs) {
   const a = sizes[idx]
   const b = sizes[idx + 1]
   if (cs[idx] == null || cs[idx + 1] == null) return 0
-  let nA = clampSize(a + raw, cs[idx], a)
+  const [cA, cB] = reachableLimits([a, b], [cs[idx], cs[idx + 1]])
+  let nA = clampSize(a + raw, cA, a)
   let d = nA - a
-  const nB = clampSize(b - d, cs[idx + 1], b)
+  const nB = clampSize(b - d, cB, b)
   d = b - nB
-  nA = clampSize(a + d, cs[idx], a)
+  nA = clampSize(a + d, cA, a)
   return nA - a
+}
+
+const total = (values) => values.reduce((sum, value) => sum + value, 0)
+
+function reachableLimits(sizes, cs) {
+  const sum = total(sizes)
+  const least = total(
+    cs.map((c) => (c.collapsible ? c.collapsedSize : c.minSize) ?? 0)
+  )
+  const most = total(cs.map((c) => c.maxSize ?? 100))
+  return cs.map((c, i) => {
+    const size = sizes[i]
+    const min = c.minSize ?? 0
+    const collapsed = c.collapsible && size <= (c.collapsedSize ?? 0) + 0.01
+    return {
+      ...c,
+      minSize: least > sum + 1e-6 ? 0 : collapsed ? min : Math.min(min, size),
+      maxSize: most < sum - 1e-6 ? 100 : Math.max(c.maxSize ?? 100, size),
+    }
+  })
+}
+
+function defaultLayout(cs) {
+  const unset = cs.filter((c) => c.defaultSize == null).length
+  const left = 100 - total(cs.map((c) => c.defaultSize ?? 0))
+  const share = unset > 0 ? Math.max(0, left) / unset : 0
+  return cs.map((c) => c.defaultSize ?? share)
+}
+
+function fillTo100(sizes, weights, caps) {
+  const rest = 100 - total(sizes)
+  if (Math.abs(rest) < 1e-6) return sizes
+  const sum = total(weights)
+  if (sum <= 0 || sum + rest < -1e-6) return null
+  const ratio = Math.max(rest / sum, -1)
+  const next = sizes.map((size, i) => size + ratio * weights[i])
+  const over = next.map(
+    (size, i) => rest > 0 && weights[i] > 0 && size > caps[i]
+  )
+  if (!over.includes(true)) return next
+  return fillTo100(
+    sizes.map((size, i) => (over[i] ? Math.max(size, caps[i]) : size)),
+    weights.map((weight, i) => (over[i] ? 0 : weight)),
+    caps
+  )
+}
+
+function fitLayout(known, cs) {
+  if (known.every((size) => size == null)) return defaultLayout(cs)
+  const equal = 100 / cs.length
+  const wanted = cs.map((c, i) => known[i] ?? c.defaultSize ?? equal)
+  const collapsed = cs.map(
+    (c, i) => c.collapsible && wanted[i] <= (c.collapsedSize ?? 0) + 0.01
+  )
+  const shut = collapsed.every(Boolean) ? cs.map(() => false) : collapsed
+  const sizes = cs.map((c, i) => {
+    if (shut[i]) return c.collapsedSize ?? 0
+    if (collapsed[i]) return c.minSize ?? c.collapsedSize ?? 0
+    return clampSize(wanted[i], c, wanted[i])
+  })
+  const room = sizes.map((size, i) =>
+    Math.max(0, size - (cs[i].minSize ?? cs[i].collapsedSize ?? 0))
+  )
+  const growing = total(sizes) < 100
+  const open = sizes.map((size, i) => {
+    if (shut[i]) return 0
+    return growing ? Math.max(size, 1) : size
+  })
+  const spare = growing ? open : room
+  const ofKnown = (weights) =>
+    weights.map((weight, i) => (known[i] == null ? 0 : weight))
+  const caps = cs.map((c) => c.maxSize ?? 100)
+  const uncapped = cs.map(() => Infinity)
+  return (
+    fillTo100(sizes, ofKnown(room), caps) ??
+    fillTo100(sizes, ofKnown(spare), caps) ??
+    fillTo100(sizes, spare, caps) ??
+    fillTo100(sizes, open, uncapped) ??
+    cs.map(() => equal)
+  )
 }
 
 // ——— Storage helpers ———
@@ -104,8 +185,8 @@ function writeStorage(storage, key, sizes) {
  * via proportional flex-grow. Handles between panels drive the resize.
  *
  * Panels register in their layout effects (children-first); the group's own
- * layout effect sorts by DOM position and computes the initial layout from
- * `defaultSize` props before the browser paints.
+ * layout effect sorts by DOM position and lays out each new set of panels
+ * before the browser paints.
  */
 export function ResizablePanelGroup({
   direction = "horizontal",
@@ -131,30 +212,17 @@ export function ResizablePanelGroup({
   const dir = useDirection()
   /** Bumped on every committed layout change; forces children to re-read. */
   const [version, setVersion] = useState(0)
-  /** Track whether this is the initial mount (suppress onResize on mount). */
-  const mountedRef = useRef(false)
-  /** Debounce timer for storage writes. */
-  const saveTimerRef = useRef(null)
+  /** Storage key → { timer, sizes } of its debounced write. */
+  const pendingSavesRef = useRef({})
 
   // Resolve storage lazily — never touch localStorage at module scope.
   const getStorage = useCallback(() => {
-    if (storageProp) return storageProp
-    if (typeof window !== "undefined" && window.localStorage)
-      return window.localStorage
-    return null
+    try {
+      return storageProp || window.localStorage
+    } catch {
+      return null
+    }
   }, [storageProp])
-
-  // Sort registered panels by DOM position.
-  const reorder = useCallback(() => {
-    const entries = [...panelsRef.current.entries()]
-    entries.sort((a, b) =>
-      a[0].compareDocumentPosition(b[0]) & Node.DOCUMENT_POSITION_FOLLOWING
-        ? -1
-        : 1
-    )
-    orderRef.current = entries.map(([el]) => el)
-    return entries
-  }, [])
 
   // Constraints array in DOM order.
   const getConstraints = useCallback(
@@ -193,24 +261,29 @@ export function ResizablePanelGroup({
         (el) => panelsRef.current.get(el)?.id
       )
       if (ids.some((id) => id == null)) return
-      clearTimeout(saveTimerRef.current)
-      saveTimerRef.current = setTimeout(() => {
-        writeStorage(s, storageKey(autoSaveId, ids), sizes)
+      const key = storageKey(autoSaveId, ids)
+      const pending = pendingSavesRef.current
+      clearTimeout(pending[key]?.timer)
+      const timer = setTimeout(() => {
+        delete pending[key]
+        writeStorage(s, key, sizes)
       }, SAVE_DEBOUNCE)
+      pending[key] = { timer, sizes }
     },
     [autoSaveId, getStorage]
   )
 
   // Commit sizes to React state and fire callbacks.
   const commitSizes = useCallback(
-    (sizes, { isMount = false } = {}) => {
+    (sizes, { save = true } = {}) => {
       const prevSizes = sizesRef.current
       sizesRef.current = sizes
+      writeSizes(sizes)
       setVersion((v) => v + 1)
       onLayoutRef.current?.(sizes)
 
       // Fire per-panel callbacks (onResize, onCollapse, onExpand) but not on mount.
-      if (!isMount && prevSizes) {
+      if (prevSizes) {
         const order = orderRef.current
         const cs = order.map((el) => panelsRef.current.get(el) || {})
         for (let i = 0; i < order.length; i++) {
@@ -238,9 +311,9 @@ export function ResizablePanelGroup({
         }
       }
 
-      if (!isMount) persistLayout(sizes)
+      if (save) persistLayout(sizes)
     },
-    [persistLayout]
+    [persistLayout, writeSizes]
   )
 
   // Keyboard / committed resize.
@@ -260,18 +333,18 @@ export function ResizablePanelGroup({
 
   // Imperative resize for pointer drag — writes to DOM, skips React commit.
   const adjustImperative = useCallback(
-    (handleIndex, rawDelta) => {
-      const sizes = sizesRef.current
-      if (!sizes) return
-      const d = resolveDelta(handleIndex, rawDelta, sizes, getConstraints())
-      if (Math.abs(d) < 0.01) return
-      const next = [...sizes]
+    (startSizes, handleIndex, rawDelta) => {
+      const d = resolveDelta(handleIndex, rawDelta, startSizes, getConstraints())
+      const next = [...startSizes]
       next[handleIndex] += d
       next[handleIndex + 1] -= d
+      if (Math.abs(next[handleIndex] - sizesRef.current[handleIndex]) < 0.01)
+        return
       writeSizes(next)
       sizesRef.current = next
+      persistLayout(next)
     },
-    [getConstraints, writeSizes]
+    [getConstraints, writeSizes, persistLayout]
   )
 
   // Programmatic setLayout: set all panel sizes at once.
@@ -312,46 +385,44 @@ export function ResizablePanelGroup({
     return () => panelsRef.current.delete(el)
   }, [])
 
+  const syncPanels = useCallback(() => setVersion((v) => v + 1), [])
+
   // Runs after children's layout effects (React fires children-first).
-  // On the first mount it sorts panels and computes initial sizes.
   useLayoutEffect(() => {
-    if (sizesRef.current) return
     if (panelsRef.current.size === 0) return
-    const entries = reorder()
+    const prevOrder = orderRef.current
+    const prevSizes = sizesRef.current
+    const order = [...panelsRef.current.keys()].sort((a, b) =>
+      a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1
+    )
+    if (
+      order.length === prevOrder.length &&
+      order.every((el, i) => el === prevOrder[i])
+    )
+      return
+    orderRef.current = order
+    const cs = getConstraints()
+    const known = order.map((el) => prevSizes?.[prevOrder.indexOf(el)])
 
-    // Try to restore from storage before computing defaults.
-    let sizes = null
-    if (autoSaveId) {
-      const s = getStorage()
-      if (s) {
-        const ids = entries.map(([, c]) => c.id)
-        if (ids.every((id) => id != null)) {
-          const saved = readStorage(s, storageKey(autoSaveId, ids))
-          if (saved && saved.length === entries.length) {
-            sizes = saved
-          }
-        }
-      }
-    }
+    const storage = autoSaveId ? getStorage() : null
+    const key = storageKey(autoSaveId, cs.map((c) => c.id))
+    const saved =
+      pendingSavesRef.current[key]?.sizes ??
+      (storage && readStorage(storage, key))
+    const sizes = saved?.length === order.length ? saved : fitLayout(known, cs)
 
-    if (!sizes) {
-      let total = 0
-      let unset = 0
-      entries.forEach(([, c]) => {
-        if (c.defaultSize != null) total += c.defaultSize
-        else unset++
-      })
-      const share = unset > 0 ? Math.max(0, 100 - total) / unset : 0
-      sizes = entries.map(([, c]) => c.defaultSize ?? share)
-    }
-
-    // Mark as mount — commitSizes will skip per-panel callbacks.
-    commitSizes(sizes, { isMount: true })
-    mountedRef.current = true
+    if (prevSizes) sizesRef.current = known
+    commitSizes(sizes, { save: false })
   })
 
-  // Clean up debounce timer on unmount.
-  useEffect(() => () => clearTimeout(saveTimerRef.current), [])
+  // Clean up debounce timers on unmount.
+  useEffect(
+    () => () =>
+      Object.values(pendingSavesRef.current).forEach(({ timer }) =>
+        clearTimeout(timer)
+      ),
+    []
+  )
 
   const ctx = useMemo(
     () => ({
@@ -363,6 +434,7 @@ export function ResizablePanelGroup({
       panelsRef,
       expandedRef,
       registerPanel,
+      syncPanels,
       getHandleIndex,
       getConstraints,
       adjustLayout,
@@ -374,6 +446,7 @@ export function ResizablePanelGroup({
       direction,
       dir,
       registerPanel,
+      syncPanels,
       getHandleIndex,
       getConstraints,
       adjustLayout,
@@ -444,6 +517,12 @@ export function ResizablePanel({
       _onExpand: () => onExpandRef.current?.(),
     })
   }, [ctx, id, defaultSize, minSize, maxSize, collapsible, collapsedSize])
+
+  const syncPanels = ctx?.syncPanels
+  useLayoutEffect(() => {
+    syncPanels?.()
+    return syncPanels
+  }, [syncPanels])
 
   // Read current size — recalculated on every committed layout change.
   let size
@@ -621,13 +700,8 @@ export function ResizableHandle({
 
   // ——— Pointer drag ———
 
-  const onPointerDown = useCallback(
+  const startDrag = useCallback(
     (event) => {
-      if (event.button !== 0 || disabled || !ctx) return
-      const el = elRef.current
-      if (!el) return
-      el.setPointerCapture(event.pointerId)
-
       const vert = ctx.direction === "vertical"
       const groupEl = ctx.groupRef.current
       const groupDim = vert ? groupEl.offsetHeight : groupEl.offsetWidth
@@ -641,15 +715,28 @@ export function ResizableHandle({
       dragRef.current = {
         startPos: vert ? event.clientY : event.clientX,
         distributable: groupDim - handleTotal,
-        handleIndex: ctx.getHandleIndex(el),
+        handleIndex: ctx.getHandleIndex(elRef.current),
         startSizes: [...ctx.sizesRef.current],
+        order: ctx.orderRef.current,
       }
+    },
+    [ctx]
+  )
+
+  const onPointerDown = useCallback(
+    (event) => {
+      if (event.button !== 0 || disabled || !ctx) return
+      const el = elRef.current
+      if (!el) return
+      el.setPointerCapture(event.pointerId)
+      startDrag(event)
 
       setDragState("active")
-      document.body.style.cursor = vert ? "row-resize" : "col-resize"
+      document.body.style.cursor =
+        ctx.direction === "vertical" ? "row-resize" : "col-resize"
       document.body.style.userSelect = "none"
     },
-    [ctx, disabled]
+    [ctx, disabled, startDrag]
   )
 
   const onPointerMove = useCallback(
@@ -657,17 +744,19 @@ export function ResizableHandle({
       const drag = dragRef.current
       if (!drag || !ctx) return
       event.preventDefault()
+      if (drag.order !== ctx.orderRef.current) {
+        startDrag(event)
+        return
+      }
 
       const vert = ctx.direction === "vertical"
       const px = (vert ? event.clientY : event.clientX) - drag.startPos
       const rtl = !vert && ctx.dir === "rtl" ? -1 : 1
       const pct = (px / drag.distributable) * 100 * rtl
 
-      // Reset to the drag-start snapshot, then apply the total delta.
-      ctx.sizesRef.current = [...drag.startSizes]
-      ctx.adjustImperative(drag.handleIndex, pct)
+      ctx.adjustImperative(drag.startSizes, drag.handleIndex, pct)
     },
-    [ctx]
+    [ctx, startDrag]
   )
 
   const endDrag = useCallback(
@@ -680,7 +769,8 @@ export function ResizableHandle({
       if (el?.hasPointerCapture(event.pointerId))
         el.releasePointerCapture(event.pointerId)
 
-      if (ctx?.sizesRef.current) ctx.commitSizes([...ctx.sizesRef.current])
+      if (ctx?.sizesRef.current)
+        ctx.commitSizes([...ctx.sizesRef.current], { save: false })
 
       setDragState("inactive")
       document.body.style.cursor = ""

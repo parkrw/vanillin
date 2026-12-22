@@ -3,7 +3,8 @@
  *
  * Usage:
  *   import { Autoplay } from "../ui/carousel/plugins/autoplay.js"
- *   <Carousel plugins={[Autoplay({ delay: 4000 })]} />
+ *   const plugins = useMemo(() => [Autoplay({ delay: 4000 })], [])
+ *   <Carousel plugins={plugins} />
  *
  * Options:
  *   delay        – ms between advances (default 4000). Fixed literal, NOT a
