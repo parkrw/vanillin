@@ -93,6 +93,7 @@ function defaultLayout(cs) {
 
 function fillTo100(sizes, weights, caps) {
   const rest = 100 - total(sizes)
+  if (Math.abs(rest) < 1e-6) return sizes
   const sum = total(weights)
   if (sum <= 0 || sum + rest < -1e-6) return null
   const ratio = Math.max(rest / sum, -1)
@@ -111,19 +112,25 @@ function fillTo100(sizes, weights, caps) {
 function fitLayout(known, cs) {
   if (known.every((size) => size == null)) return defaultLayout(cs)
   const equal = 100 / cs.length
+  const wanted = cs.map((c, i) => known[i] ?? c.defaultSize ?? equal)
+  const collapsed = cs.map(
+    (c, i) => c.collapsible && wanted[i] <= (c.collapsedSize ?? 0) + 0.01
+  )
+  const shut = collapsed.every(Boolean) ? cs.map(() => false) : collapsed
   const sizes = cs.map((c, i) => {
-    const size = known[i] ?? c.defaultSize ?? equal
-    const col = c.collapsedSize ?? 0
-    if (c.collapsible && size <= col + 0.01) return col
-    return clampSize(size, c, size)
+    if (shut[i]) return c.collapsedSize ?? 0
+    if (collapsed[i]) return c.minSize ?? c.collapsedSize ?? 0
+    return clampSize(wanted[i], c, wanted[i])
   })
   const room = sizes.map((size, i) =>
     Math.max(0, size - (cs[i].minSize ?? cs[i].collapsedSize ?? 0))
   )
   const knownRoom = room.map((size, i) => (known[i] == null ? 0 : size))
-  const open = sizes.map((size, i) =>
-    cs[i].collapsible && size === (cs[i].collapsedSize ?? 0) ? 0 : size
-  )
+  const growing = total(sizes) < 100
+  const open = sizes.map((size, i) => {
+    if (shut[i]) return 0
+    return growing ? Math.max(size, 1) : size
+  })
   const caps = cs.map((c) => c.maxSize ?? 100)
   const uncapped = cs.map(() => Infinity)
   return (

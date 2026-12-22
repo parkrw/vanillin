@@ -779,6 +779,49 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     })
   })
 
+  await test("a removed panel's space goes to a neighbour at 0 before another passes its maxSize", async () => {
+    await withPanels({
+      panels: { a: { defaultSize: 20 }, b: { defaultSize: 40, maxSize: 60 }, c: { defaultSize: 40 } },
+      first: ["a", "b", "c"],
+    }, async ({ at }) => {
+      await at("#b-handle").focus()
+      await page.keyboard.press("Home")
+      eq(JSON.stringify(await layout()), "[0,60,40]", "precondition: a is at 0, b at its maxSize")
+      await show("a", "b")
+      eq(JSON.stringify(await layout()), "[40,60]")
+    })
+  })
+
+  await test("maximums that add up to exactly 100 all hold", async () => {
+    await withPanels({
+      panels: { a: { defaultSize: 10.1, maxSize: 40 }, b: { defaultSize: 60, maxSize: 60 }, c: { defaultSize: 29.9 } },
+      first: ["a", "b", "c"],
+    }, async () => {
+      await show("a", "b")
+      eq(JSON.stringify(await layout()), "[40,60]")
+      await paintsLayout("width", "capped")
+    })
+  })
+
+  await test("collapsed panels left alone reopen within their minSize", async () => {
+    await withPanels({
+      panels: {
+        a: { defaultSize: 0, minSize: 60, collapsible: true },
+        b: { defaultSize: 0, minSize: 20, collapsible: true },
+        c: { defaultSize: 100 },
+      },
+      first: ["a", "b", "c"],
+    }, async ({ at }) => {
+      eq(await at("#a").getAttribute("data-state"), "collapsed", "precondition: a is collapsed")
+      eq(await at("#b").getAttribute("data-state"), "collapsed", "precondition: b is collapsed")
+      await show("a", "b")
+      const [a, b] = await layout()
+      near(a + b, 100, 0.2)
+      eq(a === 0 || a >= 60, true, `a is collapsed or at its minimum, got ${a}`)
+      eq(b === 0 || b >= 20, true, `b is collapsed or at its minimum, got ${b}`)
+    })
+  })
+
   await test("the last panel standing fills the group, even from collapsed", async () => {
     await withPanels({
       panels: { a: { defaultSize: 0, minSize: 15, collapsible: true }, b: { defaultSize: 100 } },
