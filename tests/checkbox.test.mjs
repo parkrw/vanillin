@@ -67,6 +67,8 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
         h("form", { id: "sent" },
           h(kit.Checkbox, { id: "terms", name: "terms" }),
           h(kit.Checkbox, { name: "news", value: "weekly", defaultChecked: true }),
+          h(kit.Checkbox, { name: "blank", value: "", defaultChecked: true }),
+          h(kit.Checkbox, { id: "held", name: "held", checked: false }),
           h(kit.Checkbox, { name: "mixed", checked: "indeterminate" }),
           h(kit.Checkbox, { name: "off", defaultChecked: true, disabled: true }),
           h("fieldset", { disabled: true }, h(kit.Checkbox, { name: "fenced", defaultChecked: true })),
@@ -74,11 +76,12 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
         h(kit.Checkbox, { name: "outside", form: "sent", defaultChecked: true })),
     async ({ at }) => {
       const sent = () => at("form").evaluate((form) => JSON.stringify([...new FormData(form)]))
-      eq(await sent(), '[["news","weekly"],["outside","on"]]')
+      eq(await sent(), '[["news","weekly"],["blank",""],["outside","on"]]')
+      await at("#held").click()
       await at("#terms").click()
-      eq(await sent(), '[["terms","on"],["news","weekly"],["outside","on"]]', "checked")
+      eq(await sent(), '[["terms","on"],["news","weekly"],["blank",""],["outside","on"]]', "checked")
       await at("#terms").click()
-      eq(await sent(), '[["news","weekly"],["outside","on"]]', "unchecked again")
+      eq(await sent(), '[["news","weekly"],["blank",""],["outside","on"]]', "unchecked again")
     })
   })
 }

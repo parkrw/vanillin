@@ -91,17 +91,20 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
         h("form", { id: "sent" },
           h(kit.Switch, { id: "terms", name: "terms" }),
           h(kit.Switch, { name: "news", value: "weekly", defaultChecked: true }),
+          h(kit.Switch, { name: "blank", value: "", defaultChecked: true }),
+          h(kit.Switch, { id: "held", name: "held", checked: false }),
           h(kit.Switch, { name: "off", defaultChecked: true, disabled: true }),
           h("fieldset", { disabled: true }, h(kit.Switch, { name: "fenced", defaultChecked: true })),
           h(kit.Switch, { defaultChecked: true })),
         h(kit.Switch, { name: "outside", form: "sent", defaultChecked: true })),
     async ({ at }) => {
       const sent = () => at("form").evaluate((form) => JSON.stringify([...new FormData(form)]))
-      eq(await sent(), '[["news","weekly"],["outside","on"]]')
+      eq(await sent(), '[["news","weekly"],["blank",""],["outside","on"]]')
+      await at("#held").click()
       await at("#terms").click()
-      eq(await sent(), '[["terms","on"],["news","weekly"],["outside","on"]]', "on")
+      eq(await sent(), '[["terms","on"],["news","weekly"],["blank",""],["outside","on"]]', "on")
       await at("#terms").click()
-      eq(await sent(), '[["news","weekly"],["outside","on"]]', "off again")
+      eq(await sent(), '[["news","weekly"],["blank",""],["outside","on"]]', "off again")
     })
   })
 }

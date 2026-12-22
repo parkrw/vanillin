@@ -1091,16 +1091,18 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
         h("form", { id: "sent" },
           h(kit.Slider, { id: "volume", name: "volume", defaultValue: 30, "aria-label": "Volume" }),
           h(kit.Slider, { name: "price", defaultValue: [20, 80], "aria-label": "Price" }),
+          h(kit.Slider, { name: "stacked", defaultValue: [40, 40], "aria-label": "Stacked" }),
+          h(kit.Slider, { name: "bare", defaultValue: [], "aria-label": "Bare" }),
           h(kit.Slider, { name: "off", defaultValue: 5, disabled: true, "aria-label": "Off" }),
           h("fieldset", { disabled: true }, h(kit.Slider, { name: "fenced", defaultValue: 5, "aria-label": "Fenced" })),
           h(kit.Slider, { defaultValue: 5, "aria-label": "Unnamed" })),
         h(kit.Slider, { name: "outside", form: "sent", "aria-label": "Outside" })),
     async ({ at }) => {
       const sent = () => at("form").evaluate((form) => JSON.stringify([...new FormData(form)]))
-      eq(await sent(), '[["volume","30"],["price","20"],["price","80"],["outside","0"]]')
+      eq(await sent(), '[["volume","30"],["price","20"],["price","80"],["stacked","40"],["stacked","40"],["outside","0"]]')
       await at("#volume [role=slider]").focus()
       await page.keyboard.press("ArrowRight")
-      eq(await sent(), '[["volume","31"],["price","20"],["price","80"],["outside","0"]]', "a moved thumb")
+      eq(await sent(), '[["volume","31"],["price","20"],["price","80"],["stacked","40"],["stacked","40"],["outside","0"]]', "a moved thumb")
     })
   })
 }
