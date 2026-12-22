@@ -18,7 +18,7 @@ export default function TimePickerPage() {
   return (
     <>
       <h2>Time Picker</h2>
-      <p>Segmented hour / minute / second fields you type digits into or step with the arrow keys, with locale-aware 12- or 24-hour display. The value is a plain <code>{"{ hour, minute, second }"}</code> object, not a <code>Date</code>.</p>
+      <p>Segmented hour / minute / second fields you type digits into or step with the arrow keys, with locale-aware 12- or 24-hour display. The value is a plain <code>{"{ hour, minute, second }"}</code> object, not a <code>Date</code>. A typed time outside <code>min</code> and <code>max</code> stays on screen while you finish it; Enter or leaving the picker moves it to the nearest bound.</p>
 
       <InstallSnippet slug="time-picker" />
 
@@ -78,8 +78,8 @@ const [time, setTime] = useState({ hour: 9, minute: 30, second: 0 })
       <ApiReference props={[
         { name: "value", type: "{ hour, minute, second }", description: "Controlled value (24h internal)" },
         { name: "defaultValue", type: "{ hour, minute, second }", description: "Initial value (uncontrolled)" },
-        { name: "onChange", type: "(value) => void", description: "Called on every change" },
-        { name: "locale", type: "string", default: '"en-US"', description: "BCP 47 locale tag; derives the 12h or 24h default" },
+        { name: "onChange", type: "(value) => void", description: "Called on every change; a typed time outside min and max is not reported until it is back inside or clamped" },
+        { name: "locale", type: "string", default: '"en-US"', description: "BCP 47 locale tag; derives the 12h or 24h default. Unset, it follows the nearest DirectionProvider's" },
         { name: "hour12", type: "boolean", description: "Override locale's hour cycle" },
         { name: "showSeconds", type: "boolean", default: "false", description: "Show seconds segment" },
         { name: "step", type: "number", default: "1", description: "Minutes step" },

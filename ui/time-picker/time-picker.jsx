@@ -1,5 +1,6 @@
-import { useRef, useCallback } from "react"
+import { useRef, useState, useCallback } from "react"
 import { cn } from "../../lib/cn.js"
+import { useLocale } from "../../lib/direction.jsx"
 import { useControllableState } from "../../lib/use-controllable-state.js"
 
 /**
@@ -21,7 +22,7 @@ export function TimePicker({
   value,
   defaultValue,
   onChange,
-  locale = "en-US",
+  locale,
   hour12: hour12Prop,
   showSeconds = false,
   step = 1,
@@ -29,15 +30,24 @@ export function TimePicker({
   max,
   disabled,
   className,
+  onBlur,
   ...rest
 }) {
-  const is12h = hour12Prop ?? getLocaleHour12(locale)
+  const providerLocale = useLocale()
+  const is12h = hour12Prop ?? getLocaleHour12(locale ?? providerLocale ?? "en-US")
 
   const [time, setTime] = useControllableState({
     value,
     defaultValue: defaultValue ?? { hour: 0, minute: 0, second: 0 },
     onChange,
   })
+
+  const [draft, setDraft] = useState(null)
+  const draftRef = useRef(null)
+  const owned = `${time.hour}:${time.minute}:${time.second}`
+  if (draft && (disabled || draft.from !== owned)) setDraft(null)
+  draftRef.current = draft
+  const shown = draft ?? time
 
   const hourRef = useRef(null)
   const minuteRef = useRef(null)
@@ -77,13 +87,40 @@ export function TimePicker({
     return { hour, minute, second }
   }
 
-  function update(patch) {
-    setTime((prev) => clampTime({ ...prev, ...patch }))
+  function hold(next) {
+    draftRef.current = next
+    setDraft(next)
+  }
+
+  function stepTo(patch) {
+    hold(null)
+    setTime(clampTime({ ...shown, ...patch }))
+  }
+
+  function type(patch) {
+    const next = { ...shown, ...patch }
+    const clamped = clampTime(next)
+    const inside = clamped.hour === next.hour && clamped.minute === next.minute
+    hold(inside ? null : { ...next, from: owned })
+    if (inside) setTime(clamped)
+  }
+
+  function commitDraft() {
+    const held = draftRef.current
+    if (!held) return
+    resetTyped()
+    hold(null)
+    setTime(clampTime(held))
+  }
+
+  function handleBlur(e) {
+    if (!e.currentTarget.contains(e.relatedTarget)) commitDraft()
+    onBlur?.(e)
   }
 
   // Display values
-  const displayHour = is12h ? (time.hour % 12 || 12) : time.hour
-  const meridiem = time.hour >= 12 ? "PM" : "AM"
+  const displayHour = is12h ? (shown.hour % 12 || 12) : shown.hour
+  const meridiem = shown.hour >= 12 ? "PM" : "AM"
   const hourMax = is12h ? 12 : 23
   const hourMin = is12h ? 1 : 0
 
@@ -95,25 +132,25 @@ export function TimePicker({
       const dir = key === "ArrowUp" ? 1 : -1
 
       if (segment === "hour") {
-        let h = time.hour + dir
+        let h = shown.hour + dir
         if (h < 0) h = 23
         if (h > 23) h = 0
-        update({ hour: h })
+        stepTo({ hour: h })
       } else if (segment === "minute") {
-        let m = time.minute + dir * step
-        let h = time.hour
+        let m = shown.minute + dir * step
+        let h = shown.hour
         if (m < 0) { m = 60 + m; h = (h - 1 + 24) % 24 }
         if (m >= 60) { m = m - 60; h = (h + 1) % 24 }
-        update({ hour: h, minute: m })
+        stepTo({ hour: h, minute: m })
       } else if (segment === "second") {
-        let s = time.second + dir
-        let m = time.minute
-        let h = time.hour
+        let s = shown.second + dir
+        let m = shown.minute
+        let h = shown.hour
         if (s < 0) { s = 59; m--; if (m < 0) { m = 59; h = (h - 1 + 24) % 24 } }
         if (s > 59) { s = 0; m++; if (m > 59) { m = 0; h = (h + 1) % 24 } }
-        update({ hour: h, minute: m, second: s })
+        stepTo({ hour: h, minute: m, second: s })
       } else if (segment === "meridiem") {
-        update({ hour: (time.hour + 12) % 24 })
+        stepTo({ hour: (shown.hour + 12) % 24 })
       }
     } else if (key === "ArrowRight") {
       e.preventDefault()
@@ -121,6 +158,8 @@ export function TimePicker({
     } else if (key === "ArrowLeft") {
       e.preventDefault()
       focusPrev(ref)
+    } else if (key === "Enter") {
+      commitDraft()
     } else if (key === "Tab") {
       // let default tab happen
     }
@@ -139,16 +178,16 @@ export function TimePicker({
     typed.current = complete ? "" : digits
 
     if (n >= lo) {
-      if (segment === "hour") update({ hour: is12h ? (n % 12) + (time.hour >= 12 ? 12 : 0) : n })
-      else update({ [segment]: n })
+      if (segment === "hour") type({ hour: is12h ? (n % 12) + (shown.hour >= 12 ? 12 : 0) : n })
+      else type({ [segment]: n })
     }
     if (complete) focusNext(ref)
   }
 
   function handleMeridiemInput(e) {
     const c = e.nativeEvent.data?.toUpperCase()
-    if (c === "A" && time.hour >= 12) update({ hour: time.hour - 12 })
-    else if (c === "P" && time.hour < 12) update({ hour: time.hour + 12 })
+    if (c === "A" && shown.hour >= 12) type({ hour: shown.hour - 12 })
+    else if (c === "P" && shown.hour < 12) type({ hour: shown.hour + 12 })
   }
 
   const pad = (n) => String(n).padStart(2, "0")
@@ -160,6 +199,7 @@ export function TimePicker({
       aria-label="Time"
       data-disabled={disabled ? "" : undefined}
       {...rest}
+      onBlur={handleBlur}
     >
       <Segment
         ref={hourRef}
@@ -175,7 +215,7 @@ export function TimePicker({
       <Segment
         ref={minuteRef}
         label="Minute"
-        value={pad(time.minute)}
+        value={pad(shown.minute)}
         onKeyDown={(e) => handleSegmentKeyDown(e, "minute", minuteRef)}
         onInput={(e) => handleSegmentInput(e, "minute", minuteRef)}
         onFocus={resetTyped}
@@ -188,7 +228,7 @@ export function TimePicker({
           <Segment
             ref={secondRef}
             label="Second"
-            value={pad(time.second)}
+            value={pad(shown.second)}
             onKeyDown={(e) => handleSegmentKeyDown(e, "second", secondRef)}
             onInput={(e) => handleSegmentInput(e, "second", secondRef)}
             onFocus={resetTyped}
