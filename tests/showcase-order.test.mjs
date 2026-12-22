@@ -2054,6 +2054,10 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     await addBack("vdc-01")
     await goTab("Checkout", "checkout")
     eq(await cta.isDisabled(), false, "and it deploys again")
+    await vmCountField.fill("99")
+    await cta.click()
+    await deployReason.waitFor()
+    eq(await order.locator(".ck-order-provision").count(), 0, "a click on Deploy applies the typed count first")
   })
 
   await test("two vDCs of one name are each reported", async () => {
@@ -2122,7 +2126,7 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     await vmCountField.blur()
     eq(await vmCountField.inputValue(), "5")
     eq(await prices(), "$170.00/mo", "neither changed the order")
-    for (const [typed, kept] of [["200", "99"], ["0", "1"], ["3", "3"]]) {
+    for (const [typed, kept] of [["200", "99"], ["0", "1"], ["2.6", "3"]]) {
       await vmCountField.fill(typed)
       await vmCountField.blur()
       await page.waitForFunction((v) => document.querySelector('[aria-label="Count of vm-01"]').value === v, kept)
