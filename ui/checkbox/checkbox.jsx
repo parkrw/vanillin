@@ -1,5 +1,8 @@
+import { useRef } from "react"
 import { cn } from "../../lib/cn.js"
 import { useControllableState } from "../../lib/use-controllable-state.js"
+import { useComposedRefs } from "../../lib/compose-refs.js"
+import { useFormReset } from "../../lib/use-form-reset.js"
 
 /**
  * Controlled via `checked` + `onCheckedChange`, uncontrolled via `defaultChecked`.
@@ -22,6 +25,11 @@ export function Checkbox({
     defaultValue: defaultChecked,
     onChange: onCheckedChange,
   })
+  const buttonRef = useRef(null)
+  const refs = useComposedRefs(buttonRef, props.ref)
+  useFormReset(buttonRef, () => {
+    if (name && checked === undefined) setChecked(defaultChecked)
+  })
 
   const dataState =
     isChecked === "indeterminate" ? "indeterminate" : isChecked ? "checked" : "unchecked"
@@ -42,6 +50,7 @@ export function Checkbox({
           setChecked((prev) => (prev === "indeterminate" ? true : !prev))
       }}
       {...props}
+      ref={refs}
     >
       {isChecked === "indeterminate" ? (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

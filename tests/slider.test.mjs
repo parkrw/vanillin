@@ -1105,4 +1105,31 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       eq(await sent(), '[["volume","31"],["price","20"],["price","80"],["stacked","40"],["stacked","40"],["outside","0"]]', "a moved thumb")
     })
   })
+
+  await test("a form reset returns an uncontrolled slider to its default, unless it is canceled or the value is owned", async () => {
+    await mount(["ui/slider/slider.jsx"], ({ React, h, kit, log, probe }) => () => {
+      const [owned, setOwned] = React.useState([10])
+      probe.cancel = true
+      return h("div", null,
+        h("form", { id: "sent", onReset: (event) => probe.cancel && event.preventDefault() },
+          h(kit.Slider, { id: "price", name: "price", defaultValue: [20, 80], "aria-label": "Price" }),
+          h(kit.Slider, { name: "still", defaultValue: 40, "aria-label": "Still", onValueChange: (value) => log.push(value) }),
+          h(kit.Slider, { id: "owned", name: "owned", value: owned, onValueChange: setOwned, "aria-label": "Owned" }),
+          h("button", { type: "reset" }, "Reset")),
+        h(kit.Slider, { id: "outside", name: "outside", form: "sent", min: 5, "aria-label": "Outside" }))
+    }, async ({ at, log }) => {
+      const sent = () => at("form").evaluate((form) => JSON.stringify([...new FormData(form)]))
+      for (const id of ["price", "owned", "outside"]) await at(`#${id} [role=slider]`).first().press("ArrowRight")
+      eq(await sent(), '[["price","21"],["price","80"],["still","40"],["owned","11"],["outside","6"]]', "precondition: every control moved")
+      await at("[type=reset]").click()
+      await page.waitForTimeout(80)
+      eq(await sent(), '[["price","21"],["price","80"],["still","40"],["owned","11"],["outside","6"]]', "a canceled reset changes nothing")
+      await page.evaluate(() => (window.__probe.cancel = false))
+      await at("[type=reset]").click()
+      await page.waitForTimeout(80)
+      eq(await sent(), '[["price","20"],["price","80"],["still","40"],["owned","11"],["outside","5"]]', "defaults return; an owned value stays its owner's")
+      eq(await at("#price [role=slider]").first().getAttribute("aria-valuenow"), "20", "the thumb shows it too")
+      eq(await log(), "[]", "a slider already at its default reports no change")
+    })
+  })
 }

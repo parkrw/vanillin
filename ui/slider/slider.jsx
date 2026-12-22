@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react"
+import { useId, useImperativeHandle, useRef, useState } from "react"
 import { flushSync } from "react-dom"
 import { cn } from "../../lib/cn.js"
 import { useControllableState } from "../../lib/use-controllable-state.js"
@@ -6,6 +6,7 @@ import { useDirection, useLocale } from "../../lib/direction.jsx"
 import { formatCompact } from "../../lib/format.js"
 import { composeHandlers } from "../../lib/compose-handlers.js"
 import { useComposedRefs } from "../../lib/compose-refs.js"
+import { useFormReset } from "../../lib/use-form-reset.js"
 import { Input } from "../input/input.jsx"
 
 function clamp(value, min, max) {
@@ -99,6 +100,17 @@ export function Slider({
   const [dragging, setDragging] = useState(false)
   const valuesRef = useRef(values)
   valuesRef.current = values
+  const formOwnerRef = useRef(null)
+  useImperativeHandle(formOwnerRef, () => ({
+    get form() {
+      return form == null ? rootRef.current?.closest("form") : document.getElementById(form)
+    },
+  }), [form])
+  useFormReset(formOwnerRef, () => {
+    if (!name || value !== undefined) return
+    const initial = [].concat(defaultValue ?? min)
+    if (initial.join() !== values.join()) setValues(initial)
+  })
 
   const horizontal = orientation === "horizontal"
   const disabledAttrs = disabled ? { "data-disabled": "" } : {}

@@ -204,7 +204,7 @@ import "./ui/radio-group/radio-group.css"
         { name: "defaultValue", type: "string", description: "Initial value (uncontrolled)" },
         { name: "onValueChange", type: "(value: string) => void", description: "Called when the selection changes" },
         { name: "variant", type: '"default" | "segmented"', default: '"default"', description: "A dot beside each label, or the items joined as one row of buttons" },
-        { name: "name", type: "string", description: "Form field name; the checked item's value submits under it, unless that item is disabled" },
+        { name: "name", type: "string", description: "Form field name; the checked item's value submits under it, unless that item is disabled. A form reset returns an uncontrolled group to defaultValue" },
         { name: "form", type: "string", description: "Id of the form to submit with, for a control placed outside it" },
         { name: "className", type: "string", description: "Additional CSS classes" },
       ]} />

@@ -1,8 +1,9 @@
-import { createContext, useContext, useRef } from "react"
+import { createContext, useContext, useImperativeHandle, useRef } from "react"
 import { cn } from "../../lib/cn.js"
 import { useControllableState } from "../../lib/use-controllable-state.js"
 import { useRovingFocus } from "../../lib/use-roving-focus.js"
 import { useComposedRefs } from "../../lib/compose-refs.js"
+import { useFormReset } from "../../lib/use-form-reset.js"
 
 const RadioGroupContext = createContext(null)
 
@@ -32,6 +33,15 @@ export function RadioGroup({
     onChange: onValueChange,
   })
   useRovingFocus(ref, { orientation: "both", selector: '[role="radio"]' })
+  const formOwnerRef = useRef(null)
+  useImperativeHandle(formOwnerRef, () => ({
+    get form() {
+      return form == null ? ref.current?.closest("form") : document.getElementById(form)
+    },
+  }), [form])
+  useFormReset(formOwnerRef, () => {
+    if (name && value === undefined) setValue(defaultValue)
+  })
   return (
     <RadioGroupContext.Provider value={{ current, setValue, variant, keydown, name, form }}>
       <div

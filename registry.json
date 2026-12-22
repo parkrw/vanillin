@@ -253,7 +253,9 @@
       "requires": [],
       "lib": [
         "cn.js",
-        "use-controllable-state.js"
+        "compose-refs.js",
+        "use-controllable-state.js",
+        "use-form-reset.js"
       ]
     },
     "checkbox-group": {
@@ -915,6 +917,7 @@
         "cn.js",
         "compose-refs.js",
         "use-controllable-state.js",
+        "use-form-reset.js",
         "use-roving-focus.js"
       ]
     },
@@ -1085,7 +1088,8 @@
         "compose-refs.js",
         "direction.jsx",
         "format.js",
-        "use-controllable-state.js"
+        "use-controllable-state.js",
+        "use-form-reset.js"
       ]
     },
     "sparkline": {
@@ -1174,7 +1178,9 @@
       "requires": [],
       "lib": [
         "cn.js",
-        "use-controllable-state.js"
+        "compose-refs.js",
+        "use-controllable-state.js",
+        "use-form-reset.js"
       ]
     },
     "table": {

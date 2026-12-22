@@ -107,4 +107,30 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       eq(await sent(), '[["news","weekly"],["blank",""],["outside","on"]]', "off again")
     })
   })
+
+  await test("a form reset returns an uncontrolled switch to its default, unless it is canceled or the value is owned", async () => {
+    await mount(["ui/switch/switch.jsx"], ({ React, h, kit, probe }) => () => {
+      const [owned, setOwned] = React.useState(false)
+      probe.cancel = true
+      return h("div", null,
+        h("form", { id: "sent", onReset: (event) => probe.cancel && event.preventDefault() },
+          h(kit.Switch, { id: "terms", name: "terms" }),
+          h(kit.Switch, { id: "news", name: "news", defaultChecked: true }),
+          h(kit.Switch, { id: "owned", name: "owned", checked: owned, onCheckedChange: setOwned }),
+          h("button", { type: "reset" }, "Reset")),
+        h(kit.Switch, { id: "outside", name: "outside", form: "sent" }))
+    }, async ({ at }) => {
+      const sent = () => at("form").evaluate((form) => JSON.stringify([...new FormData(form)]))
+      for (const id of ["terms", "news", "owned", "outside"]) await at(`#${id}`).press("Space")
+      eq(await sent(), '[["terms","on"],["owned","on"],["outside","on"]]', "precondition: every control moved")
+      await at("[type=reset]").click()
+      await page.waitForTimeout(80)
+      eq(await sent(), '[["terms","on"],["owned","on"],["outside","on"]]', "a canceled reset changes nothing")
+      await page.evaluate(() => (window.__probe.cancel = false))
+      await at("[type=reset]").click()
+      await page.waitForTimeout(80)
+      eq(await sent(), '[["news","on"],["owned","on"]]', "defaults return; an owned value stays its owner's")
+      eq(await at("#terms").getAttribute("aria-checked"), "false", "the control shows it too")
+    })
+  })
 }

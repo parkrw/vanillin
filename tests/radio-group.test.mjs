@@ -413,4 +413,32 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       eq(last[1] === "0px" && last[2] !== "0px", true, `only the row's end is round: ${last}`)
     })
   })
+
+  await test("a form reset returns an uncontrolled group to its default, unless it is canceled or the value is owned", async () => {
+    await mount(["ui/radio-group/radio-group.jsx"], ({ React, h, kit, probe }) => () => {
+      const [owned, setOwned] = React.useState("a")
+      probe.cancel = true
+      const group = (name, props) => h(kit.RadioGroup, { name, ...props },
+        ["a", "b"].map((value) => h(kit.RadioGroupItem, { key: value, value, id: `${name}-${value}` })))
+      return h("div", null,
+        h("form", { id: "sent", onReset: (event) => probe.cancel && event.preventDefault() },
+          group("plan", { defaultValue: "a" }),
+          group("owned", { value: owned, onValueChange: setOwned }),
+          h("button", { type: "reset" }, "Reset")),
+        group("outside", { form: "sent" }))
+    }, async ({ at }) => {
+      const sent = () => at("form").evaluate((form) => JSON.stringify([...new FormData(form)]))
+      for (const id of ["plan", "owned", "outside"]) await at(`#${id}-b`).press("Space")
+      eq(await sent(), '[["plan","b"],["owned","b"],["outside","b"]]', "precondition: every control moved")
+      await at("[type=reset]").click()
+      await page.waitForTimeout(80)
+      eq(await sent(), '[["plan","b"],["owned","b"],["outside","b"]]', "a canceled reset changes nothing")
+      await page.evaluate(() => (window.__probe.cancel = false))
+      await at("[type=reset]").click()
+      await page.waitForTimeout(80)
+      eq(await sent(), '[["plan","a"],["owned","b"]]', "defaults return; an owned value stays its owner's")
+      eq(await at("#plan-a").getAttribute("aria-checked"), "true", "the group shows it too")
+      eq(await at("#plan-a").getAttribute("tabindex"), "0", "and Tab lands on it")
+    })
+  })
 }
