@@ -55,15 +55,34 @@ function resolveDelta(idx, raw, sizes, cs) {
   const a = sizes[idx]
   const b = sizes[idx + 1]
   if (cs[idx] == null || cs[idx + 1] == null) return 0
-  let nA = clampSize(a + raw, cs[idx], a)
+  const [cA, cB] = reachableLimits([a, b], [cs[idx], cs[idx + 1]])
+  let nA = clampSize(a + raw, cA, a)
   let d = nA - a
-  const nB = clampSize(b - d, cs[idx + 1], b)
+  const nB = clampSize(b - d, cB, b)
   d = b - nB
-  nA = clampSize(a + d, cs[idx], a)
+  nA = clampSize(a + d, cA, a)
   return nA - a
 }
 
 const total = (values) => values.reduce((sum, value) => sum + value, 0)
+
+function reachableLimits(sizes, cs) {
+  const sum = total(sizes)
+  const least = total(
+    cs.map((c) => (c.collapsible ? c.collapsedSize : c.minSize) ?? 0)
+  )
+  const most = total(cs.map((c) => c.maxSize ?? 100))
+  return cs.map((c, i) => {
+    const size = sizes[i]
+    const min = c.minSize ?? 0
+    const collapsed = c.collapsible && size <= (c.collapsedSize ?? 0) + 0.01
+    return {
+      ...c,
+      minSize: least > sum + 1e-6 ? 0 : collapsed ? min : Math.min(min, size),
+      maxSize: most < sum - 1e-6 ? 100 : Math.max(c.maxSize ?? 100, size),
+    }
+  })
+}
 
 function defaultLayout(cs) {
   const unset = cs.filter((c) => c.defaultSize == null).length

@@ -749,6 +749,36 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     })
   })
 
+  await test("a handle moves the way its arrow points when the limits cannot be met", async () => {
+    await withPanels({
+      panels: { a: { defaultSize: 30, maxSize: 40 }, b: { defaultSize: 50 }, c: { defaultSize: 20, maxSize: 30 } },
+      first: ["a", "b", "c"],
+    }, async ({ at }) => {
+      await show("a", "c")
+      eq(JSON.stringify(await layout()), "[60,40]", "precondition: both are over their maxSize")
+      await at("#c-handle").focus()
+      await page.keyboard.press("ArrowRight")
+      eq(JSON.stringify(await layout()), "[65,35]")
+      await page.keyboard.press("ArrowLeft")
+      eq(JSON.stringify(await layout()), "[60,40]")
+    })
+    await withPanels({
+      panels: { a: { defaultSize: 50, minSize: 45 }, b: { defaultSize: 50, minSize: 45 }, c: { defaultSize: 100, minSize: 20 } },
+      first: ["a", "b"],
+    }, async ({ at }) => {
+      await show("a", "b", "c")
+      eq(JSON.stringify(await layout()), "[25,25,50]", "precondition: the minimums do not fit")
+      await at("#b-handle").focus()
+      await page.keyboard.press("ArrowLeft")
+      eq(JSON.stringify(await layout()), "[20,30,50]")
+      await at("#c-handle").focus()
+      await page.keyboard.press("ArrowLeft")
+      eq(JSON.stringify(await layout()), "[20,30,50]", "b, short of its minimum, gives nothing")
+      await page.keyboard.press("ArrowRight")
+      eq(JSON.stringify(await layout()), "[20,35,45]", "and takes a step at a time")
+    })
+  })
+
   await test("the last panel standing fills the group, even from collapsed", async () => {
     await withPanels({
       panels: { a: { defaultSize: 0, minSize: 15, collapsible: true }, b: { defaultSize: 100 } },
