@@ -1,7 +1,7 @@
 import { money, orderTotals, sanitizeOrder, siteName, vdcCost, vmMonthly } from "./pricing.js"
 
 /* Save and share without a server: a JSON file that re-opens here, a CSV for
-   the spreadsheet, a mailto: with the summary, and the whole order folded
+   the spreadsheet, a mailto: with the summary, and the order folded
    into the page's own hash. Everything that comes back in goes through
    `sanitizeOrder`; nothing is trusted because it was ours once. */
 
@@ -10,7 +10,13 @@ const ORDER_KEY = "vanillin.order.draft"
 
 const envelope = (order) => ({
   format: ORDER_FORMAT,
-  order: { vdcs: order.vdcs, vms: order.vms, draft: order.draft, seq: order.seq, vmSeq: order.vmSeq },
+  order: {
+    vdcs: order.vdcs,
+    vms: order.vms.map((vm) => ({ ...vm, access: { ...vm.access, password: "", script: "" } })),
+    draft: order.draft,
+    seq: order.seq,
+    vmSeq: order.vmSeq,
+  },
 })
 
 export function serializeOrder(order) {
@@ -71,11 +77,22 @@ export function orderSummaryText(order) {
   return [...lines, "", `Total ${money(t.total)}/mo before tax, ${money(t.totalWithTax)}/mo with estimated tax.`].join("\n")
 }
 
+const MAIL_MAX = 1800
+const MAIL_NO_LINK = "\n\nThe order is too long to link from an email: use Copy link or Download JSON on the order page to share it."
+
+function mailBody(order) {
+  const summary = orderSummaryText(order)
+  const linked = `${summary}\n\nOpen it here: ${shareUrlFor(order)}`
+  if (linked.length <= MAIL_MAX) return linked
+  const room = MAIL_MAX - MAIL_NO_LINK.length
+  const fitted = summary.length <= room ? summary : summary.slice(0, summary.lastIndexOf("\n", room)).trimEnd()
+  return fitted + MAIL_NO_LINK
+}
+
 export function mailtoHref(order) {
   const t = orderTotals(order)
   const subject = `Acme Cloud order: ${t.vdcs} vDC${t.vdcs === 1 ? "" : "s"}, ${money(t.total)}/mo`
-  const body = `${orderSummaryText(order)}\n\nOpen it here: ${shareUrlFor(order)}`.slice(0, 1800)
-  return `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
+  return `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(mailBody(order))}`
 }
 
 /* base64url over UTF-8; `btoa` alone throws on anything outside Latin-1. */
@@ -107,19 +124,29 @@ export function orderFromLocation() {
   const hash = window.location.hash
   const query = hash.includes("?") ? hash.slice(hash.indexOf("?") + 1) : hash.slice(1)
   const param = new URLSearchParams(query).get("o")
-  return param ? decodeOrder(param) : null
+  return { linked: param !== null, order: param === null ? null : decodeOrder(param) }
 }
+
+const isStandalone = () => /order\.html$/.test(window.location.pathname)
 
 export function shareUrlFor(order) {
   const base = window.location.href.split("#")[0]
-  const standalone = /order\.html$/.test(window.location.pathname)
-  return `${base}#${standalone ? "" : "order?"}o=${encodeOrder(order)}`
+  return `${base}#${isStandalone() ? "" : "order?"}o=${encodeOrder(order)}`
+}
+
+export const showUrl = (url) => window.history.replaceState(window.history.state, "", url)
+
+export function dropLink() {
+  if (!orderFromLocation().linked) return
+  showUrl(window.location.href.split("#")[0] + (isStandalone() ? "" : "#order"))
 }
 
 export function loadSavedOrder() {
   try {
     const text = localStorage.getItem(ORDER_KEY)
-    return text ? sanitizeOrder(JSON.parse(text)) : null
+    const order = text ? sanitizeOrder(JSON.parse(text)) : null
+    if (order && text !== JSON.stringify(envelope(order))) saveOrder(order)
+    return order
   } catch {
     return null
   }
@@ -139,32 +166,4 @@ export function clearSavedOrder() {
   } catch {
     /* nothing to clear */
   }
-}
-
-/* Clipboard with the same fallback ui/copy-field uses; false when refused. */
-export async function copyText(text) {
-  try {
-    if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(text)
-      return true
-    }
-  } catch {
-    /* fall through to the textarea */
-  }
-  const area = document.createElement("textarea")
-  area.value = text
-  area.setAttribute("readonly", "")
-  area.style.position = "fixed"
-  area.style.insetInlineStart = "-9999px"
-  document.body.appendChild(area)
-  area.select()
-  let ok = false
-  try {
-    ok = document.execCommand("copy")
-  } catch {
-    ok = false
-  } finally {
-    area.remove()
-  }
-  return ok
 }

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { Button } from "../../../ui/button/button.jsx"
-import { CopyField } from "../../../ui/copy-field/copy-field.jsx"
+import { CopyField, writeClipboard } from "../../../ui/copy-field/copy-field.jsx"
 import { Progress } from "../../../ui/progress/progress.jsx"
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "../../../ui/input-group/input-group.jsx"
 import { Label } from "../../../ui/label/label.jsx"
@@ -11,7 +11,7 @@ import { BILLING_TERMS } from "../console-data.js"
 import { CheckCircleIcon, DownloadIcon, LinkIcon, MailIcon, RocketIcon, SiteIcon, TerminalIcon, UploadIcon } from "../icons.jsx"
 import { Disclosure, InlineError, IssueGate, OrderSection } from "./form.jsx"
 import { money, siteName, siteOf, vdcCost } from "./pricing.js"
-import { copyText, download, mailtoHref, orderCsv, parseOrder, serializeOrder, shareUrlFor } from "./share.js"
+import { download, mailtoHref, orderCsv, parseOrder, serializeOrder, shareUrlFor, showUrl } from "./share.js"
 import "../../../ui/button/button.css"
 import "../../../ui/copy-field/copy-field.css"
 import "../../../ui/input-group/input-group.css"
@@ -34,12 +34,14 @@ export function ReviewStep({ order, patch, touch, errors, issues, onGo, onImport
   const site = siteOf(draft.site)
   const exportJson = () => download(`acme-order-${stamp()}.json`, "application/json", serializeOrder(order))
   const exportCsv = () => download(`acme-order-${stamp()}.csv`, "text/csv", orderCsv(order))
-  const copyLink = async () => {
+  const copyLink = () => {
     const url = shareUrlFor(order)
-    window.location.hash = url.slice(url.indexOf("#") + 1)
+    showUrl(url)
     setLink(url)
-    const ok = await copyText(url)
-    toast(ok ? "Link copied" : "Link ready", { description: ok ? "The whole order is in the URL; anyone with it opens the same prices." : "Copy it from the field below." })
+    writeClipboard(url).then(
+      () => toast("Link copied", { description: "The order is in the URL; anyone with it opens the same prices." }),
+      () => toast("Link ready", { description: "Copy it from the field below." })
+    )
   }
   const importFile = (file) => {
     if (!file) return
@@ -97,7 +99,7 @@ export function ReviewStep({ order, patch, touch, errors, issues, onGo, onImport
         </div>
       </OrderSection>
       <IssueGate title="Not ready to deploy" issues={issues} onGo={onGo} />
-      <OrderSection id="share" title="Save and share" hint="Prices travel with the file or the link: anyone can open them here without an account.">
+      <OrderSection id="share" title="Save and share" hint="Prices travel with the file or the link: anyone can open them here without an account. Passwords and startup scripts stay out of links and files.">
         <div className="ck-order-share">
           <Button variant="outline" size="sm" className="ck-order-export-json" onClick={exportJson}>
             <DownloadIcon />
@@ -203,7 +205,7 @@ export function ProvisioningPanel({ deployed, consoleHref, onReset }) {
               <div className="ck-order-payload-head">
                 <TerminalIcon />
                 <span>order.json</span>
-                <Button variant="ghost" size="sm" onClick={() => copyText(payload).then((ok) => toast(ok ? "Payload copied" : "Copy refused"))}>
+                <Button variant="ghost" size="sm" onClick={() => writeClipboard(payload).then(() => toast("Payload copied"), () => toast("Copy refused"))}>
                   Copy
                 </Button>
               </div>
