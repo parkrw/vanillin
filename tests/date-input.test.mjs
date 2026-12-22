@@ -418,4 +418,21 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
       eq(await log(), '["3/4","3/4","3/4","3/4"]', "each is 4 March")
     })
   })
+
+  await test("a new DirectionProvider locale rewrites a date and keeps text that is none", async () => {
+    await mount(["ui/date-input/date-input.jsx", "lib/direction.jsx"], ({ React, h, kit, probe }) => () => {
+      const [locale, setLocale] = React.useState("en-US")
+      probe.setLocale = setLocale
+      return h(kit.DirectionProvider, { locale },
+        h(kit.DateInput, { className: "set", defaultValue: new Date(2026, 2, 4) }), h(kit.DateInput, { className: "junk" }))
+    }, async ({ at }) => {
+      await at(".junk input").fill("soonish")
+      await at(".junk input").blur()
+      eq(await at(".set input").inputValue(), "Mar 4, 2026", "precondition: English first")
+      await page.evaluate(() => window.__probe.setLocale("de-DE"))
+      await page.waitForFunction(() => document.querySelector("#probe .set input").value === "04.03.2026")
+      eq(await at(".junk input").inputValue(), "soonish")
+      eq(await at(".junk input").getAttribute("aria-invalid"), "true")
+    })
+  })
 }

@@ -335,8 +335,11 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
       eq(await shows(at), "09 30", "a step up from 8")
       await page.keyboard.press("ArrowDown")
       eq(await shows(at), "09 00", "a step under min clamps")
+      await type(at, "hour", "08")
+      await page.keyboard.press("ArrowUp")
+      eq(await shows(at), "09 00", "08:01 clamps from the minute segment too")
       await leave()
-      eq(await log(), '["09:30","09:00"]', "nothing is left to report")
+      eq(await log(), '["09:30","09:00","09:00"]', "nothing is left to report")
     })
   })
 
@@ -370,6 +373,44 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
       await leave()
       eq(await shows(at), "12 15")
       eq(await log(), "[]", "the held time is gone")
+    })
+  })
+
+  await test("a held time outlives an owner's re-render, and an owner that refuses the clamped time keeps its own", async () => {
+    await mount(["ui/time-picker/time-picker.jsx"], ({ React, h, kit, log, probe }) => () => {
+      const [renders, setRenders] = React.useState(0)
+      probe.rerender = () => setRenders((n) => n + 1)
+      return h("div", { "data-renders": renders },
+        h(kit.TimePicker, { hour12: false, min: { hour: 9, minute: 0 }, value: { hour: 14, minute: 30, second: 0 }, onChange: (next) => log.push(next.hour) }),
+        h("button", { id: "after" }, "After"))
+    }, async ({ at, log }) => {
+      await type(at, "hour", "1")
+      await page.evaluate(() => window.__probe.rerender())
+      await at('[data-renders="1"]').waitFor()
+      eq(await shows(at), "01 30", "an equal value in a new object is no change")
+      await at("#after").focus()
+      eq(await shows(at), "14 30", "the owner's time")
+      eq(await log(), "[9]", "reported once")
+    })
+  })
+
+  await test("leaving clamps to the bounds as they are then, and leaves an untouched time alone", async () => {
+    await mount(["ui/time-picker/time-picker.jsx"], ({ React, h, kit, log, probe }) => () => {
+      const [min, setMin] = React.useState({ hour: 9, minute: 0 })
+      probe.loosen = () => setMin({ hour: 1, minute: 0 })
+      return h("div", { "data-min": min.hour },
+        h(kit.TimePicker, { hour12: false, min, defaultValue: { hour: 0, minute: 30, second: 0 }, onChange: (next) => log.push([next.hour, next.minute].join(":")) }),
+        h("button", { id: "after" }, "After"))
+    }, async ({ at, log }) => {
+      await at('[data-segment="hour"]').focus()
+      await at("#after").focus()
+      eq(await log(), "[]", "a time given under min is not a typed one")
+      await type(at, "hour", "1")
+      await page.evaluate(() => window.__probe.loosen())
+      await at('[data-min="1"]').waitFor()
+      await at("#after").focus()
+      eq(await shows(at), "01 30")
+      eq(await log(), '["1:30"]')
     })
   })
 
