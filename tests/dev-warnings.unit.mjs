@@ -170,7 +170,7 @@ test("dev-warnings: the scan sees the known call sites, guarded", () => {
   // Precondition for the test below: a walk or regex that matches nothing
   // would pass it vacuously.
   const sites = inventory()
-  for (const file of ["ui/dialog/dialog.jsx", "ui/popover/popover.jsx", "lib/use-controllable-state.js"]) {
+  for (const file of ["lib/use-part-ids.js", "lib/use-controllable-state.js"]) {
     const hits = sites.filter((s) => s.file === file)
     assert.ok(hits.length > 0, `no console.warn found in ${file} — the scan is broken, not the file clean`)
     assert.ok(hits.some((s) => s.guarded), `${file}: no call reads as guarded — the guard matcher is broken`)
