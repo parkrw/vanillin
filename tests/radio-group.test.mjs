@@ -1,4 +1,7 @@
-export default async function run({ page, baseUrl, test, eq, near }) {
+import { mounter } from "./helpers/mount.mjs"
+import { openRoute } from "./route.mjs"
+
+export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
   await page.goto(`${baseUrl}/#radio-group`)
   await page.waitForSelector(".radio-group")
 
@@ -362,5 +365,97 @@ export default async function run({ page, baseUrl, test, eq, near }) {
       await page.mouse.move(0, 0)
       await page.emulateMedia({ forcedColors: null })
     }
+  })
+
+  await openRoute(page, baseUrl, "radio-group")
+  const mount = mounter({ page, repoRoot })
+
+  await test("a named group submits its checked, enabled item and nothing else", async () => {
+    await mount(["ui/radio-group/radio-group.jsx"], ({ h, kit }) => () => {
+      const group = (name, defaultValue, props) =>
+        h(kit.RadioGroup, { name, defaultValue, ...props },
+          h(kit.RadioGroupItem, { value: "a", id: name && `${name}-a` }),
+          h(kit.RadioGroupItem, { value: "b" }),
+          h(kit.RadioGroupItem, { value: "c", disabled: true }))
+      return h("div", null,
+        h("form", { id: "sent" },
+          group("plan", "a"),
+          group("none"),
+          group("empty", ""),
+          group("unlisted", "z"),
+          group("barred", "c"),
+          h("fieldset", { disabled: true }, group("fenced", "a")),
+          group(undefined, "a")),
+        group("outside", "b", { form: "sent" }))
+    }, async ({ at }) => {
+      const sent = () => at("form").evaluate((form) => JSON.stringify([...new FormData(form)]))
+      eq(await sent(), '[["plan","a"],["outside","b"]]')
+      await at("#plan-a").focus()
+      await page.keyboard.press("ArrowDown")
+      eq(await sent(), '[["plan","b"],["outside","b"]]', "an arrow key's pick")
+    })
+  })
+
+  await test("segmented: a name leaves the row's joined corners as they were", async () => {
+    await mount(["ui/radio-group/radio-group.jsx"], ({ h, kit }) => () =>
+      h("form", null, [undefined, "range"].map((name) =>
+        h(kit.RadioGroup, { key: String(name), name, variant: "segmented", defaultValue: "c" },
+          ["a", "b", "c"].map((value) => h(kit.RadioGroupItem, { key: value, value }, value))))),
+    async ({ at }) => {
+      eq(await at("form").evaluate((form) => new FormData(form).get("range")), "c", "precondition: the second row submits")
+      const [plain, named] = await at("[role=radiogroup]").evaluateAll((groups) => groups.map((group) =>
+        JSON.stringify([...group.children].map((el) => {
+          const style = getComputedStyle(el)
+          return [el.getBoundingClientRect().width, style.borderStartStartRadius, style.borderStartEndRadius, style.marginInlineStart]
+        }))))
+      eq(named, plain)
+      const [, , last] = JSON.parse(named)
+      eq(last[1] === "0px" && last[2] !== "0px", true, `only the row's end is round: ${last}`)
+    })
+  })
+
+  await test("a form reset returns an uncontrolled group to its default, unless it is canceled or the value is owned", async () => {
+    await mount(["ui/radio-group/radio-group.jsx"], ({ React, h, kit, probe }) => () => {
+      const [owned, setOwned] = React.useState("a")
+      probe.cancel = true
+      const group = (name, props) => h(kit.RadioGroup, { name, ...props },
+        ["a", "b"].map((value) => h(kit.RadioGroupItem, { key: value, value, id: `${name}-${value}` })))
+      return h("div", null,
+        h("form", { id: "sent", onReset: (event) => probe.cancel && event.preventDefault() },
+          group("plan", { defaultValue: "a" }),
+          group("owned", { value: owned, onValueChange: setOwned }),
+          h("button", { type: "reset" }, "Reset")),
+        group("outside", { form: "sent" }))
+    }, async ({ at }) => {
+      const sent = () => at("form").evaluate((form) => JSON.stringify([...new FormData(form)]))
+      for (const id of ["plan", "owned", "outside"]) await at(`#${id}-b`).press("Space")
+      eq(await sent(), '[["plan","b"],["owned","b"],["outside","b"]]', "precondition: every control moved")
+      await at("[type=reset]").click()
+      await page.waitForTimeout(80)
+      eq(await sent(), '[["plan","b"],["owned","b"],["outside","b"]]', "a canceled reset changes nothing")
+      await page.evaluate(() => (window.__probe.cancel = false))
+      await at("[type=reset]").click()
+      await page.waitForTimeout(80)
+      eq(await sent(), '[["plan","a"],["owned","b"]]', "defaults return; an owned value stays its owner's")
+      eq(await at("#plan-a").getAttribute("aria-checked"), "true", "the group shows it too")
+      eq(await at("#plan-a").getAttribute("tabindex"), "0", "and Tab lands on it")
+    })
+  })
+
+  await test("a reset to no selection still reports a string, and an untouched group reports nothing", async () => {
+    await mount(["ui/radio-group/radio-group.jsx"], ({ h, kit, log }) => () =>
+      h("form", null, ["plan", "still"].map((name) =>
+        h(kit.RadioGroup, { key: name, name, onValueChange: (value) => log.push([name, value]) },
+          h(kit.RadioGroupItem, { value: "", id: `${name}-none` }),
+          h(kit.RadioGroupItem, { value: "a", id: `${name}-a` }))),
+        h("button", { type: "reset" }, "Reset")),
+    async ({ at, log }) => {
+      await at("#plan-a").click()
+      eq(await log(), '[["plan","a"]]', "precondition: the pick reports")
+      await at("[type=reset]").click()
+      await page.waitForTimeout(80)
+      eq(await log(), '[["plan","a"],["plan",""]]')
+      eq(await at('[aria-checked="true"]').count(), 0, "nothing is checked, an empty-string item included")
+    })
   })
 }

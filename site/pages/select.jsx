@@ -298,7 +298,7 @@ import "./ui/select/select.css"
         { name: "onValueChange", type: "(value: string) => void", description: "Called when the value changes" },
         { name: "open", type: "boolean", description: "Controlled open state" },
         { name: "onOpenChange", type: "(open: boolean) => void", description: "Called when open state changes" },
-        { name: "name", type: "string", description: "Form field name for the hidden native select" },
+        { name: "name", type: "string", description: "Form field name for the hidden native select; a value with no matching item still submits" },
         { name: "required", type: "boolean", description: "Marks the hidden native select as required" },
         { name: "disabled", type: "boolean", default: "false", description: "Disable the select" },
         { name: "ref", type: "Ref", description: "Ref to the hidden native select (for setCustomValidity)" },

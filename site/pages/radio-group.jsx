@@ -202,8 +202,10 @@ import "./ui/radio-group/radio-group.css"
       <ApiReference title="RadioGroup" props={[
         { name: "value", type: "string", description: "Controlled selected value" },
         { name: "defaultValue", type: "string", description: "Initial value (uncontrolled)" },
-        { name: "onValueChange", type: "(value: string) => void", description: "Called when the selection changes" },
+        { name: "onValueChange", type: "(value: string) => void", description: "Called when the selection changes; with an empty string when a form reset clears it" },
         { name: "variant", type: '"default" | "segmented"', default: '"default"', description: "A dot beside each label, or the items joined as one row of buttons" },
+        { name: "name", type: "string", description: "Form field name; the checked item's value submits under it, unless that item is disabled. A form reset returns a named, uncontrolled group to defaultValue" },
+        { name: "form", type: "string", description: "Id of the form to submit with, for a control placed outside it" },
         { name: "className", type: "string", description: "Additional CSS classes" },
       ]} />
 

@@ -50,7 +50,7 @@ import "./ui/checkbox/checkbox.css"
           </div>
         </ComponentPreview>
         <p className="pg-desc">
-          Space and Enter both toggle it, and the checked state is reported through <code>aria-checked</code> rather than a hidden input.
+          Space and Enter both toggle it, and the checked state is reported through <code>aria-checked</code>. With a <code>name</code>, a checked box submits with its form, as a native one does; an indeterminate one submits nothing. Resetting the form returns a named, uncontrolled one to <code>defaultChecked</code>.
         </p>
       </section>
 
@@ -167,6 +167,9 @@ const someChecked = items.some(Boolean)
         { name: "checked", type: "boolean", description: "Controlled checked state" },
         { name: "defaultChecked", type: "boolean", default: "false", description: "Initial checked state (uncontrolled)" },
         { name: "onCheckedChange", type: "(checked: boolean) => void", description: "Called when the checked state changes" },
+        { name: "name", type: "string", description: "Form field name; a checked, enabled box submits under it" },
+        { name: "value", type: "string", default: '"on"', description: "What a checked box submits" },
+        { name: "form", type: "string", description: "Id of the form to submit with, for a control placed outside it" },
         { name: "className", type: "string", description: "Additional CSS classes" },
       ]} />
     </>

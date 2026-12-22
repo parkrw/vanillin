@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react"
+import { useId, useImperativeHandle, useRef, useState } from "react"
 import { flushSync } from "react-dom"
 import { cn } from "../../lib/cn.js"
 import { useControllableState } from "../../lib/use-controllable-state.js"
@@ -6,17 +6,22 @@ import { useDirection, useLocale } from "../../lib/direction.jsx"
 import { formatCompact } from "../../lib/format.js"
 import { composeHandlers } from "../../lib/compose-handlers.js"
 import { useComposedRefs } from "../../lib/compose-refs.js"
+import { useFormReset } from "../../lib/use-form-reset.js"
 import { Input } from "../input/input.jsx"
 
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value))
 }
 
-/** Snap to the step grid and trim float noise (step 0.1 → one decimal). */
+function decimalPlaces(value) {
+  const [mantissa, exponent] = String(value).split("e")
+  return Math.max(0, (mantissa.split(".")[1] ?? "").length - Number(exponent ?? 0))
+}
+
 function snapToStep(value, min, max, step) {
   const snapped = min + Math.round((value - min) / step) * step
-  const decimals = (String(step).split(".")[1] || "").length
-  return clamp(Number(snapped.toFixed(decimals)), min, max)
+  const places = Math.min(100, Math.max(decimalPlaces(min), decimalPlaces(step)))
+  return clamp(Number(snapped.toFixed(places)), min, max)
 }
 
 function tickValues(min, max, tickStep, tickCount) {
@@ -60,7 +65,7 @@ function thumbName(props, id, index, count) {
  * Controlled via `value` + `onValueChange`, uncontrolled via `defaultValue`;
  * both accept a number or an array (one thumb per entry). Thumbs move by
  * pointer drag and Arrow/PageUp/PageDown/Home/End keys (Shift = 10× step);
- * `onValueCommit` fires on pointer release and after each key change.
+ * `onValueCommit` fires when a drag ends and after each key change.
  */
 export function Slider({
   value,
@@ -75,6 +80,8 @@ export function Slider({
   tickLabels = false,
   disabled = false,
   orientation = "horizontal",
+  name,
+  form,
   className,
   ...props
 }) {
@@ -93,6 +100,17 @@ export function Slider({
   const [dragging, setDragging] = useState(false)
   const valuesRef = useRef(values)
   valuesRef.current = values
+  const formOwnerRef = useRef(null)
+  useImperativeHandle(formOwnerRef, () => ({
+    get form() {
+      return form == null ? rootRef.current?.closest("form") : document.getElementById(form)
+    },
+  }), [form])
+  useFormReset(formOwnerRef, () => {
+    if (!name || value !== undefined) return
+    const initial = [].concat(defaultValue ?? min)
+    if (initial.join() !== values.join()) setValues(initial)
+  })
 
   const horizontal = orientation === "horizontal"
   const disabledAttrs = disabled ? { "data-disabled": "" } : {}
@@ -168,7 +186,9 @@ export function Slider({
     if (dragIndexRef.current < 0) return
     dragIndexRef.current = -1
     setDragging(false)
-    rootRef.current.releasePointerCapture(event.pointerId)
+    if (rootRef.current.hasPointerCapture(event.pointerId)) {
+      rootRef.current.releasePointerCapture(event.pointerId)
+    }
     onValueCommit?.(valuesRef.current)
   }
 
@@ -218,6 +238,7 @@ export function Slider({
       onPointerDown={composeHandlers(props.onPointerDown, handlePointerDown)}
       onPointerMove={composeHandlers(props.onPointerMove, handlePointerMove)}
       onPointerUp={composeHandlers(props.onPointerUp, handlePointerUp, { always: true })}
+      onPointerCancel={composeHandlers(props.onPointerCancel, handlePointerUp, { always: true })}
       style={tickText.length ? { ...props.style, "--slider-tick-chars": Math.max(...tickText.map((text) => text.length)) } : props.style}
     >
       <span className="slider-track" data-orientation={orientation} {...disabledAttrs}>
@@ -271,6 +292,9 @@ export function Slider({
           />
         )
       })}
+      {name && !disabled && values.map((current, index) => (
+        <input key={index} type="hidden" name={name} value={current} form={form} />
+      ))}
     </span>
   )
 }
@@ -317,7 +341,7 @@ export function SliderInput({
 
   return (
     <Input
-      inputMode={min < 0 ? undefined : Number.isInteger(step) ? "numeric" : "decimal"}
+      inputMode={min < 0 ? undefined : Number.isInteger(step) && Number.isInteger(min) ? "numeric" : "decimal"}
       {...props}
       {...(named ? thumbName(props, inputId, index, values.length) : {})}
       id={inputId}
