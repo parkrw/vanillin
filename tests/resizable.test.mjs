@@ -867,6 +867,9 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
         const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
         await page.mouse.move(x, y)
         await page.mouse.down()
+        await page.mouse.move(x + 80, y, { steps: 3 })
+        await page.mouse.move(x, y, { steps: 3 })
+        near((await painted())[0], 50, 0.3, "back at the start, the panels are painted there")
         await page.mouse.move(x + 40, y, { steps: 3 })
         await page.mouse.up()
         dragged = JSON.stringify(await layout())
@@ -875,6 +878,34 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       })
       await withPanels(setup, async () => {
         eq(JSON.stringify(await layout()), dragged)
+      })
+    } finally {
+      await clear()
+    }
+  })
+
+  await test("a resize is saved for its own panels when another arrives mid-drag", async () => {
+    const clear = () => page.evaluate(() => {
+      for (const key of Object.keys(localStorage)) if (key.startsWith("vanillin:resizable:probe-middrag")) localStorage.removeItem(key)
+    })
+    await clear()
+    try {
+      const setup = { panels: ABC, first: ["a", "b"], group: { autoSaveId: "probe-middrag" } }
+      let resized
+      await withPanels(setup, async ({ at }) => {
+        const box = await at("#b-handle").boundingBox()
+        const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
+        await page.mouse.move(x, y)
+        await page.mouse.down()
+        await page.mouse.move(x + 40, y, { steps: 3 })
+        resized = JSON.stringify(await layout())
+        eq(resized !== "[50,50]", true, "precondition: the drag resized a and b")
+        await show("a", "b", "c")
+        await page.mouse.up()
+        await page.waitForTimeout(200)
+      })
+      await withPanels(setup, async () => {
+        eq(JSON.stringify(await layout()), resized)
       })
     } finally {
       await clear()

@@ -304,19 +304,18 @@ export function ResizablePanelGroup({
 
   // Imperative resize for pointer drag — writes to DOM, skips React commit.
   const adjustImperative = useCallback(
-    (handleIndex, rawDelta) => {
-      const sizes = sizesRef.current
-      if (!sizes) return false
-      const d = resolveDelta(handleIndex, rawDelta, sizes, getConstraints())
-      if (Math.abs(d) < 0.01) return false
-      const next = [...sizes]
+    (startSizes, handleIndex, rawDelta) => {
+      const d = resolveDelta(handleIndex, rawDelta, startSizes, getConstraints())
+      const next = [...startSizes]
       next[handleIndex] += d
       next[handleIndex + 1] -= d
+      if (Math.abs(next[handleIndex] - sizesRef.current[handleIndex]) < 0.01)
+        return
       writeSizes(next)
       sizesRef.current = next
-      return true
+      persistLayout(next)
     },
-    [getConstraints, writeSizes]
+    [getConstraints, writeSizes, persistLayout]
   )
 
   // Programmatic setLayout: set all panel sizes at once.
@@ -690,7 +689,6 @@ export function ResizableHandle({
         handleIndex: ctx.getHandleIndex(elRef.current),
         startSizes: [...ctx.sizesRef.current],
         order: ctx.orderRef.current,
-        resized: dragRef.current?.resized ?? false,
       }
     },
     [ctx]
@@ -727,9 +725,7 @@ export function ResizableHandle({
       const rtl = !vert && ctx.dir === "rtl" ? -1 : 1
       const pct = (px / drag.distributable) * 100 * rtl
 
-      // Reset to the drag-start snapshot, then apply the total delta.
-      ctx.sizesRef.current = [...drag.startSizes]
-      if (ctx.adjustImperative(drag.handleIndex, pct)) drag.resized = true
+      ctx.adjustImperative(drag.startSizes, drag.handleIndex, pct)
     },
     [ctx, startDrag]
   )
@@ -745,7 +741,7 @@ export function ResizableHandle({
         el.releasePointerCapture(event.pointerId)
 
       if (ctx?.sizesRef.current)
-        ctx.commitSizes([...ctx.sizesRef.current], { save: drag.resized })
+        ctx.commitSizes([...ctx.sizesRef.current], { save: false })
 
       setDragState("inactive")
       document.body.style.cursor = ""
