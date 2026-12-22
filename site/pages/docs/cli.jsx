@@ -139,7 +139,7 @@ van add --dry-run      # print what would be written, write nothing`} />
         non-zero when anything differs, so it works as a CI drift check.
       </p>
 
-      <CodeBlock language="bash" code={`van diff              # all installed components
+      <CodeBlock language="bash" code={`van diff              # everything installed
 van diff button       # one component and its dependencies
 van diff --all        # include unchanged files in output`} />
 
@@ -214,7 +214,7 @@ van diff --all        # include unchanged files in output`} />
         the command exits 1 when any file failed or is left in conflict.
       </p>
 
-      <CodeBlock language="bash" code={`van update            # all installed components
+      <CodeBlock language="bash" code={`van update            # everything installed
 van update button     # one component and its dependencies
 van update --overwrite  # take the kit's copy where both sides changed`} />
 

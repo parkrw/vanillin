@@ -513,7 +513,7 @@ export function recordSubstrate(project, registry, rel, vouched, asked = []) {
   writeManifest(dir, { ...existing, schemaVersion: MANIFEST_SCHEMA_VERSION, kitVersion, source, files, ...added })
 }
 
-const addedNames = (manifest) => (Array.isArray(manifest?.added) ? manifest.added : [])
+const addedNames = (manifest) => (Array.isArray(manifest?.added) ? manifest.added.filter((name) => typeof name === "string") : [])
 
 function addedLibFiles(project, registry) {
   const dir = join(project.root, project.paths.lib)
@@ -1244,7 +1244,10 @@ function cmdAdd(project, slugs) {
     const names = [...blocked.map((c) => `${c.slug} (${c.edited.join(", ")})`), ...blockedLib.map((f) => f.file)]
     console.error("")
     console.error(`${red("skipped")} ${names.join(", ")}`)
-    console.error(dim("you have local edits there. `van diff` to see them, `van add --overwrite` to replace them"))
+    const installed = [...installedSlugs(project)].filter((slug) => registry.components[slug])
+    const followed = libFilesFor(project, registry, installed, addedLibFiles(project, registry))
+    const diffShows = blocked.length || blockedLib.some((f) => followed.has(f.file))
+    console.error(dim(`you have local edits there. ${diffShows ? "`van diff` to see them, " : ""}\`van add --overwrite\` to replace them`))
     process.exit(1)
   }
 }

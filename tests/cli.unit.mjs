@@ -3483,6 +3483,7 @@ test("add skips a lib file you edited until --overwrite", (dir) => {
   const refused = van(dir, "add", "schema.js")
   assert.equal(refused.code, 1, refused.all)
   assert.match(refused.err, /skipped schema\.js/)
+  assert.match(refused.err, /van diff/)
   assert.match(libText(dir, "schema.js"), /mine/)
   assert.equal(van(dir, "add", "schema.js", "--overwrite").code, 0)
   assert.doesNotMatch(libText(dir, "schema.js"), /mine/)
@@ -3494,6 +3495,7 @@ test("a lib file add skipped is not remembered as asked for", (dir) => {
   writeFileSync(join(dir, "lib/schema.js"), "// mine\n")
   const r = van(dir, "add", "schema.js", "view-transition.js")
   assert.equal(r.code, 1, r.all)
+  assert.doesNotMatch(r.err, /van diff/, "the hint names a command that does not cover the file")
   assert.deepEqual(added(dir), ["view-transition.js"])
 })
 
@@ -3663,7 +3665,7 @@ test("a lib/.van.json with no added list, or a broken one, covers no lib file by
   rmSync(join(dir, "ui/widget"), { recursive: true })
   writeFileSync(join(dir, "evil.js"), "mine\n")
   kit.publish("0.3.0", { widget }, libAt(2))
-  for (const value of [undefined, "z.js", 7, null, {}, ["../evil.js", "constructor", "", null]]) {
+  for (const value of [undefined, "z.js", 7, null, {}, ["../evil.js", "constructor", "", null, ["z.js"]]]) {
     if (value !== undefined) setKey(join(dir, "lib/.van.json"), "added", value)
     for (const command of ["diff", "update"]) {
       const r = kit.van(dir, command)
