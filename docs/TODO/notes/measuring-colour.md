@@ -32,4 +32,4 @@ Task 71 measured `.input`'s border purely as a baseline. It failed identically t
 
 ## Dark mode: emulate, don't toggle
 
-`site/color-scheme.js:16` reads `prefers-color-scheme` at import time and owns the `.dark` class from then on. Adding or removing that class after load desyncs the store from the DOM, and the next React render undoes it. Use `browser.newContext({ colorScheme: "dark" })` and load the page fresh — that is also what `tests/run.mjs` does.
+`site/color-scheme.js` reads the stored `pg-dark` choice at import time, or `prefers-color-scheme` when there is none, and owns the `.dark` class from then on. Adding or removing that class after load desyncs the store from the DOM, and the next React render undoes it. Use `browser.newContext({ colorScheme: "dark" })` and load the page fresh — that is also what `tests/run.mjs` does.
