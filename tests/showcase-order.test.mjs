@@ -2081,12 +2081,29 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     await noneLeft(".ck-access-dialog")
   })
 
-  await test("two vDCs of one name are each reported", async () => {
+  await test("the machine the Deploy reason names has a link that opens its access dialog", async () => {
     await reset()
     await goTab("Checkout", "checkout")
-    await importRecord(record("other", [], [{ id: "vdc-1", name: "web" }, { id: "vdc-2", name: "web " }]))
+    const noPassword = login({ password: "" })
+    await importRecord(record("last", [machine(1, noPassword), machine(2, noPassword, "vdc-2")], [{ id: "vdc-1", name: "first" }]))
+    eq(await cta.isDisabled(), true, "precondition: Deploy waits")
+    const named = (await deployReason.textContent()).match(/vm-\d+/)[0]
+    eq(await order.locator(".ck-order-gate-list li").count(), 2, "both machines are listed")
+    const fix = order.locator(".ck-order-gate-list li", { hasText: named }).locator(".ck-order-fix")
+    eq(await fix.count(), 1, `${named} has a link`)
+    await fix.click()
+    await accessDialog.waitFor()
+    eq(await accessDialog.locator(".dialog-title").textContent(), `Access to ${named}`)
+    await page.keyboard.press("Escape")
+    await noneLeft(".ck-access-dialog")
+  })
+
+  await test("two vDCs of one name are each reported, and one with a blank name as unnamed", async () => {
+    await reset()
+    await goTab("Checkout", "checkout")
+    await importRecord(record("other", [], [{ id: "vdc-1", name: "web" }, { id: "vdc-2", name: "web " }, { id: "vdc-3", name: " " }]))
     const why = "web: Another vDC in this order is already called web."
-    eq(await texts(order.locator(".ck-order-gate-list li > span")), `${why} | ${why}`)
+    eq(await texts(order.locator(".ck-order-gate-list li > span")), `${why} | ${why} | unnamed: Give the vDC a name.`)
     eq(await deployReason.textContent(), why)
     eq(await cta.isDisabled(), true)
   })

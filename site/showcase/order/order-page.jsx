@@ -87,8 +87,8 @@ export function OrderPage({ consoleHref = "#console" }) {
     for (const { vdc, issues: found } of problems) {
       if (vdc.id === draft.id) continue
       for (const [field, message] of found) {
-        if (field !== "access") all.set(`${vdc.id}:${field}`, `${labelOf(vdc)}: ${message}`)
-        else if (!all.has("access")) all.set("access", message)
+        if (field === "access" && !all.has("access")) all.set("access", message)
+        else all.set(`${vdc.id}:${field}`, `${labelOf(vdc)}: ${message}`)
       }
     }
     return all
@@ -136,7 +136,8 @@ export function OrderPage({ consoleHref = "#console" }) {
     (target, issue) => {
       const [field, vdcId] = (issue ?? "").split(":").reverse()
       if (field === "access") {
-        const locked = [draft, ...vdcs].map((v) => vmWithoutAccess(v.id, vms)).find(Boolean)
+        const ids = vdcId ? [vdcId] : [draft, ...vdcs].map((v) => v.id)
+        const locked = ids.map((id) => vmWithoutAccess(id, vms)).find(Boolean)
         if (locked) setAccessRequest({ vdcId: locked.vdc, vmId: locked.id })
         return
       }
