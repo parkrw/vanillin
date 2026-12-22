@@ -8,7 +8,7 @@ import { AccessDialog } from "./access-dialog.jsx"
 import { StepFooter, StripActions } from "./form.jsx"
 import { OrderTable } from "./order-table.jsx"
 import { PriceCard } from "./price-card.jsx"
-import { BASE_STEPS, STEPS, accessIssue, firstBadStep, fitOrderPools, issuesByStep, issuesOf, money, newDraft, newOrder, newVm, nextStepOf, orderTotals, receiptOf, siteName, stepIndex, stepOfField, vdcCost, vmWithoutAccess } from "./pricing.js"
+import { BASE_STEPS, STEPS, firstBadStep, fitOrderPools, issuesByStep, issuesOf, money, newDraft, newOrder, newVm, nextStepOf, orderTotals, problemVdcs, receiptOf, siteName, stepIndex, stepOfField, vdcCost, vmWithoutAccess } from "./pricing.js"
 import { ProvisioningPanel, ReviewStep, deployLabelFor } from "./review.jsx"
 import { clearSavedOrder, dropLink, loadSavedOrder, orderFromLocation, saveOrder } from "./share.js"
 import { AddonsStep, BcdrStep, InfrastructureStep, LocationStep, StorageStep } from "./steps.jsx"
@@ -28,7 +28,10 @@ const STEP_ICONS = { location: MapPinIcon, infrastructure: CpuIcon, storage: Dat
 // Typing a name is not yet a decision; it waits for blur.
 const TOUCH_ON_BLUR = new Set(["name"])
 
-const firstOrder = () => orderFromLocation().order ?? loadSavedOrder() ?? newOrder()
+const firstOrder = () => {
+  const saved = loadSavedOrder()
+  return orderFromLocation().order ?? saved ?? newOrder()
+}
 
 const linkNotOpened = () => toast.error("Link not opened", { description: "The order in it could not be read; the link may have been cut short." })
 
@@ -76,11 +79,18 @@ export function OrderPage({ consoleHref = "#console" }) {
   const cost = useMemo(() => vdcCost(draft, vms), [draft, vms])
   const receipt = useMemo(() => receiptOf(draft, vms, cost), [draft, vms, cost])
   const issues = useMemo(() => issuesOf(draft, vms, vdcs), [draft, vms, vdcs])
-  const lockedVm = useMemo(() => [draft, ...vdcs].map((v) => vmWithoutAccess(v.id, vms)).find(Boolean), [draft, vdcs, vms])
-  const orderIssues = useMemo(
-    () => (lockedVm ? new Map([...issues, ["access", `${lockedVm.name}: ${accessIssue(lockedVm.access)}`]]) : issues),
-    [issues, lockedVm]
-  )
+  const problems = useMemo(() => problemVdcs(order), [order])
+  const orderIssues = useMemo(() => {
+    const all = new Map(issues)
+    for (const { vdc, issues: found } of problems) {
+      if (vdc.id === draft.id) continue
+      for (const [field, message] of found) {
+        if (field !== "access") all.set(`${vdc.id}:${field}`, `${vdc.name || "unnamed"}: ${message}`)
+        else if (!all.has("access")) all.set("access", message)
+      }
+    }
+    return all
+  }, [issues, problems, draft.id])
   const visibleIssues = useMemo(
     () => (reviewed ? orderIssues : new Map([...orderIssues].filter(([field]) => touched.has(field)))),
     [orderIssues, reviewed, touched]
@@ -108,15 +118,27 @@ export function OrderPage({ consoleHref = "#console" }) {
     setOrder((o) => ({ ...o, draft: { ...o.draft, vmGroup: { ...o.draft.vmGroup, ...changes } } }))
   }, [])
 
+  const editVdc = useCallback((id) => {
+    setOrder((o) => {
+      const target = o.vdcs.find((v) => v.id === id)
+      if (!target) return o
+      return { ...o, vdcs: [...o.vdcs.filter((v) => v.id !== id), o.draft], draft: target, editing: id }
+    })
+    setStep("location")
+  }, [])
+
   /* Every step is a link; arriving on a field scrolls it into view and lets
      its error show. Access has no place on a step: it is each machine's,
      so that link opens the dialog on the first machine without a way in. */
   const goTo = useCallback(
-    (target, field) => {
+    (target, issue) => {
+      const [field, vdcId] = (issue ?? "").split(":").reverse()
       if (field === "access") {
-        if (lockedVm) setAccessRequest({ vdcId: lockedVm.vdc, vmId: lockedVm.id })
+        const locked = [draft, ...vdcs].map((v) => vmWithoutAccess(v.id, vms)).find(Boolean)
+        if (locked) setAccessRequest({ vdcId: locked.vdc, vmId: locked.id })
         return
       }
+      if (vdcId) editVdc(vdcId)
       setStep(target)
       if (target === "checkout") setReviewed(true)
       if (field) {
@@ -129,7 +151,7 @@ export function OrderPage({ consoleHref = "#console" }) {
         )
       }
     },
-    [touch, lockedVm]
+    [touch, editVdc, draft, vdcs, vms]
   )
 
   const nextStep = nextStepOf(step)
@@ -148,13 +170,12 @@ export function OrderPage({ consoleHref = "#console" }) {
     el.focus({ preventScroll: true })
   }
 
-  /* Only a valid draft joins the order; an invalid one shows every error
-     and lands on the first. */
   const blockOnIssues = (verb, found) => {
     if (found.size === 0) return false
     setReviewed(true)
     toast.error(`Fix ${found.size} problem${found.size === 1 ? "" : "s"} before you ${verb}`, { description: [...found.values()][0] })
-    goTo(firstBadStep(found), [...found.keys()][0])
+    const bad = firstBadStep(found)
+    goTo(bad, [...found.keys()].find((field) => stepOfField(field) === bad))
     return true
   }
 
@@ -165,14 +186,6 @@ export function OrderPage({ consoleHref = "#console" }) {
     setReviewed(false)
     toast.success(`${draft.name} added to the order`, { description: `${money(cost.total)}/mo · the form holds a new draft.` })
   }
-  const editVdc = useCallback((id) => {
-    setOrder((o) => {
-      const target = o.vdcs.find((v) => v.id === id)
-      if (!target) return o
-      return { ...o, vdcs: [...o.vdcs.filter((v) => v.id !== id), o.draft], draft: target, editing: id }
-    })
-    setStep("location")
-  }, [])
   /* The form always holds a draft, so deleting it leaves a fresh one, as
      adding it to the order does. Its machines go with it either way. */
   const removeVdc = useCallback(
@@ -243,7 +256,7 @@ export function OrderPage({ consoleHref = "#console" }) {
       const vm = vms.find((v) => v.id === id)
       return vm ? fitOrderPools({ ...o, vms }, vm.vdc) : o
     })
-    if ("size" in changes || "count" in changes || "image" in changes) touch("cpu", "ram", "storage")
+    if ("size" in changes || "count" in changes || "image" in changes || "publicIp" in changes) touch("cpu", "ram", "ips", "storage")
   }, [touch])
   const removeVm = useCallback((id) => {
     setOrder((o) => ({ ...o, vms: o.vms.filter((v) => v.id !== id) }))
@@ -289,10 +302,12 @@ export function OrderPage({ consoleHref = "#console" }) {
     return () => window.removeEventListener("hashchange", followLocation)
   }, [replaceOrder])
 
+  const problemCount = `${orderIssues.size} problem${orderIssues.size === 1 ? "" : "s"} to fix first.`
+  const [firstProblem] = problems.map(({ vdc, issues: found }) => `${vdc.name || "unnamed"}: ${[...found.values()][0]}`)
   const deployReason = editing
     ? `${draft.name} is out of the order while you edit it; add it back first.`
-    : orderIssues.size > 0
-      ? `${orderIssues.size} problem${orderIssues.size === 1 ? "" : "s"} to fix first.`
+    : firstProblem
+      ? vdcs.length > 0 ? firstProblem : problemCount
       : null
   const canDeploy = !deployReason && !deployed
   const deployLabel = deployLabelFor(totals)
@@ -319,7 +334,7 @@ export function OrderPage({ consoleHref = "#console" }) {
     bcdr: <BcdrStep draft={draft} vms={vms} cost={cost} patch={patch} errors={visibleIssues} baseIssues={baseIssues} onGo={goTo} />,
     addons: <AddonsStep draft={draft} cost={cost} patch={patch} errors={visibleIssues} baseIssues={baseIssues} onGo={goTo} />,
     checkout: deployed ? (
-      <ProvisioningPanel deployed={deployed} consoleHref={consoleHref} onReset={resetOrder} />
+      <ProvisioningPanel deployed={deployed} onReset={resetOrder} />
     ) : (
       <ReviewStep order={order} patch={patch} touch={touch} errors={visibleIssues} issues={orderIssues} onGo={goTo} onImport={importOrder} />
     ),

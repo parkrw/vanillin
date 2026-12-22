@@ -755,6 +755,7 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     // the step and the foot carry it, and Plans shows it too.
     const count = order.locator('.ck-order-table tr[data-row="vm"]').first().locator('input[aria-label^="Count of"]')
     await count.fill("5")
+    await count.press("Enter")
     await draw.filter({ hasText: "10 GHz of 30" }).waitFor()
     await setSlider("cpu", 4)
     const cpuError = order.locator('.ck-slider-row[data-field="cpu"] .ck-order-error')
@@ -1404,6 +1405,7 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     // 11 × standard-2 draws 22 GHz and 44 GB: CPU grows to the 2 GHz step
     // that fits, RAM still fits, and nothing is an error.
     await count.fill("11")
+    await count.press("Enter")
     await table.locator('.ck-vdc-fact[data-col="size"]', { hasText: "22 GHz" }).waitFor()
     eq(await size.textContent(), "22 GHz · 64 GB · 750 GB")
     await order.locator(".ck-order-total-card .ck-order-total-live", { hasText: "$609.00" }).waitFor()
@@ -1411,10 +1413,12 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     eq(await order.locator(".ck-order-step-flag").count(), 0)
     // 20 machines draw 40 GHz and 80 GB: both pools grow, RAM to its 8 GB step.
     await count.fill("20")
+    await count.press("Enter")
     await table.locator('.ck-vdc-fact[data-col="size"]', { hasText: "40 GHz · 80 GB" }).waitFor()
     await order.locator(".ck-order-total-card .ck-order-total-live", { hasText: "$765.00" }).waitFor()
     // Back to one machine: the pools keep the headroom they grew into.
     await count.fill("1")
+    await count.press("Enter")
     await table.locator('tr[data-row="vm"] .ck-vm-price .ck-hint', { hasText: "$34.00/mo" }).waitFor()
     eq(await size.textContent(), "40 GHz · 80 GB · 750 GB", "the pools do not shrink")
     eq(await total.textContent(), "$765.00")
@@ -1687,8 +1691,8 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     eq(await provision.locator('.ck-order-stages li[data-state="done"]').count(), 5)
     const output = provision.locator('.ck-order-output[data-vdc="imported-vdc"]')
     eq(await output.count(), 1)
-    eq(await texts(output.locator(".copy-field-label")), "SSH | Public IPv4 | Console")
-    eq(await texts(output.locator(".copy-field-value")), "ssh ubuntu@203.0.113.10 | 203.0.113.10 | #console#vdc/imported-vdc")
+    eq(await texts(output.locator(".copy-field-label")), "SSH | Public IPv4")
+    eq(await texts(output.locator(".copy-field-value")), "ssh ubuntu@203.0.113.10 | 203.0.113.10")
     await provision.locator('[data-disclosure="api-payload"] .ck-disclosure-trigger').click()
     await provision.locator(".ck-order-payload-body").waitFor()
     const payload = JSON.parse(await provision.locator(".ck-order-payload-body").textContent())
@@ -1828,12 +1832,13 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     await arrive(`#order?o=${encodeLink(record("theirs", [machine(1, { method: "ssh", sshKey: SSH_KEY })]))}`)
     eq(await draftName.textContent(), "theirs", "the link shows")
     eq(await storedName(), "mine", "the store holds the visitor's draft")
-    // An emptied count falls back to the 1 it held: a new object, no change.
-    await order.locator('[aria-label="Count of vm-01"]').fill("")
+    // The chosen site chosen again: a new object, no change.
+    await order.locator('.ck-site[data-state="checked"]').click()
     await page.waitForTimeout(100)
     eq(await storedName(), "mine", "a control that changes nothing saves nothing")
     eq((await locationHash()).startsWith("#order?o="), true, "and leaves the link in the URL")
     await order.locator('[aria-label="Count of vm-01"]').fill("2")
+    await order.locator('[aria-label="Count of vm-01"]').press("Enter")
     await page.waitForFunction(() => window.location.hash === "#order")
     eq(await storedName(), "theirs", "the first change saves the order on the page")
     eq(JSON.parse(await storedText()).order.vms[0].count, 2)
@@ -1984,6 +1989,187 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     })
     await order.locator(".ck-order-copy-link").click()
     await toastWith("Link copied")
+  })
+
+  const KEYED = { method: "ssh", sshKey: SSH_KEY }
+  const deployReason = order.locator(".ck-order-deploy-reason")
+  const gateFixes = order.locator(".ck-order-gate-list .ck-order-fix")
+  const vmCountField = order.locator('[aria-label="Count of vm-01"]')
+  const setCount = async (value) => {
+    await vmCountField.fill(String(value))
+    await vmCountField.press("Enter")
+  }
+  const editVdc = async (name) => {
+    await order.locator(`[aria-label="Actions for ${name}"]`).click()
+    await page.locator('.dropdown-menu[data-state="open"] .dropdown-menu-item', { hasText: "Edit" }).click()
+    await draftName.filter({ hasText: name }).waitFor()
+  }
+  const addBack = async (name) => {
+    await order.locator(".ck-order-add-vdc").click()
+    await toastWith(`${name} added to the order`)
+  }
+
+  await test("an invalid vDC that Edit put back in the order blocks Deploy by name, and its link opens it in the form", async () => {
+    await reset()
+    await goTab("Checkout", "checkout")
+    await importRecord(record("vdc-02", [], [{ id: "vdc-1", name: "vdc-01" }]))
+    eq(await cta.isDisabled(), false, "precondition: both vDCs are valid")
+    await order.locator("#ck-order-name").fill("BAD NAME!!")
+    await editVdc("vdc-01")
+    await addBack("vdc-01")
+    await goTab("Checkout", "checkout")
+    const why = "BAD NAME!!: Lower-case letters, digits and dashes only, starting with a letter."
+    eq(await deployReason.textContent(), why)
+    eq(await cta.isDisabled(), true)
+    eq(await texts(order.locator(".ck-order-gate-list li > span")), why)
+    await goTab("Location", "location")
+    await goTab("Checkout", "checkout")
+    await order.locator(".ck-order-foot .ck-order-issue").click()
+    await draftName.filter({ hasText: "BAD NAME!!" }).waitFor()
+    eq(await panel("checkout").count(), 1, "on the step that holds the name")
+    eq(await order.locator('.ck-order-error[data-field="name"]').textContent(), "Lower-case letters, digits and dashes only, starting with a letter.")
+    await order.locator("#ck-order-name").fill("good-name")
+    await addBack("good-name")
+    await goTab("Checkout", "checkout")
+    eq(await deployReason.count(), 0)
+    await cta.click()
+    await order.locator(".ck-order-provision").waitFor()
+  })
+
+  await test("a machine that overdraws a vDC already in the order blocks Deploy until it is fixed", async () => {
+    await reset()
+    await goTab("Checkout", "checkout")
+    await importRecord(record("vdc-02", [{ ...machine(1, KEYED), size: "standard-8" }], [{ id: "vdc-1", name: "vdc-01" }]))
+    eq(await cta.isDisabled(), false, "precondition: one machine fits")
+    await setCount(99)
+    await deployReason.waitFor()
+    eq(await deployReason.textContent(), "vdc-01: The machines draw 792 GHz; the CPU pool tops out at 200. Remove a machine or shrink one.")
+    eq(await cta.isDisabled(), true)
+    await gateFixes.first().click()
+    await panel("infrastructure").waitFor()
+    eq(await draftName.textContent(), "vdc-01", "the link opened the vDC it names")
+    eq(await order.locator('.ck-order-error[data-field="cpu"]').textContent(), "The machines draw 792 GHz; the CPU pool tops out at 200. Remove a machine or shrink one.")
+    await setCount(1)
+    await noneLeft(".ck-order-error")
+    await addBack("vdc-01")
+    await goTab("Checkout", "checkout")
+    eq(await cta.isDisabled(), false, "and it deploys again")
+  })
+
+  await test("two vDCs of one name are each reported", async () => {
+    await reset()
+    await goTab("Checkout", "checkout")
+    await importRecord(record("other", [], [{ id: "vdc-1", name: "web" }, { id: "vdc-2", name: "web" }]))
+    const why = "web: Another vDC in this order is already called web."
+    eq(await texts(order.locator(".ck-order-gate-list li > span")), `${why} | ${why}`)
+    eq(await deployReason.textContent(), why)
+    eq(await cta.isDisabled(), true)
+  })
+
+  await test("machines with a public address count against the vDC's addresses, each one of a count", async () => {
+    await reset()
+    await goTab("Infrastructure", "infrastructure")
+    await setSlider("ips", 0)
+    const error = order.locator('.ck-slider-row[data-field="ips"] .ck-order-error')
+    const flag = tab("Infrastructure").locator(".ck-order-step-flag")
+    eq(await error.count(), 0, "no machines, no addresses needed")
+    await addVm()
+    eq(await error.count(), 0, "a machine without one needs none")
+    await order.locator('[aria-label="Settings for vm-01"]').click()
+    await order.locator("#vm-1-ip").click()
+    await error.waitFor()
+    eq(await error.textContent(), "The machines need 1 public IPv4; the vDC has 0. Add addresses or turn Public IP off on a machine.")
+    eq(await flag.textContent(), "1")
+    await setSlider("ips", 1)
+    await noneLeft('.ck-slider-row[data-field="ips"] .ck-order-error')
+    eq(await flag.count(), 0, "one for one")
+    await setCount(2)
+    await error.waitFor()
+    eq(await error.textContent(), "The machines need 2 public IPv4; the vDC has 1. Add addresses or turn Public IP off on a machine.")
+    await goTab("Checkout", "checkout")
+    eq(await cta.isDisabled(), true, "and Deploy waits")
+    await setCount(33)
+    await order.locator('.ck-order-issue[data-field="ips"]', { hasText: "need 33 public IPv4; the vDC has 1. Turn Public IP off on a machine." }).waitFor()
+    await goTab("Infrastructure", "infrastructure")
+    await setCount(2)
+    await setSlider("ips", 2)
+    await noneLeft('.ck-slider-row[data-field="ips"] .ck-order-error')
+    await goTab("Checkout", "checkout")
+    eq(await cta.isDisabled(), false)
+  })
+
+  await test("the count keeps what is typed until Enter or blur, clamps it to 1-99, and Escape or an empty field restores it", async () => {
+    await reset()
+    await addVm()
+    const price = order.locator('.ck-order-table tr[data-row="vm"] td[data-col="monthly"]')
+    await price.evaluate((cell) => {
+      window.__prices = []
+      new MutationObserver(() => window.__prices.push(cell.querySelector(".ck-hint").textContent)).observe(cell, { subtree: true, childList: true, characterData: true })
+    })
+    const prices = () => page.evaluate(() => [...new Set(window.__prices)].join(" | "))
+    await vmCountField.fill("")
+    await vmCountField.pressSequentially("5")
+    eq(await vmCountField.inputValue(), "5")
+    eq(await prices(), "", "typing prices nothing")
+    await vmCountField.press("Enter")
+    await price.filter({ hasText: "$170.00/mo" }).waitFor()
+    eq(await prices(), "$170.00/mo", "one price change")
+    eq(await vmCountField.evaluate((el) => el === document.activeElement), true, "the field keeps focus")
+    await vmCountField.fill("7")
+    await vmCountField.press("Escape")
+    eq(await vmCountField.inputValue(), "5")
+    await vmCountField.fill("")
+    await vmCountField.blur()
+    eq(await vmCountField.inputValue(), "5")
+    eq(await prices(), "$170.00/mo", "neither changed the order")
+    for (const [typed, kept] of [["200", "99"], ["0", "1"], ["3", "3"]]) {
+      await vmCountField.fill(typed)
+      await vmCountField.blur()
+      await page.waitForFunction((v) => document.querySelector('[aria-label="Count of vm-01"]').value === v, kept)
+    }
+    eq(JSON.parse(await storedText()).order.vms[0].count, 3)
+  })
+
+  await test("an import whose vDCs share an id bills each machine once, with the first vDC that had it", async () => {
+    await reset()
+    await goTab("Checkout", "checkout")
+    const windows = { ...machine(1, KEYED), image: "Windows Server 2022" }
+    const shared = record("web-c", [windows, { ...machine(2, KEYED), vdc: "vdc-2" }], [{ id: "vdc-1", name: "web-a" }, { id: "vdc-1", name: "web-b" }])
+    shared.order.draft.id = "vdc-1"
+    await importRecord(shared)
+    // Three vDCs at $605 and one Windows licence at $20.
+    await order.locator(".ck-order-total-order strong", { hasText: "$1,835.00/mo" }).waitFor()
+    const stored = JSON.parse(await storedText()).order
+    const ids = [...stored.vdcs, stored.draft].map((v) => v.id)
+    eq(new Set(ids).size, 3, ids.join(", "))
+    eq(stored.vdcs[0].id, "vdc-1", "the first keeps the id")
+    eq(ids.includes("vdc-2"), false, "vm-02's vDC is not in the file, and no other takes its id")
+    eq(stored.vms.map((vm) => `${vm.id} ${vm.vdc}`).join(), "vm-1 vdc-1")
+    eq(stored.seq >= Math.max(...ids.map((id) => Number(id.slice(4)))), true, "the next vDC's id is free")
+    eq(await cta.isDisabled(), false)
+  })
+
+  await test("a vDC without an id leaves the machines to the one that names theirs", async () => {
+    await reset()
+    await goTab("Checkout", "checkout")
+    await importRecord(record("last", [machine(1, KEYED)], [{ name: "no-id" }, { id: "vdc-1", name: "named" }]))
+    const { vdcs, vms } = JSON.parse(await storedText()).order
+    eq(vms.length, 1)
+    eq(vdcs.find((v) => v.id === vms[0].vdc).name, "named")
+    eq(vdcs[0].id !== vdcs[1].id, true)
+  })
+
+  await test("opening a link takes the secrets out of the visitor's stored draft and leaves its order there", async () => {
+    await reset()
+    await seedStore(record("mine", [machine(1, login())]))
+    eq(holdsSecret(await storedText()), true, "precondition: the old record holds them")
+    await arrive(`#order?o=${encodeLink(record("theirs"))}`)
+    eq(await draftName.textContent(), "theirs", "the link shows")
+    eq(holdsSecret(await storedText()), false)
+    const { draft, vms } = JSON.parse(await storedText()).order
+    eq(draft.name, "mine", "the link's order is not the one saved")
+    eq(vms.length, 1)
+    eq(vms[0].access.username, "deploy")
   })
 
   await test("arriving at #order from #console lays out as a fresh load does, though the kit's sheets then load after console.css", async () => {

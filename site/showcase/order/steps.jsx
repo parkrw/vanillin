@@ -229,6 +229,7 @@ export function InfrastructureStep({ draft, cost, patch, patchGroup, errors }) {
             price={cost.ips}
             rate={`${money(ipPool.rate)} per address a month`}
             description="Routable addresses for anything the internet must reach directly."
+            error={errors.get("ips")}
           />
           <div className="ck-order-field ck-order-field--wide">
             <Label>Uplink</Label>

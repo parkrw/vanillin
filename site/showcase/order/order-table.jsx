@@ -13,6 +13,7 @@ import { Menubar, MenubarCheckboxItem, MenubarContent, MenubarItem, MenubarLabel
 import { NativeSelect, NativeSelectOption } from "../../../ui/native-select/native-select.jsx"
 import { Pagination, PaginationContent, PaginationEllipsis, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from "../../../ui/pagination/pagination.jsx"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../../ui/select/select.jsx"
+import { SliderInput } from "../../../ui/slider/slider.jsx"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../../ui/table/table.jsx"
 import { ToggleGroup, ToggleGroupItem } from "../../../ui/toggle-group/toggle-group.jsx"
 import { MACHINE_IMAGES, POOLS, SIZES, SOFTWARE, STORAGE_TIERS } from "../console-data.js"
@@ -33,6 +34,7 @@ import "../../../ui/native-select/native-select.css"
 import "../../../ui/pagination/pagination.css"
 import "../../../ui/select/select.css"
 import "../../../ui/separator/separator.css"
+import "../../../ui/slider/slider.css"
 import "../../../ui/table/table.css"
 import "../../../ui/toggle/toggle.css"
 import "../../../ui/toggle-group/toggle-group.css"
@@ -127,14 +129,13 @@ function vmColumns({ onPatch, openVms, toggleOpen, names }) {
       accessorKey: "count",
       header: "Count",
       cell: ({ row }) => (
-        <Input
-          type="number"
-          min="1"
-          max="99"
+        <SliderInput
+          min={1}
+          max={99}
           className="ck-vm-input ck-vm-count"
           value={row.original.count}
           aria-label={`Count of ${row.original.name}`}
-          onChange={(e) => onPatch(row.original.id, { count: Math.min(99, Math.max(1, Number(e.target.value) || 1)) })}
+          onValueChange={(count) => onPatch(row.original.id, { count })}
         />
       ),
     },
