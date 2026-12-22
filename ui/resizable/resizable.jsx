@@ -125,18 +125,20 @@ function fitLayout(known, cs) {
   const room = sizes.map((size, i) =>
     Math.max(0, size - (cs[i].minSize ?? cs[i].collapsedSize ?? 0))
   )
-  const knownRoom = room.map((size, i) => (known[i] == null ? 0 : size))
   const growing = total(sizes) < 100
   const open = sizes.map((size, i) => {
     if (shut[i]) return 0
     return growing ? Math.max(size, 1) : size
   })
+  const spare = growing ? open : room
+  const ofKnown = (weights) =>
+    weights.map((weight, i) => (known[i] == null ? 0 : weight))
   const caps = cs.map((c) => c.maxSize ?? 100)
   const uncapped = cs.map(() => Infinity)
   return (
-    fillTo100(sizes, knownRoom, caps) ??
-    fillTo100(sizes, room, caps) ??
-    fillTo100(sizes, open, caps) ??
+    fillTo100(sizes, ofKnown(room), caps) ??
+    fillTo100(sizes, ofKnown(spare), caps) ??
+    fillTo100(sizes, spare, caps) ??
     fillTo100(sizes, open, uncapped) ??
     cs.map(() => equal)
   )
@@ -276,6 +278,7 @@ export function ResizablePanelGroup({
     (sizes, { save = true } = {}) => {
       const prevSizes = sizesRef.current
       sizesRef.current = sizes
+      writeSizes(sizes)
       setVersion((v) => v + 1)
       onLayoutRef.current?.(sizes)
 
@@ -310,7 +313,7 @@ export function ResizablePanelGroup({
 
       if (save) persistLayout(sizes)
     },
-    [persistLayout]
+    [persistLayout, writeSizes]
   )
 
   // Keyboard / committed resize.

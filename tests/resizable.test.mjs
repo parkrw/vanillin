@@ -822,6 +822,21 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     })
   })
 
+  await test("a replacement takes its defaultSize when the panel that stays is at its minSize", async () => {
+    await withPanels({
+      panels: {
+        a: { defaultSize: 10, minSize: 10 },
+        b: { defaultSize: 90, minSize: 10 },
+        c: { defaultSize: 20, minSize: 10 },
+      },
+      first: ["a", "b"],
+    }, async () => {
+      eq(JSON.stringify(await layout()), "[10,90]", "precondition: a is at its minSize")
+      await show("a", "c")
+      eq(JSON.stringify(await layout()), "[80,20]")
+    })
+  })
+
   await test("the last panel standing fills the group, even from collapsed", async () => {
     await withPanels({
       panels: { a: { defaultSize: 0, minSize: 15, collapsible: true }, b: { defaultSize: 100 } },
@@ -852,6 +867,43 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       near(after[0] - a, 5.2, 0.6, "a grows by the last 20px")
       eq(after[2], 20, "c keeps its size")
       near(await total(), 100, 0.001)
+    })
+  })
+
+  await test("a layout restored mid-drag is painted when the panels are stable children", async () => {
+    await mount(KIT, ({ React, h, kit, probe }) => {
+      const storage = {
+        getItem: () => JSON.stringify({ v: 1, sizes: [50, 30, 20] }),
+        setItem: () => {},
+      }
+      const Shell = ({ children }) => {
+        const [on, setOn] = React.useState(false)
+        probe.late = setOn
+        return h(kit.ResizablePanelGroup,
+          { autoSaveId: "probe-stable", storage, ref: (api) => { probe.group = api } },
+          children,
+          on && h(kit.ResizableHandle, { id: "c-handle" }),
+          on && h(kit.ResizablePanel, { id: "c", defaultSize: 20 }, "c"))
+      }
+      return () => h("div", { style: { width: 400, height: 60 } },
+        h(Shell, null, [
+          h(kit.ResizablePanel, { key: "a", id: "a", defaultSize: 50 }, "a"),
+          h(kit.ResizableHandle, { key: "h", id: "b-handle" }),
+          h(kit.ResizablePanel, { key: "b", id: "b", defaultSize: 50 }, "b"),
+        ]))
+    }, async ({ at }) => {
+      eq(JSON.stringify(await layout()), "[50,50]", "precondition: the 3-panel layout is not applied to 2")
+      const box = await at("#b-handle").boundingBox()
+      const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      await page.mouse.move(x + 40, y, { steps: 4 })
+      near((await painted())[0], 60, 0.6, "precondition: the drag painted a wider")
+      await page.evaluate(() => window.__probe.late(true))
+      await at("#c").waitFor()
+      await page.mouse.up()
+      eq(JSON.stringify(await layout()), "[50,30,20]", "precondition: the saved layout applied")
+      await paintsLayout("width", "restored mid-drag")
     })
   })
 
