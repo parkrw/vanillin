@@ -1497,7 +1497,8 @@ const SUBSTRATE_LABEL = {
 
 /**
  * What a diff or update covers: every installed component and added lib/ file,
- * or the named components with the dependencies van installed for them.
+ * or the named components with the dependencies van installed for them. With
+ * only added files, styles/ counts once it holds a sheet van recorded.
  */
 function pickTargets(project, registry, slugs) {
   const installed = installedSlugs(project)
@@ -1508,18 +1509,21 @@ function pickTargets(project, registry, slugs) {
     }
     const tracked = (slug) => installed.has(slug) && readManifest(join(project.root, project.paths.ui, slug)) !== null
     const targets = resolveClosure(registry, slugs).components.filter((slug) => slugs.includes(slug) || tracked(slug))
-    return { targets, retired: [], added: [] }
+    return { targets, retired: [], added: [], substrates: substrateDirs(project) }
   }
   const targets = [...installed].filter((slug) => registry.components[slug]).sort()
   const retired = retiredSlugs(project, registry, installed)
   const added = addedLibFiles(project, registry)
   if (!targets.length && !retired.length && !added.length) fail(`no vanillin components found in ${project.paths.ui}`)
-  return { targets, retired, added }
+  const styles = join(project.root, project.paths.styles)
+  const recorded = existsSync(join(styles, ".van.json")) ? readManifest(styles)?.files : null
+  const usesStyles = targets.length || retired.length || STYLESHEETS.some((file) => recorded?.[file])
+  return { targets, retired, added, substrates: substrateDirs(project).filter((s) => s.files !== STYLESHEETS || usesStyles) }
 }
 
 function cmdDiff(project, slugs) {
   const registry = loadRegistry()
-  const { targets, retired, added } = pickTargets(project, registry, slugs)
+  const { targets, retired, added, substrates } = pickTargets(project, registry, slugs)
 
   let differing = 0
   const missing = new Set()
@@ -1545,7 +1549,7 @@ function cmdDiff(project, slugs) {
   // Substrate drift, same vocabulary. Reported here because a stale lib/ file
   // breaks a component that `van diff` otherwise calls a match.
   const libClosure = libFilesFor(project, registry, targets, added)
-  for (const { rel, files, contentsFor } of substrateDirs(project)) {
+  for (const { rel, files, contentsFor } of substrates) {
     const dir = join(project.root, rel)
     const recorded = readManifest(dir)?.files || {}
     const lines = []
@@ -1587,7 +1591,7 @@ function kitChangelog(project) {
 
 async function cmdUpdate(project, slugs) {
   const registry = loadRegistry()
-  const { targets, retired, added } = pickTargets(project, registry, slugs)
+  const { targets, retired, added, substrates } = pickTargets(project, registry, slugs)
   const toInstall = new Map()
   const willInstall = (slug) => {
     if (toInstall.has(slug) || existsSync(join(project.root, project.paths.ui, slug))) return
@@ -1596,7 +1600,7 @@ async function cmdUpdate(project, slugs) {
   }
   for (const slug of targets) diffComponent(project, registry, slug).missing.forEach(willInstall)
   const libFiles = libFilesFor(project, registry, targets, added, toInstall)
-  refuseOlderKit(project, registry, targets, substrateDirs(project).map((s) => ({ ...s, files: s.files || [...libFiles] })))
+  refuseOlderKit(project, registry, targets, substrates.map((s) => ({ ...s, files: s.files || [...libFiles] })))
   const findBase = baseFinder()
 
   let updated = 0
@@ -1817,7 +1821,7 @@ async function cmdUpdate(project, slugs) {
   const libClosure = libFilesFor(project, registry, targets, added, installs)
   // lib/ and styles/ are substrate: not components, but shipped from the kit
   // and hash-tracked the same way, so an update reaches them too.
-  for (const { rel, files, contentsFor } of substrateDirs(project)) {
+  for (const { rel, files, contentsFor } of substrates) {
     const result = updateSubstrate(project, registry, rel, files || [...libClosure], contentsFor)
     updated += result.updated
     conflicted += result.conflicted

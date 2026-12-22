@@ -105,7 +105,9 @@ npx --no van add --dry-run`} />
         under <code>added</code>, and <code>diff</code> and{" "}
         <code>update</code> with no names cover them and what they import. To
         drop one, delete it: <code>update</code> brings it back only when
-        another installed file imports it.
+        another installed file imports it. In a project with no component, they
+        leave <code>styles/</code> out until <code>van init</code> has put the
+        kit's stylesheets there.
       </p>
 
       <p>

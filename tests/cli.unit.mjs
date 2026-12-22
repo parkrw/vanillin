@@ -3450,6 +3450,34 @@ test("add takes a lib file by name and brings the lib files it imports", (dir) =
   assert.deepEqual(added(dir), ["use-drag-resize.js"])
 })
 
+test("a lib file added where no kit stylesheet is installed is a match, and update adds none", (dir) => {
+  assert.equal(van(dir, "add", "schema.js").code, 0)
+  const before = snapshot(dir)
+  const diff = van(dir, "diff")
+  assert.equal(diff.code, 0, diff.all)
+  const update = van(dir, "update")
+  assert.equal(update.code, 0, update.all)
+  assert.deepEqual(snapshot(dir), before)
+})
+
+test("beside an added lib file, update leaves a globals.css of your own alone and still follows the kit's recorded sheets", (dir) => {
+  const [mine, kits] = ["mine", "kits"].map((name) => join(dir, name))
+  mkdirSync(join(mine, "styles"), { recursive: true })
+  writeFileSync(join(mine, "styles/globals.css"), "body { color: red }\n")
+  assert.equal(van(mine, "add", "schema.js").code, 0)
+  const own = van(mine, "update", "--overwrite")
+  assert.equal(own.code, 0, own.all)
+  assert.equal(readFileSync(join(mine, "styles/globals.css"), "utf8"), "body { color: red }\n")
+
+  mkdirSync(kits)
+  assert.equal(van(kits, "init").code, 0)
+  assert.equal(van(kits, "add", "schema.js").code, 0)
+  rmSync(join(kits, "styles/typeset.css"))
+  assert.equal(van(kits, "diff").code, 1)
+  assert.equal(van(kits, "update").code, 0)
+  assert.ok(existsSync(join(kits, "styles/typeset.css")))
+})
+
 test("a component and a lib file land in one add, and a bare name stays the component", (dir) => {
   project(dir)
   const both = van(dir, "add", "badge", "schema.js")
