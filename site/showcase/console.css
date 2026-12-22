@@ -1081,44 +1081,11 @@
   color: var(--muted-foreground);
 }
 
-.ck-table-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  color: var(--muted-foreground);
-  font-size: 0.8125rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.ck-table-pager {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.ck-page-size {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  white-space: nowrap;
-}
-
-.ck-page-size > select {
-  block-size: 2rem;
-  padding-inline: 0.5rem;
-  border: 1px solid var(--input);
-  border-radius: var(--radius-md);
-  background-color: var(--card);
-  color: var(--foreground);
-  font: inherit;
-  font-size: 0.8125rem;
-  cursor: pointer;
-}
-
-.ck-page-size > select:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 1px;
+/* The page's own gap already spaces the pager. Two classes, so the kit's
+   sheet cannot outrank it by loading later. */
+.ck-view > .data-table-pagination,
+.ck-order-card-foot > .data-table-pagination {
+  padding-block-start: 0;
 }
 
 /* ── Dashboard ──────────────────────────────────────────────────────── */
@@ -3692,44 +3659,6 @@
 
 .ck-num {
   font-variant-numeric: tabular-nums;
-}
-
-/* The pager ui/data-table does not ship (#39). */
-.ck-order-pager {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem 1rem;
-  color: var(--muted-foreground);
-  font-size: 0.8125rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.ck-order-pager .native-select {
-  inline-size: auto;
-  min-inline-size: 4.25rem;
-  block-size: 2rem;
-  padding-inline: 0.5rem 1.75rem;
-  font-size: 0.8125rem;
-}
-
-.ck-order-pager-range {
-  margin-inline-start: auto;
-}
-
-/* The kit centres its pagination at full width; here it is the row's last
-   item. Two classes, so the kit's sheet cannot outrank it by loading later. */
-.ck-order-pager .ck-order-pages {
-  inline-size: auto;
-  margin: 0;
-}
-
-/* ui/pagination's Previous/Next padding ties with ui/button's at one class,
-   so which wins follows the route that loaded the sheets; pin the kit's
-   intended figure here. */
-.ck-order-pager .pagination-previous,
-.ck-order-pager .pagination-next {
-  padding-inline: 0.625rem;
 }
 
 .ck-order-table-hint {

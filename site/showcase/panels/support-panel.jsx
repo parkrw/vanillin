@@ -17,6 +17,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "../../../ui/card/card.
 import {
   DataTableColumnHeader,
   DataTableFacetedFilter,
+  DataTablePagination,
   DataTableScroller,
 } from "../../../ui/data-table/data-table.jsx"
 import {
@@ -431,29 +432,9 @@ export function SupportPanel() {
                   </TableBody>
                 </Table>
               </DataTableScroller>
-              <div className="ackp-tickets-foot">
-                <span className="ackp-tickets-count">
-                  Showing {rows.length} of {TICKETS.length} tickets
-                </span>
-                <div className="ackp-tickets-pager">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={!table.getCanPreviousPage()}
-                    onClick={() => table.previousPage()}
-                  >
-                    Previous
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={!table.getCanNextPage()}
-                    onClick={() => table.nextPage()}
-                  >
-                    Next
-                  </Button>
-                </div>
-              </div>
+              <DataTablePagination table={table} pageSizeOptions={[]}>
+                Showing {rows.length} of {TICKETS.length} tickets
+              </DataTablePagination>
             </CardContent>
           </Card>
         </div>

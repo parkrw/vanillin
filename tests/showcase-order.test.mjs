@@ -82,6 +82,17 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     await input.press("Enter")
   }
   const accessDialog = order.locator(".ck-access-dialog")
+  const pager = order.locator(".ck-order-card .data-table-pagination")
+  const pagerPlace = pager.locator(".data-table-page-size")
+  const pagerRange = pager.locator(".data-table-selection-count")
+  const pagerArrows = () => pager.getByRole("button", { name: /^(Previous|Next) page$/ }).evaluateAll((els) => els.map((el) => (el.disabled ? "off" : "on")).join())
+  const pageSizeMenu = page.locator('.dropdown-menu[aria-label="Rows per page"]:popover-open')
+  const pickPageSize = async (size) => {
+    await pagerPlace.click()
+    await pageSizeMenu.getByRole("menuitemradio", { name: String(size), exact: true }).click()
+    await pageSizeMenu.waitFor({ state: "hidden" })
+    await pagerPlace.filter({ hasText: `${size} rows` }).waitFor()
+  }
   const vmRowCount = () => page.evaluate(() => document.querySelectorAll('.ck-order-table tr[data-row="vm"]').length)
   // A vDC starts empty, and a machine is added only through the access
   // dialog: Add VM, a key (unless the last machine's is already in the
@@ -347,7 +358,7 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     await reset()
     const card = order.locator(".ck-order-card")
     eq(await card.count(), 1)
-    for (const s of [".ck-order-search-input", ".ck-order-menubar", ".ck-order-add-vm", ".ck-order-add-vdc", ".ck-order-table", ".ck-order-pager", ".ck-order-table-hint"]) {
+    for (const s of [".ck-order-search-input", ".ck-order-menubar", ".ck-order-add-vm", ".ck-order-add-vdc", ".ck-order-table", ".data-table-pagination", ".ck-order-table-hint"]) {
       eq(await card.locator(s).count(), 1, `${s} sits inside the table card`)
     }
     eq(await card.locator(".card, .ck-order-total-card, .ck-order-card-title, .ck-order-section-title").count(), 0, "no card, no total and no title inside the table card")
@@ -400,7 +411,7 @@ export default async function run({ page, baseUrl, test, eq, near }) {
 
     // Top to bottom in the table card: the tools, the table, the pager.
     const [toolbarBox, tableBox, pagerBox, searchBox, addVdcBox] = await Promise.all(
-      [".ck-order-toolbar", ".ck-order-table", ".ck-order-pager", ".ck-order-search", ".ck-order-add-vdc"].map((s) => rect(order.locator(s)))
+      [".ck-order-toolbar", ".ck-order-table", ".data-table-pagination", ".ck-order-search", ".ck-order-add-vdc"].map((s) => rect(order.locator(s)))
     )
     eq(toolbarBox.bottom <= tableBox.top + 1, true, "the tools sit above the table")
     eq(tableBox.bottom <= pagerBox.top + 1, true, "the pager sits under the table")
@@ -1178,7 +1189,7 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     await page.keyboard.press("Escape")
 
     // Rows are compact only: no toggle, the scope pinned, the cell padding
-    // on its scale. Page size is the kit's; the pager is the table's own (#39).
+    // on its scale. The pager is the kit's.
     eq(await order.locator(".ck-order-density").count(), 0, "the Compact/Comfortable toggle is gone")
     const scope = order.locator(".ck-order-density-scope")
     eq(await scope.getAttribute("data-density"), "compact")
@@ -1194,33 +1205,16 @@ export default async function run({ page, baseUrl, test, eq, near }) {
       return p
     })
     eq(parseFloat(comfortablePad) > parseFloat(compactPad), true, `comfortable would pad ${comfortablePad}, compact pads ${compactPad}`)
-    const pageSize = order.locator(".ck-order-pager .ck-page-size select")
-    eq(await pageSize.inputValue(), "25")
-    await pageSize.selectOption("10")
-    eq(await pageSize.inputValue(), "10")
-    eq(/^1–\d+ of \d+ rows$/.test(await order.locator(".ck-order-pager-range").textContent()), true, await order.locator(".ck-order-pager-range").textContent())
-    eq(await order.locator('.ck-order-pages [aria-current="page"]').count(), 1, "page 1 is current")
-    // The pager is one row, left to right: page size, the range, the pages
-    // ending at the card's edge (the defect: the pages wrapped, centred).
-    const [sizeBox, rangeBox, pagesBox, pagerBox] = await Promise.all([".ck-page-size", ".ck-order-pager-range", ".ck-order-pages", ".ck-order-pager"].map((s) => rect(order.locator(s))))
-    near(sizeBox.top + sizeBox.height / 2, pagesBox.top + pagesBox.height / 2, 2, "page size and pages share a row")
-    eq(rangeBox.left > sizeBox.right && pagesBox.left > rangeBox.right, true, "size, range, pages, left to right")
-    near(pagesBox.right, pagerBox.right, 1, "the pages end the row")
-    // Precondition: the kit still centres a full-width pagination, so the
-    // row is this page's override, and it has to outrank the kit's rule.
-    eq(
-      await page.evaluate(() =>
-        [...document.styleSheets].some((s) => {
-          try {
-            return [...s.cssRules].some((r) => r.selectorText === ".pagination" && r.style.width === "100%")
-          } catch {
-            return false
-          }
-        })
-      ),
-      true,
-      "the kit's full-width .pagination rule is loaded"
-    )
+    eq(await pagerPlace.textContent(), "1 / 1 · 25 rows")
+    await pickPageSize(10)
+    eq(await pagerPlace.textContent(), "1 / 1 · 10 rows", "still on page 1")
+    eq(/^1–\d+ of \d+ rows$/.test(await pagerRange.textContent()), true, await pagerRange.textContent())
+    // The pager is one row, left to right: the range, then the arrows around
+    // the page, ending at the card's edge.
+    const [rangeBox, placeBox, navBox, pagerBox] = await Promise.all([pagerRange, pagerPlace, pager.locator(".data-table-page-nav"), pager].map(rect))
+    near(rangeBox.top + rangeBox.height / 2, placeBox.top + placeBox.height / 2, 2, "the range and the page share a row")
+    eq(placeBox.left > rangeBox.right, true, "range, then page, left to right")
+    near(navBox.right, pagerBox.right, 1, "the arrows end the row")
 
     // Add VM starts from the last machine's key, so it is pasted once.
     const addVdc = order.locator(".ck-order-add-vdc")
@@ -2220,6 +2214,57 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     eq(vms[0].access.username, "deploy")
   })
 
+  await test("the order pages: the arrows stop at each end, the range names the rows shown, the size menu changes them", async () => {
+    await reset()
+    await goTab("Checkout", "checkout")
+    await importRecord(record("paged", Array.from({ length: 12 }, (_, i) => machine(i + 1, KEYED))))
+    const shown = order.locator(".ck-order-table tr[data-row]")
+    const reads = async () => [await pagerPlace.textContent(), await pagerRange.textContent(), await pagerArrows(), await shown.count()].join(" | ")
+    await pagerRange.filter({ hasText: "of 13 rows" }).waitFor()
+    eq(await reads(), "1 / 1 · 25 rows | 1–13 of 13 rows | off,off | 13", "the vDC and its twelve machines on one page")
+
+    await pagerPlace.click()
+    eq(await texts(pageSizeMenu.getByRole("menuitemradio"), ","), "10,25,50,100")
+    await page.keyboard.press("Escape")
+    await pageSizeMenu.waitFor({ state: "hidden" })
+    await pickPageSize(10)
+    eq(await reads(), "1 / 2 · 10 rows | 1–10 of 13 rows | off,on | 10", "first page")
+    await pager.getByLabel("Next page").click()
+    await pagerPlace.filter({ hasText: "2 / 2" }).waitFor()
+    eq(await reads(), "2 / 2 · 10 rows | 11–13 of 13 rows | on,off | 3", "last page")
+    await pager.getByLabel("Previous page").click()
+    await pagerPlace.filter({ hasText: "1 / 2" }).waitFor()
+    eq(await reads(), "1 / 2 · 10 rows | 1–10 of 13 rows | off,on | 10", "and back")
+
+    await pager.getByLabel("Next page").click()
+    await pagerPlace.filter({ hasText: "2 / 2" }).waitFor()
+    await order.locator(".ck-order-search-input").fill("no such machine")
+    await order.locator(".ck-table-empty").waitFor()
+    await pagerPlace.filter({ hasText: "1 / 1" }).waitFor()
+    eq(await reads(), "1 / 1 · 10 rows | 0–0 of 0 rows | off,off | 0", "a filter with no rows, from page 2")
+    await order.locator(".ck-order-search-input").fill("")
+    await pagerRange.filter({ hasText: "of 13 rows" }).waitFor()
+  })
+
+  await test("the order's pager keeps one line, inside its card, at 390 and 1440", async () => {
+    await reset()
+    const viewport = page.viewportSize()
+    try {
+      for (const width of [1440, 390]) {
+        await page.setViewportSize({ width, height: 900 })
+        await page.waitForFunction((w) => document.querySelector(".ck-console").getBoundingClientRect().width === w, width)
+        const [range, nav, root, card] = await Promise.all([pagerRange, pager.locator(".data-table-page-nav"), pager, order.locator(".ck-order-card")].map(rect))
+        eq(range.right <= nav.left, true, `${width}: the range ends (${range.right}) before the arrows start (${nav.left})`)
+        near(range.top + range.height / 2, nav.top + nav.height / 2, 1, `${width}: one line`)
+        near(root.height, nav.height, 1, `${width}: nothing wraps under the arrows`)
+        eq(root.left >= card.left && nav.right <= card.right, true, `${width}: inside the card`)
+        eq(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0, `${width}: no sideways scroll`)
+      }
+    } finally {
+      await page.setViewportSize(viewport)
+    }
+  })
+
   await test("arriving at #order from #console lays out as a fresh load does, though the kit's sheets then load after console.css", async () => {
     // Every kit override in console.css wins on specificity, never on
     // source order: a bare .ck-x rule once flipped between the two routes
@@ -2235,7 +2280,7 @@ export default async function run({ page, baseUrl, test, eq, near }) {
           mark: [g(".ck-site-mark", "width"), g(".ck-site-mark", "borderTopLeftRadius")].join("|"),
           menubar: [g(".ck-order-menubar-trigger", "fontSize"), g(".ck-order-menubar-trigger", "columnGap")].join("|"),
           search: g(".ck-order-search-input", "fontSize"),
-          pages: [g(".ck-order-pages", "width"), g(".ck-order-pages", "marginLeft")].join("|"),
+          pager: [g(".ck-order-card .data-table-pagination", "paddingTop"), g(".ck-order-card .data-table-pagination", "columnGap"), g(".ck-order-card .data-table-tool", "width"), g(".ck-order-card .data-table-page-size", "height"), g(".ck-order-card .data-table-page-size", "paddingLeft"), g(".ck-order-card .data-table-page-size", "fontSize")].join("|"),
           card: [g(".ck-order-card", "paddingTop"), g(".ck-order-card-head", "display"), g(".ck-order-card-body", "paddingLeft")].join("|"),
         }
       })
@@ -2243,13 +2288,13 @@ export default async function run({ page, baseUrl, test, eq, near }) {
       page.evaluate(() => {
         const ids = [...document.querySelectorAll("style[data-vite-dev-id]")].map((s) => s.dataset.viteDevId)
         const at = (tail) => ids.findIndex((id) => id.endsWith(tail))
-        return { console: at("/site/showcase/console.css"), radio: at("/ui/radio-group/radio-group.css"), pagination: at("/ui/pagination/pagination.css"), menubar: at("/ui/menubar/menubar.css") }
+        return { console: at("/site/showcase/console.css"), radio: at("/ui/radio-group/radio-group.css"), menubar: at("/ui/menubar/menubar.css") }
       })
     await reset()
     const fresh = await sample()
     const freshOrder = await sheetOrder()
     eq(freshOrder.console > 0, true, "console.css is a dev style tag")
-    eq(freshOrder.radio < freshOrder.console && freshOrder.pagination < freshOrder.console && freshOrder.menubar < freshOrder.console, true, `a fresh load puts the kit's sheets before console.css (${JSON.stringify(freshOrder)})`)
+    eq(freshOrder.radio < freshOrder.console && freshOrder.menubar < freshOrder.console, true, `a fresh load puts the kit's sheets before console.css (${JSON.stringify(freshOrder)})`)
 
     // The same SPA, a hash change from the console, no reload.
     await page.goto("about:blank")
@@ -2260,7 +2305,7 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     })
     await page.waitForSelector('.ck-console[data-pg="order"] .ck-order')
     const fromConsole = await sheetOrder()
-    eq(fromConsole.radio > fromConsole.console && fromConsole.pagination > fromConsole.console && fromConsole.menubar > fromConsole.console, true, `arriving from the console loads the order's kit sheets after console.css (${JSON.stringify(fromConsole)})`)
+    eq(fromConsole.radio > fromConsole.console && fromConsole.menubar > fromConsole.console, true, `arriving from the console loads the order's kit sheets after console.css (${JSON.stringify(fromConsole)})`)
     const later = await sample()
     for (const key of Object.keys(fresh)) eq(later[key], fresh[key], `${key} reads the same either way`)
     const [stripBox, bodyBox] = await Promise.all([rect(order.locator(".ck-order-strip")), rect(order.locator(".ck-order-body"))])

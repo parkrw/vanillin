@@ -37,7 +37,7 @@ export default async function run(context) {
   }
 }
 
-async function suite({ page, baseUrl, test, eq }) {
+async function suite({ page, baseUrl, test, eq, near }) {
   const FIXTURE = `${baseUrl}/showcase/panels/fixture.html`
 
   const dismissToasts = async () => {
@@ -124,6 +124,61 @@ async function suite({ page, baseUrl, test, eq }) {
     await page.locator(".toast").first().waitFor()
     eq(await page.locator(".toast-title").first().textContent(), "Replying to AC-4821", "action toast")
     await dismissToasts()
+  })
+
+  await test("the tickets page: the arrows stop at each end and the count follows, with no size menu", async () => {
+    const pager = page.locator('[data-pg="panel-support"] .data-table-pagination')
+    const place = pager.locator(".data-table-page-size")
+    const filter = page.locator('[aria-label="Filter tickets"]')
+    const reads = async () => {
+      const arrows = await pager.getByRole("button").evaluateAll((els) => els.map((el) => `${el.getAttribute("aria-label")} ${el.disabled ? "off" : "on"}`).join())
+      const rows = await page.locator('[data-pg="ticket-row"]').count()
+      return [await place.textContent(), await pager.locator(".data-table-selection-count").textContent(), arrows, rows].join(" | ")
+    }
+    const first = "1 / 2 · 6 rows | Showing 6 of 10 tickets | Previous page off,Next page on | 6"
+    eq(await reads(), first, "the arrows are the only buttons")
+    await pager.getByLabel("Next page").click()
+    await place.filter({ hasText: "2 / 2" }).waitFor()
+    eq(await reads(), "2 / 2 · 6 rows | Showing 4 of 10 tickets | Previous page on,Next page off | 4")
+    await pager.getByLabel("Previous page").click()
+    await place.filter({ hasText: "1 / 2" }).waitFor()
+    eq(await reads(), first)
+
+    await filter.fill("snapshot")
+    await place.filter({ hasText: "1 / 1" }).waitFor()
+    eq(await reads(), "1 / 1 · 6 rows | Showing 1 of 10 tickets | Previous page off,Next page off | 1", "one page")
+    await filter.fill("no such ticket")
+    await page.waitForFunction(() => !document.querySelector('[data-pg="ticket-row"]'))
+    eq(await reads(), "1 / 1 · 6 rows | Showing 0 of 10 tickets | Previous page off,Next page off | 0", "no rows")
+    await filter.fill("")
+    await place.filter({ hasText: "1 / 2" }).waitFor()
+  })
+
+  await test("the tickets pager keeps one row, inside its card, at 390 and 1440", async () => {
+    const viewport = page.viewportSize()
+    try {
+      for (const width of [1440, 390]) {
+        await page.setViewportSize({ width, height: 900 })
+        await page.waitForFunction((w) => document.documentElement.getBoundingClientRect().width === w, width)
+        const m = await page.locator('[data-pg="panel-support"] .data-table-pagination').evaluate((root) => {
+          const box = (el) => el.getBoundingClientRect().toJSON()
+          return {
+            text: box(root.querySelector(".data-table-selection-count")),
+            nav: box(root.querySelector(".data-table-page-nav")),
+            root: box(root),
+            card: box(root.closest(".card")),
+            sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          }
+        })
+        eq(m.text.right <= m.nav.left, true, `${width}: the count ends (${m.text.right}) before the arrows start (${m.nav.left})`)
+        near(m.text.top + m.text.height / 2, m.nav.top + m.nav.height / 2, 1, `${width}: one row`)
+        near(m.root.height, m.nav.height, 1, `${width}: nothing wraps under the arrows`)
+        eq(m.root.left >= m.card.left && m.nav.right <= m.card.right, true, `${width}: inside the card`)
+        eq(m.sideways, 0, `${width}: no sideways scroll`)
+      }
+    } finally {
+      await page.setViewportSize(viewport)
+    }
   })
 
   await test("the tickets filter narrows the table", async () => {
