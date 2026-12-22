@@ -96,17 +96,17 @@ function fitLayout(known, cs) {
     const wanted = cs[i].defaultSize ?? equal[i]
     return clampSize(wanted, cs[i], wanted)
   })
-  const room = known.map((size, i) =>
-    size == null
-      ? 0
-      : Math.max(0, size - (cs[i].minSize ?? cs[i].collapsedSize ?? 0))
+  const room = sizes.map((size, i) =>
+    Math.max(0, size - (cs[i].minSize ?? cs[i].collapsedSize ?? 0))
   )
+  const knownRoom = room.map((size, i) => (known[i] == null ? 0 : size))
   const open = sizes.map((size, i) =>
     cs[i].collapsible && size <= (cs[i].collapsedSize ?? 0) + 0.01 ? 0 : size
   )
   const caps = cs.map((c) => c.maxSize ?? 100)
   const uncapped = cs.map(() => Infinity)
   return (
+    fillTo100(sizes, knownRoom, caps) ??
     fillTo100(sizes, room, caps) ??
     fillTo100(sizes, open, caps) ??
     fillTo100(sizes, open, uncapped) ??

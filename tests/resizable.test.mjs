@@ -674,9 +674,26 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     })
   })
 
-  await test("when minimums leave too little room, every open panel shrinks to total 100", async () => {
+  await test("a new panel never pushes another below its minSize while all minimums fit", async () => {
     await withPanels({
-      panels: { a: { defaultSize: 50, minSize: 45 }, b: { defaultSize: 50, minSize: 45 }, c: { defaultSize: 100 } },
+      panels: { a: { defaultSize: 20, minSize: 20 }, b: { defaultSize: 80, minSize: 50 }, c: { defaultSize: 35, minSize: 20 } },
+      first: ["a", "b"],
+    }, async ({ at }) => {
+      await show("a", "b", "c")
+      const [a, b, c] = await layout()
+      near(await total(), 100, 0.001)
+      eq(a >= 20, true, `a keeps its minimum, got ${a}`)
+      eq(b >= 50, true, `b keeps its minimum, got ${b}`)
+      eq(c >= 20, true, `c keeps its minimum, got ${c}`)
+      await at("#b-handle").focus()
+      await page.keyboard.press("ArrowLeft")
+      eq((await layout())[0] <= a, true, "ArrowLeft never widens the panel on its left")
+    })
+  })
+
+  await test("when the minimums do not fit, every open panel shrinks to total 100", async () => {
+    await withPanels({
+      panels: { a: { defaultSize: 50, minSize: 45 }, b: { defaultSize: 50, minSize: 45 }, c: { defaultSize: 100, minSize: 20 } },
       first: ["a", "b"],
     }, async () => {
       await show("a", "b", "c")

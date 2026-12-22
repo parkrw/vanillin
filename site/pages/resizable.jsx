@@ -274,9 +274,9 @@ const [sidebarState, setSidebarState] = useState("expanded")
         <p>
           Pass <code>autoSaveId</code> to persist the layout to localStorage.
           Resize the panels below, then reload the page: the layout restores
-          without a flash. Each list of panel IDs, in order, keeps its own
-          layout, so a group that goes from 3 panels to 2 and back restores
-          both.
+          without a flash. A resize saves the layout for that list of
+          panel IDs, in order, so a group that goes from 3 panels to 2 and back
+          restores a 3-panel layout you have resized.
         </p>
         <ComponentPreview code={`<ResizablePanelGroup direction="horizontal" autoSaveId="demo-persistent">
   <ResizablePanel id="p-left" defaultSize={35} minSize={15}>
@@ -386,7 +386,7 @@ const [sidebarState, setSidebarState] = useState("expanded")
           A drag moves the two panels either side of the handle and leaves the rest alone, so the group total always stays at 100.
         </p>
         <p className="pg-desc">
-          Panels can mount and unmount at any time. A new one takes its <code>defaultSize</code>, or an equal share without one, and the others make room in proportion to their size above <code>minSize</code>. When one leaves, the others fill its space the same way. A collapsed panel stays collapsed while another panel is open. With <code>autoSaveId</code>, a layout already saved for the new list of panels wins.
+          Panels can mount and unmount at any time. A new one takes its <code>defaultSize</code>, or an equal share without one, and the others make room in proportion to their size above <code>minSize</code>. If that is too little, the new panel shrinks toward its own <code>minSize</code> too, and only minimums that cannot fit together are broken. When one leaves, the others fill its space the same way. A collapsed panel stays collapsed while another panel is open. With <code>autoSaveId</code>, a layout already saved for the new list of panels wins.
         </p>
       </section>
 
