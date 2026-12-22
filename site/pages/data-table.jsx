@@ -1581,8 +1581,8 @@ const table = useDataTable({ data, columns })
           comparator chain is stable: ties on all sort keys preserve original
           data order. Text sorts in the reader's language, ignoring case and
           accents, with the digits in it read as whole numbers: item2 comes
-          before item10, and the text "1.10" after "1.9". Keep decimals in a
-          column of numbers. <code>maxMultiSortColCount</code> (default 3) caps the
+          before item10, and the text "1.10" after "1.9". Keep decimals and
+          negative numbers in a column of numbers. <code>maxMultiSortColCount</code> (default 3) caps the
           depth; exceeding it drops the oldest key. <code>aria-sort</code> goes
           on the primary column only; secondary columns expose their position
           via the button's <code>aria-label</code>.

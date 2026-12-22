@@ -3284,6 +3284,9 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     const ties = await orders(["b", "Resume", "résumé", "resume", "a"])
     eq(list(ties.asc), list(["a", "b", "Resume", "résumé", "resume"]), "equal but for case and accents: the data's order")
     eq(list(ties.desc), list(["Resume", "résumé", "resume", "b", "a"]), "in both directions")
+    const blank = await orders(["a", null, ""])
+    eq(list(blank.asc), list(["", "a", null]), "an empty string is text, null is a blank")
+    eq(list(blank.desc), list(["a", "", null]))
   })
 
   await test("numbers, ISO dates and Date objects sort by value, and a version reads as whole numbers", async () => {
@@ -3298,10 +3301,29 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     await both(["1.10", "1.9", "1.2"], ["1.2", "1.9", "1.10"])
   })
 
+  await test("names equal but for case fall to the next sort key", async () => {
+    await mountParts(["lib/use-data-table.js"], ({ kit, probe }) => {
+      const data = [["bob", 3], ["Bob", 1], ["alice", 2]].map(([name, size]) => ({ name, size }))
+      const columns = [{ accessorKey: "name" }, { accessorKey: "size" }]
+      return () => { probe.table = kit.useDataTable({ data, columns }); return null }
+    }, async () => {
+      const sorted = () => page.evaluate(() => window.__probe.table.getRowModel().rows.map((row) => row.original.size).join())
+      await page.evaluate(() => window.__probe.table.getColumn("name").toggleSorting(false))
+      await page.waitForTimeout(50)
+      eq(await sorted(), "2,3,1", "precondition: by name alone, the data's order")
+      await page.evaluate(() => window.__probe.table.getColumn("size").toggleSorting(false, true))
+      await page.waitForTimeout(50)
+      eq(await sorted(), "2,1,3")
+    })
+  })
+
   await test("group headers order as sorted rows do, blanks last", async () => {
     const groups = await orders(["Zed", "item10", null, "alice", "item2", "Bob"], { initialGrouping: ["v"] })
     eq(list(groups.asc), list(["alice", "Bob", "item2", "item10", "Zed", null]))
     eq(list(groups.desc), list(["Zed", "item10", "item2", "Bob", "alice", null]))
+    const ties = await orders(["bob", "Zed", "Bob"], { initialGrouping: ["v"] })
+    eq(list(ties.asc), list(["bob", "Bob", "Zed"]), "equal but for case: two groups, in the data's order")
+    eq(list(ties.desc), list(["Zed", "bob", "Bob"]))
     const sizes = await orders([10, 9, 100], { initialGrouping: ["v"] })
     eq(list(sizes.asc), list([9, 10, 100]), "number groups go by size")
   })

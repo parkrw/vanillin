@@ -2346,6 +2346,21 @@ export default async function run({ page, baseUrl, test, eq, near, repoRoot }) {
     })
   })
 
+  await test("a chart with nothing to step to lets every arrow reach the page", async () => {
+    await mount(chartPath, ({ h, kit, log }) => () => {
+      const chart = (Root, props) => h("div", { key: Root.name, id: Root.name, onKeyDown: (event) => log.push(event.defaultPrevented) },
+        h(kit.ChartContainer, { config: {}, style: { width: 400, height: 120 } }, h(Root, { data: [], accessibilityLayer: true, ...props })))
+      return [chart(kit.FunnelChart), chart(kit.BoxPlot, { layout: "horizontal" }), chart(kit.CandlestickChart)]
+    }, async ({ at, log }) => {
+      const roots = ["#FunnelChart", "#BoxPlot", "#CandlestickChart"]
+      for (const root of roots) {
+        await at(`${root} .chart-surface`).focus()
+        for (const key of ["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight"]) await page.keyboard.press(key)
+      }
+      eq(await log(), JSON.stringify(Array(12).fill(false)))
+    })
+  })
+
   await test("syncId: the first Up or Down in a chart shorter than its synced one picks a series at its last point", async () => {
     await mount(chartPath, syncedPair(', h(kit.Bar, { dataKey: "w" })'), async ({ at }) => {
       eq((await shortTipAfter(at, "ArrowDown")).slice(0, 1), "c")
