@@ -1878,6 +1878,25 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     eq(await draftName.textContent(), "mine", "#order shows the visitor's own draft again")
   })
 
+  await test("an edited order stays, password and all, when the hash goes from its copied link to a bare #order", async () => {
+    await reset()
+    await goTab("Checkout", "checkout")
+    await importRecord(record("mine", [machine(1, login())]))
+    await order.locator(".ck-order-copy-link").click()
+    await order.locator(".ck-order-link").waitFor()
+    eq((await locationHash()).startsWith("#order?o="), true, "the link is in the URL")
+    await page.evaluate(() => {
+      window.location.hash = "#order"
+    })
+    await page.waitForFunction(() => window.location.hash === "#order")
+    await page.waitForTimeout(100)
+    eq(await draftName.textContent(), "mine", "the order stayed")
+    await openAccess("vm-01")
+    eq(await accessDialog.locator("#ck-order-password").inputValue(), PASSWORD, "with the password typed on this visit")
+    await page.keyboard.press("Escape")
+    await noneLeft(".ck-access-dialog")
+  })
+
   await test("the mail carries the link whole or not at all, and says where to get it", async () => {
     await reset()
     await goTab("Checkout", "checkout")
