@@ -160,6 +160,9 @@ try {
   // A real navigation (not a #hash change — the site is an SPA) discards
   // injected tags and resets modality; clearing emulateMedia covers the rest.
   const resetPage = async () => {
+    // Storage outlives a navigation, and a stored choice beats the emulated
+    // scheme below. The runner's first page, about:blank, has none to clear.
+    await page.evaluate(() => localStorage.removeItem("pg-dark")).catch(() => {})
     await page.goto("about:blank")
     // A pointer left over the top nav opens its menu over the next file's page.
     await page.mouse.move(0, 0)

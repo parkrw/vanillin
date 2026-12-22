@@ -1,5 +1,9 @@
 import { useSyncExternalStore } from "react"
 import { systemPrefersDark } from "../lib/use-color-scheme.js"
+import { readStored, writeStored } from "./storage.js"
+
+const STORAGE_KEY = "pg-dark"
+const stored = readStored(STORAGE_KEY)
 
 /**
  * The docs site's single source of truth for the colour scheme.
@@ -13,7 +17,7 @@ import { systemPrefersDark } from "../lib/use-color-scheme.js"
  * owns no persistence or DOM, because a consumer already has somewhere for this
  * to live (`next-themes`, a cookie, a store). This is that somewhere, for us.
  */
-let isDark = systemPrefersDark()
+let isDark = stored === "true" || (stored !== "false" && systemPrefersDark())
 const listeners = new Set()
 
 function emit() {
@@ -29,6 +33,7 @@ if (typeof document !== "undefined") {
 export function setSiteDark(next) {
   if (next === isDark) return
   isDark = next
+  writeStored(STORAGE_KEY, next)
   emit()
 }
 

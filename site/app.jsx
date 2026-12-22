@@ -29,6 +29,7 @@ import {
 import { Button } from "../ui/button/button.jsx"
 import { ErrorBoundary } from "../ui/error-boundary/error-boundary.jsx"
 import { setSiteDark, useSiteDark } from "./color-scheme.js"
+import { useStoredWidth } from "./storage.js"
 import "./theme.js"
 import "./theme-presets.css"
 import { DemoVideoDialog, openDemoVideo } from "./demo-video.jsx"
@@ -405,50 +406,13 @@ function usePhone() {
   )
 }
 
-const SIDEBAR_MIN = 180
-const SIDEBAR_MAX = 400
-const SIDEBAR_DEFAULT = 230
-
 function Sidebar({ route }) {
-  const [width, setWidth] = useState(() => {
-    const stored = Number(localStorage.getItem("pg-sidebar-width"))
-    return stored >= SIDEBAR_MIN && stored <= SIDEBAR_MAX ? stored : SIDEBAR_DEFAULT
-  })
-  const widthRef = useRef(width)
-
-  const startResize = (e) => {
-    e.preventDefault()
-    const startX = e.clientX
-    const startWidth = widthRef.current
-    const onMove = (ev) => {
-      const next = Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, startWidth + ev.clientX - startX))
-      widthRef.current = next
-      setWidth(next)
-    }
-    const onUp = () => {
-      window.removeEventListener("pointermove", onMove)
-      window.removeEventListener("pointerup", onUp)
-      document.body.style.removeProperty("cursor")
-      document.body.style.removeProperty("user-select")
-      localStorage.setItem("pg-sidebar-width", String(widthRef.current))
-    }
-    document.body.style.cursor = "col-resize"
-    document.body.style.userSelect = "none"
-    window.addEventListener("pointermove", onMove)
-    window.addEventListener("pointerup", onUp)
-  }
+  const { size, handleProps } = useStoredWidth("pg-sidebar-width", { min: 180, max: 400, initial: 230 })
 
   return (
-    <aside className="pg-sidebar" style={{ width }}>
+    <aside className="pg-sidebar" style={{ width: size }}>
       <SidebarNav route={route} />
-      <div
-        className="pg-sidebar-handle"
-        onPointerDown={startResize}
-        role="separator"
-        aria-orientation="vertical"
-        aria-label="Resize sidebar"
-        data-pg="sidebar-handle"
-      />
+      <div {...handleProps} className="pg-sidebar-handle" aria-label="Resize sidebar" data-pg="sidebar-handle" />
     </aside>
   )
 }
@@ -553,6 +517,11 @@ export function App() {
     return () => observer.disconnect()
   }, [route])
 
+  const title = entry?.title ? `${entry.title} · vanillin` : "vanillin"
+  useEffect(() => {
+    document.title = title
+  }, [title])
+
   const isHome = route === "home"
   const isConsole = route === "console"
   const isOrder = route === "order"
@@ -577,18 +546,10 @@ export function App() {
               <Suspense fallback={null}>
                 <HomePage />
               </Suspense>
-            ) : isConsole ? (
-              <Suspense fallback={null}>
-                <ConsolePage />
-              </Suspense>
-            ) : isOrder ? (
-              <Suspense fallback={null}>
-                <OrderPage />
-              </Suspense>
             ) : entry?.page ? (
               <Suspense fallback={null}>
                 <entry.page />
-                <PageNav route={route} />
+                {!fullBleed && <PageNav route={route} />}
               </Suspense>
             ) : (
               <p>Not built yet.</p>
@@ -604,5 +565,3 @@ export function App() {
 }
 
 const HomePage = lazy(() => import("./pages/home.jsx"))
-const ConsolePage = lazy(() => import("./showcase/console/index.jsx"))
-const OrderPage = lazy(() => import("./showcase/order/index.jsx"))
