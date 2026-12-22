@@ -174,7 +174,7 @@ export default async function run({ page, baseUrl, test, eq }) {
   // every face alike, so a label that fits only on narrow metrics fails here too.
   await test("a shown key label stays inside its key when its text runs wider", () => liveKeysHold(true))
 
-  await test("at 320 and 360 the studio's cards stay inside its stage at every density and the largest radius, in both directions", async () => {
+  await test("from 320 to 481 the studio's cards stay inside its stage at every density and the largest radius, in both directions", async () => {
     await page.setViewportSize({ width: 320, height: 900 })
     await page.goto("about:blank")
     await page.goto(`${baseUrl}/#home`)
@@ -194,7 +194,7 @@ export default async function run({ page, baseUrl, test, eq }) {
         for (const [density, value] of [["Compact", "compact"], ["Comfy", "comfortable"], ["Roomy", "spacious"]]) {
           await page.locator('.pg-ss-controls [role="radiogroup"][aria-label="Density"]').getByText(density, { exact: true }).click()
           eq(await page.locator(".pg-ss-stage").getAttribute("data-density"), value, `precondition: ${density} reached the stage`)
-          for (const width of [320, 360]) {
+          for (const width of [320, 360, 385, 410, 430, 480, 481]) {
             await page.setViewportSize({ width, height: 900 })
             await page.waitForTimeout(250)
             const spills = await page.evaluate(() => {
