@@ -7,10 +7,11 @@
 This is not a package — the files land in your project and are yours to edit. The CLI is a faster hand for the copying:
 
 ```sh
-npm i -D github:parkrw/vanillin          # adds the `van` CLI to your project
-van init                                 # config + stylesheets, layout detected
-van add button dialog
-van add --all                            # or take the whole kit at once
+npm i -D github:parkrw/vanillin
+npx --no van init
+npx --no van add button dialog
+# or take the whole kit at once
+npx --no van add --all
 ```
 
 `init` reads your `package.json` and any `components.json` to work out where components belong (its `ui` or `components` alias, `./components/ui` otherwise), writes `van.config.json`, and copies the stylesheets — into a `van/` folder beside your own `globals.css` if you already have one. `add` brings each component's dependencies with it — other components it imports, and the `lib/` primitives it needs. In a Next App Router project the copied components get a `"use client"` directive; elsewhere they don't.
@@ -32,7 +33,7 @@ There is nothing to install at runtime — your bundler (Vite, Next, …) compil
 
 `van build` writes any `theme.typeset.presets` you configure into `styles/van.css` as `.typeset-<name>` classes. Those classes set the three rhythm variables and nothing else, so they do nothing until `styles/typeset.css` is imported — which is why `init` copies it.
 
-The other commands:
+The other commands, each run through `npx --no`, as in `npx --no van list`:
 
 | | |
 |---|---|

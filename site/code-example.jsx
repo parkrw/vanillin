@@ -1,4 +1,5 @@
-import { useState, useCallback } from "react"
+import { useState, useCallback, useEffect, useRef } from "react"
+import { writeClipboard } from "../ui/copy-field/copy-field.jsx"
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../ui/tabs/tabs.jsx"
 import "../ui/tabs/tabs.css"
 import "./code-example.css"
@@ -20,14 +21,34 @@ function CheckIcon() {
   )
 }
 
+function CrossIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M18 6 6 18M6 6l12 12" />
+    </svg>
+  )
+}
+
+const COPY_STATES = {
+  idle: { label: "Copy code", Icon: CopyIcon },
+  copied: { label: "Copied", Icon: CheckIcon },
+  failed: { label: "Copy failed", Icon: CrossIcon },
+}
+
 export function CodeBlock({ code, language, className, ...props }) {
-  const [copied, setCopied] = useState(false)
+  const [copyState, setCopyState] = useState("idle")
+  const timer = useRef(null)
+  const { label, Icon } = COPY_STATES[copyState]
+
+  useEffect(() => () => clearTimeout(timer.current), [])
 
   const handleCopy = useCallback(() => {
-    navigator.clipboard.writeText(code).then(() => {
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
-    })
+    const report = (outcome) => {
+      setCopyState(outcome)
+      clearTimeout(timer.current)
+      timer.current = setTimeout(() => setCopyState("idle"), 2000)
+    }
+    writeClipboard(code).then(() => report("copied"), () => report("failed"))
   }, [code])
 
   return (
@@ -36,9 +57,9 @@ export function CodeBlock({ code, language, className, ...props }) {
         type="button"
         className="pg-code-copy"
         onClick={handleCopy}
-        aria-label={copied ? "Copied" : "Copy code"}
+        aria-label={label}
       >
-        {copied ? <CheckIcon /> : <CopyIcon />}
+        <Icon />
       </button>
       <pre className="pg-code-pre">
         <code data-language={language}>{code}</code>

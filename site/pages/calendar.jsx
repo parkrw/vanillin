@@ -50,7 +50,7 @@ export default function CalendarPage() {
             <p>
               Selected:{" "}
               <span data-pg="cal-single-state">
-                {single ? single.toISOString().slice(0, 10) : "none"}
+                {single ? single.toLocaleDateString("en-CA") : "none"}
               </span>
             </p>
           </div>
@@ -229,7 +229,7 @@ const [date, setDate] = useState(new Date())
               Range:{" "}
               <span data-pg="cal-range-state">
                 {range?.from
-                  ? `${range.from.toISOString().slice(0, 10)} → ${range.to ? range.to.toISOString().slice(0, 10) : "…"}`
+                  ? `${range.from.toLocaleDateString("en-CA")} → ${range.to ? range.to.toLocaleDateString("en-CA") : "…"}`
                   : "none"}
               </span>
             </p>
