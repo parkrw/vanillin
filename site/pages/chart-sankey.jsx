@@ -185,8 +185,9 @@ export default function ChartSankeyPage() {
         <h3>Sizing and bare</h3>
         <p>
           <code>nodeWidth</code> and <code>nodePadding</code> set the bar width and the gap between nodes in a column, in
-          px; both shrink to fit a small box. <code>labelSize</code> is the room kept for names at either side, and 0
-          leaves the names out. <code>margin</code> moves the diagram in from the edges.
+          px. The width shrinks to fit a small box, and the gaps in a column take at most half the height.{" "}
+          <code>labelSize</code> is the room kept for names at either side, and 0 leaves the names out.{" "}
+          <code>margin</code> moves the diagram in from the edges.
         </p>
         <ComponentPreview code={`<SankeyChart nodes={nodes} links={links} nodeWidth={24} nodePadding={20} labelSize={0} />`}>
           <Frame pg="sankey-bare">
@@ -229,7 +230,7 @@ export default function ChartSankeyPage() {
         { name: "links", type: "{ source, target, value }[]", description: "Flows between node ids. A link with a value that is not a positive number is left out; an unknown id throws and a loop draws nothing" },
         { name: "linkColor", type: '"source" | "target" | "gradient"', default: '"source"', description: "Colour each band like the node it leaves, the node it enters, or fade between them" },
         { name: "align", type: '"justify" | "left"', default: '"justify"', description: "Put nodes with no outflow in the last column, or one column past their deepest source" },
-        { name: "nodeWidth / nodePadding", type: "number", default: "12 / 8", description: "Bar width and gap between nodes in a column, px; both shrink to fit" },
+        { name: "nodeWidth / nodePadding", type: "number", default: "12 / 8", description: "Bar width and gap between nodes in a column, px; the width shrinks to fit, and a column's gaps take at most half the height" },
         { name: "iterations", type: "number", default: "6", description: "Passes that move nodes toward the centre of what they connect to" },
         { name: "labelSize", type: "number", default: "72", description: "Room for names at each side, px; 0 leaves the names out" },
         { name: "margin", type: "{ top, right, bottom, left }", default: "5 each", description: "Space around the diagram, px" },

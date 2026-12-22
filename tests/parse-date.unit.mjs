@@ -295,8 +295,10 @@ test("time-of-day is out of scope", () => {
   eq(parseDate("march 4 2025 3pm", { referenceDate: REF }), null, "date with time")
 })
 
-test("confidence is always 'exact'", () => {
-  eq(parseDate("today", { referenceDate: REF }).confidence, "exact", "confidence")
+test("a date read by any form comes back as { date } alone", () => {
+  for (const text of ["today", "in 2 days", "friday", "Mar 4, 2025", "4 mar", "3/4/2025", "2025-03-04"]) {
+    eq(Object.keys(parseDate(text, { referenceDate: REF })).join(), "date", text)
+  }
 })
 
 /* ------------------------------------------------------------------ */
