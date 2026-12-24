@@ -82,11 +82,10 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
     eq(/^[-−]/.test(text), true, `got "${text}"`)
   })
 
-  await test("Duration: 90s narrow has both minutes and seconds", async () => {
-    const text = await page.locator('[data-pg="d-90s"]').textContent()
-    // Should show 1m 30s or similar
-    eq(text.includes("1"), true, `contains 1: "${text}"`)
-    eq(text.includes("30"), true, `contains 30: "${text}"`)
+  await test("Duration: 90s narrow reads 1m 30s", async () => {
+    await pickLocale("en-US")
+    eq(await page.locator('[data-pg="d-90s"]').textContent(), "1m 30s")
+    await pickLocale("")
   })
 
   // ---- RelativeTime: <time dateTime> present ----
@@ -204,30 +203,31 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
       // Built here from the two Intl constructors every supported runtime has,
       // so the assertion is against an independent composition rather than
       // against formatDuration's own output.
-      const nf = (unit, value) =>
-        new Intl.NumberFormat(undefined, {
-          style: "unit",
-          unit,
-          unitDisplay: "short",
-        }).format(value)
-      const portable = new Intl.ListFormat(undefined, {
-        type: "conjunction",
-        style: "narrow",
-      }).format([nf("minute", 1), nf("second", 30)])
+      const compose = (display, type) => {
+        const nf = (unit, value) =>
+          new Intl.NumberFormat(undefined, {
+            style: "unit",
+            unit,
+            unitDisplay: display,
+          }).format(value)
+        return new Intl.ListFormat(undefined, { type, style: display }).format([nf("minute", 1), nf("second", 30)])
+      }
 
       return {
         hasDurationFormat,
         probeAgrees: hasDurationFormat === (typeof Intl.DurationFormat === "function"),
         byDefault: formatDuration(90_000),
         explicitPortable: formatDuration(90_000, { engine: "portable" }),
-        auto: formatDuration(90_000, { engine: "auto" }),
+        // Long, because the two engines agree on narrow.
+        auto: formatDuration(90_000, { style: "long", engine: "auto" }),
         intlDirect: hasDurationFormat
-          ? new Intl.DurationFormat(undefined, { style: "narrow" }).format({
+          ? new Intl.DurationFormat(undefined, { style: "long" }).format({
               minutes: 1,
               seconds: 30,
             })
           : null,
-        portable,
+        portable: compose("narrow", "unit"),
+        portableLong: compose("long", "conjunction"),
       }
     }, fsUrl("lib/format.js"))
 
@@ -237,10 +237,30 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
     if (probe.hasDurationFormat) {
       // Counter-precondition: the opt-in still reaches Intl.DurationFormat, so
       // the default above is a choice rather than the only path left.
+      eq(probe.intlDirect === probe.portableLong, false, "precondition: the two engines word long differently")
       eq(probe.auto, probe.intlDirect, 'engine "auto" uses Intl.DurationFormat where it exists')
     } else {
-      eq(probe.auto, probe.portable, 'engine "auto" falls back where Intl.DurationFormat is absent')
+      eq(probe.auto, probe.portableLong, 'engine "auto" falls back where Intl.DurationFormat is absent')
     }
+  })
+
+  await test("formatDuration's default engine words each style at its own width", async () => {
+    const probe = await page.evaluate(async (url) => {
+      const { formatDuration } = await import(url)
+      const read = (ms, style) => formatDuration(ms, { locale: "en-US", style }).replace(/\s/g, " ")
+      return Object.fromEntries(
+        [undefined, "narrow", "digital", "short", "long"].map((style) => [
+          style ?? "unset",
+          [3_723_000, -90_000, 7_200_000, 0].map((ms) => read(ms, style)).join(" | "),
+        ])
+      )
+    }, fsUrl("lib/format.js"))
+    const narrow = "1h 2m 3s | -1m 30s | 2h | 0s"
+    eq(probe.unset, narrow, "the default is narrow")
+    eq(probe.narrow, narrow)
+    eq(probe.digital, narrow, "digital prints as narrow")
+    eq(probe.short, "1 hr, 2 min, 3 sec | -1 min, 30 sec | 2 hr | 0 sec")
+    eq(probe.long, "1 hour, 2 minutes, and 3 seconds | -1 minute and 30 seconds | 2 hours | 0 seconds")
   })
 
   await test("formatCompact reads missing values as formatCost does", async () => {
