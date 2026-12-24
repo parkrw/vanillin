@@ -68,7 +68,10 @@ export default function CliPage() {
       <p>
         Copy one or more components, or <code>lib/</code> files, and their
         transitive dependencies. Names are validated against the registry;
-        unknown names fail immediately.
+        unknown names fail immediately. <code>add</code> needs
+        the <code>van.config.json</code> that <code>van init</code> writes, which
+        says where files go and whether they get
+        a <code>"use client"</code> directive.
       </p>
 
       <CodeBlock language="bash" code={`npx --no van add button dialog card
@@ -286,13 +289,15 @@ npx --no van update --overwrite`} />
           A command exits 1 on an unknown command, flag or component, a
           flag or name the command does not use, a{" "}
           <code>--cwd</code> directory that does not exist, an
-          invalid <code>van.config.json</code>, an <code>add</code> that
+          invalid <code>van.config.json</code>, an <code>add</code> or{" "}
+          <code>build</code> without one, an <code>add</code> that
           skipped a file you edited, an <code>add</code> or{" "}
           <code>update</code> over files from a newer kit, an{" "}
           <code>update</code> that left a conflict or a failure, and a{" "}
           <code>diff</code> that found a difference. <code>update</code> still exits 0 past a component
           file it leaves alone, one you deleted or one its{" "}
-          <code>.van.json</code> does not record, and names each on stdout.
+          <code>.van.json</code> does not record. It names each on stdout and
+          counts them at the end.
           A <code>lib/</code> or <code>styles/</code> file that differs with
           no record counts as a conflict.
         </li>
