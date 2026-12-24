@@ -727,7 +727,13 @@ export default function ConfigurationPage() {
         injection is guarded: values containing <code>;</code>,{" "}
         <code>{"{"}</code>, <code>{"}"}</code>,{" "}
         <code>{"<"}</code>, <code>@</code>, or <code>url()</code>{" "}
-        are rejected. Brand colours must use simple <code>oklch(L C H)</code>{" "}
+        are rejected. So is a value with unbalanced <code>()</code>{" "}
+        or <code>[]</code>, an unclosed quote, a line break inside quotes, or a
+        backslash at the end. A value of only spaces is
+        rejected, and so is <code>""</code> for a radius, color or component
+        value; for a font, <code>motion.ease</code> or a typeset
+        value, <code>""</code> leaves the default in place. The error names the
+        problem. Brand colours must use simple <code>oklch(L C H)</code>{" "}
         form. Unknown keys at any level are errors, not warnings.
       </p>
 

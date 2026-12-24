@@ -48,6 +48,7 @@ import {
   CONFIG_SCHEMA_VERSION,
   configJsonSchema,
 } from "../scripts/config-schema.mjs"
+import { generate } from "../scripts/build-theme.mjs"
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(__dirname, "..")
@@ -140,6 +141,51 @@ test("unsafe: non-string", () => {
 
 test("unsafe: null", () => {
   assert.ok(!isSafeCSSValue(null))
+})
+
+const OBJECT_MEMBERS = ["constructor", "toString", "valueOf", "hasOwnProperty", "__proto__"]
+
+const REFUSED_VALUES = {
+  "": "must not be empty",
+  " ": "must not be empty",
+  "\n": "must not be empty",
+  "calc(1px": 'has an unbalanced "("',
+  "x)": 'has an unbalanced ")"',
+  "[a": 'has an unbalanced "["',
+  "a]b": 'has an unbalanced "]"',
+  "([)]": 'has an unbalanced ")"',
+  "'Inter, sans-serif": "has an unclosed quote",
+  '"Inter, sans-serif': "has an unclosed quote",
+  '"Inter\\"': "has an unclosed quote",
+  "ease\\": "ends in a backslash",
+  "'Inter\nTight'": "has a line break inside quotes",
+  'u\\72l(a")"b)': "contains unsafe characters",
+  'u\\72\r\nl(a")"b)': "contains unsafe characters",
+  'u\\rl(a")"b)': "contains unsafe characters",
+}
+
+test("unsafe: a value that would void the CSS after it, with an error naming why", () => {
+  for (const [value, reason] of Object.entries(REFUSED_VALUES)) {
+    assert.equal(isSafeCSSValue(value), false, JSON.stringify(value))
+    assert.deepEqual(validate({ theme: { radius: value } }).errors, [`theme.radius ${reason}`], JSON.stringify(value))
+  }
+})
+
+test("safe: paired quotes, nested brackets, escapes, and a line break between font names", () => {
+  for (const value of [
+    "'Inter', sans-serif",
+    "cubic-bezier(0.2, 0, 0, 1)",
+    '"Segoe UI", Roboto,\n    "Helvetica Neue"',
+    "\"it's (\", serif",
+    '"a\\"b"',
+    '"a\\\\"',
+    "'a\\\nb'",
+    "'a\\\r\nb'",
+    "\\31 0px",
+    "[full-start] minmax(0, calc(1fr * (2 + 1))) [full-end]",
+  ]) {
+    assert.ok(isSafeCSSValue(value), JSON.stringify(value))
+  }
 })
 
 // ---------------------------------------------------------------------------
@@ -448,6 +494,25 @@ test("validate: density unknown preset errors", () => {
   const r = validate({ theme: { density: "tiny" } })
   assert.ok(!r.ok)
   assert.ok(r.errors.some((e) => e.includes('"tiny"')))
+})
+
+test("validate: an empty motion.ease, font or typeset string is unset", () => {
+  const theme = {
+    motion: { ease: "" },
+    font: { sans: "", mono: "", serif: "" },
+    typeset: { size: "", flow: "", font: { body: "", heading: "", mono: "" }, presets: { lead: { size: "", flow: "" } } },
+  }
+  assert.deepEqual(validate({ theme }).errors, [])
+  assert.equal(generate({ theme }, { root: ROOT }), generate({}, { root: ROOT }))
+})
+
+test("validate: density refuses the names every object inherits", () => {
+  for (const name of OBJECT_MEMBERS) {
+    assert.deepEqual(
+      validate({ theme: { density: name } }).errors,
+      [`theme.density: unknown preset "${name}", expected: compact, comfortable, spacious`],
+    )
+  }
 })
 
 // ---------------------------------------------------------------------------
@@ -1607,6 +1672,84 @@ test("schema: van.schema.json is what npm run schema writes, schemaVersion inclu
 test("schema: kit van.config.json has $schema pointing at van.schema.json", () => {
   const kitConfig = JSON.parse(readFileSync(resolve(ROOT, "van.config.json"), "utf-8"))
   assert.equal(kitConfig.$schema, "./van.schema.json")
+})
+
+// ---------------------------------------------------------------------------
+// Every string key, against every refused value
+// ---------------------------------------------------------------------------
+
+const FULL_CONFIG = {
+  theme: {
+    preset: "compact",
+    brand: { primary: "oklch(0.55 0.2 265)", secondary: "oklch(0.5 0.1 265)", accent: "oklch(0.5 0.1 200)", neutral: "oklch(0.5 0.02 265)" },
+    radius: Object.fromEntries([...RADIUS_KEYS].map((k) => [k, "0.5rem"])),
+    density: "compact",
+    motion: { scale: 1, ease: "ease-out" },
+    shadow: { color: "oklch(0.2 0 0)", strength: 1 },
+    border: { width: "1px" },
+    ring: { width: "3px", offset: "0px" },
+    text: { scale: "compact" },
+    control: { scale: "compact" },
+    font: { sans: "Inter, sans-serif", mono: "monospace", serif: "serif" },
+    typeset: {
+      size: "1rem",
+      flow: "1.5rem",
+      font: { body: "var(--font-sans)", heading: "var(--font-serif)", mono: "var(--font-mono)" },
+      presets: { lead: { size: "1.25rem", flow: "2rem" } },
+    },
+    light: { background: "white" },
+    dark: { card: "black" },
+  },
+  components: {
+    button: { tokens: { bg: "red" }, variants: { primary: { fg: "white" } }, sizes: { sm: { height: "2rem" } } },
+  },
+}
+const SHORTHAND_CONFIG = { theme: { brand: "oklch(0.55 0.2 265)", radius: "0.5rem", shadow: "subtle" } }
+
+function stringPaths(node, path = []) {
+  return Object.entries(node).flatMap(([k, v]) =>
+    typeof v === "string" ? [[...path, k]] : typeof v === "object" ? stringPaths(v, [...path, k]) : [],
+  )
+}
+
+function withValue(config, path, value) {
+  const copy = structuredClone(config)
+  path.slice(0, -1).reduce((node, k) => node[k], copy)[path.at(-1)] = value
+  return copy
+}
+
+function cssFault(css) {
+  let bare = css.replace(/"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'/g, "")
+  if (/["']/.test(bare)) return "unpaired quote"
+  if (/\\;/.test(bare)) return "escaped semicolon"
+  if (/:\s*;/.test(bare)) return "empty value"
+  if (/function|\[object|undefined|NaN/.test(bare)) return "stringified JavaScript"
+  for (let last; last !== bare; ) {
+    last = bare
+    bare = bare.replace(/\([^()[\]{}]*\)|\[[^()[\]{}]*\]|\{[^()[\]{}]*\}/g, "")
+  }
+  return /[()[\]{}]/.test(bare) ? "unbalanced bracket" : null
+}
+
+test("generate: a refused value in any string key throws or leaves the stylesheet whole", () => {
+  const broken = []
+  for (const config of [FULL_CONFIG, SHORTHAND_CONFIG]) {
+    assert.equal(cssFault(generate(config, { root: ROOT })), null)
+    for (const path of stringPaths(config)) {
+      for (const value of [...Object.keys(REFUSED_VALUES), ...OBJECT_MEMBERS]) {
+        let css
+        try {
+          css = generate(withValue(config, path, value), { root: ROOT })
+        } catch (e) {
+          assert.match(e.message, /^Config validation failed/)
+          continue
+        }
+        const fault = cssFault(css)
+        if (fault) broken.push(`${path.join(".")} = ${JSON.stringify(value)}: ${fault}`)
+      }
+    }
+  }
+  assert.deepEqual(broken, [])
 })
 
 // ---------------------------------------------------------------------------
