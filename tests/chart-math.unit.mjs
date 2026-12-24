@@ -533,6 +533,18 @@ test("arcPath: a slice just short of a full turn keeps its shape at any start an
   }
 })
 
+test("arcPath: a sweep short of 360° by under a tenth of a pixel is the full ring, corners included", () => {
+  const ring = arcPath(100, 100, 50, 80, 0, 360)
+  for (const sweep of [359.93, 359.9964]) {
+    for (const corner of [0, 6]) {
+      assert.equal(arcPath(100, 100, 50, 80, 45, 45 + sweep, corner), ring, `${sweep}, corner ${corner}`)
+    }
+  }
+  assert.notEqual(arcPath(100, 100, 50, 80, 45, 45 + 359.92), ring, "a wider gap stays a sector")
+  const [, sliver] = pieSlices([9999, 1])
+  assert.ok(arcPath(100, 100, 50, 80, sliver.start, sliver.end).includes(" L "), "a sliver is not a ring")
+})
+
 test("arcPath: a 99.9% slice stays centered from 45°", () => {
   const [slice] = pieSlices([999, 1], { startAngle: 45, endAngle: 405 })
   const d = arcPath(100, 100, 50, 80, slice.start, slice.end)
