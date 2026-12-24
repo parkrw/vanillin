@@ -174,6 +174,11 @@ function BuiltInValidation() {
   return (
     <section className="pg-section" data-pg="uf-builtin">
       <h3>Built-in validation</h3>
+      <p className="pg-desc">
+        <code>required</code> takes <code>true</code>, a message, or{" "}
+        <code>{"{ value, message }"}</code>, where a <code>value</code> of{" "}
+        <code>false</code> leaves the field optional.
+      </p>
       <ComponentPreview code={`const { register, handleSubmit, formState: { errors },
   setError, clearErrors, trigger,
 } = useForm({
