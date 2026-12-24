@@ -138,7 +138,7 @@ test("init warns when package.json asks for a React older than 19, and still sca
     assert.ok(existsSync(join(at, "van.config.json")), `${name}: nothing scaffolded`)
     return r.out
   }
-  for (const [i, range] of ["^18.3.0", "18", "18.x", "~17.0.2", "^17 || ^18", "17.0.2 - 18.3.1"].entries()) {
+  for (const [i, range] of ["^18.3.0", "18", "18.x", "~17.0.2", "^17 || ^18", "17.0.2 - 18.3.1", "^0.14.0"].entries()) {
     const out = init(`old-${i}`, { dependencies: { react: range } })
     assert.ok(out.includes(`! package.json asks for React ${range} — the components need React 19 or newer`), `${range}: ${out}`)
   }

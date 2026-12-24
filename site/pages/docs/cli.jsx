@@ -30,8 +30,8 @@ export default function CliPage() {
         Detects your framework from <code>package.json</code> and
         resolves path aliases from <code>tsconfig.json</code> /{" "}
         <code>jsconfig.json</code>. Warns when <code>package.json</code>{" "}
-        asks for React 18 or older, such as <code>^18.3.0</code>; a range
-        with a <code>&lt;</code> or <code>&gt;</code> is not checked. An
+        asks for React 18 or older by a plain version or range, such
+        as <code>18.3.1</code> or <code>^18.3.0</code>. An
         existing <code>components.json</code> from shadcn is honored: its{" "}
         <code>ui</code> alias, or <code>components</code> without one,
         places the components, and <code>lib/</code> always goes beside
