@@ -617,8 +617,8 @@ export function generate(
     const lines = []
     lines.push("")
     lines.push(":root {")
-    for (const [prop, value] of [...rootProps.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
-      lines.push(`  ${prop}: ${value};`)
+    for (const prop of [...rootProps.keys()].sort()) {
+      lines.push(`  ${prop}: ${rootProps.get(prop)};`)
     }
     lines.push("}")
     sections.push(lines.join("\n"))
@@ -657,8 +657,8 @@ export function generate(
       if (comp.tokens && Object.keys(comp.tokens).length > 0) {
         compLines.push("")
         compLines.push(`.${blockClass} {`)
-        for (const [prop, val] of Object.entries(comp.tokens).sort((a, b) => a[0].localeCompare(b[0]))) {
-          compLines.push(`  ${prop}: ${val};`)
+        for (const prop of Object.keys(comp.tokens).sort()) {
+          compLines.push(`  ${prop}: ${comp.tokens[prop]};`)
         }
         compLines.push("}")
       }
@@ -670,8 +670,8 @@ export function generate(
           if (Object.keys(props).length === 0) continue
           compLines.push("")
           compLines.push(`.${blockClass}--${name} {`)
-          for (const [prop, val] of Object.entries(props).sort((a, b) => a[0].localeCompare(b[0]))) {
-            compLines.push(`  ${prop}: ${val};`)
+          for (const prop of Object.keys(props).sort()) {
+            compLines.push(`  ${prop}: ${props[prop]};`)
           }
           compLines.push("}")
         }
@@ -684,8 +684,8 @@ export function generate(
           if (Object.keys(props).length === 0) continue
           compLines.push("")
           compLines.push(`.${blockClass}--${name} {`)
-          for (const [prop, val] of Object.entries(props).sort((a, b) => a[0].localeCompare(b[0]))) {
-            compLines.push(`  ${prop}: ${val};`)
+          for (const prop of Object.keys(props).sort()) {
+            compLines.push(`  ${prop}: ${props[prop]};`)
           }
           compLines.push("}")
         }

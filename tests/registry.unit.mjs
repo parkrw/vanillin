@@ -8,6 +8,7 @@
  */
 
 import assert from "node:assert/strict"
+import { spawnSync } from "node:child_process"
 import { readFileSync, readdirSync, existsSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -40,6 +41,21 @@ test("registry.json exists and is fresh", () => {
     serializeRegistry(fresh),
     `${REGISTRY_FILE} is stale — run \`npm run contracts\``,
   )
+})
+
+test("a Czech locale, which sorts ch after h, does not change the registry", () => {
+  const script = `
+    import assert from "node:assert/strict"
+    import { buildRegistry, serializeRegistry } from ${JSON.stringify(new URL("../scripts/build-registry.mjs", import.meta.url).href)}
+    assert.equal(["chart", "command"].sort((a, b) => a.localeCompare(b))[0], "command", "the locale did not take effect")
+    process.stdout.write(serializeRegistry(buildRegistry(${JSON.stringify(repoRoot)})))
+  `
+  const r = spawnSync(process.execPath, ["--input-type=module", "--eval", script], {
+    encoding: "utf8",
+    env: { ...process.env, LC_ALL: "cs_CZ.UTF-8" },
+  })
+  assert.equal(r.status, 0, r.stderr)
+  assert.equal(r.stdout, serializeRegistry(fresh))
 })
 
 test("every component entry is well formed", () => {
