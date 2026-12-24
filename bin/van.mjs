@@ -385,7 +385,7 @@ export function detectFramework(root) {
 
 function oldReact(root) {
   const pkg = readJsonc(root, "package.json")
-  const range = { ...pkg?.devDependencies, ...pkg?.dependencies }.react
+  const range = { ...pkg?.peerDependencies, ...pkg?.devDependencies, ...pkg?.dependencies }.react
   const stopsShort = (part) => Number(/^[\s=v^~]*([1-9]\d*)[\w.*+-]*\s*$/.exec(part)?.[1]) < 19
   return typeof range === "string" && range.split("||").every(stopsShort) ? range : null
 }
@@ -670,7 +670,7 @@ function gitBlob(kitPath, commit) {
 
 /** Commits on any branch or tag of the kit's own git history that changed a kit file, newest first. */
 function kitCommits(kitPath) {
-  const r = spawnSync("git", ["rev-list", "--all", "--", kitPath], { ...KIT_GIT, encoding: "utf8" })
+  const r = spawnSync("git", ["rev-list", "--all", "--full-history", "--", kitPath], { ...KIT_GIT, encoding: "utf8" })
   if (r.status !== 0 || r.error) return []
   return r.stdout.split("\n").filter(Boolean)
 }
@@ -1760,7 +1760,7 @@ async function cmdUpdate(project, slugs) {
               hash: f.was,
             })
             if (!base) {
-              say(`  ${red("!")} ${path} ${dim(`diverged — no base at v${diff.kitVersion} matching the record (${why.join("; ")}), use --overwrite`)}`)
+              say(`  ${red("!")} ${path} ${dim(`diverged — no base matching the record (${why.join("; ")}), use --overwrite`)}`)
               resolved = false
               conflicted++
               break
@@ -1810,7 +1810,7 @@ async function cmdUpdate(project, slugs) {
 
     // Hashes advance per file, so a sibling of a failed file is not left on
     // disk at the new version under the old hash. kitVersion moves only once
-    // every file has, because it picks the merge base next time, and requires
+    // every file has, because it names the release to fetch a base from, and requires
     // moves with it.
     const newRequires = diff.tracked && resolved && String(diff.requires) !== String(entry.requires)
     const goesBack = resolved && newerKit(diff, registry)

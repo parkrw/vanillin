@@ -4,7 +4,7 @@ What a vanillin version number promises, from 1.0.0 on. The kit is copied, not i
 
 ## Versions
 
-There is one version for the whole kit, `package.json`'s. It is tagged `vX.Y.Z` on the commit that carries it, and CI's release job fails `main` until that tag exists. Every sidecar records it as `kitVersion`, and `van update` merges each file you edited against the copy you were given; Upgrading says where it finds that copy. Per-component versions are refused (`docs/DECISIONS.md`): copy-paste has no answer to two components wanting different versions of one primitive.
+There is one version for the whole kit, `package.json`'s. It is tagged `vX.Y.Z` on the commit that carries it, and CI's release job fails `main` until that tag exists. Every sidecar records it as `kitVersion`, and `van update` merges each component file you edited against the copy you were given; Upgrading says where it finds that copy. Per-component versions are refused (`docs/DECISIONS.md`): copy-paste has no answer to two components wanting different versions of one primitive.
 
 | Release | May contain |
 |---|---|
