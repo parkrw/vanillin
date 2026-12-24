@@ -499,11 +499,11 @@ const drawnArcs = (d) => {
 }
 
 test("arcPath: a slice just short of a full turn keeps its shape at any start angle", () => {
-  for (const big of [9999, 99999, 999999, 9999999]) {
-    for (const startAngle of [0, 30, 45, 100]) {
+  for (const big of [1300, 2500, 4999, 9999, 99999, 999999, 9999999]) {
+    for (const startAngle of [0, 30, 45, 100, 125.8]) {
       const [slice] = pieSlices([big, 1], { startAngle, endAngle: startAngle + 360 })
       assert.ok(slice.end - slice.start < 360, "precondition: not a full turn")
-      for (const [inner, corner] of [[50, 0], [0, 0], [50, 6], [0, 6]]) {
+      for (const [inner, corner] of [[50, 0], [0, 0], [50, 6], [0, 6], [50, 0.01]]) {
         const d = arcPath(100, 100, inner, 80, slice.start, slice.end, corner)
         const label = `${big} from ${startAngle}, inner ${inner}, corner ${corner}: ${d}`
         const radii = new Set()
@@ -528,9 +528,14 @@ test("arcPath: a gap wide enough to see stays a sector", () => {
 })
 
 test("arcPath: a small hole stays open near a full turn, and one too small to see never closes a sector", () => {
-  const nearFull = arcPath(100, 100, 5, 80, 0, 359.92)
-  assert.ok(drawnArcs(nearFull).some(({ r }) => r === 5), "precondition: the hole is drawn")
-  for (const { from, to } of drawnArcs(nearFull)) assert.notDeepEqual(from, to, nearFull)
+  for (const [hole, sweep] of [[5, 359.92], [1, 359.6]]) {
+    const d = arcPath(100, 100, hole, 80, 0, sweep)
+    const inner = drawnArcs(d).filter(({ r }) => r === hole)
+    assert.ok(inner.length > 0, "precondition: the hole is drawn")
+    for (const { from, to } of inner) assert.notDeepEqual(from, to, d)
+    assert.ok(d.includes(" L "), `the gap at the rim stays: ${d}`)
+  }
+  assert.ok(arcPath(100, 100, 0.3, 80, 0, 359.2).includes(" L "))
   assert.ok(arcPath(100, 100, 0.004, 80, 0, 270).startsWith("M 180 100 A 80 80 0 1 0 100 180 L"))
 })
 
@@ -567,8 +572,15 @@ test("arcLinePath: one arc the text follows; a full turn is two half arcs, since
 })
 
 test("arcLinePath: a line just short of a full turn still has a length for its text", () => {
-  for (const { from, to } of drawnArcs(arcLinePath(100, 100, 65, 0, 359.9964))) assert.notDeepEqual(from, to)
-  assert.equal(arcs(arcLinePath(100, 100, 65, 0, 359.9964)), 2)
+  for (const sweep of [359.8, 359.9, 359.92, 359.9964]) {
+    for (const start of [0, 45, 125.8]) {
+      const d = arcLinePath(100, 100, 65, start, start + sweep)
+      for (const { from, to, center } of drawnArcs(d)) {
+        assert.notDeepEqual(from, to, d)
+        assert.ok(Math.hypot(center[0] - 100, center[1] - 100) < 0.5, `center ${center} in ${d}`)
+      }
+    }
+  }
   assert.equal(arcs(arcLinePath(100, 100, 65, 0, 359)), 1, "a gap wide enough to see stays one arc")
 })
 
