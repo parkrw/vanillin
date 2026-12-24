@@ -20,7 +20,7 @@ export default function CliPage() {
         clones it and links the command. Without the link,{" "}
         <code>node ~/vanillin/bin/van.mjs &lt;command&gt;</code> works
         the same. A teammate or a CI job that runs <code>van</code> needs
-        its own clone, at the same release.
+        its own clone, with the same commit checked out.
       </p>
 
       <h3>init</h3>

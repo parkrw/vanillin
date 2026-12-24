@@ -227,7 +227,7 @@ const TOP_LEVEL_KEYS = new Set(["$schema", "schemaVersion", "theme", "components
 export const CONFIG_SCHEMA_VERSION = 1
 
 /** How a refusal tells the consumer to get a newer kit, wherever they cloned it. */
-export const KIT_UPDATE = "git pull in your vanillin clone"
+export const KIT_UPDATE = "git pull in your vanillin clone, or check out a newer tag there"
 
 /** Shorthand token names -> CSS property names. */
 const PROPERTY_SHORTHANDS = {

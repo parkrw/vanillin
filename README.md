@@ -48,7 +48,7 @@ The other commands:
 
 `npm i -g` links `van` to the clone, for every project on your machine. To skip the link, run the CLI from the clone: `node ~/vanillin/bin/van.mjs init`, then `node ~/vanillin/bin/van.mjs add button`.
 
-For a newer kit, run `git -C ~/vanillin pull`, then `van update` in each project. For a stable source, run `git -C ~/vanillin fetch --tags`, then `git -C ~/vanillin checkout vX.Y.Z`. When you and the kit both changed a component file, `van update` can merge the two only if the copy you started from matches a tagged release; otherwise it leaves your file alone and reports it.
+For a newer kit, run `git -C ~/vanillin pull`, then `van update` in each project. To stay on a release after v0.1.0, whose linked `van` does nothing, run `git -C ~/vanillin fetch --tags`, then `git -C ~/vanillin checkout vX.Y.Z`; `git -C ~/vanillin switch main` makes `pull` work again. When you and the kit both changed a component file, `van update` can merge the two only if the copy you started from matches a tagged release; otherwise it leaves your file alone and reports it.
 
 ### With an AI agent
 

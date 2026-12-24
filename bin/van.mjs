@@ -719,7 +719,7 @@ async function fetchBlob(url) {
  *
  *   1. the kit's own git history — free when the kit is a clone;
  *   2. the release's copy on GitHub, in the repo the sidecar's `source` names —
- *      an install from npm or npx carries no `.git`;
+ *      a kit copied without its `.git` has no history to read;
  *   3. none, with the reasons, so the file is skipped and reported.
  *
  * Each release's copy is fetched once: the RSC forms are tried on the same
@@ -1984,7 +1984,7 @@ export function main(argv = process.argv.slice(2)) {
 /**
  * True when this file is the script node was told to run.
  *
- * npm links `node_modules/.bin/van` at this file, so under an install or `npx`
+ * npm links `van` at this file, so when it runs through that link
  * argv[1] is the symlink and `import.meta.url` is its target. `resolve` does
  * not follow symlinks, so comparing resolved paths made every installed
  * invocation a silent no-op; realpaths are what make them equal.
