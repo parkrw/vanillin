@@ -192,6 +192,12 @@ test("object refuses a required key whose value is only inherited", () => {
   }
 })
 
+test("object omits an optional key that is only inherited and reads a non-enumerable own one", () => {
+  const file = new File(["x"], "a.txt")
+  assert.deepEqual(s.object({ size: s.number().optional() }).parse(file), {})
+  assert.deepEqual(s.object({ message: s.string() }).parse(new Error("x")), { message: "x" })
+})
+
 test("object parses a value with no prototype and keeps an explicit undefined", () => {
   const schema = s.object({ name: s.string(), nick: s.string().optional() })
   const bare = Object.assign(Object.create(null), { name: "x" })
@@ -454,13 +460,19 @@ test('coerce.number rejects "", null, undefined and non-numeric strings', () => 
 })
 
 test("coerce.number rejects a blank string and still reads a padded number", () => {
-  for (const blank of ["", "   ", "\n", "\t "]) {
+  for (const blank of ["", "   ", "\n", "\t ", "\u{a0}\u{3000}\u{feff}"]) {
     const r = s.coerce.number().safeParse(blank)
     assert.equal(r.success, false, JSON.stringify(blank))
     assert.equal(r.error.issues[0].code, "invalid_type")
     assert.equal(r.error.issues[0].message, "Expected number, received string")
   }
   assert.equal(s.coerce.number().parse(" 42 "), 42)
+})
+
+test("coerce.number: a blank string fails through a wrapper and falls to a union's next option", () => {
+  assert.equal(s.coerce.number().optional().safeParse("  ").success, false)
+  assert.equal(s.coerce.number().nullable().safeParse("  ").success, false)
+  assert.equal(s.union([s.coerce.number(), s.string()]).parse("  "), "  ")
 })
 
 test("coerce.number feeds refinements the coerced value", () => {
@@ -1101,6 +1113,15 @@ test("parseFormData: an undeclared name below a sent field of an s schema fails 
   }
   const alone = await parseFormData(schema, formData([["tags", "a"], ["extra.x", "b"], ["note.x", "c"]]))
   assert.deepEqual(alone, { values: { tags: ["a"] }, errors: {} })
+})
+
+test("parseFormData: an unsafe name is dropped even where the schema declares it", async () => {
+  const sent = formData([["name", "a"], ["constructor", "c"]])
+  const optional = s.object({ name: s.string(), constructor: s.string().optional() })
+  assert.deepEqual(await parseFormData(optional, sent), { values: { name: "a" }, errors: {} })
+  const required = await parseFormData(s.object({ constructor: s.string() }), sent)
+  assert.deepEqual(required.values, {})
+  assert.equal(required.errors.root.message, "Expected string, received undefined")
 })
 
 test("parseFormData: another library's schema never sees an unsafe name", async () => {
