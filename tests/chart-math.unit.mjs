@@ -85,6 +85,14 @@ test("niceTicks and resolveDomain take a range too small for toFixed's 100 digit
   assert.ok(niceTicks(0, 5e-324).every(Number.isFinite))
 })
 
+test("resolveDomain covers a range finer than toFixed's 100 digits", () => {
+  for (const max of [1.2e-100, 3e-101, 1e-150]) {
+    const [lo, hi] = resolveDomain(undefined, [0, max])
+    assert.ok(lo <= 0 && hi >= max, `${max}: ${lo} to ${hi}`)
+    assert.ok(niceTicks(0, max).length > 1, `${max}: ${niceTicks(0, max)}`)
+  }
+})
+
 test("niceTicks on a flat extent is the single value", () => {
   assert.deepEqual(niceTicks(5, 5), [5])
 })
