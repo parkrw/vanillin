@@ -604,6 +604,14 @@ test("a config that starts with a byte-order mark is read like any other", (dir)
   const mark = () => readFileSync(path).subarray(0, 3).toString("hex")
   assert.equal(mark(), "efbbbf")
 
+  const saved = readFileSync(path)
+  writeFileSync(path, "\uFEFF")
+  const empty = van(dir, "add", "button")
+  assert.equal(empty.code, 1)
+  assert.match(empty.err, /invalid JSON in van\.config\.json/)
+  assert.ok(!existsSync(join(dir, "src")), "an empty config still installed the component")
+  writeFileSync(path, saved)
+
   for (const args of [["list"], ["build"], ["add", "button"]]) {
     const r = van(dir, ...args)
     assert.equal(r.code, 0, `${args.join(" ")}: ${r.all}`)
@@ -765,6 +773,35 @@ test("update restores a deleted stylesheet, and says a file imports it only when
     "forced-colors.css": "restored — an installed file imports it",
   })
   for (const name of STYLESHEETS) assert.ok(existsSync(join(dir, "styles", name)), name)
+})
+
+test("update gives no import reason for a sheet your globals.css no longer imports", (dir) => {
+  assert.equal(van(dir, "init").code, 0)
+  assert.equal(van(dir, "add", "badge").code, 0)
+  const globals = join(dir, "styles/globals.css")
+  writeFileSync(globals, readFileSync(globals, "utf8").replace('@import "./forced-colors.css";', ""))
+  for (const name of ["defaults.css", "forced-colors.css"]) rmSync(join(dir, "styles", name))
+  const r = van(dir, "update")
+  assert.equal(r.code, 0, r.all)
+  assert.match(r.out, /defaults\.css restored — an installed file imports it$/m)
+  assert.match(r.out, /forced-colors\.css restored$/m)
+})
+
+test("update counts skipped files beside a conflict, and --silent drops the count", (dir) => {
+  project(dir)
+  assert.equal(van(dir, "add", "badge").code, 0)
+  rmSync(join(dir, "ui/badge/badge.css"))
+  const silent = van(dir, "update", "--silent")
+  assert.equal(silent.code, 0)
+  assert.equal(silent.all, "")
+
+  rmSync(join(dir, "lib/.van.json"))
+  appendFileSync(join(dir, "lib/cn.js"), "// mine\n")
+  const r = van(dir, "update")
+  assert.equal(r.code, 1, r.all)
+  assert.equal(lastLine(r.out), "1 file skipped — `van diff` to see it")
+  assert.match(r.err, /1 conflict/)
+  assert.ok(!existsSync(join(dir, "ui/badge/badge.css")), "a file you deleted came back")
 })
 
 test("update overwrites upstream-changed files and bumps the manifest", (dir) => {
@@ -1557,6 +1594,20 @@ test("update past files you deleted closes on the count, after what it did updat
   assert.equal(readFileSync(join(dir, "ui/widget/a.jsx"), "utf8"), "a2\n")
   assert.ok(!existsSync(join(dir, "ui/widget/b.jsx")), "a file you deleted came back")
   assert.equal(kit.van(dir, "diff").code, 1)
+})
+
+test("update counts no file the kit removed as skipped", (dir) => {
+  const kit = makeKit("0.1.0", { widget: { "widget.jsx": "a\n", "gone.css": "a\n", "mine.css": "a\n" } })
+  project(dir)
+  assert.equal(kit.van(dir, "add", "widget").code, 0)
+  rmSync(join(dir, "ui/widget/gone.css"))
+  appendFileSync(join(dir, "ui/widget/mine.css"), "/* mine */\n")
+  kit.publish("0.2.0", { widget: { "widget.jsx": "a\n" } })
+  const r = kit.van(dir, "update")
+  assert.equal(r.code, 0, r.all)
+  assert.match(r.out, /gone\.css removed upstream, record cleared/)
+  assert.match(r.out, /mine\.css removed upstream; your edited copy is kept/)
+  assert.doesNotMatch(r.out, /skipped/)
 })
 
 test("update --dry-run deletes nothing the kit removed", (dir) => {
