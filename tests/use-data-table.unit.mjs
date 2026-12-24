@@ -68,6 +68,18 @@ for (const id of IDS) {
   })
 }
 
+for (const id of OBJECT_MEMBERS) {
+  test(`row ${id}: a checkbox's true and false land once, whatever was there`, () => {
+    const set = (value) => (table) => row(table, id).toggleSelected(value)
+    const setPage = (value) => (table) => table.toggleAllPageRowsSelected(value)
+    const keys = (...steps) => Object.keys(drive(people, ...steps).getState().rowSelection)
+    assert.deepEqual(keys(set(true), set(true)), [id])
+    assert.deepEqual(keys(set(false)), [])
+    assert.deepEqual(keys(set(true), setPage(true)).sort(), [...IDS].sort())
+    assert.deepEqual(keys(setPage(false)), [])
+  })
+}
+
 test("the header checkbox selects every row on the page and clears them, keeping another page's", () => {
   const toggle = (table) => table.toggleAllPageRowsSelected()
   const on = drive(people, toggle)
@@ -101,6 +113,17 @@ for (const id of OBJECT_MEMBERS) {
     assert.equal(set.getColumn(id).getFilterValue(), "ali")
     assert.deepEqual(set.getRowModel().rows.map((r) => r.original.name), ["alice"])
     assert.equal(set.getColumn(id).getSize(), 200)
+
+    const picked = drive(options, (t) => t.getColumn(id).setFilterValue(["bob"]))
+    assert.deepEqual(picked.getColumn(id).getFilterValue(), ["bob"])
+    assert.deepEqual(picked.getRowModel().rows.map((r) => r.original.name), ["bob"])
+    const reset = drive(sized, (t) => t.getColumn(id).setSize(200), (t) => t.getColumn(id).resetSize())
+    assert.equal(reset.getColumn(id).getSize(), 90)
+
+    const undeclared = drive({ data: [], columns: [{ id: "last" }] }).getColumn(id)
+    assert.equal(undeclared.getFilterValue(), "")
+    assert.equal(undeclared.getSize(), 150)
+    assert.deepEqual([...undeclared.getFacetedUniqueValues()], [])
   })
 
   test(`column ${id}: a column pinned past it is offset by its size`, () => {
@@ -110,6 +133,12 @@ for (const id of OBJECT_MEMBERS) {
     assert.equal(drive(options, pin([], ["last", id])).getColumn("last").getAfter("right"), 90)
   })
 }
+
+test("facet counts of a column with a numeric id are found by its string form", () => {
+  const table = drive({ data: [{ name: "alice" }], columns: [{ id: 1, accessorKey: "name" }] })
+  assert.deepEqual([...table.getColumn(1).getFacetedUniqueValues()], [["alice", 1]])
+  assert.deepEqual([...table.getColumn("1").getFacetedUniqueValues()], [["alice", 1]])
+})
 
 test("a group reads as expanded only once it is expanded, whatever its value", () => {
   const options = { data: IDS.map((team) => ({ team })), columns: [{ accessorKey: "team" }], initialGrouping: ["team"] }
