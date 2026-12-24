@@ -1997,6 +1997,29 @@ await test("required: an empty list is missing, a filled one is not", async () =
   eq(await control.trigger("tags"), true)
 })
 
+await test("required: a boolean, a message and { value, message } each decide a submit", async () => {
+  const byDefault = "This field is required"
+  const cases = [
+    [true, "", byDefault],
+    ["Name needed", "", "Name needed"],
+    [{ value: true, message: "Name needed" }, "", "Name needed"],
+    [{ value: true }, "", byDefault],
+    [{ value: false, message: "never" }, "", "valid"],
+    [false, "", "valid"],
+    [{ value: true, message: "Name needed" }, "Ada", "valid"],
+  ]
+  for (const [required, name, expected] of cases) {
+    const control = createFormControl({ defaultValues: { name } })
+    control.register("name", { required })
+    let outcome
+    await control.handleSubmit(
+      () => (outcome = "valid"),
+      (errors) => (outcome = errors.name.message)
+    )()
+    eq(outcome, expected, `${JSON.stringify(required)} on ${JSON.stringify(name)}`)
+  }
+})
+
 /* ------------------------------------------------------------------ */
 /*  Summary                                                           */
 /* ------------------------------------------------------------------ */
