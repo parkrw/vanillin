@@ -198,9 +198,10 @@ import "./ui/format/format.css"
                 <p>
                   Formats milliseconds as a human-readable duration. By default
                   it composes <code>Intl.NumberFormat</code> +{" "}
-                  <code>Intl.ListFormat</code>, which is locale-correct and words
-                  a value the same way on every runtime, so server-rendered
-                  output hydrates cleanly. <code>engine="auto"</code> uses{" "}
+                  <code>Intl.ListFormat</code>, which is locale-correct and which
+                  every supported runtime has, so server-rendered output
+                  hydrates cleanly wherever the server and the browser share
+                  locale data. <code>engine="auto"</code> uses{" "}
                   <code>Intl.DurationFormat</code> where the runtime has it
                   (Chrome 129+, Safari 16.4+, Node 22), which words some values
                   differently. <code>v0.1.0</code> behaved as{" "}
