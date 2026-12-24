@@ -130,13 +130,13 @@ export default function ContractsPage() {
           Nothing to do.
         </li>
         <li>
-          <strong>unmodified</strong>: your file matches the recorded hash
-          (you have not edited it), but the kit has moved on. Safe to
+          <strong>unmodified</strong>: your file matches the recorded hash,
+          line endings aside (you have not edited it), but the kit has moved on. Safe to
           overwrite.
         </li>
         <li>
-          <strong>edited</strong>: your file differs from the recorded hash.
-          You changed it. The CLI refuses to overwrite without{" "}
+          <strong>edited</strong>: your file differs from the recorded
+          hash, line endings aside. You changed it. The CLI refuses to overwrite without{" "}
           <code>--overwrite</code>.
         </li>
       </ul>
@@ -175,7 +175,7 @@ van diff --all`} />
         beside the file as <code>.orig</code>. After any merge, clean or
         conflicted, the manifest records the kit's bytes for that file, so
         the merged result reads as your edit and the next update merges
-        from the release you merged against. A file the kit removed is
+        from the kit copy you merged against. A file the kit removed is
         deleted if unedited and kept if edited; a file the kit added is
         installed.
         See <a href="#cli">CLI</a> for the full command reference.

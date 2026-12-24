@@ -128,6 +128,29 @@ test("init scaffolds a buildable tree", (dir) => {
   assert.equal(van(dir, "build").code, 0)
 })
 
+test("init warns when package.json asks for a React older than 19, and still scaffolds", (dir) => {
+  const init = (name, pkg) => {
+    const at = join(dir, name)
+    mkdirSync(at)
+    writeFileSync(join(at, "package.json"), JSON.stringify(pkg))
+    const r = van(at, "init")
+    assert.equal(r.code, 0, r.all)
+    assert.ok(existsSync(join(at, "van.config.json")), `${name}: nothing scaffolded`)
+    return r.out
+  }
+  for (const [i, range] of ["^18.3.0", "18", "18.x", "~17.0.2", "^17 || ^18", "17.0.2 - 18.3.1", "^0.14.0"].entries()) {
+    const out = init(`old-${i}`, { dependencies: { react: range } })
+    assert.ok(out.includes(`! package.json asks for React ${range} — the components need React 19 or newer`), `${range}: ${out}`)
+  }
+  for (const key of ["devDependencies", "peerDependencies"]) {
+    assert.match(init(key, { [key]: { react: "^18.3.0" } }), /asks for React \^18\.3\.0/, key)
+  }
+  for (const [i, range] of ["^19.0.0", "19.0.0-rc.1", "^18 || ^19", ">=18", "18 - 19", "0.0.0-experimental-1", "latest", "catalog:", "*"].entries()) {
+    assert.doesNotMatch(init(`fine-${i}`, { dependencies: { react: range } }), /asks for React/, range)
+  }
+  assert.doesNotMatch(init("none", {}), /asks for React/)
+})
+
 test("init refuses to clobber an existing config", (dir) => {
   van(dir, "init")
   writeFileSync(join(dir, "van.config.json"), '{ "theme": { "radius": "1rem" } }\n')
@@ -2043,7 +2066,7 @@ test("a recorded hash that matches no release is refused as no base", (dir) => {
 
   const r = kit.van(dir, "update")
   assert.equal(r.code, 1, r.all)
-  assert.match(r.all, /w\.jsx.*no base at v0\.1\.0 matching the record/)
+  assert.match(r.all, /w\.jsx.*no base matching the record/)
   assert.doesNotMatch(readFileSync(local, "utf8"), /kit 10/, "merged against a base that does not match")
 })
 
@@ -2427,7 +2450,7 @@ function divergedInstall(dir, { config = {}, body = lines(10) } = {}) {
   }
 }
 
-const NO_BASE = "diverged — no base at v0.1.0 matching the record"
+const NO_BASE = "diverged — no base matching the record"
 
 test("a kit clone merges from its own history and never fetches", (dir) => {
   const { kit, local } = divergedInstall(dir)
@@ -2440,6 +2463,56 @@ test("a kit clone merges from its own history and never fetches", (dir) => {
   assert.match(text, /mine 3/)
   assert.match(text, /kit 10/)
   assert.deepEqual(stub.urls(), [], "fetched a base the kit's own history holds")
+})
+
+test("a kit clone merges a file copied from a commit no release tags", (dir) => {
+  const { kit, local } = divergedInstall(dir)
+  assert.equal(spawnSync("git", ["tag", "-d", "v0.1.0", "v0.2.0"], { cwd: kit.root }).status, 0)
+  const stub = fetchStub(dir)
+
+  const r = spawnVan(kit.bin, dir, ["update"], stub)
+  assert.equal(r.code, 0, r.all)
+  assert.match(r.out, /w\.jsx merged$/m)
+  assert.equal(readFileSync(local, "utf8"), lines(10).replace("line 3\n", "mine 3\n").replace("line 10\n", "kit 10\n"))
+  assert.deepEqual(stub.urls(), [], "fetched a base the kit's own history holds")
+})
+
+test("a kit clone merges a file copied from a branch it left, or a version a merge dropped", (dir) => {
+  const body = lines(10)
+  const histories = {
+    "another-branch": (git, branch) => {
+      git("branch", "-m", "dev")
+      git("checkout", "-q", "-b", branch, "v0.0.9")
+    },
+    "dropped-by-a-merge": (git, branch) => {
+      git("checkout", "-q", "--detach", "v0.0.9")
+      git("commit", "-q", "--allow-empty", "-m", "side")
+      git("merge", "-q", "-s", "ours", "--no-edit", branch)
+      git("checkout", "-q", "-B", branch)
+    },
+  }
+  for (const [name, rearrange] of Object.entries(histories)) {
+    const at = join(dir, name)
+    mkdirSync(at)
+    const kit = makeKit("0.0.9", { widget: { "w.jsx": body.replace("line 6\n", "older 6\n") } })
+    const git = (...args) => {
+      const r = spawnSync("git", args, { cwd: kit.root, encoding: "utf8" })
+      assert.equal(r.status, 0, `${name}: git ${args.join(" ")}: ${r.stderr}`)
+      return r.stdout.trim()
+    }
+    kit.publish("0.1.0", { widget: { "w.jsx": body } })
+    project(at)
+    kit.van(at, "add", "widget")
+    const local = join(at, "ui/widget/w.jsx")
+    writeFileSync(local, body.replace("line 3\n", "mine 3\n"))
+    rearrange(git, git("branch", "--show-current"))
+    kit.publish("0.2.0", { widget: { "w.jsx": body.replace("line 10\n", "kit 10\n") } })
+    git("tag", "-d", "v0.0.9", "v0.1.0", "v0.2.0")
+
+    const r = kit.van(at, "update")
+    assert.equal(r.code, 0, `${name}: ${r.all}`)
+    assert.equal(readFileSync(local, "utf8"), body.replace("line 3\n", "mine 3\n").replace("line 10\n", "kit 10\n"), name)
+  }
 })
 
 test("an install without .git merges against the release fetched from its source's repo", (dir) => {

@@ -383,6 +383,13 @@ export function detectFramework(root) {
   return { framework: "unknown", rsc: false, styles: "styles" }
 }
 
+function oldReact(root) {
+  const pkg = readJsonc(root, "package.json")
+  const range = { ...pkg?.peerDependencies, ...pkg?.devDependencies, ...pkg?.dependencies }.react
+  const stopsShort = (part) => Number(/^(?:.* - )?[\s=v^~]*(?!0\.0\.0-)(\d+)[\w.*+-]*\s*$/.exec(part)?.[1]) < 19
+  return typeof range === "string" && range.split("||").every(stopsShort) ? range : null
+}
+
 /**
  * Hooks, context, class components and event handlers of a component's own make
  * a module client-only under React Server Components. A handler prop passed
@@ -655,17 +662,17 @@ const KIT_GIT = {
   maxBuffer: GIT_MAX_BUFFER,
 }
 
-/** One release's copy of a kit file, from the kit's own git history; null when it has none. */
-function gitBlob(kitPath, version) {
-  const r = spawnSync("git", ["show", `v${version}:${kitPath}`], KIT_GIT)
+/** One commit's copy of a kit file, from the kit's own git history; null when it has none. */
+function gitBlob(kitPath, commit) {
+  const r = spawnSync("git", ["show", `${commit}:${kitPath}`], KIT_GIT)
   return r.status === 0 && !r.error ? r.stdout : null
 }
 
-/** Released kit versions in the kit's own git history, newest first. */
-function kitTagVersions() {
-  const r = spawnSync("git", ["tag", "--list", "v*", "--sort=-v:refname"], { ...KIT_GIT, encoding: "utf8" })
+/** Commits on any branch or tag of the kit's own git history that changed a kit file, newest first. */
+function kitCommits(kitPath) {
+  const r = spawnSync("git", ["rev-list", "--all", "--full-history", "--", kitPath], { ...KIT_GIT, encoding: "utf8" })
   if (r.status !== 0 || r.error) return []
-  return r.stdout.split("\n").filter(Boolean).map((t) => t.slice(1))
+  return r.stdout.split("\n").filter(Boolean)
 }
 
 const FETCH_TIMEOUT_MS = 10_000
@@ -727,7 +734,6 @@ async function fetchBlob(url) {
  * diverged file would wait out its own timeout and retry.
  */
 function baseFinder() {
-  let tags
   let unreachable = null
 
   const fetched = async (url) => {
@@ -739,12 +745,11 @@ function baseFinder() {
 
   /**
    * The merge base for the kit file at `kitPath` (`ui/<slug>/<rel>`): a
-   * release's copy that hashes to the recorded hash, in whichever RSC form
-   * does. The recorded hash is the only trustworthy identity of what the
-   * consumer was given, so it is matched against the sidecar's kitVersion
-   * first and then every release: a sibling that failed to settle holds
-   * kitVersion back while this file's hash moved on, and `rsc` may have
-   * changed since install. A base matching nothing is the wrong ancestor, and
+   * commit's or release's copy that hashes to the recorded hash, in whichever
+   * RSC form does. The recorded hash is the only trustworthy identity of what
+   * the consumer was given, so it is matched against every commit that changed
+   * the file: `add` copies from whatever the clone has checked out, tagged or
+   * not, and `rsc` may have changed since install. A base matching nothing is the wrong ancestor, and
    * merging against it can silently undo an upstream change.
    *
    * Resolves { base } or { why }, the reasons each layer missed.
@@ -759,10 +764,9 @@ function baseFinder() {
     }
     const why = []
 
-    tags ??= kitTagVersions()
     let mismatched = false
-    for (const version of new Set([kitVersion, ...tags].filter(Boolean))) {
-      const bytes = gitBlob(kitPath, version)
+    for (const commit of kitCommits(kitPath)) {
+      const bytes = gitBlob(kitPath, commit)
       const base = bytes && matching(bytes)
       if (base) return { base }
       mismatched ||= bytes !== null
@@ -895,6 +899,8 @@ function cmdInit(project) {
 
   say(`${bold("van init")} ${dim(`in ${project.root}`)}`)
   say(`  framework: ${detected.framework}${detected.rsc ? ' — components get a "use client" directive' : ""}`)
+  const react = oldReact(project.root)
+  if (react) say(`  ${red("!")} package.json asks for React ${react} — the components need React 19 or newer`)
   say(`  layout from ${source}: components → ${layout.ui}, primitives → ${layout.lib}, styles → ${layout.styles}`)
   if (unresolved.length) {
     const names = unresolved.map((a) => `"${a}"`).join(", ")
@@ -1754,7 +1760,7 @@ async function cmdUpdate(project, slugs) {
               hash: f.was,
             })
             if (!base) {
-              say(`  ${red("!")} ${path} ${dim(`diverged — no base at v${diff.kitVersion} matching the record (${why.join("; ")}), use --overwrite`)}`)
+              say(`  ${red("!")} ${path} ${dim(`diverged — no base matching the record (${why.join("; ")}), use --overwrite`)}`)
               resolved = false
               conflicted++
               break
@@ -1804,7 +1810,7 @@ async function cmdUpdate(project, slugs) {
 
     // Hashes advance per file, so a sibling of a failed file is not left on
     // disk at the new version under the old hash. kitVersion moves only once
-    // every file has, because it picks the merge base next time, and requires
+    // every file has, because it names the release to fetch a base from, and requires
     // moves with it.
     const newRequires = diff.tracked && resolved && String(diff.requires) !== String(entry.requires)
     const goesBack = resolved && newerKit(diff, registry)
