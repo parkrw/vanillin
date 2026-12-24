@@ -23,22 +23,20 @@ export default function InstallationPage() {
 
       <h3>1. Install the CLI</h3>
 
-      <CodeBlock language="bash" code="npm i -D github:parkrw/vanillin" />
+      <CodeBlock language="bash" code="git clone https://github.com/parkrw/vanillin ~/vanillin && npm i -g ~/vanillin" />
 
       <p>
-        This adds the <code>van</code> command to your project. Nothing
-        is imported from vanillin at runtime; the CLI only copies files.
-        Just trying it out? Prefix any command with{" "}
-        <code>npx github:parkrw/vanillin</code> instead and skip this
-        step.
+        This clones the kit and links the <code>van</code> command to it,
+        for every project on your machine. To skip the link, run the CLI
+        from the clone: <code>node ~/vanillin/bin/van.mjs</code> takes the
+        place of <code>van</code> in any command below.
       </p>
 
       <p>
-        Run <code>van</code> through <code>npx --no</code>, which uses the
-        copy your project installed and fails when there is none. Plain{" "}
-        <code>npx van</code> would download the unrelated <code>van</code>{" "}
-        package from npm. The one-off form above takes the place of{" "}
-        <code>npx --no van</code>.
+        For a newer kit, run <code>git -C ~/vanillin pull</code>,
+        then <code>van update</code> in each project. Never run{" "}
+        <code>npx van</code>: it downloads the unrelated <code>van</code>{" "}
+        package from npm.
       </p>
 
       <h3>2. Scaffold the project</h3>
@@ -49,7 +47,7 @@ export default function InstallationPage() {
         and copies the base stylesheets.
       </p>
 
-      <CodeBlock language="bash" code="npx --no van init" />
+      <CodeBlock language="bash" code="van init" />
 
       <p>
         It reads <code>package.json</code> for framework detection
@@ -97,9 +95,9 @@ import "./styles/van.css"`} />
         <code>dialog</code> and <code>button</code> with it.
       </p>
 
-      <CodeBlock language="bash" code={`npx --no van add button dialog card
+      <CodeBlock language="bash" code={`van add button dialog card
 # or add everything at once
-npx --no van add --all`} />
+van add --all`} />
 
       <p>
         Run bare <code>van add</code> in a terminal for an interactive
@@ -127,7 +125,7 @@ function App() {
         Edit <code>van.config.json</code> and regenerate:
       </p>
 
-      <CodeBlock language="bash" code="npx --no van build" />
+      <CodeBlock language="bash" code="van build" />
 
       <p>
         See <a href="#configuration">Configuration</a> for the full

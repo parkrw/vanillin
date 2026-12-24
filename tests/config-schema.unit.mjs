@@ -1449,7 +1449,7 @@ test("validate: a schemaVersion it does not know is refused with the update line
     const r = validate({ schemaVersion: v })
     assert.equal(r.ok, false, `schemaVersion ${JSON.stringify(v)} accepted`)
     assert.equal(r.errors.length, 1, JSON.stringify(r.errors))
-    assert.match(r.errors[0], /newer van; update the kit: npm i -D github:parkrw\/vanillin/)
+    assert.match(r.errors[0], /newer van; update the kit: git pull in your vanillin clone, or check out a newer tag there/)
   }
 })
 

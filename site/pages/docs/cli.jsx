@@ -12,14 +12,15 @@ export default function CliPage() {
         vanillin at runtime. Node 18.17 or newer, stdlib only, no dependencies.
       </p>
 
-      <CodeBlock language="bash" code="npx --no van <command> [options]" />
+      <CodeBlock language="bash" code="van <command> [options]" />
 
       <p>
-        Install with <code>npm i -D github:parkrw/vanillin</code> to
-        get the <code>van</code> command in your project. For a one-off
-        run without installing,{" "}
-        <code>npx github:parkrw/vanillin &lt;command&gt;</code> works
-        the same.
+        <code>van</code> runs from a clone of the kit;{" "}
+        <a href="#installation">Installation</a> has the one line that
+        clones it and links the command. Without the link,{" "}
+        <code>node ~/vanillin/bin/van.mjs &lt;command&gt;</code> works
+        the same. A teammate or a CI job that runs <code>van</code> needs
+        its own clone, with the same commit checked out.
       </p>
 
       <h3>init</h3>
@@ -37,7 +38,7 @@ export default function CliPage() {
         package, stops <code>init</code> before it writes anything.
       </p>
 
-      <CodeBlock language="bash" code="npx --no van init" />
+      <CodeBlock language="bash" code="van init" />
 
       <p>
         Writes <code>van.config.json</code> with detected{" "}
@@ -74,11 +75,11 @@ export default function CliPage() {
         a <code>"use client"</code> directive.
       </p>
 
-      <CodeBlock language="bash" code={`npx --no van add button dialog card
+      <CodeBlock language="bash" code={`van add button dialog card
 # every component not yet installed
-npx --no van add --all
+van add --all
 # print what would be written, write nothing
-npx --no van add --dry-run`} />
+van add --dry-run`} />
 
       <p>
         Run bare <code>van add</code> in a terminal for an interactive
@@ -101,7 +102,7 @@ npx --no van add --dry-run`} />
         always a component.
       </p>
 
-      <CodeBlock language="bash" code="npx --no van add schema.js use-form.js" />
+      <CodeBlock language="bash" code="van add schema.js use-form.js" />
 
       <p>
         <code>lib/.van.json</code> lists these files
@@ -147,11 +148,11 @@ npx --no van add --dry-run`} />
       </p>
 
       <CodeBlock language="bash" code={`# everything installed
-npx --no van diff
+van diff
 # one component and its dependencies
-npx --no van diff button
+van diff button
 # include unchanged files in output
-npx --no van diff --all`} />
+van diff --all`} />
 
       <p>
         File states: <strong>edited locally</strong> (your file
@@ -210,8 +211,8 @@ npx --no van diff --all`} />
       <p>
         A merge needs the copy you were given as its base, and{" "}
         <code>.van.json</code> records its hash. <code>van update</code>{" "}
-        looks for that copy in the kit's own git history first. An npm or
-        npx install has none, so for diverged files only it then fetches
+        looks for that copy in the releases tagged in your clone first. When
+        none matches, for diverged files only it then fetches
         the release's copy from <code>raw.githubusercontent.com</code>, in
         the repo the sidecar's <code>source</code> names, with a 10 second
         timeout and one retry. A copy that does not match the recorded
@@ -232,11 +233,11 @@ npx --no van diff --all`} />
       </p>
 
       <CodeBlock language="bash" code={`# everything installed
-npx --no van update
+van update
 # one component and its dependencies
-npx --no van update button
+van update button
 # take the kit copy where both sides changed
-npx --no van update --overwrite`} />
+van update --overwrite`} />
 
       <p>
         <code>--overwrite</code> replaces a file that both you and the kit
@@ -260,7 +261,7 @@ npx --no van update --overwrite`} />
         line are lost.
       </p>
 
-      <CodeBlock language="bash" code="npx --no van build" />
+      <CodeBlock language="bash" code="van build" />
 
       <p>
         See <a href="#configuration">Configuration</a> for the full
@@ -274,7 +275,7 @@ npx --no van update --overwrite`} />
         with a checkmark. Shows dependency information for each.
       </p>
 
-      <CodeBlock language="bash" code="npx --no van list" />
+      <CodeBlock language="bash" code="van list" />
 
       <h3>Without a terminal</h3>
 
@@ -336,7 +337,7 @@ npx --no van update --overwrite`} />
         </li>
         <li><code>--silent</code>: suppress non-error output</li>
         <li><code>--no-color</code>: disable ANSI colour</li>
-        <li><code>--help</code>, <code>--version</code>: with no command, npx needs <code>npx --no -- van --help</code></li>
+        <li><code>--help</code>, <code>--version</code>: print the usage, or the kit's version</li>
       </ul>
     </>
   )

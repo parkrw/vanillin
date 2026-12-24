@@ -107,7 +107,7 @@ export default function ViewTransitionsPage() {
     <>
       <h2>View Transitions</h2>
       <p>
-        The <code>withViewTransition</code> helper wraps any state update in the View Transitions API, feature-detecting <code>document.startViewTransition</code> and falling back to a plain update when the API is absent or the user prefers reduced motion. Copy it with <code>npx --no van add view-transition.js</code>.
+        The <code>withViewTransition</code> helper wraps any state update in the View Transitions API, feature-detecting <code>document.startViewTransition</code> and falling back to a plain update when the API is absent or the user prefers reduced motion. Copy it with <code>van add view-transition.js</code>.
       </p>
 
       <section className="pg-section">

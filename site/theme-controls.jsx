@@ -52,7 +52,7 @@ export function ThemeConfig({ theme }) {
     <div className="pg-ss-control">
       <span className="pg-ss-file">van.config.json</span>
       <CodeBlock code={themeConfig(theme)} language="json" />
-      <CodeBlock code="npx --no van build" language="bash" />
+      <CodeBlock code="van build" language="bash" />
     </div>
   )
 }

@@ -2790,7 +2790,7 @@ test("a conflict in one file still records the sibling and the release", (dir) =
 
 // ── format versions ─────────────────────────────────────────────────
 
-const NEWER = /newer van; update the kit: npm i -D github:parkrw\/vanillin/
+const NEWER = /newer van; update the kit: git pull in your vanillin clone, or check out a newer tag there/
 
 /** Rewrite one key of a JSON file in place. */
 function setKey(path, key, value) {

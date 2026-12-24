@@ -7,11 +7,11 @@
 This is not a package — the files land in your project and are yours to edit. The CLI is a faster hand for the copying:
 
 ```sh
-npm i -D github:parkrw/vanillin
-npx --no van init
-npx --no van add button dialog
+git clone https://github.com/parkrw/vanillin ~/vanillin && npm i -g ~/vanillin
+van init
+van add button dialog
 # or take the whole kit at once
-npx --no van add --all
+van add --all
 ```
 
 `init` reads your `package.json` and any `components.json` to work out where components belong (its `ui` or `components` alias, `./components/ui` otherwise), writes `van.config.json`, and copies the stylesheets — into a `van/` folder beside your own `globals.css` if you already have one. `add` brings each component's dependencies with it — other components it imports, and the `lib/` primitives it needs. In a Next App Router project the copied components get a `"use client"` directive; elsewhere they don't.
@@ -27,13 +27,13 @@ import { Button } from "./components/ui/button/button.jsx"
 import "./components/ui/button/button.css"
 ```
 
-**React 19 or newer is required**, and `package.json` declares it as an optional peer dependency. A React 18 project therefore fails the install with `ERESOLVE` instead of discovering the mismatch at runtime, while a project with no React yet installs the CLI alone — the peer is optional precisely so that `van` never drags React into your tree. The components use React 19 APIs that have no React 18 equivalent: they take `ref` as a plain prop (on 18 the ref silently never attaches), and `ui/form` imports `useActionState` and `useFormStatus`. Everything in `lib/` is React-18-clean, so the coupling is `ui/` alone. The CLI itself is Node-stdlib only and needs Node 18.17 or newer.
+**React 19 or newer is required**, and `van` does not check which version your project has. The components use React 19 APIs that have no React 18 equivalent: they take `ref` as a plain prop (on 18 the ref silently never attaches), and `ui/form` imports `useActionState` and `useFormStatus`. Everything in `lib/` is React-18-clean, so the coupling is `ui/` alone. The CLI itself is Node-stdlib only and needs Node 18.17 or newer.
 
 There is nothing to install at runtime — your bundler (Vite, Next, …) compiles the JSX. Copying the folders by hand works exactly as well: `styles/globals.css`, then `lib/`, then the `ui/<component>/` directories you want, keeping `lib/` and `ui/` as siblings.
 
 `van build` writes any `theme.typeset.presets` you configure into `styles/van.css` as `.typeset-<name>` classes. Those classes set the three rhythm variables and nothing else, so they do nothing until `styles/typeset.css` is imported — which is why `init` copies it.
 
-The other commands, each run through `npx --no`, as in `npx --no van list`:
+The other commands:
 
 | | |
 |---|---|
@@ -46,9 +46,9 @@ The other commands, each run through `npx --no`, as in `npx --no van list`:
 
 `add` never overwrites a file you edited — it tells you and skips that component. `van add --overwrite` replaces it deliberately. That distinction comes from the `.van.json` sidecar written next to each component, which records what you were given.
 
-For a one-off — trying the kit, or a project whose `package.json` you don't want to touch — run it without installing: `npx github:parkrw/vanillin init`, then `npx github:parkrw/vanillin add button`.
+`npm i -g` links `van` to the clone, for every project on your machine. To skip the link, run the CLI from the clone: `node ~/vanillin/bin/van.mjs init`, then `node ~/vanillin/bin/van.mjs add button`.
 
-Pin a tag for a stable source, either way: `npm i -D github:parkrw/vanillin#vX.Y.Z` or `npx github:parkrw/vanillin#vX.Y.Z init`, then `npx github:parkrw/vanillin#vX.Y.Z add button`.
+For a newer kit, run `git -C ~/vanillin pull`, then `van update` in each project. To stay on a release after v0.1.0, whose linked `van` does nothing, run `git -C ~/vanillin fetch --tags`, then `git -C ~/vanillin checkout vX.Y.Z`; `git -C ~/vanillin switch main` makes `pull` work again. When you and the kit both changed a component file, `van update` can merge the two only if the copy you started from matches a tagged release; otherwise it leaves your file alone and reports it.
 
 ### With an AI agent
 
@@ -59,14 +59,12 @@ The components are files in your project, so an AI agent reads and edits them li
 
 - UI components are source files in this repo, under the `paths.ui` directory in `van.config.json` (`ui` when unset): `<slug>/<slug>.jsx` and `<slug>/<slug>.css`. Import both; a few components have only one of the two.
 - Read a component's `.jsx` for its exports and props before using it.
-- For a component the project lacks, run `npx --no van list`, then `npx --no van add <slug>`. Never write one from memory or add a UI package.
+- For a component the project lacks, run `van list`, then `van add <slug>`. Never write one from memory or add a UI package. If `van` is not found, stop and ask; never run `npx van`, an unrelated npm package.
 - Style with plain CSS: the tokens in `globals.css` (`var(--primary)`, `var(--radius)`), each part's class (`.accordion-trigger`) and its state attributes (`data-state`, `data-disabled`). A Tailwind utility on a kit component loses to the component's class.
 - `as` replaces `asChild`: `<CollapsibleTrigger as={Button}>`.
-- Editing a copied component is fine; `npx --no van diff` lists the edits.
-- Theme changes go in `van.config.json`, then `npx --no van build`. Never edit `van.css` or any `.van.json`.
+- Editing a copied component is fine; `van diff` lists the edits.
+- Theme changes go in `van.config.json`, then `van build`. Never edit `van.css` or any `.van.json`.
 ```
-
-`npx --no` runs the `van` your project installed and fails when there is none; plain `npx van` would download the unrelated `van` package from npm.
 
 ### Component API conventions
 

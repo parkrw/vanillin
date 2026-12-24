@@ -36,7 +36,7 @@ export default function SchemaPage() {
         plug directly into <code>useForm</code>. Copy both files by name:
       </p>
 
-      <CodeBlock language="bash" code="npx --no van add schema.js use-form.js" />
+      <CodeBlock language="bash" code="van add schema.js use-form.js" />
 
       <CodeBlock language="jsx" code={`import { s, schemaResolver } from "../lib/schema.js"
 import { useForm } from "../lib/use-form.js"
