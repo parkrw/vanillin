@@ -93,6 +93,12 @@ test("resolveDomain covers a range finer than toFixed's 100 digits", () => {
   }
 })
 
+test("resolveDomain covers a narrow range finer than toFixed's 100 digits", () => {
+  const max = 1.000000000000002e-90
+  const [lo, hi] = resolveDomain(undefined, [1e-90, max])
+  assert.ok(lo <= 1e-90 && hi >= max, `${lo} to ${hi}`)
+})
+
 test("niceTicks on a flat extent is the single value", () => {
   assert.deepEqual(niceTicks(5, 5), [5])
 })
@@ -524,6 +530,14 @@ test("arcPath: a slice just short of a full turn keeps its shape at any start an
         assert.deepEqual([...radii], inner ? [80, 50] : [80], label)
       }
     }
+  }
+})
+
+test("arcPath: a 99.9% slice stays centered from 45°", () => {
+  const [slice] = pieSlices([999, 1], { startAngle: 45, endAngle: 405 })
+  const d = arcPath(100, 100, 50, 80, slice.start, slice.end)
+  for (const { r, center } of drawnArcs(d)) {
+    assert.ok(Math.hypot(center[0] - 100, center[1] - 100) < 0.5, `r ${r} center ${center} in ${d}`)
   }
 })
 
