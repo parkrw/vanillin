@@ -180,6 +180,7 @@ test("safe: paired quotes, nested brackets, escapes, and a line break between fo
     '"a\\"b"',
     '"a\\\\"',
     "'a\\\nb'",
+    "'a\\\r\nb'",
     "\\31 0px",
     "[full-start] minmax(0, calc(1fr * (2 + 1))) [full-end]",
   ]) {

@@ -15,7 +15,7 @@
 
 const UNSAFE_VALUE = /[;{}<@]|\/\*|\*\//
 const UNSAFE_URL = /url\s*\(/i
-const CSS_ESCAPE = /\\(?:([0-9a-f]{1,6})(?:\r\n|\s)?|(.))/gis
+const CSS_ESCAPE = /\\(?:([0-9a-f]{1,6})\s?|(.))/gis
 const CLOSERS = { "(": ")", "[": "]" }
 
 function unescapeCSS(v) {
@@ -23,8 +23,9 @@ function unescapeCSS(v) {
 }
 
 /** Why a value could break out of its CSS declaration, or null if it is fine. */
-function cssValueError(v) {
-  if (typeof v !== "string") return "must be a string"
+function cssValueError(value) {
+  if (typeof value !== "string") return "must be a string"
+  const v = value.replaceAll("\r\n", "\n")
   if (UNSAFE_VALUE.test(v) || UNSAFE_URL.test(unescapeCSS(v))) return "contains unsafe characters"
   if (v.trim() === "") return "must not be empty"
   const open = []
