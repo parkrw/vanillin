@@ -386,7 +386,7 @@ export function detectFramework(root) {
 function oldReact(root) {
   const pkg = readJsonc(root, "package.json")
   const range = { ...pkg?.peerDependencies, ...pkg?.devDependencies, ...pkg?.dependencies }.react
-  const stopsShort = (part) => Number(/^[\s=v^~]*([1-9]\d*)[\w.*+-]*\s*$/.exec(part)?.[1]) < 19
+  const stopsShort = (part) => Number(/^(?:.* - )?[\s=v^~]*([1-9]\d*)[\w.*+-]*\s*$/.exec(part)?.[1]) < 19
   return typeof range === "string" && range.split("||").every(stopsShort) ? range : null
 }
 

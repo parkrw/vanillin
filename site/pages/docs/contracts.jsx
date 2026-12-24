@@ -175,7 +175,7 @@ van diff --all`} />
         beside the file as <code>.orig</code>. After any merge, clean or
         conflicted, the manifest records the kit's bytes for that file, so
         the merged result reads as your edit and the next update merges
-        from the release you merged against. A file the kit removed is
+        from the kit copy you merged against. A file the kit removed is
         deleted if unedited and kept if edited; a file the kit added is
         installed.
         See <a href="#cli">CLI</a> for the full command reference.

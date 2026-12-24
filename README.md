@@ -27,7 +27,7 @@ import { Button } from "./components/ui/button/button.jsx"
 import "./components/ui/button/button.css"
 ```
 
-**React 19 or newer is required**, and `van init` warns when your `package.json` asks for React 18 or older, such as `^18.3.0`. The components use React 19 APIs that have no React 18 equivalent: they take `ref` as a plain prop (on 18 the ref silently never attaches), and `ui/form` imports `useActionState` and `useFormStatus`. Everything in `lib/` is React-18-clean, so the coupling is `ui/` alone. The CLI itself is Node-stdlib only and needs Node 18.17 or newer.
+**React 19 or newer is required**, and `van init` warns when your `package.json` asks for React 18 or older, such as `^18.3.0`; it does not check a range with a `<` or `>`. The components use React 19 APIs that have no React 18 equivalent: they take `ref` as a plain prop (on 18 the ref silently never attaches), and `ui/form` imports `useActionState` and `useFormStatus`. Everything in `lib/` is React-18-clean, so the coupling is `ui/` alone. The CLI itself is Node-stdlib only and needs Node 18.17 or newer.
 
 There is nothing to install at runtime — your bundler (Vite, Next, …) compiles the JSX. Copying the folders by hand works exactly as well: `styles/globals.css`, then `lib/`, then the `ui/<component>/` directories you want, keeping `lib/` and `ui/` as siblings.
 
