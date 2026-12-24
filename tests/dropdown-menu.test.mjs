@@ -729,6 +729,34 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     await waitClosed()
   })
 
+  await test("moving off SubTrigger and back keeps the submenu open until the pointer leaves for a sibling", async () => {
+    await page.locator('[data-pg="submenu-trigger"]').click()
+    await page.waitForSelector('[data-pg="submenu-menu"]:popover-open')
+
+    await subTrigger.hover()
+    await page.waitForTimeout(200)
+    await waitSubOpen()
+
+    const hovered = () => subTrigger.evaluate((el) => el.matches(":hover"))
+    const box = await subTrigger.boundingBox()
+    const x = box.x + box.width / 2
+    await page.mouse.move(x, box.y + box.height + 3)
+    eq(await hovered(), false, "precondition: the pointer left SubTrigger")
+    await page.mouse.move(x, box.y + box.height / 2)
+    eq(await hovered(), true, "precondition: the pointer is back on SubTrigger")
+
+    // Past the 100ms open and close timers.
+    await page.waitForTimeout(200)
+    eq(await page.locator('[data-pg="sub-content"]').evaluate((el) => el.matches(":popover-open")), true, "submenu still open")
+    eq(await subTrigger.getAttribute("aria-expanded"), "true", "trigger reports expanded")
+
+    await page.locator('[data-pg="after-sub-item"]').hover()
+    await waitSubClosed()
+
+    await page.keyboard.press("Escape")
+    await waitClosed()
+  })
+
   await test("Escape inside SubContent closes the whole stack and refocuses root trigger", async () => {
     const subMenuTrigger = page.locator('[data-pg="submenu-trigger"]')
     await subMenuTrigger.click()
