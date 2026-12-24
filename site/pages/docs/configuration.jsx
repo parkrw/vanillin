@@ -727,9 +727,9 @@ export default function ConfigurationPage() {
         injection is guarded: values containing <code>;</code>,{" "}
         <code>{"{"}</code>, <code>{"}"}</code>,{" "}
         <code>{"<"}</code>, <code>@</code>, or <code>url()</code>{" "}
-        are rejected. So is a value that would break the CSS after it: one with
-        unbalanced <code>()</code> or <code>[]</code>, an unclosed quote, a line
-        break inside quotes, or a backslash at the end. A value of only spaces is
+        are rejected. So is a value with unbalanced <code>()</code>{" "}
+        or <code>[]</code>, an unclosed quote, a line break inside quotes, or a
+        backslash at the end. A value of only spaces is
         rejected, and so is <code>""</code> for a radius, color or component
         value; for a font, <code>motion.ease</code> or a typeset
         value, <code>""</code> leaves the default in place. The error names the

@@ -148,6 +148,7 @@ const OBJECT_MEMBERS = ["constructor", "toString", "valueOf", "hasOwnProperty", 
 const REFUSED_VALUES = {
   "": "must not be empty",
   " ": "must not be empty",
+  "\n": "must not be empty",
   "calc(1px": 'has an unbalanced "("',
   "x)": 'has an unbalanced ")"',
   "[a": 'has an unbalanced "["',
@@ -177,6 +178,8 @@ test("safe: paired quotes, nested brackets, escapes, and a line break between fo
     '"Segoe UI", Roboto,\n    "Helvetica Neue"',
     "\"it's (\", serif",
     '"a\\"b"',
+    '"a\\\\"',
+    "'a\\\nb'",
     "\\31 0px",
     "[full-start] minmax(0, calc(1fr * (2 + 1))) [full-end]",
   ]) {
@@ -490,6 +493,16 @@ test("validate: density unknown preset errors", () => {
   const r = validate({ theme: { density: "tiny" } })
   assert.ok(!r.ok)
   assert.ok(r.errors.some((e) => e.includes('"tiny"')))
+})
+
+test("validate: an empty motion.ease, font or typeset string is unset", () => {
+  const theme = {
+    motion: { ease: "" },
+    font: { sans: "", mono: "", serif: "" },
+    typeset: { size: "", flow: "", font: { body: "", heading: "", mono: "" }, presets: { lead: { size: "", flow: "" } } },
+  }
+  assert.deepEqual(validate({ theme }).errors, [])
+  assert.equal(generate({ theme }, { root: ROOT }), generate({}, { root: ROOT }))
 })
 
 test("validate: density refuses the names every object inherits", () => {
