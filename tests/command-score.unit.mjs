@@ -179,6 +179,7 @@ test("a letter that lowercases to two characters scores rather than overflowing 
   assert.equal("İ".toLowerCase().length, 2, "precondition")
   const score = commandScore("İba", "İaa")
   assert.ok(score >= 0 && score <= 1, String(score))
+  assert.ok(scoreWithin(500, "İ".repeat(256), "İ".toLowerCase().repeat(128)) > 0)
 })
 
 // --- summary ---

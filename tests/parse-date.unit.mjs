@@ -439,6 +439,17 @@ test("a month name from a calendar without Gregorian months is no date", () => {
   dateEq(parseDate("2025-09-04", { locale: "es-ES-u-ca-chinese", referenceDate: REF }), 2025, 8, 4, "ISO in a Chinese calendar")
 })
 
+test("a day and month typed as digits take the reference year in any era", () => {
+  for (const [locale, text] of [["th-TH", "4/9"], ["zh-TW-u-ca-roc", "9/4"], ["ja-JP-u-ca-japanese", "9/4"], ["en-US-u-ca-buddhist", "9/4"]]) {
+    dateEq(parseDate(text, { locale, referenceDate: REF }), 2026, 8, 4, `${locale} ${text}`)
+  }
+})
+
+test("a year typed as digits in a Chinese-calendar locale is kept", () => {
+  dateEq(parseDate("9/4/2024", { locale: "en-US-u-ca-chinese", referenceDate: REF }), 2024, 8, 4, "en-US chinese")
+  dateEq(parseDate("2024/9/4", { locale: "zh-CN-u-ca-chinese", referenceDate: REF }), 2024, 8, 4, "zh-CN chinese")
+})
+
 test("an offset past the last possible date is no date", () => {
   for (const text of ["in 999999999 days", "999999999 weeks ago", "in 99999999999 months"])
     eq(parseDate(text, { referenceDate: REF }), null, text)
