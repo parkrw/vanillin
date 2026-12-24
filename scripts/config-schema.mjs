@@ -15,10 +15,49 @@
 
 const UNSAFE_VALUE = /[;{}<@]|\/\*|\*\//
 const UNSAFE_URL = /url\s*\(/i
+const CSS_ESCAPE = /\\(?:([0-9a-f]{1,6})(?:\r\n|\s)?|(.))/gis
+const CLOSERS = { "(": ")", "[": "]" }
+
+function unescapeCSS(v) {
+  return v.replace(CSS_ESCAPE, (_, hex, char) => (hex ? String.fromCharCode(parseInt(hex, 16)) : char))
+}
+
+/** Why a value could break out of its CSS declaration, or null if it is fine. */
+function cssValueError(v) {
+  if (typeof v !== "string") return "must be a string"
+  if (UNSAFE_VALUE.test(v) || UNSAFE_URL.test(unescapeCSS(v))) return "contains unsafe characters"
+  if (v.trim() === "") return "must not be empty"
+  const open = []
+  let quote = null
+  for (let i = 0; i < v.length; i++) {
+    const c = v[i]
+    if (c === "\\") {
+      i++
+      if (i === v.length) return "ends in a backslash"
+    } else if (quote) {
+      if (c === quote) quote = null
+      else if (/[\n\r\f]/.test(c)) return "has a line break inside quotes"
+    } else if (c === '"' || c === "'") {
+      quote = c
+    } else if (CLOSERS[c]) {
+      open.push(c)
+    } else if ((c === ")" || c === "]") && CLOSERS[open.pop()] !== c) {
+      return `has an unbalanced "${c}"`
+    }
+  }
+  if (quote) return "has an unclosed quote"
+  if (open.length > 0) return `has an unbalanced "${open.pop()}"`
+  return null
+}
+
+/** As cssValueError, for a key the generator skips when it is "". */
+function optionalCSSValueError(v) {
+  return v === "" ? null : cssValueError(v)
+}
 
 /** Reject values that could break out of a CSS declaration. */
 export function isSafeCSSValue(v) {
-  return typeof v === "string" && !UNSAFE_VALUE.test(v) && !UNSAFE_URL.test(v)
+  return cssValueError(v) === null
 }
 
 function isClassName(name) {
@@ -284,12 +323,11 @@ function validatePropertyMap(map, path, errors) {
   const out = {}
   for (const [prop, val] of Object.entries(map)) {
     const expanded = expandProperty(prop)
+    const err = cssValueError(val)
     if (!isCSSPropertyName(expanded)) {
       errors.push(`${path}: invalid CSS property "${prop}"`)
-    } else if (typeof val !== "string") {
-      errors.push(`${path}.${prop} must be a string`)
-    } else if (!isSafeCSSValue(val)) {
-      errors.push(`${path}.${prop} contains unsafe characters`)
+    } else if (err) {
+      errors.push(`${path}.${prop} ${err}`)
     } else {
       out[expanded] = val
     }
@@ -438,8 +476,9 @@ export function validate(config, { colorTokens, knownComponents } = {}) {
       // RADIUS_KEYS, so one kind of component can be set apart from --radius.
       if (t.radius !== undefined) {
         if (typeof t.radius === "string") {
-          if (!isSafeCSSValue(t.radius)) {
-            errors.push("theme.radius contains unsafe characters")
+          const err = cssValueError(t.radius)
+          if (err) {
+            errors.push(`theme.radius ${err}`)
           } else if (t.radius.includes("%")) {
             errors.push("theme.radius must be a length; a percentage is not one")
           } else {
@@ -452,12 +491,11 @@ export function validate(config, { colorTokens, knownComponents } = {}) {
           }
           const radius = {}
           for (const k of keys) {
+            const err = cssValueError(t.radius[k])
             if (!RADIUS_KEYS.has(k)) {
               errors.push(`theme.radius: unknown key "${k}", expected: ${[...RADIUS_KEYS].join(", ")}`)
-            } else if (typeof t.radius[k] !== "string") {
-              errors.push(`theme.radius.${k} must be a string`)
-            } else if (!isSafeCSSValue(t.radius[k])) {
-              errors.push(`theme.radius.${k} contains unsafe characters`)
+            } else if (err) {
+              errors.push(`theme.radius.${k} ${err}`)
             } else if (t.radius[k].includes("%")) {
               errors.push(`theme.radius.${k} must be a length; a percentage is not one`)
             } else {
@@ -473,7 +511,7 @@ export function validate(config, { colorTokens, knownComponents } = {}) {
       // density
       if (t.density !== undefined) {
         if (typeof t.density === "string") {
-          if (!(t.density in DENSITY_PRESETS)) {
+          if (!Object.hasOwn(DENSITY_PRESETS, t.density)) {
             errors.push(
               `theme.density: unknown preset "${t.density}", expected: ${Object.keys(DENSITY_PRESETS).join(", ")}`,
             )
@@ -504,10 +542,9 @@ export function validate(config, { colorTokens, knownComponents } = {}) {
             }
           }
           if (t.motion.ease !== undefined) {
-            if (typeof t.motion.ease !== "string") {
-              errors.push("theme.motion.ease must be a string")
-            } else if (!isSafeCSSValue(t.motion.ease)) {
-              errors.push("theme.motion.ease contains unsafe characters")
+            const err = optionalCSSValueError(t.motion.ease)
+            if (err) {
+              errors.push(`theme.motion.ease ${err}`)
             } else {
               out.theme.motion.ease = t.motion.ease
             }
@@ -756,10 +793,9 @@ export function validate(config, { colorTokens, knownComponents } = {}) {
           }
           for (const k of FONT_KEYS) {
             if (t.font[k] !== undefined) {
-              if (typeof t.font[k] !== "string") {
-                errors.push(`theme.font.${k} must be a string`)
-              } else if (!isSafeCSSValue(t.font[k])) {
-                errors.push(`theme.font.${k} contains unsafe characters`)
+              const err = optionalCSSValueError(t.font[k])
+              if (err) {
+                errors.push(`theme.font.${k} ${err}`)
               } else {
                 out.theme.font[k] = t.font[k]
               }
@@ -778,10 +814,9 @@ export function validate(config, { colorTokens, knownComponents } = {}) {
             if (!TYPESET_KEYS.has(k)) errors.push(`unknown typeset key "${k}"`)
           }
           if (t.typeset.size !== undefined) {
-            if (typeof t.typeset.size !== "string") {
-              errors.push("theme.typeset.size must be a string")
-            } else if (!isSafeCSSValue(t.typeset.size)) {
-              errors.push("theme.typeset.size contains unsafe characters")
+            const err = optionalCSSValueError(t.typeset.size)
+            if (err) {
+              errors.push(`theme.typeset.size ${err}`)
             } else {
               out.theme.typeset.size = t.typeset.size
             }
@@ -794,10 +829,9 @@ export function validate(config, { colorTokens, knownComponents } = {}) {
             }
           }
           if (t.typeset.flow !== undefined) {
-            if (typeof t.typeset.flow !== "string") {
-              errors.push("theme.typeset.flow must be a string")
-            } else if (!isSafeCSSValue(t.typeset.flow)) {
-              errors.push("theme.typeset.flow contains unsafe characters")
+            const err = optionalCSSValueError(t.typeset.flow)
+            if (err) {
+              errors.push(`theme.typeset.flow ${err}`)
             } else {
               out.theme.typeset.flow = t.typeset.flow
             }
@@ -812,10 +846,9 @@ export function validate(config, { colorTokens, knownComponents } = {}) {
               }
               for (const k of TYPESET_FONT_KEYS) {
                 if (t.typeset.font[k] !== undefined) {
-                  if (typeof t.typeset.font[k] !== "string") {
-                    errors.push(`theme.typeset.font.${k} must be a string`)
-                  } else if (!isSafeCSSValue(t.typeset.font[k])) {
-                    errors.push(`theme.typeset.font.${k} contains unsafe characters`)
+                  const err = optionalCSSValueError(t.typeset.font[k])
+                  if (err) {
+                    errors.push(`theme.typeset.font.${k} ${err}`)
                   } else {
                     out.theme.typeset.font[k] = t.typeset.font[k]
                   }
@@ -844,8 +877,9 @@ export function validate(config, { colorTokens, knownComponents } = {}) {
                   }
                 }
                 if (preset.size !== undefined) {
-                  if (typeof preset.size !== "string" || !isSafeCSSValue(preset.size)) {
-                    errors.push(`theme.typeset.presets.${name}.size must be a safe CSS string`)
+                  const err = optionalCSSValueError(preset.size)
+                  if (err) {
+                    errors.push(`theme.typeset.presets.${name}.size ${err}`)
                   } else p.size = preset.size
                 }
                 if (preset.leading !== undefined) {
@@ -854,8 +888,9 @@ export function validate(config, { colorTokens, knownComponents } = {}) {
                   } else p.leading = clamp(preset.leading, ...TYPESET_LEADING_RANGE)
                 }
                 if (preset.flow !== undefined) {
-                  if (typeof preset.flow !== "string" || !isSafeCSSValue(preset.flow)) {
-                    errors.push(`theme.typeset.presets.${name}.flow must be a safe CSS string`)
+                  const err = optionalCSSValueError(preset.flow)
+                  if (err) {
+                    errors.push(`theme.typeset.presets.${name}.flow ${err}`)
                   } else p.flow = preset.flow
                 }
                 out.theme.typeset.presets[name] = p
@@ -876,10 +911,9 @@ export function validate(config, { colorTokens, knownComponents } = {}) {
               if (colorTokens && !colorTokens.has(token)) {
                 errors.push(`theme.${mode}: unknown colour token "${token}"`)
               }
-              if (typeof value !== "string") {
-                errors.push(`theme.${mode}.${token} must be a string`)
-              } else if (!isSafeCSSValue(value)) {
-                errors.push(`theme.${mode}.${token} contains unsafe characters`)
+              const err = cssValueError(value)
+              if (err) {
+                errors.push(`theme.${mode}.${token} ${err}`)
               } else {
                 out.theme[mode][token] = value
               }
