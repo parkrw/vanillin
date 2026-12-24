@@ -128,6 +128,27 @@ test("init scaffolds a buildable tree", (dir) => {
   assert.equal(van(dir, "build").code, 0)
 })
 
+test("init warns when package.json asks for a React older than 19, and still scaffolds", (dir) => {
+  const init = (name, pkg) => {
+    const at = join(dir, name)
+    mkdirSync(at)
+    writeFileSync(join(at, "package.json"), JSON.stringify(pkg))
+    const r = van(at, "init")
+    assert.equal(r.code, 0, r.all)
+    assert.ok(existsSync(join(at, "van.config.json")), `${name}: nothing scaffolded`)
+    return r.out
+  }
+  for (const [i, range] of ["^18.3.0", "18", "18.x", "~17.0.2", "^17 || ^18"].entries()) {
+    const out = init(`old-${i}`, { dependencies: { react: range } })
+    assert.ok(out.includes(`! package.json asks for React ${range} — the components need React 19 or newer`), `${range}: ${out}`)
+  }
+  assert.match(init("dev", { devDependencies: { react: "^18.3.0" } }), /asks for React \^18\.3\.0/)
+  for (const [i, range] of ["^19.0.0", "19.0.0-rc.1", "^18 || ^19", ">=18", "18 - 19", "0.0.0-experimental-1", "latest", "catalog:", "*"].entries()) {
+    assert.doesNotMatch(init(`fine-${i}`, { dependencies: { react: range } }), /asks for React/, range)
+  }
+  assert.doesNotMatch(init("none", {}), /asks for React/)
+})
+
 test("init refuses to clobber an existing config", (dir) => {
   van(dir, "init")
   writeFileSync(join(dir, "van.config.json"), '{ "theme": { "radius": "1rem" } }\n')
@@ -2440,6 +2461,29 @@ test("a kit clone merges from its own history and never fetches", (dir) => {
   assert.match(text, /mine 3/)
   assert.match(text, /kit 10/)
   assert.deepEqual(stub.urls(), [], "fetched a base the kit's own history holds")
+})
+
+test("a kit clone merges a file copied from a commit no release tags", (dir) => {
+  const { kit, local } = divergedInstall(dir)
+  assert.equal(spawnSync("git", ["tag", "-d", "v0.1.0", "v0.2.0"], { cwd: kit.root }).status, 0)
+  const stub = fetchStub(dir)
+
+  const r = spawnVan(kit.bin, dir, ["update"], stub)
+  assert.equal(r.code, 0, r.all)
+  assert.match(r.out, /w\.jsx merged$/m)
+  assert.equal(readFileSync(local, "utf8"), lines(10).replace("line 3\n", "mine 3\n").replace("line 10\n", "kit 10\n"))
+  assert.deepEqual(stub.urls(), [], "fetched a base the kit's own history holds")
+})
+
+test("a copy in the clone's history that does not hash to the record is never merged", (dir) => {
+  const { kit, local } = divergedInstall(dir)
+  recordHash(dir, "ui/widget", "w.jsx", hashBytes(Buffer.from("never committed\n")))
+  const mine = readFileSync(local, "utf8")
+
+  const r = spawnVan(kit.bin, dir, ["update"], fetchStub(dir, [404]))
+  assert.equal(r.code, 1, r.all)
+  assert.ok(r.out.includes(`w.jsx ${NO_BASE} (local git: hash mismatch; GitHub v0.1.0: HTTP 404), use --overwrite`), r.out)
+  assert.equal(readFileSync(local, "utf8"), mine, "the file changed with no base to merge against")
 })
 
 test("an install without .git merges against the release fetched from its source's repo", (dir) => {

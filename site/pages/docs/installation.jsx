@@ -26,10 +26,18 @@ export default function InstallationPage() {
       <CodeBlock language="bash" code="git clone https://github.com/parkrw/vanillin ~/vanillin && npm i -g ~/vanillin" />
 
       <p>
-        This clones the kit and links the <code>van</code> command to it,
-        for every project on your machine. To skip the link, run the CLI
+        This clones the kit and links the <code>van</code> command to it, so
+        one clone sets the kit version for every project on your machine.
+        Moving or deleting the clone breaks <code>van</code>; after a move,
+        run <code>npm i -g</code> on its new path. To skip the link, run the CLI
         from the clone: <code>node ~/vanillin/bin/van.mjs</code> takes the
         place of <code>van</code> in any command below.
+      </p>
+
+      <p>
+        On Windows, run the install line, and every other command here that
+        has a <code>~</code>, in Git Bash: <code>cmd</code> and PowerShell 5 pass
+        the <code>~</code> on unexpanded.
       </p>
 
       <p>

@@ -130,13 +130,13 @@ export default function ContractsPage() {
           Nothing to do.
         </li>
         <li>
-          <strong>unmodified</strong>: your file matches the recorded hash
-          (you have not edited it), but the kit has moved on. Safe to
+          <strong>unmodified</strong>: your file matches the recorded hash,
+          line endings aside (you have not edited it), but the kit has moved on. Safe to
           overwrite.
         </li>
         <li>
-          <strong>edited</strong>: your file differs from the recorded hash.
-          You changed it. The CLI refuses to overwrite without{" "}
+          <strong>edited</strong>: your file differs from the recorded
+          hash, line endings aside. You changed it. The CLI refuses to overwrite without{" "}
           <code>--overwrite</code>.
         </li>
       </ul>

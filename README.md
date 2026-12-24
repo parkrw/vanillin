@@ -27,7 +27,7 @@ import { Button } from "./components/ui/button/button.jsx"
 import "./components/ui/button/button.css"
 ```
 
-**React 19 or newer is required**, and `van` does not check which version your project has. The components use React 19 APIs that have no React 18 equivalent: they take `ref` as a plain prop (on 18 the ref silently never attaches), and `ui/form` imports `useActionState` and `useFormStatus`. Everything in `lib/` is React-18-clean, so the coupling is `ui/` alone. The CLI itself is Node-stdlib only and needs Node 18.17 or newer.
+**React 19 or newer is required**, and `van init` warns when your `package.json` asks for React 18 or older. The components use React 19 APIs that have no React 18 equivalent: they take `ref` as a plain prop (on 18 the ref silently never attaches), and `ui/form` imports `useActionState` and `useFormStatus`. Everything in `lib/` is React-18-clean, so the coupling is `ui/` alone. The CLI itself is Node-stdlib only and needs Node 18.17 or newer.
 
 There is nothing to install at runtime — your bundler (Vite, Next, …) compiles the JSX. Copying the folders by hand works exactly as well: `styles/globals.css`, then `lib/`, then the `ui/<component>/` directories you want, keeping `lib/` and `ui/` as siblings.
 
@@ -46,9 +46,11 @@ The other commands:
 
 `add` never overwrites a file you edited — it tells you and skips that component. `van add --overwrite` replaces it deliberately. That distinction comes from the `.van.json` sidecar written next to each component, which records what you were given.
 
-`npm i -g` links `van` to the clone, for every project on your machine. To skip the link, run the CLI from the clone: `node ~/vanillin/bin/van.mjs init`, then `node ~/vanillin/bin/van.mjs add button`.
+On Windows, run every command here that has a `~` in Git Bash: `cmd` and PowerShell 5 pass the `~` on unexpanded.
 
-For a newer kit, run `git -C ~/vanillin pull`, then `van update` in each project. To stay on a release after v0.1.0, whose linked `van` does nothing, run `git -C ~/vanillin fetch --tags`, then `git -C ~/vanillin checkout vX.Y.Z`; `git -C ~/vanillin switch main` makes `pull` work again. When you and the kit both changed a component file, `van update` can merge the two only if the copy you started from matches a tagged release; otherwise it leaves your file alone and reports it.
+`npm i -g` links `van` to the clone, so one clone sets the kit version for every project on your machine. Moving or deleting the clone breaks `van`; after a move, run `npm i -g` on its new path. To skip the link, run the CLI from the clone: `node ~/vanillin/bin/van.mjs init`, then `node ~/vanillin/bin/van.mjs add button`.
+
+For a newer kit, run `git -C ~/vanillin pull`, then `van update` in each project. To stay on a release after v0.1.0, whose linked `van` does nothing, run `git -C ~/vanillin fetch --tags`, then `git -C ~/vanillin checkout vX.Y.Z`; `git -C ~/vanillin switch main` makes `pull` work again. When you and the kit both changed a component file, `van update` merges the two if it finds the copy you started from, in the clone's history or in the release on GitHub; otherwise it leaves your file alone and reports it.
 
 ### With an AI agent
 

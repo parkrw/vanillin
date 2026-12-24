@@ -29,7 +29,8 @@ export default function CliPage() {
         Scaffold <code>van.config.json</code> and the base stylesheets.
         Detects your framework from <code>package.json</code> and
         resolves path aliases from <code>tsconfig.json</code> /{" "}
-        <code>jsconfig.json</code>. An
+        <code>jsconfig.json</code>. Warns when <code>package.json</code>{" "}
+        asks for React 18 or older. An
         existing <code>components.json</code> from shadcn is honored: its{" "}
         <code>ui</code> alias, or <code>components</code> without one,
         places the components, and <code>lib/</code> always goes beside
@@ -211,8 +212,8 @@ van diff --all`} />
       <p>
         A merge needs the copy you were given as its base, and{" "}
         <code>.van.json</code> records its hash. <code>van update</code>{" "}
-        looks for that copy in the releases tagged in your clone first. When
-        none matches, for diverged files only it then fetches
+        looks for that copy in your clone first, in every commit that
+        changed the file. When none matches, for diverged files only it then fetches
         the release's copy from <code>raw.githubusercontent.com</code>, in
         the repo the sidecar's <code>source</code> names, with a 10 second
         timeout and one retry. A copy that does not match the recorded
