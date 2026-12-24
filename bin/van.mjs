@@ -1399,8 +1399,9 @@ function updateSubstrate(project, registry, dirRel, files, contentsFor) {
 
       case "deleted": {
         const globals = join(dir, "globals.css")
-        const css = existsSync(globals) ? readLocal(globals) : readKit("styles", "globals.css")
-        const imported = !STYLESHEETS.includes(file) || css.includes(`@import "./${file}"`)
+        const source = existsSync(globals) ? readLocal(globals) : readKit("styles", "globals.css")
+        const css = source.toString().replace(/\/\*[\s\S]*?\*\//g, "")
+        const imported = !STYLESHEETS.includes(file) || ['"', "'"].some((q) => css.includes(`@import ${q}./${file}${q}`))
         take()
         say(`  ${green("+")} ${path} ${dim(imported ? "restored — an installed file imports it" : "restored")}`)
         break

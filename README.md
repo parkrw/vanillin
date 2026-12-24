@@ -48,7 +48,7 @@ The other commands, each run through `npx --no`, as in `npx --no van list`:
 
 For a one-off — trying the kit, or a project whose `package.json` you don't want to touch — run it without installing: `npx github:parkrw/vanillin init`, then `npx github:parkrw/vanillin add button`.
 
-Pin a tag for a stable source, either way: `npm i -D github:parkrw/vanillin#v0.1.0` or `npx github:parkrw/vanillin#v0.1.0 init`, then `npx github:parkrw/vanillin#v0.1.0 add button`.
+Pin a tag for a stable source, either way: `npm i -D github:parkrw/vanillin#vX.Y.Z` or `npx github:parkrw/vanillin#vX.Y.Z init`, then `npx github:parkrw/vanillin#vX.Y.Z add button`.
 
 ### With an AI agent
 

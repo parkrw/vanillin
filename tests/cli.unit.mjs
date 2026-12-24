@@ -787,6 +787,25 @@ test("update gives no import reason for a sheet your globals.css no longer impor
   assert.match(r.out, /forced-colors\.css restored$/m)
 })
 
+test("update reads a requoted import as an import and a commented one as none", (dir) => {
+  assert.equal(van(dir, "init").code, 0)
+  assert.equal(van(dir, "add", "badge").code, 0)
+  const globals = join(dir, "styles/globals.css")
+  const css = readFileSync(globals, "utf8")
+    .replace('@import "./defaults.css";', "@import './defaults.css';")
+    .replace('@import "./forced-colors.css";', '/* @import "./forced-colors.css"; */')
+  assert.ok(css.includes("@import './defaults.css';") && css.includes('/* @import "./forced-colors.css"; */'))
+  writeFileSync(globals, css)
+  for (const name of ["defaults.css", "forced-colors.css"]) rmSync(join(dir, "styles", name))
+  const r = van(dir, "update")
+  assert.equal(r.code, 0, r.all)
+  const restored = Object.fromEntries([...r.out.matchAll(/\+ styles\/(\S+) (.+)/g)].map(([, name, why]) => [name, why]))
+  assert.deepEqual(restored, {
+    "defaults.css": "restored — an installed file imports it",
+    "forced-colors.css": "restored",
+  })
+})
+
 test("update counts skipped files beside a conflict, and --silent drops the count", (dir) => {
   project(dir)
   assert.equal(van(dir, "add", "badge").code, 0)
