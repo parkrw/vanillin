@@ -167,6 +167,44 @@ test("object collects every failing field, not just the first", () => {
   )
 })
 
+test("object treats an absent key named like an inherited member as absent", () => {
+  const schema = s.object({
+    name: s.string(),
+    constructor: s.string().optional(),
+    toString: s.string().optional(),
+  })
+  assert.deepEqual(schema.parse({ name: "x" }), { name: "x" })
+  assert.deepEqual(schema.parse({ name: "x", constructor: "c" }), { name: "x", constructor: "c" })
+  const r = s.object({ constructor: s.string() }).safeParse({})
+  assert.equal(r.error.issues[0].path, "constructor")
+  assert.equal(r.error.issues[0].message, "Expected string, received undefined")
+})
+
+test("object refuses a required key whose value is only inherited", () => {
+  for (const [value, key] of [
+    [Object.create({ role: "admin" }), "role"],
+    [new File(["x"], "a.txt"), "name"],
+  ]) {
+    assert.equal(typeof value[key], "string", "precondition: the value is readable")
+    const r = s.object({ [key]: s.string() }).safeParse(value)
+    assert.equal(r.success, false)
+    assert.equal(r.error.issues[0].message, "Expected string, received undefined")
+  }
+})
+
+test("object omits an optional key that is only inherited and reads a non-enumerable own one", () => {
+  const file = new File(["x"], "a.txt")
+  assert.deepEqual(s.object({ size: s.number().optional() }).parse(file), {})
+  assert.deepEqual(s.object({ message: s.string() }).parse(new Error("x")), { message: "x" })
+})
+
+test("object parses a value with no prototype and keeps an explicit undefined", () => {
+  const schema = s.object({ name: s.string(), nick: s.string().optional() })
+  const bare = Object.assign(Object.create(null), { name: "x" })
+  assert.deepEqual(schema.parse(bare), { name: "x" })
+  assert.deepEqual(schema.parse({ name: "x", nick: undefined }), { name: "x", nick: undefined })
+})
+
 // ---------------------------------------------------------------------------
 // array — index paths
 // ---------------------------------------------------------------------------
@@ -421,6 +459,22 @@ test('coerce.number rejects "", null, undefined and non-numeric strings', () => 
   assert.equal(s.coerce.number().safeParse("abc").success, false)
 })
 
+test("coerce.number rejects a blank string and still reads a padded number", () => {
+  for (const blank of ["", "   ", "\n", "\t ", "\u{a0}\u{3000}\u{feff}"]) {
+    const r = s.coerce.number().safeParse(blank)
+    assert.equal(r.success, false, JSON.stringify(blank))
+    assert.equal(r.error.issues[0].code, "invalid_type")
+    assert.equal(r.error.issues[0].message, "Expected number, received string")
+  }
+  assert.equal(s.coerce.number().parse(" 42 "), 42)
+})
+
+test("coerce.number: a blank string fails through a wrapper and falls to a union's next option", () => {
+  assert.equal(s.coerce.number().optional().safeParse("  ").success, false)
+  assert.equal(s.coerce.number().nullable().safeParse("  ").success, false)
+  assert.equal(s.union([s.coerce.number(), s.string()]).parse("  "), "  ")
+})
+
 test("coerce.number feeds refinements the coerced value", () => {
   assert.equal(s.coerce.number().min(18).safeParse("17").error.issues[0].code, "too_small")
   assert.equal(s.coerce.number().min(18).parse("21"), 21)
@@ -559,6 +613,12 @@ test("resolver: object-level refine without path lands under root", async () => 
     .refine((v) => v.a + v.b <= 10, "Sum too large")
   const r = await schemaResolver(schema)({ a: 6, b: 7 }, undefined, RESOLVER_OPTIONS)
   assert.deepEqual(r.errors.root, { type: "custom", message: "Sum too large" })
+})
+
+test("resolver: an absent optional field named constructor reports nothing", async () => {
+  const schema = s.object({ name: s.string(), constructor: s.string().optional() })
+  const r = await schemaResolver(schema)({ name: "x" }, undefined, RESOLVER_OPTIONS)
+  assert.deepEqual(r, { values: { name: "x" }, errors: {} })
 })
 
 // ---------------------------------------------------------------------------
@@ -776,6 +836,15 @@ test("parseFormData: failures come back at dotted paths, values withheld", async
   assert.deepEqual(r.values, {})
   assert.equal(r.errors.email.message, "Invalid email")
   assert.equal(r.errors.address.city.message, "City required")
+})
+
+test("parseFormData: a blank quantity is an error, never a zero", async () => {
+  const schema = s.object({ qty: s.coerce.number().int().min(0) })
+  const r = await parseFormData(schema, formData([["qty", "  "]]))
+  assert.deepEqual(r.values, {})
+  assert.equal(r.errors.qty.type, "invalid_type")
+  const zero = await parseFormData(schema, formData([["qty", "0"]]))
+  assert.deepEqual(zero, { values: { qty: 0 }, errors: {} })
 })
 
 test("parseFormData: a declared array keeps a single value as an array", async () => {
@@ -1044,6 +1113,15 @@ test("parseFormData: an undeclared name below a sent field of an s schema fails 
   }
   const alone = await parseFormData(schema, formData([["tags", "a"], ["extra.x", "b"], ["note.x", "c"]]))
   assert.deepEqual(alone, { values: { tags: ["a"] }, errors: {} })
+})
+
+test("parseFormData: an unsafe name is dropped even where the schema declares it", async () => {
+  const sent = formData([["name", "a"], ["constructor", "c"]])
+  const optional = s.object({ name: s.string(), constructor: s.string().optional() })
+  assert.deepEqual(await parseFormData(optional, sent), { values: { name: "a" }, errors: {} })
+  const required = await parseFormData(s.object({ constructor: s.string() }), sent)
+  assert.deepEqual(required.values, {})
+  assert.equal(required.errors.root.message, "Expected string, received undefined")
 })
 
 test("parseFormData: another library's schema never sees an unsafe name", async () => {

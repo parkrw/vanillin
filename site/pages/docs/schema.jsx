@@ -200,7 +200,8 @@ s.coerce.number().int().min(18).safeParse("25")
         Two coercions diverge from zod by design:{" "}
         <code>s.coerce.number()</code> and <code>s.coerce.date()</code>{" "}
         leave <code>""</code> and <code>null</code> un-coerced (then
-        fail the type check): an empty input is not zero,
+        fail the type check), and <code>s.coerce.number()</code> a string
+        of only whitespace too: an empty or blank input is not zero,
         and <code>null</code> is not 1970.{" "}
         <code>s.coerce.string()</code> never
         produces <code>"null"</code>.{" "}
@@ -328,7 +329,9 @@ const form = useForm({
         branded types, codecs, async refinements, <code>.catch()</code>,
         and error maps. Unknown object keys are stripped (zod's
         default); there is no <code>.passthrough()</code>{" "}
-        or <code>.strict()</code>.
+        or <code>.strict()</code>. An object schema reads a value's own
+        keys, so an inherited one, such as the <code>size</code> of
+        a <code>File</code>, counts as absent.
       </p>
     </>
   )
