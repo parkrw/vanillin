@@ -46,7 +46,7 @@ export function buildRegistry(root, { deprecated = DEPRECATED } = {}) {
   const libDir = join(root, "lib")
 
   const components = {}
-  for (const entry of readdirSync(uiDir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+  for (const entry of readdirSync(uiDir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
     if (!entry.isDirectory()) continue
     const dir = join(uiDir, entry.name)
     components[basename(dir)] = {

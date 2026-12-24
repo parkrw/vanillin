@@ -4,6 +4,7 @@
  */
 
 import assert from "node:assert/strict"
+import { spawnSync } from "node:child_process"
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { resolve, dirname, join } from "node:path"
@@ -215,6 +216,28 @@ test("determinism: key order in the config does not change the output", () => {
 
 test("determinism: the defaults build is stable across two runs", () => {
   assert.equal(buildDefaults({ root: ROOT }), buildDefaults({ root: ROOT }))
+})
+
+test("determinism: a Czech locale, which sorts ch after h, does not change the output", () => {
+  const names = { foreground: "oklch(0.1 0 0)", destructive: "oklch(0.2 0 0)", "chart-1": "oklch(0.3 0 0)" }
+  const config = {
+    theme: { light: names, dark: names },
+    components: { widget: { tokens: names, variants: { solid: names }, sizes: { lg: names } } },
+  }
+  const globals = Object.keys(names).map((name) => `@property --${name} { syntax: "<color>"; inherits: true; initial-value: red; }`)
+  const opts = { root: fixtureRoot({ widget: ".widget {\n  color: blue;\n}\n" }, globals.join("\n")), tokenSources: [] }
+  const script = `
+    import assert from "node:assert/strict"
+    import { generate } from ${JSON.stringify(new URL("../scripts/build-theme.mjs", import.meta.url).href)}
+    assert.equal(["--chart-1", "--foreground"].sort((a, b) => a.localeCompare(b))[0], "--foreground", "the locale did not take effect")
+    process.stdout.write(generate(${JSON.stringify(config)}, ${JSON.stringify(opts)}))
+  `
+  const r = spawnSync(process.execPath, ["--input-type=module", "--eval", script], {
+    encoding: "utf8",
+    env: { ...process.env, LC_ALL: "cs_CZ.UTF-8" },
+  })
+  assert.equal(r.status, 0, r.stderr)
+  assert.equal(r.stdout, generate(config, opts))
 })
 
 // ---------------------------------------------------------------------------
