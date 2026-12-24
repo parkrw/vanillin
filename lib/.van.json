@@ -4,11 +4,11 @@
   "source": "github:parkrw/vanillin@v0.1.0",
   "files": {
     "anchor-position.js": "sha256-vubsH68gsiJCGstsMv8/E5heDH3mh5vYFGZrM+dsgaw=",
-    "chart-math.js": "sha256-HbFhnJj8G7b2iN1WZq5rMCzx3ZIEQ6XAQM1+k2xT0fs=",
+    "chart-math.js": "sha256-zg4MRc2bE1Y9Fiy1O6Dzxmf7ebcLRa1gkgDiOBq6U/I=",
     "chart-sankey.js": "sha256-NvMYkE3imzMqqYT8o76cYn1Hed3uRiWEjcZevPVDT3E=",
     "chart-stats.js": "sha256-ZiJeT/m+WxpzhIdUw2T2Elfn2UGMCW9T3TP+RjeDang=",
     "chart-topology.js": "sha256-mSemJjMGH54MHanttwvU/eAfxFzxduYg/qi6wqIjOXA=",
-    "chart-treemap.js": "sha256-efCR2lCnHXfLtwIFzKDEkklf3lcYAoKPs19R8zloz5g=",
+    "chart-treemap.js": "sha256-R0IJp9dlpVjyYYJ/fTwMiJkwiiOs45tMAoW81tpg7jE=",
     "cn.js": "sha256-WCvw2U5d1FAl/q+lcNMi5wDfqz/st+mRH5woRGTctZg=",
     "command-score.js": "sha256-6BPJAlDbDmChGeFQ/wB4vH/tG8lr/U9Y2RVmp0jLA8M=",
     "compose-handlers.js": "sha256-0HzYnAktRr4WyMHK9lddE97LUy1mCSV7+Kq7uH8qRek=",

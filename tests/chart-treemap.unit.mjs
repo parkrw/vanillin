@@ -162,6 +162,13 @@ test("zero, negative, non-finite and non-number leaves are dropped", () => {
   near(area(rects[1]), 120000)
 })
 
+test("a child that is not an object is dropped", () => {
+  const rects = treemapLayout({ name: "r", children: [null, undefined, 7, "x", leaf("a", 1)] }, SIZE)
+  assert.deepEqual(rects.map((r) => r.name), ["r", "a"])
+  near(area(rects[1]), SIZE.width * SIZE.height)
+  assert.deepEqual(treemapLayout({ name: "r", children: [null] }, SIZE), [])
+})
+
 test("a group left empty is dropped, and its value no longer counts", () => {
   const tree = { name: "r", children: [{ name: "dead", children: [leaf("z", 0), leaf("n", -1)] }, { name: "empty", children: [] }, leaf("live", 4)] }
   const rects = treemapLayout(tree, SIZE)

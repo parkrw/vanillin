@@ -76,6 +76,29 @@ test("niceTicks avoids float drift on fractional steps", () => {
   assert.deepEqual(niceTicks(0, 1, 5), [0, 0.2, 0.4, 0.6, 0.8, 1])
 })
 
+test("niceTicks and resolveDomain take a range too small for toFixed's 100 digits", () => {
+  const ticks = niceTicks(0, 1e-98)
+  assert.ok(ticks.length > 1, `${ticks}`)
+  assert.ok(ticks.every((t, i) => Number.isFinite(t) && (i === 0 || t > ticks[i - 1])), `${ticks}`)
+  const [lo, hi] = resolveDomain(undefined, [0, 3e-99])
+  assert.ok(lo <= 0 && hi >= 3e-99, `${lo} to ${hi}`)
+  assert.ok(niceTicks(0, 5e-324).every(Number.isFinite))
+})
+
+test("resolveDomain covers a range finer than toFixed's 100 digits", () => {
+  for (const max of [1.2e-100, 3e-101, 1e-150]) {
+    const [lo, hi] = resolveDomain(undefined, [0, max])
+    assert.ok(lo <= 0 && hi >= max, `${max}: ${lo} to ${hi}`)
+    assert.ok(niceTicks(0, max).length > 1, `${max}: ${niceTicks(0, max)}`)
+  }
+})
+
+test("resolveDomain covers a narrow range finer than toFixed's 100 digits", () => {
+  const max = 1.000000000000002e-90
+  const [lo, hi] = resolveDomain(undefined, [1e-90, max])
+  assert.ok(lo <= 1e-90 && hi >= max, `${lo} to ${hi}`)
+})
+
 test("niceTicks on a flat extent is the single value", () => {
   assert.deepEqual(niceTicks(5, 5), [5])
 })
@@ -469,6 +492,87 @@ test("arcPath: a full circle is two half arcs per edge, never a 360° arc", () =
   assert.equal(arcPath(0, 0, 0, 10, 90, -270), disc, "any 360° sweep is the same ring")
 })
 
+// Every arc as SVG reads it: where it starts, where it ends, and the center those two points and the flags give.
+const drawnArcs = (d) => {
+  const drawn = []
+  let from
+  for (const [, command, args] of d.matchAll(/([MLA])([^MLAZ]*)/g)) {
+    const n = args.trim().split(/\s+/).map(Number)
+    const to = n.slice(-2)
+    if (command === "A") {
+      const [r, , , large, sweep] = n
+      const dx = (from[0] - to[0]) / 2
+      const dy = (from[1] - to[1]) / 2
+      const h2 = dx * dx + dy * dy
+      const k = (large === sweep ? -1 : 1) * Math.sqrt(Math.max(0, r * r - h2) / h2)
+      drawn.push({ r, from, to, center: [(from[0] + to[0]) / 2 + k * dy, (from[1] + to[1]) / 2 - k * dx] })
+    }
+    from = to
+  }
+  return drawn
+}
+
+test("arcPath: a slice just short of a full turn keeps its shape at any start angle", () => {
+  for (const big of [1300, 2500, 4999, 9999, 99999, 999999, 9999999]) {
+    for (const startAngle of [0, 30, 45, 100, 125.8]) {
+      const [slice] = pieSlices([big, 1], { startAngle, endAngle: startAngle + 360 })
+      assert.ok(slice.end - slice.start < 360, "precondition: not a full turn")
+      for (const [inner, corner] of [[50, 0], [0, 0], [50, 6], [0, 6], [50, 0.01]]) {
+        const d = arcPath(100, 100, inner, 80, slice.start, slice.end, corner)
+        const label = `${big} from ${startAngle}, inner ${inner}, corner ${corner}: ${d}`
+        const radii = new Set()
+        for (const { r, from, to, center } of drawnArcs(d)) {
+          assert.notDeepEqual(from, to, label)
+          if (r < 50) continue
+          radii.add(r)
+          assert.ok(Math.hypot(center[0] - 100, center[1] - 100) < 0.5, `center ${center} in ${label}`)
+        }
+        assert.deepEqual([...radii], inner ? [80, 50] : [80], label)
+      }
+    }
+  }
+})
+
+test("arcPath: a sweep short of 360° by under a tenth of a pixel is the full ring, corners included", () => {
+  const ring = arcPath(100, 100, 50, 80, 0, 360)
+  for (const sweep of [359.93, 359.9964]) {
+    for (const corner of [0, 6]) {
+      assert.equal(arcPath(100, 100, 50, 80, 45, 45 + sweep, corner), ring, `${sweep}, corner ${corner}`)
+    }
+  }
+  assert.notEqual(arcPath(100, 100, 50, 80, 45, 45 + 359.92), ring, "a wider gap stays a sector")
+  const [, sliver] = pieSlices([9999, 1])
+  assert.ok(arcPath(100, 100, 50, 80, sliver.start, sliver.end).includes(" L "), "a sliver is not a ring")
+})
+
+test("arcPath: a 99.9% slice stays centered from 45°", () => {
+  const [slice] = pieSlices([999, 1], { startAngle: 45, endAngle: 405 })
+  const d = arcPath(100, 100, 50, 80, slice.start, slice.end)
+  for (const { r, center } of drawnArcs(d)) {
+    assert.ok(Math.hypot(center[0] - 100, center[1] - 100) < 0.5, `r ${r} center ${center} in ${d}`)
+  }
+})
+
+test("arcPath: a gap wide enough to see stays a sector", () => {
+  const [slice] = pieSlices([999, 1])
+  assert.equal(
+    arcPath(100, 100, 50, 80, slice.start, slice.end),
+    "M 180 100 A 80 80 0 1 0 180 100.5 L 150 100.31 A 50 50 0 1 1 150 100 Z",
+  )
+})
+
+test("arcPath: a small hole stays open near a full turn, and one too small to see never closes a sector", () => {
+  for (const [hole, sweep] of [[5, 359.92], [1, 359.6]]) {
+    const d = arcPath(100, 100, hole, 80, 0, sweep)
+    const inner = drawnArcs(d).filter(({ r }) => r === hole)
+    assert.ok(inner.length > 0, "precondition: the hole is drawn")
+    for (const { from, to } of inner) assert.notDeepEqual(from, to, d)
+    assert.ok(d.includes(" L "), `the gap at the rim stays: ${d}`)
+  }
+  assert.ok(arcPath(100, 100, 0.3, 80, 0, 359.2).includes(" L "))
+  assert.ok(arcPath(100, 100, 0.004, 80, 0, 270).startsWith("M 180 100 A 80 80 0 1 0 100 180 L"))
+})
+
 test("arcPath: nothing for a zero sweep or radius", () => {
   assert.equal(arcPath(0, 0, 0, 10, 45, 45), "")
   assert.equal(arcPath(0, 0, 0, 0, 0, 90), "")
@@ -499,6 +603,19 @@ test("arcLinePath: one arc the text follows; a full turn is two half arcs, since
   assert.equal(arcLinePath(0, 0, 10, 0, 90), "M 10 0 A 10 10 0 0 0 0 -10")
   assert.equal(arcLinePath(0, 0, 10, 0, 360), "M 10 0 A 10 10 0 0 0 -10 0 A 10 10 0 0 0 10 0")
   assert.equal(arcs(arcLinePath(0, 0, 10, 0, 270)), 1)
+})
+
+test("arcLinePath: a line just short of a full turn still has a length for its text", () => {
+  for (const sweep of [359.8, 359.9, 359.92, 359.9964]) {
+    for (const start of [0, 45, 125.8]) {
+      const d = arcLinePath(100, 100, 65, start, start + sweep)
+      for (const { from, to, center } of drawnArcs(d)) {
+        assert.notDeepEqual(from, to, d)
+        assert.ok(Math.hypot(center[0] - 100, center[1] - 100) < 0.5, `center ${center} in ${d}`)
+      }
+    }
+  }
+  assert.equal(arcs(arcLinePath(100, 100, 65, 0, 359)), 1, "a gap wide enough to see stays one arc")
 })
 
 // --- polar: pieSlices ---
