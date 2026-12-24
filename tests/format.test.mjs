@@ -251,16 +251,16 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
       return Object.fromEntries(
         [undefined, "narrow", "digital", "short", "long"].map((style) => [
           style ?? "unset",
-          [3_723_000, -90_000, 7_200_000, 0].map((ms) => read(ms, style)).join(" | "),
+          [3_723_000, -90_000, 7_200_000, 3_603_000, 360_000_000, 0, -500].map((ms) => read(ms, style)).join(" | "),
         ])
       )
     }, fsUrl("lib/format.js"))
-    const narrow = "1h 2m 3s | -1m 30s | 2h | 0s"
+    const narrow = "1h 2m 3s | -1m 30s | 2h | 1h 3s | 100h | 0s | 0s"
     eq(probe.unset, narrow, "the default is narrow")
     eq(probe.narrow, narrow)
     eq(probe.digital, narrow, "digital prints as narrow")
-    eq(probe.short, "1 hr, 2 min, 3 sec | -1 min, 30 sec | 2 hr | 0 sec")
-    eq(probe.long, "1 hour, 2 minutes, and 3 seconds | -1 minute and 30 seconds | 2 hours | 0 seconds")
+    eq(probe.short, "1 hr, 2 min, 3 sec | -1 min, 30 sec | 2 hr | 1 hr, 3 sec | 100 hr | 0 sec | 0 sec")
+    eq(probe.long, "1 hour, 2 minutes, and 3 seconds | -1 minute and 30 seconds | 2 hours | 1 hour and 3 seconds | 100 hours | 0 seconds | 0 seconds")
   })
 
   await test("formatCompact reads missing values as formatCost does", async () => {
