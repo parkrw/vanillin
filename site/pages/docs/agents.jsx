@@ -5,11 +5,11 @@ const RULES = `## UI components (vanillin)
 
 - UI components are source files in this repo, under the \`paths.ui\` directory in \`van.config.json\` (\`ui\` when unset): \`<slug>/<slug>.jsx\` and \`<slug>/<slug>.css\`. Import both; a few components have only one of the two.
 - Read a component's \`.jsx\` for its exports and props before using it.
-- For a component the project lacks, run \`npx --no van list\`, then \`npx --no van add <slug>\`. Never write one from memory or add a UI package.
+- For a component the project lacks, run \`van list\`, then \`van add <slug>\`. Never write one from memory or add a UI package. If \`van\` is not found, stop and ask; never run \`npx van\`, an unrelated npm package.
 - Style with plain CSS: the tokens in \`globals.css\` (\`var(--primary)\`, \`var(--radius)\`), each part's class (\`.accordion-trigger\`) and its state attributes (\`data-state\`, \`data-disabled\`). A Tailwind utility on a kit component loses to the component's class.
 - \`as\` replaces \`asChild\`: \`<CollapsibleTrigger as={Button}>\`.
-- Editing a copied component is fine; \`npx --no van diff\` lists the edits.
-- Theme changes go in \`van.config.json\`, then \`npx --no van build\`. Never edit \`van.css\` or any \`.van.json\`.`
+- Editing a copied component is fine; \`van diff\` lists the edits.
+- Theme changes go in \`van.config.json\`, then \`van build\`. Never edit \`van.css\` or any \`.van.json\`.`
 
 export default function AgentsPage() {
   return (
@@ -67,7 +67,7 @@ export default function AgentsPage() {
         </li>
       </ul>
 
-      <CodeBlock language="bash" code={`$ npx --no van build
+      <CodeBlock language="bash" code={`$ van build
 error Config validation failed:
   - unknown theme key "bogus"
   - theme.radius must be a string or an object`} />
@@ -85,10 +85,6 @@ error Config validation failed:
       <CodeBlock language="markdown" code={RULES} />
 
       <p>
-        <code>npx --no</code> runs the <code>van</code> your project
-        installed and fails when there is none; plain{" "}
-        <code>npx van</code> would download the unrelated <code>van</code>{" "}
-        package from npm.
         The last rule covers two generated files:{" "}
         <code>van build</code> rewrites <code>van.css</code> from the
         config, and <code>.van.json</code> is the record that{" "}
@@ -97,9 +93,9 @@ error Config validation failed:
       </p>
 
       <p>
-        An install also puts the kit's README
-        at <code>node_modules/vanillin/README.md</code>,
-        and <code>npx --no van</code> with no command prints every
+        The clone behind <code>van</code> also holds the kit's README,
+        at <code>~/vanillin/README.md</code>,
+        and <code>van</code> with no command prints every
         command and flag, so the agent needs no network for either.
       </p>
 
@@ -113,7 +109,7 @@ error Config validation failed:
         the same lines.
       </p>
 
-      <CodeBlock language="bash" code={`$ npx --no van diff
+      <CodeBlock language="bash" code={`$ van diff
 button (installed from v0.1.0)
   button.css — edited locally
 

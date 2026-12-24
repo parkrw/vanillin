@@ -226,8 +226,8 @@ const TOP_LEVEL_KEYS = new Set(["$schema", "schemaVersion", "theme", "components
 /** The van.config.json format this kit reads and writes. Absent means 1. */
 export const CONFIG_SCHEMA_VERSION = 1
 
-/** The install line a refusal tells the consumer to run. */
-export const KIT_INSTALL = "npm i -D github:parkrw/vanillin"
+/** How a refusal tells the consumer to get a newer kit, wherever they cloned it. */
+export const KIT_UPDATE = "git pull in your vanillin clone"
 
 /** Shorthand token names -> CSS property names. */
 const PROPERTY_SHORTHANDS = {
@@ -312,7 +312,7 @@ export function schemaVersionError(value, known) {
   if (Number.isInteger(value) && value >= 1 && value <= known) return null
   return (
     `has schemaVersion ${JSON.stringify(value)}, a format this van does not know (it reads up to ${known}). ` +
-    `It was written by a newer van; update the kit: ${KIT_INSTALL}`
+    `It was written by a newer van; update the kit: ${KIT_UPDATE}`
   )
 }
 

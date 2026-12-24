@@ -16,7 +16,7 @@ A fix to behaviour that was wrong is a patch even when someone relied on the wro
 
 Before 1.0.0, any release may break, and its changelog says so. `formatDuration` changing its default engine after v0.1.0 is the example on record.
 
-There are no ranges to resolve: a project picks a tag (`npm i -D github:parkrw/vanillin#v1.4.0`), runs `van update`, and reads `CHANGELOG.md` for each version it crossed. A conflicted `van update` points at that file.
+There are no ranges to resolve: a project picks a tag (`git -C ~/vanillin checkout v1.4.0`), runs `van update`, and reads `CHANGELOG.md` for each version it crossed. A conflicted `van update` points at that file.
 
 ## What is covered
 
@@ -57,7 +57,7 @@ There are no ranges to resolve: a project picks a tag (`npm i -D github:parkrw/v
 
 ## Upgrading
 
-`npm i -D github:parkrw/vanillin#vX.Y.Z`, then `van update`. It merges the kit's changes into files you edited, saves your side of a conflict as `<file>.orig`, and leaves `lib/` and `styles/` files you edited alone, reporting them. A component that an installed one newly requires is installed with it; one you deleted stays deleted. The merge base is the copy each file had in the release its sidecar records: read from the kit's own git history when the kit is a clone, otherwise fetched from `raw.githubusercontent.com`, in the repo the sidecar's `source` names. With neither, offline or for a fork that records no GitHub source, an edited file is listed as `diverged — no base …, use --overwrite` and left as it is.
+`git -C ~/vanillin fetch --tags`, `git -C ~/vanillin checkout vX.Y.Z`, then `van update`. It merges the kit's changes into files you edited, saves your side of a conflict as `<file>.orig`, and leaves `lib/` and `styles/` files you edited alone, reporting them. A component that an installed one newly requires is installed with it; one you deleted stays deleted. The merge base is the copy each file had in the release its sidecar records: read from the kit's own git history when the kit is a clone, otherwise fetched from `raw.githubusercontent.com`, in the repo the sidecar's `source` names. With neither, offline or for a fork that records no GitHub source, an edited file is listed as `diverged — no base …, use --overwrite` and left as it is.
 
 From v0.1.0: a project set up by v0.1.0 has no `lib/.van.json` or `styles/.van.json`, so `van update` cannot tell your edits to those files from the kit's and lists each that differs as `differs, and no recorded hash says why — use --overwrite`. Delete each listed file you never edited and run `van update` again; it writes the current copy and records it. For a file you did edit, copy your changes aside, do the same, then reapply them. Avoid `--overwrite` for this, because it also replaces component files you edited.
 

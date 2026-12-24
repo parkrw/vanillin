@@ -37,7 +37,7 @@ import {
   schemaVersionError,
   configJsonSchema,
   CONFIG_SCHEMA_VERSION,
-  KIT_INSTALL,
+  KIT_UPDATE,
 } from "../scripts/config-schema.mjs"
 import { REGISTRY_FILE, REGISTRY_SCHEMA_VERSION } from "../scripts/build-registry.mjs"
 
@@ -610,7 +610,7 @@ function refuseOlderKit(project, registry, slugs, substrates) {
   if (!newer) return
   const what = `${newer.rel} is from kit v${newerKit(newer.manifest, registry)}, newer than this van (v${registry.kitVersion})`
   if (!flags.overwrite) {
-    fail(`${what}. Update the kit first: ${KIT_INSTALL} — or pass --overwrite to go back to the older copies, which can replace files you edited`)
+    fail(`${what}. Update the kit first: ${KIT_UPDATE} — or pass --overwrite to go back to the older copies, which can replace files you edited`)
   }
   console.error(`${red("warning")} ${what}: going back to the older copies`)
 }

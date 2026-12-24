@@ -8,7 +8,7 @@ Settled. Don't re-litigate without new information; if you do reopen one, replac
 - **Composition is semantic, not universal.** A form field *is* a field, so `ui/form` uses `ui/field` and `ui/label`; a carousel arrow merely *looks like* a button and must not import `ui/button`. The test: would a consumer copying this one file be surprised by what came with it? Copy-paste independence is a real property being protected.
 - **`FormItem` deliberately does not compose `Field`** — `Field` renders `role="group"`, and a group per form field changes the a11y tree.
 - **Independent release windows, one monotonic `kitVersion`.** Per-component semver is refused: copy-paste has no escape hatch for the diamond problem.
-- **No HTTP registry for the CLI.** `npx github:` already ships the whole tree.
+- **No HTTP registry for the CLI.** A clone already holds the whole tree, and `npm i -g` on the clone puts `van` on the path. Rejected: `npm i -D github:` and `npx github:`. npm 12 refuses git installs by default (`EALLOWGIT`), and `--allow-git` asks a consumer to turn off a security default.
 - **`van.defaults.json` carries no `theme.brand`** — the kit palette is greyscale, so its 53 colour tokens are literal light/dark pairs.
 
 ## Component-level

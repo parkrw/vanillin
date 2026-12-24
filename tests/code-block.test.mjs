@@ -175,7 +175,7 @@ export default async function run({ page, baseUrl, test, eq, near }) {
       await phone.goto(`${baseUrl}/#attachment-viewer`)
       const install = phone.locator(".pg-install-block")
       await install.waitFor()
-      eq(await install.locator("code").textContent(), "npx --no van add attachment-viewer")
+      eq(await install.locator("code").textContent(), "van add attachment-viewer")
       eq(await textUnderButton(install), 0, "install line under the button")
       await phone.evaluate(() => (document.documentElement.dir = "rtl"))
       eq(await install.evaluate((el) => getComputedStyle(el).direction), "rtl", "precondition: the block reads right to left")

@@ -6,7 +6,7 @@ import { openDemoVideo } from "../../demo-video.jsx"
 import "../../../ui/button/button.css"
 import "../../../ui/copy-field/copy-field.css"
 
-const INSTALL = "npm i -D github:parkrw/vanillin"
+const INSTALL = "git clone https://github.com/parkrw/vanillin ~/vanillin && npm i -g ~/vanillin"
 
 export function Hero() {
   return (
@@ -27,7 +27,7 @@ export function Hero() {
       <CircuitStrip />
       <CopyField
         value={INSTALL}
-        truncate="end"
+        truncate={false}
         copyLabel="Copy install command"
         className="pg-hd-install pg-hd-circuit-bus"
       />
