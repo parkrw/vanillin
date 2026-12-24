@@ -148,7 +148,7 @@ export function loadProject(cwd) {
   let config = null
   if (existsSync(configPath)) {
     try {
-      config = JSON.parse(readFileSync(configPath, "utf8"))
+      config = JSON.parse(readFileSync(configPath, "utf8").replace(/^\uFEFF/, ""))
     } catch (err) {
       throw new Error(`invalid JSON in ${CONFIG_FILE}: ${err.message}`)
     }
@@ -161,6 +161,10 @@ export function loadProject(cwd) {
     if (err) throw new Error(`${CONFIG_FILE}: paths.${k} ${err}`)
   }
   return { root, config, configPath, paths, hasConfig: config !== null }
+}
+
+function requireConfig(project) {
+  if (!project.hasConfig) fail(`no ${CONFIG_FILE} in ${project.root} — run \`van init\` first`)
 }
 
 /** The nearest directory above `root` that holds a config, or null. */
@@ -1156,6 +1160,7 @@ export function pickerSelection(state) {
 }
 
 function cmdAdd(project, slugs) {
+  requireConfig(project)
   const registry = loadRegistry()
 
   if (flags.all && slugs.length) fail("--all takes no component names")
@@ -1392,12 +1397,12 @@ function updateSubstrate(project, registry, dirRel, files, contentsFor) {
         say(`  ${green("+")} ${path} ${dim("new")}`)
         break
 
-      // An installed file imports this one, so a missing copy is a build
-      // break already; restoring it destroys nothing.
-      case "deleted":
+      case "deleted": {
+        const imported = !STYLESHEETS.includes(file) || readKit("styles", "globals.css").includes(`@import "./${file}"`)
         take()
-        say(`  ${green("+")} ${path} ${dim("restored — an installed file imports it")}`)
+        say(`  ${green("+")} ${path} ${dim(imported ? "restored — an installed file imports it" : "restored")}`)
         break
+      }
 
       case "upstream-changed":
         take()
@@ -1606,6 +1611,7 @@ async function cmdUpdate(project, slugs) {
   let updated = 0
   let conflicted = 0
   let failed = 0
+  let skipped = 0
 
   sayRetired(retired)
   const covered = [(targets.length || !added.length) && "components", added.length && "lib files"].filter(Boolean).join(" and ")
@@ -1778,10 +1784,12 @@ async function cmdUpdate(project, slugs) {
 
           case "deleted":
             say(`  ${dim("-")} ${f.rel} ${dim("deleted locally, skipped")}`)
+            skipped++
             break
 
           case "untracked":
             say(`  ${dim("?")} ${f.rel} ${dim("not recorded, skipped")}`)
+            skipped++
             break
         }
       } catch (err) {
@@ -1828,23 +1836,16 @@ async function cmdUpdate(project, slugs) {
   }
   updated += refreshConfigSchema(project)
 
-  if (flags.dryRun) {
-    if (updated || conflicted || failed) {
-      say("")
-      say(dim("--dry-run: nothing written"))
-    } else {
-      say(upToDate)
-    }
-    return
-  }
-
-  if (!updated && !conflicted && !failed) {
+  if (!updated && !conflicted && !failed && !skipped) {
     say(upToDate)
     return
   }
 
   say("")
-  if (updated) say(`${green("✓")} ${updated} file${updated === 1 ? "" : "s"} updated`)
+  if (flags.dryRun) say(dim("--dry-run: nothing written"))
+  else if (updated) say(`${green("✓")} ${updated} file${updated === 1 ? "" : "s"} updated`)
+  if (skipped) say(dim(`${skipped} file${skipped === 1 ? "" : "s"} skipped — \`van diff\` to see ${skipped === 1 ? "it" : "them"}`))
+  if (flags.dryRun) return
   if (conflicted) {
     console.error(`${red(conflicted + " conflict" + (conflicted === 1 ? "" : "s"))} — resolve manually`)
     const changelog = kitChangelog(project)
@@ -1864,9 +1865,7 @@ function isForeignTheme(path) {
 }
 
 function cmdBuild(project) {
-  if (!project.hasConfig) {
-    fail(`no ${CONFIG_FILE} in ${project.root} — run \`van init\` first`)
-  }
+  requireConfig(project)
   const globals = `${project.paths.styles}/globals.css`
   if (!existsSync(join(project.root, globals))) {
     fail(`${globals} not found — run \`van init\` first`)

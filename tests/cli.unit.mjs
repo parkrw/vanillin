@@ -579,6 +579,40 @@ test("list counts only the kit's components as installed", (dir) => {
   assert.match(r.out, / 1 installed/)
 })
 
+test("add without a config exits 1 with a pointer to init and writes nothing, and init unblocks it", (dir) => {
+  mkdirSync(join(dir, "app"))
+  writeFileSync(join(dir, "package.json"), '{"dependencies":{"next":"15.0.0"}}\n')
+  const listing = () => readdirSync(dir, { recursive: true }).sort()
+  const before = listing()
+  for (const args of [["button"], ["--all"], ["button", "--dry-run"], ["schema.js"], []]) {
+    const r = van(dir, "add", ...args)
+    assert.equal(r.code, 1, `add ${args.join(" ")}: ${r.all}`)
+    assert.match(r.err, /no van\.config\.json in .+ — run `van init` first/)
+    assert.deepEqual(listing(), before, `add ${args.join(" ")} wrote something`)
+  }
+
+  assert.equal(van(dir, "init").code, 0)
+  const r = van(dir, "add", "button")
+  assert.equal(r.code, 0, r.all)
+  assert.ok(existsSync(join(dir, "components/ui/button/button.jsx")))
+})
+
+test("a config that starts with a byte-order mark is read like any other", (dir) => {
+  project(dir, { paths: { ui: "src/ui", lib: "src/lib" } })
+  const path = join(dir, "van.config.json")
+  writeFileSync(path, "\uFEFF" + readFileSync(path, "utf8"))
+  const mark = () => readFileSync(path).subarray(0, 3).toString("hex")
+  assert.equal(mark(), "efbbbf")
+
+  for (const args of [["list"], ["build"], ["add", "button"]]) {
+    const r = van(dir, ...args)
+    assert.equal(r.code, 0, `${args.join(" ")}: ${r.all}`)
+  }
+  assert.ok(existsSync(join(dir, "styles/van.css")))
+  assert.ok(existsSync(join(dir, "src/ui/button/button.jsx")), "paths in the config were ignored")
+  assert.equal(mark(), "efbbbf")
+})
+
 test("build without a config fails with a pointer to init", (dir) => {
   const r = van(dir, "build")
   assert.equal(r.code, 1)
@@ -695,6 +729,42 @@ test("update reports up-to-date when nothing changed", (dir) => {
   const r = van(dir, "update")
   assert.equal(r.code, 0, r.all)
   assert.match(r.out, /up to date/)
+})
+
+const lastLine = (out) => out.trim().split("\n").at(-1)
+
+test("update past a file with no record closes on the count, not on up to date", (dir) => {
+  project(dir)
+  van(dir, "add", "badge")
+  rmSync(join(dir, "ui/badge/.van.json"))
+  appendFileSync(join(dir, "ui/badge/badge.jsx"), "// mine\n")
+  const before = snapshot(join(dir, "ui"))
+
+  for (const args of [["--dry-run"], []]) {
+    const r = van(dir, "update", ...args)
+    assert.equal(r.code, 0, r.all)
+    assert.match(r.out, /\? badge\.jsx not recorded, skipped/)
+    assert.equal(lastLine(r.out), "1 file skipped — `van diff` to see it")
+    assert.doesNotMatch(r.out, /up to date/)
+    assert.deepEqual(snapshot(join(dir, "ui")), before)
+  }
+  assert.equal(van(dir, "diff").code, 1)
+})
+
+test("update restores a deleted stylesheet, and says a file imports it only when one does", (dir) => {
+  assert.equal(van(dir, "init").code, 0)
+  assert.equal(van(dir, "add", "badge").code, 0)
+  for (const name of STYLESHEETS) rmSync(join(dir, "styles", name))
+  const r = van(dir, "update")
+  assert.equal(r.code, 0, r.all)
+  const restored = Object.fromEntries([...r.out.matchAll(/\+ styles\/(\S+) (.+)/g)].map(([, name, why]) => [name, why]))
+  assert.deepEqual(restored, {
+    "globals.css": "restored",
+    "typeset.css": "restored",
+    "defaults.css": "restored — an installed file imports it",
+    "forced-colors.css": "restored — an installed file imports it",
+  })
+  for (const name of STYLESHEETS) assert.ok(existsSync(join(dir, "styles", name)), name)
 })
 
 test("update overwrites upstream-changed files and bumps the manifest", (dir) => {
@@ -1467,6 +1537,26 @@ test("update keeps an edited file the kit removed, and reports it", (dir) => {
   assert.equal(r.code, 0, r.all)
   assert.match(r.out, /old\.css.*removed upstream; your edited copy is kept/)
   assert.match(readFileSync(join(dir, "ui/widget/old.css"), "utf8"), /mine/, "edit was deleted")
+})
+
+test("update past files you deleted closes on the count, after what it did update", (dir) => {
+  const kit = makeKit("0.1.0", { widget: { "a.jsx": "a\n", "b.jsx": "b\n", "c.jsx": "c\n" } })
+  project(dir)
+  assert.equal(kit.van(dir, "add", "widget").code, 0)
+  for (const rel of ["b.jsx", "c.jsx"]) rmSync(join(dir, "ui/widget", rel))
+
+  const idle = kit.van(dir, "update")
+  assert.equal(idle.code, 0, idle.all)
+  assert.equal(lastLine(idle.out), "2 files skipped — `van diff` to see them")
+  assert.doesNotMatch(idle.out, /up to date/)
+
+  kit.publish("0.2.0", { widget: { "a.jsx": "a2\n", "b.jsx": "b\n", "c.jsx": "c\n" } })
+  const r = kit.van(dir, "update")
+  assert.equal(r.code, 0, r.all)
+  assert.match(r.out, /✓ 1 file updated\n2 files skipped/)
+  assert.equal(readFileSync(join(dir, "ui/widget/a.jsx"), "utf8"), "a2\n")
+  assert.ok(!existsSync(join(dir, "ui/widget/b.jsx")), "a file you deleted came back")
+  assert.equal(kit.van(dir, "diff").code, 1)
 })
 
 test("update --dry-run deletes nothing the kit removed", (dir) => {
@@ -3203,6 +3293,7 @@ test("init from an older kit leaves the record of newer stylesheets it left alon
 })
 
 test("a plain file named styles does not stop add, which never reads styles/", (dir) => {
+  writeFileSync(join(dir, "van.config.json"), "{}\n")
   writeFileSync(join(dir, "styles"), "../shared/styles")
   const r = van(dir, "add", "badge")
   assert.equal(r.code, 0, r.all)
@@ -3451,6 +3542,7 @@ test("add takes a lib file by name and brings the lib files it imports", (dir) =
 })
 
 test("a lib file added where no kit stylesheet is installed is a match, and update adds none", (dir) => {
+  writeFileSync(join(dir, "van.config.json"), "{}\n")
   assert.equal(van(dir, "add", "schema.js").code, 0)
   const before = snapshot(dir)
   const diff = van(dir, "diff")
@@ -3464,6 +3556,7 @@ test("beside an added lib file, update leaves a globals.css of your own alone an
   const [mine, kits] = ["mine", "kits"].map((name) => join(dir, name))
   mkdirSync(join(mine, "styles"), { recursive: true })
   writeFileSync(join(mine, "styles/globals.css"), "body { color: red }\n")
+  writeFileSync(join(mine, "van.config.json"), "{}\n")
   assert.equal(van(mine, "add", "schema.js").code, 0)
   const own = van(mine, "update", "--overwrite")
   assert.equal(own.code, 0, own.all)
