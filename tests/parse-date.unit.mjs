@@ -411,12 +411,32 @@ test("junk in the locale's format returns null", () => {
 })
 
 test("a calendar whose months are not Gregorian never reads back a wrong date", () => {
-  for (const locale of ["fa-IR", "ja-JP-u-ca-japanese", "zh-CN-u-ca-chinese"]) {
-    for (const d of ROUND_TRIP_DATES) {
+  const locales = [
+    "fa-IR", "ja-JP-u-ca-japanese", "zh-CN-u-ca-chinese", "en-US-u-ca-hebrew", "fa-IR-u-nu-latn",
+    "en-US-u-ca-chinese", "he-IL-u-ca-hebrew", "en-US-u-ca-islamic", "en-US-u-ca-persian",
+    "es-ES-u-ca-chinese", "fi-FI-u-ca-dangi", "cs-CZ-u-ca-chinese",
+  ]
+  for (const locale of locales) {
+    for (const d of [...ROUND_TRIP_DATES, new Date(2024, 0, 11)]) {
       const result = parseDate(formatDateLocale(d, locale), { locale, referenceDate: REF })
       if (result) eq(result.date.getTime(), d.getTime(), `${locale} ${d.toDateString()}`)
     }
   }
+})
+
+test("a month name from a calendar without Gregorian months is no date", () => {
+  for (const [locale, text] of [
+    ["en-US-u-ca-hebrew", "1 Shevat"],
+    ["en-US-u-ca-hebrew", "Shevat 1 5784"],
+    ["fa-IR-u-nu-latn", "21 دی"],
+    ["en-US-u-ca-chinese", "Mo12 1, 2023"],
+  ]) {
+    eq(parseDate(text, { locale, referenceDate: REF }), null, `${locale} ${text}`)
+  }
+  for (const text of ["2025-09-04", "2025/9/4"]) {
+    dateEq(parseDate(text, { locale: "fa-IR-u-ca-gregory", referenceDate: REF }), 2025, 8, 4, `Gregorian fa-IR ${text}`)
+  }
+  dateEq(parseDate("2025-09-04", { locale: "es-ES-u-ca-chinese", referenceDate: REF }), 2025, 8, 4, "ISO in a Chinese calendar")
 })
 
 test("an offset past the last possible date is no date", () => {
