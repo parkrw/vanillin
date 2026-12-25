@@ -5,7 +5,7 @@
   "source": "github:parkrw/vanillin@v0.1.0",
   "requires": [],
   "files": {
-    "input-otp.css": "sha256-p/D3SZ7q4/ifX1BKu1r+qsVsboZsxYaxtY4WI+fQJdE=",
+    "input-otp.css": "sha256-i8+dL5y7vjxQjPCuwlFlc7yjZLWiGHPjUdfE0kfehC8=",
     "input-otp.jsx": "sha256-id3R0jdfR769qW6wiytenQ1ks5cPH1Kzyo758rDmPTk="
   }
 }

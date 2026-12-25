@@ -8,4 +8,4 @@ An uncontrolled `InputOTP` returns to its `defaultValue` on a form reset. Before
 
 `CopyField` takes any `value` and shows and copies it as text, with `null` and `undefined` as an empty string. Before, a number unmounted the page. `onCopy` gets that text.
 
-A `PasswordInput` showing its password is masked while its form submits, and shows it again if the page stays.
+A `PasswordInput` showing its password is masked on its form's `submit` event, and shows it again if the page stays. A script's `form.submit()` fires no such event, so call `form.requestSubmit()` instead.

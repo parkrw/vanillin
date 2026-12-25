@@ -10,6 +10,10 @@
   gap: 0.5rem;
 }
 
+.input-otp:dir(rtl) {
+  justify-content: flex-end;
+}
+
 .input-otp[data-disabled] {
   opacity: var(--disabled-opacity);
 }

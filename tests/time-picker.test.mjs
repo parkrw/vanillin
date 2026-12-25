@@ -472,11 +472,13 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
 
   await test("onValueChange gets the whole time", async () => {
     await mount(["ui/time-picker/time-picker.jsx"], ({ h, kit, log }) => () =>
-      h(kit.TimePicker, { showSeconds: true, defaultValue: { hour: 14, minute: 30, second: 5 }, onValueChange: (next) => log.push(next) }),
+      h(kit.TimePicker, { showSeconds: true, defaultValue: { hour: 14, minute: 30, second: 5 }, onValueChange: (next) => log.push(next), onChange: (event) => log.push(event.type) }),
     async ({ at, log }) => {
       await at('[data-segment="second"]').focus()
       await page.keyboard.press("ArrowUp")
       eq(await log(), '[{"hour":14,"minute":30,"second":6}]')
+      await page.keyboard.type("7")
+      eq(await log(), '[{"hour":14,"minute":30,"second":6},{"hour":14,"minute":30,"second":7},"change"]', "onChange is the wrapper's own and gets the event")
     })
   })
 
@@ -498,7 +500,11 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
       eq(await shows(at), "02 30 AM")
       await compose("AMp")
       eq(await shows(at), "02 30 PM")
-      eq(await log(), "[2,14]")
+      await compose("aPM")
+      eq(await shows(at), "02 30 AM", "typed before the word")
+      await compose("AM")
+      eq(await shows(at), "02 30 AM", "the word alone changes nothing")
+      eq(await log(), "[2,14,2]")
     })
   })
 
@@ -522,6 +528,22 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
           await page.keyboard.press("ArrowLeft")
           eq(await focused(), previous, `${name}: ArrowLeft`)
         }
+      }
+    })
+  })
+
+  await test("stretched by a column, the time sits at the start of the box in either direction", async () => {
+    await mount(["ui/time-picker/time-picker.jsx", "lib/direction.jsx"], ({ h, kit }) => () => ["ltr", "rtl"].map((dir) =>
+      h(kit.DirectionProvider, { key: dir, dir }, h("div", { id: dir, style: { display: "flex", flexDirection: "column" } }, h(kit.TimePicker, { hour12: false })))),
+    async ({ at }) => {
+      for (const dir of ["ltr", "rtl"]) {
+        const gap = await at(`#${dir} .time-picker`).evaluate((el) => {
+          const [box, first, last] = [el, el.firstElementChild, el.lastElementChild].map((node) => node.getBoundingClientRect())
+          return { left: first.left - box.left, right: box.right - last.right }
+        })
+        const [start, end] = dir === "ltr" ? [gap.left, gap.right] : [gap.right, gap.left]
+        eq(end > 100, true, `${dir}: precondition: the box is wider than the time, by ${end}px`)
+        eq(start < 8, true, `${dir}: ${start}px before the time`)
       }
     })
   })

@@ -14,6 +14,10 @@
     box-shadow var(--motion-fast) var(--motion-ease);
 }
 
+.time-picker:dir(rtl) {
+  justify-content: flex-end;
+}
+
 .time-picker:focus-within {
   border-color: var(--ring);
   box-shadow: 0 0 0 var(--ring-offset) var(--background), 0 0 0 calc(var(--ring-offset) + var(--ring-width)) var(--ring);

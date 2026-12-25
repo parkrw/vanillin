@@ -185,9 +185,9 @@ export function TimePicker({
   }
 
   function handleMeridiemInput(e) {
-    const c = e.nativeEvent.data?.slice(-1).toUpperCase()
-    if (c === "A" && shown.hour >= 12) type({ hour: shown.hour - 12 })
-    else if (c === "P" && shown.hour < 12) type({ hour: shown.hour + 12 })
+    const letters = e.nativeEvent.data?.toUpperCase() ?? ""
+    if (letters.includes("A") && shown.hour >= 12) type({ hour: shown.hour - 12 })
+    else if (letters.includes("P") && shown.hour < 12) type({ hour: shown.hour + 12 })
   }
 
   const pad = (n) => String(n).padStart(2, "0")

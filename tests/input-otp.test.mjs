@@ -179,8 +179,9 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
   })
 
   await test("a form reset returns an uncontrolled code to its default and leaves an owned one alone", async () => {
-    await mount(["ui/input-otp/input-otp.jsx"], new Function(`return ({ React, h, kit, log }) => () => {
+    await mount(["ui/input-otp/input-otp.jsx"], new Function(`return ({ React, h, kit, log, probe }) => () => {
       const [owned, setOwned] = React.useState("")
+      probe.own = setOwned
       const otp = (name, props) => h("div", { id: name }, h(kit.InputOTP, { name, maxLength: 4, ...props }, (${slots})({ h, kit }, 4)))
       return h("form", null,
         otp("owned", { value: owned, onChange: setOwned }),
@@ -217,6 +218,27 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
       await at("form").evaluate((form) => form.reset())
       await emptied()
       eq(await at("#start .input-otp-slot").evaluateAll((els) => els.findIndex((el) => el.hasAttribute("data-active"))), 2, "and one brought back to a longer default waits after it")
+
+      await at("[name=owned]").focus()
+      await page.evaluate(() => window.__probe.own("7"))
+      await page.waitForFunction(() => document.querySelector("#probe #owned .input-otp-group").textContent === "7")
+      eq(await at("#owned .input-otp-slot").evaluateAll((els) => els.findIndex((el) => el.hasAttribute("data-active"))), 1, "as does one its owner sets")
+    })
+  })
+
+  await test("stretched by a column, the slots sit at the start in either direction", async () => {
+    await mount(["ui/input-otp/input-otp.jsx", "lib/direction.jsx"], new Function(`return ({ h, kit }) => () => ["ltr", "rtl"].map((dir) =>
+      h(kit.DirectionProvider, { key: dir, dir }, h("div", { id: dir, style: { display: "flex", flexDirection: "column" } },
+        h(kit.InputOTP, { maxLength: 4 }, (${slots})({ h, kit }, 4)))))`)(), async ({ at }) => {
+      for (const dir of ["ltr", "rtl"]) {
+        const gap = await at(`#${dir} .input-otp`).evaluate((el) => {
+          const [box, group] = [el, el.querySelector(".input-otp-group")].map((node) => node.getBoundingClientRect())
+          return { left: group.left - box.left, right: box.right - group.right }
+        })
+        const [start, end] = dir === "ltr" ? [gap.left, gap.right] : [gap.right, gap.left]
+        eq(end > 100, true, `${dir}: precondition: the field is wider than the slots, by ${end}px`)
+        eq(start < 1, true, `${dir}: ${start}px before the slots`)
+      }
     })
   })
 }

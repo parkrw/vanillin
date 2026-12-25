@@ -23,7 +23,7 @@ export default function PasswordInputPage() {
   return (
     <>
       <h2>Password Input</h2>
-      <p>A password field with a button that shows and hides what was typed. A shown password is masked while its form submits, so the browser does not keep it with other text entries.</p>
+      <p>A password field with a button that shows and hides what was typed. A shown password is masked on its form's <code>submit</code> event and shown again if the page stays. A script's <code>form.submit()</code> fires no such event, so call <code>form.requestSubmit()</code> instead.</p>
 
       <InstallSnippet slug="password-input" />
 

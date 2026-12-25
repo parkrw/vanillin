@@ -182,12 +182,12 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
             if (probe.cancel) event.preventDefault()
           },
         }, field("pw", { defaultVisible: true }), field("owned", { visible: true }), field("hidden"), h("button", { type: "submit" }, "Sign in")),
-        h("form", { key: 2 }, field("elsewhere", { defaultVisible: true })),
+        h("form", { key: 2 }, field("elsewhere", { defaultVisible: true }), field("linked", { form: "login", defaultVisible: true })),
         h("iframe", { key: 3, name: "sink", title: "sink", hidden: true }),
       ]
     }, async ({ at, log }) => {
-      const resting = "text,text,password,text"
-      const masked = "password,password,password,text"
+      const resting = "text,text,password,text,text"
+      const masked = "password,password,password,text,password"
       const types = () => page.evaluate(() => window.__probe.types())
       const shownAgain = () => page.waitForFunction((want) => window.__probe.types() === want, resting)
       await at("#login").evaluate((form) => form.addEventListener("formdata", () => window.__probe.log.push("sent " + window.__probe.types())))
