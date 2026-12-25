@@ -37,12 +37,12 @@ export function useFormField() {
   }
 
   const { name } = field
-  const { id, grouped = false } = item || {}
+  const { id, controlId, grouped = false } = item || {}
   const raw = getByPath(form?.formState?.errors, name)
   const error =
     raw && typeof raw === "object" && "message" in raw ? raw : undefined
 
-  const formItemId = id ? `${id}-form-item` : undefined
+  const formItemId = controlId || (id ? `${id}-form-item` : undefined)
 
   return {
     name,
@@ -50,7 +50,7 @@ export function useFormField() {
     formItemId,
     formDescriptionId: id ? `${id}-form-item-description` : undefined,
     formMessageId: id ? `${id}-form-item-message` : undefined,
-    labelId: formItemId ? `${formItemId}-label` : undefined,
+    labelId: id ? `${id}-form-item-label` : undefined,
     grouped,
     error,
   }
@@ -110,12 +110,13 @@ export function FormField({ name, children }) {
  * labelable one — `<div role="radiogroup">`, a fieldset-alike. `<label for>`
  * cannot bind to those, so the wiring switches to `aria-labelledby`. It has to
  * be declared here: only an ancestor can tell `FormLabel` what the control
- * will turn out to be.
+ * will turn out to be. So does `controlId`, the control's id: an `id` on the
+ * control itself comes too late for the label.
  */
-export function FormItem({ className, grouped = false, ...props }) {
+export function FormItem({ className, grouped = false, controlId, ...props }) {
   const id = useId()
   return (
-    <FormItemContext.Provider value={{ id, grouped }}>
+    <FormItemContext.Provider value={{ id, controlId, grouped }}>
       <div className={cn("form-item", className)} {...props} />
     </FormItemContext.Provider>
   )
@@ -142,8 +143,15 @@ export function FormControl({ as: Component, children, ...props }) {
   const { formItemId, formDescriptionId, formMessageId, labelId, grouped, error } =
     useFormField()
 
+  const child = Component ? null : Children.only(children)
+
   const describedBy =
-    [formDescriptionId, error ? formMessageId : null]
+    [
+      props["aria-describedby"],
+      child?.props["aria-describedby"],
+      formDescriptionId,
+      error ? formMessageId : null,
+    ]
       .filter(Boolean)
       .join(" ") || undefined
 
@@ -155,12 +163,12 @@ export function FormControl({ as: Component, children, ...props }) {
     "aria-labelledby": grouped ? labelId : undefined,
   }
 
-  if (Component) {
-    return createElement(Component, { ...ariaProps, ...props }, children)
-  }
-
-  const child = Children.only(children)
-  return cloneElement(child, ariaProps)
+  if (child) return cloneElement(child, ariaProps)
+  return createElement(
+    Component,
+    { ...ariaProps, ...props, "aria-describedby": describedBy },
+    children
+  )
 }
 
 /* ── FormDescription ──────────────────────────────────────────────── */

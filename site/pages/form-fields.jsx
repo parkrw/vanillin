@@ -169,7 +169,10 @@ function Docs() {
           <code>control</code> (the object from <code>useForm</code>). Omit{" "}
           <code>control</code> and the field reads it from a{" "}
           <code>&lt;FormProvider&gt;</code> ancestor; with neither it throws by
-          name. Everything else is forwarded to the underlying control.
+          name. Everything else is forwarded to the underlying control. An{" "}
+          <code>id</code> you pass is the control's, and its label stays wired
+          to it. An <code>aria-describedby</code> you pass joins the description
+          and the error.
         </p>
 
         <h4>Which layer to reach for</h4>
@@ -857,6 +860,7 @@ const { handleSubmit, control, formState } = useForm({
         { name: "label", type: "string", description: "Field label text" },
         { name: "description", type: "string", description: "Help text below the control" },
         { name: "rules", type: "RegisterOptions", description: "Validation rules (passed to register or Controller)" },
+        { name: "id", type: "string", description: "The control's id; its label stays wired to it" },
         { name: "…rest", type: "", description: "Forwarded to the underlying control (placeholder, rows, items, etc.)" },
       ]} />
 
@@ -865,6 +869,7 @@ const { handleSubmit, control, formState } = useForm({
         { name: "control", type: "Control", description: "From useForm; omit if inside a FormProvider" },
         { name: "label", type: "string", description: "Field label text" },
         { name: "description", type: "string", description: "Help text below the control" },
+        { name: "id", type: "string", description: "The control's id; its label stays wired to it" },
         { name: "controlled", type: "boolean", description: "Use Controller instead of register (set for non-native controls)" },
         { name: "render", type: "({ field }) => ReactNode", description: "Render function for the control" },
       ]} />

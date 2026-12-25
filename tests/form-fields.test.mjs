@@ -415,4 +415,150 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
       eq(await at("form").evaluate((form) => JSON.stringify([...new FormData(form)])), '[["name","Al"]]')
     })
   })
+
+  const FORM_MODULES = ["ui/form-fields/form-fields.jsx", "ui/form/form.jsx", "lib/use-form.js"]
+  const callerIds = ({ h, kit }) => () => {
+    const { control } = kit.useForm({ defaultValues: { text: "", area: "", pick: "", check: false, flip: false, radio: "a" } })
+    const errors = {}
+    const field = (Field, name, props) => {
+      errors[name] = { message: `${name} error` }
+      return h(Field, { key: name, control, name, label: name, description: `${name} help`, id: `mine-${name}`, "aria-describedby": "hint", ...props })
+    }
+    const items = [{ value: "a", label: "A" }, { value: "b", label: "B" }]
+    const fields = [
+      field(kit.TextField, "text"),
+      field(kit.TextareaField, "area"),
+      field(kit.CheckboxField, "check"),
+      field(kit.SwitchField, "flip"),
+      field(kit.SelectField, "pick", { items }),
+      field(kit.RadioGroupField, "radio", { items }),
+    ]
+    // The probe is fixed to the viewport, so fields below its edge need a scroller to be clicked.
+    const style = { maxHeight: "90vh", overflow: "auto" }
+    return h(kit.Form, { form: { formState: { errors } }, style }, h("p", { id: "hint" }, "Hint"), fields)
+  }
+
+  await test("a caller's id leaves each bound field's label working", async () => {
+    await mount(FORM_MODULES, callerIds, async ({ at }) => {
+      const cases = [
+        ["text", "input[name=text]", ":focus"],
+        ["area", "textarea", ":focus"],
+        ["check", "[role=checkbox]", "[aria-checked=true]"],
+        ["flip", "[role=switch]", "[aria-checked=true]"],
+        ["pick", "[role=combobox]", "[aria-expanded=true]"],
+      ]
+      for (const [i, [name, control, worked]] of cases.entries()) {
+        eq(await at(control).evaluate((el, id) => document.getElementById(id) === el, `mine-${name}`), true, `${name}: the caller's id finds the control`)
+        eq(await at(control).evaluate((el) => el.labels.length), 1, `${name}: one label names the control`)
+        eq(await at(control + worked).count(), 0, `${name}: precondition: not focused, checked or open yet`)
+        await at(".form-label").nth(i).click()
+        await at(control + worked).waitFor({ timeout: 2000 })
+      }
+    })
+  })
+
+  await test("a caller's id on a RadioGroupField leaves the group and its options named", async () => {
+    await mount(FORM_MODULES, callerIds, async ({ at }) => {
+      const group = at("[role=radiogroup]")
+      eq(await group.evaluate((el) => document.getElementById(el.getAttribute("aria-labelledby")).textContent), "radio")
+      eq(await group.getAttribute("id"), "mine-radio", "the caller's id is the group's")
+      eq(await at(".form-label").last().getAttribute("for"), null, "the group's label has no for")
+      await at(".form-field-option label").last().click()
+      await at(".form-field-option:last-child [role=radio][aria-checked=true]").waitFor({ timeout: 2000 })
+    })
+  })
+
+  await test("a RadioGroupField's id leaves another control's id and label alone", async () => {
+    await mount(FORM_MODULES, ({ h, kit }) => () => {
+      const { control } = kit.useForm({ defaultValues: { contact: "phone" } })
+      const items = [{ value: "email", label: "Email" }, { value: "phone", label: "Phone" }]
+      return h(kit.Form, null,
+        h(kit.RadioGroupField, { control, name: "contact", label: "Contact by", id: "contact", items }),
+        h("label", { htmlFor: "contact-email", "data-own": "" }, "Email address"),
+        h("input", { id: "contact-email" }))
+    }, async ({ at }) => {
+      eq(await at("[role=radio]").nth(1).getAttribute("aria-checked"), "true", "precondition: phone is picked")
+      eq(await at("input").evaluate((el) => el.labels.length), 1, "the input keeps its label")
+      await at("label[data-own]").click()
+      eq(await at("input").evaluate((el) => el === document.activeElement), true, "the label focuses the input")
+      eq(await at("[role=radio]").nth(1).getAttribute("aria-checked"), "true", "the radio is unchanged")
+    })
+  })
+
+  await test("a label that targets the caller's id names the control", async () => {
+    await mount(FORM_MODULES, ({ h, kit }) => () => {
+      const { control } = kit.useForm({ defaultValues: { q: "" } })
+      return h(kit.Form, null,
+        h("label", { htmlFor: "own-q" }, "Search"),
+        h(kit.TextField, { control, name: "q", id: "own-q" }),
+        h(kit.FormField, { name: "email" },
+          h(kit.FormItem, null,
+            h(kit.FormLabel, { htmlFor: "own-email" }, "Email"),
+            h(kit.FormControl, { as: "input", id: "own-email" }))))
+    }, async ({ at }) => {
+      eq(await at("input").evaluateAll((inputs) => inputs.map((el) => el.labels.length).join()), "1,1")
+    })
+  })
+
+  await test("a bound field's id that changes or goes away keeps the label wired", async () => {
+    await mount(FORM_MODULES, ({ React, h, kit, probe }) => () => {
+      const { control } = kit.useForm({ defaultValues: { text: "", check: false } })
+      const [id, setId] = React.useState("one")
+      probe.setId = setId
+      return h(kit.Form, null,
+        h(kit.TextField, { control, name: "text", label: "text", id: id && `text-${id}` }),
+        h(kit.CheckboxField, { control, name: "check", label: "check", id: id && `check-${id}` }))
+    }, async ({ at }) => {
+      for (const id of ["one", "two", undefined, "three"]) {
+        await page.evaluate(async (id) => {
+          window.__probe.setId(id)
+          await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+        }, id)
+        eq(
+          await at("input[name=text], #probe [role=checkbox]").evaluateAll((controls) =>
+            controls.map((el) => `${/-form-item$/.test(el.id) ? "generated" : el.id} ${[...el.labels].map((label) => label.textContent)}`).join()
+          ),
+          id ? `text-${id} text,check-${id} check` : "generated text,generated check"
+        )
+      }
+    })
+  })
+
+  await test("server HTML wires the label to a bound field's id and to a FormItem's controlId", async () => {
+    const { createServer } = await import("vite")
+    const { default: react } = await import("@vitejs/plugin-react")
+    const { renderToString } = await import("react-dom/server")
+    const { createElement: h } = await import("react")
+    const vite = await createServer({ root: repoRoot, configFile: false, plugins: [react()], appType: "custom", logLevel: "silent", server: { middlewareMode: true, hmr: false } })
+    try {
+      const { TextField } = await vite.ssrLoadModule("/ui/form-fields/form-fields.jsx")
+      const { FormControl, FormField, FormItem, FormLabel } = await vite.ssrLoadModule("/ui/form/form.jsx")
+      const { useForm } = await vite.ssrLoadModule("/lib/use-form.js")
+      const Bound = () => h(TextField, { control: useForm({ defaultValues: { q: "" } }).control, name: "q", label: "Q", id: "own-q" })
+      const Hand = () =>
+        h(FormField, { name: "email" },
+          h(FormItem, { controlId: "own-email" }, h(FormLabel, null, "Email"), h(FormControl, { as: "input" })))
+      for (const [Field, id] of [[Bound, "own-q"], [Hand, "own-email"]]) {
+        const html = renderToString(h(Field))
+        eq(html.match(/<label[^>]* for="([^"]*)"/)?.[1], id, "the label's for")
+        eq(html.match(/<input[^>]* id="([^"]*)"/)?.[1], id, "the control's id")
+      }
+    } finally {
+      await vite.close()
+    }
+  })
+
+  await test("a caller's aria-describedby joins the description and the error", async () => {
+    await mount(FORM_MODULES, callerIds, async ({ at }) => {
+      const controls = { text: "input[name=text]", area: "textarea", check: "[role=checkbox]", flip: "[role=switch]", pick: "[role=combobox]", radio: "[role=radiogroup]" }
+      for (const [name, control] of Object.entries(controls))
+        eq(
+          await at(control).evaluate((el) =>
+            el.getAttribute("aria-describedby").split(" ").map((id) => document.getElementById(id)?.textContent).join(" | ")
+          ),
+          `Hint | ${name} help | ${name} error`,
+          name
+        )
+    })
+  })
 }

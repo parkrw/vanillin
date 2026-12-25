@@ -1,4 +1,6 @@
-export default async function run({ page, baseUrl, test, eq }) {
+import { mounter } from "./helpers/mount.mjs"
+
+export default async function run({ page, baseUrl, test, eq, repoRoot }) {
   await page.goto(`${baseUrl}/#form`)
   await page.waitForSelector('[data-pg="form-engine"]')
 
@@ -329,5 +331,77 @@ export default async function run({ page, baseUrl, test, eq }) {
     await form.getByLabel("Email").fill("casey@example.com")
     await form.getByRole("button", { name: "Save" }).click()
     await form.getByRole("alert").first().waitFor({ state: "detached" })
+  })
+
+  /* ────────────────────────────────────────────────────────────────── */
+  /*  FormItem's controlId and a caller's aria-describedby             */
+  /* ────────────────────────────────────────────────────────────────── */
+
+  const mount = mounter({ page, repoRoot })
+
+  await test("a FormItem's controlId is the control's id and its label's, as it changes and goes away", async () => {
+    await mount(["ui/form/form.jsx", "ui/input/input.jsx"], ({ React, h, kit, probe }) => () => {
+      const [id, setId] = React.useState("one")
+      probe.setId = setId
+      const field = (name, control) =>
+        h(kit.FormField, { key: name, name },
+          h(kit.FormItem, { controlId: id && `${name}-${id}` }, h(kit.FormLabel, null, name), control))
+      return [
+        field("as", h(kit.FormControl, { as: kit.Input })),
+        field("child", h(kit.FormControl, null, h(kit.Input))),
+      ]
+    }, async ({ at }) => {
+      for (const id of ["one", "two", undefined, "three"]) {
+        await page.evaluate(async (id) => {
+          window.__probe.setId(id)
+          await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+        }, id)
+        for (const [i, name] of ["as", "child"].entries()) {
+          const input = at("input").nth(i)
+          const given = await input.getAttribute("id")
+          if (id) eq(given, `${name}-${id}`)
+          else eq(/-form-item$/.test(given), true, `${name}: the generated id is back`)
+          eq(await input.evaluate((el) => document.getElementById(el.id) === el), true, `${name}: the id finds the control`)
+          eq(await input.evaluate((el) => el.labels.length), 1, `${name}: one label names the control`)
+          await at("label").nth(i).click()
+          eq(await input.evaluate((el) => el === document.activeElement), true, `${name}: a click on the label focuses it`)
+        }
+      }
+    })
+  })
+
+  await test("a caller's aria-describedby joins the description and the error, through `as` and around a child", async () => {
+    await mount(["ui/form/form.jsx", "ui/input/input.jsx"], ({ h, kit }) => () => {
+      const field = (name, control) =>
+        h(kit.FormField, { name }, h(kit.FormItem, null,
+          h(kit.FormLabel, null, name),
+          control,
+          h(kit.FormDescription, null, `${name} help`),
+          h(kit.FormMessage)))
+      const errors = { as: { message: "as error" }, child: { message: "child error" } }
+      return h(kit.Form, { form: { formState: { errors } } },
+        h("p", { id: "hint" }, "Hint"),
+        h("p", { id: "outer" }, "Outer"),
+        field("as", h(kit.FormControl, { as: kit.Input, "aria-describedby": "hint" })),
+        field("child", h(kit.FormControl, { "aria-describedby": "outer" }, h(kit.Input, { "aria-describedby": "hint" }))),
+        field("valid", h(kit.FormControl, { as: kit.Input, "aria-describedby": "hint" })))
+    }, async ({ at }) => {
+      eq(
+        await at("input").evaluateAll((inputs) =>
+          inputs
+            .map((el) => el.getAttribute("aria-describedby").split(" ").map((id) => document.getElementById(id)?.textContent).join(" | "))
+            .join("; ")
+        ),
+        "Hint | as help | as error; Outer | Hint | child help | child error; Hint | valid help"
+      )
+    })
+  })
+
+  await test("a FormControl outside a FormItem keeps the caller's id and aria-describedby", async () => {
+    await mount(["ui/form/form.jsx", "ui/input/input.jsx"], ({ h, kit }) => () =>
+      h(kit.FormField, { name: "bare" }, h(kit.FormControl, { as: kit.Input, id: "own", "aria-describedby": "hint" })),
+    async ({ at }) => {
+      eq(await at("input").evaluate((el) => `${el.id} ${el.getAttribute("aria-describedby")}`), "own hint")
+    })
   })
 }

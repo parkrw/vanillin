@@ -71,10 +71,10 @@ function useBoundControl(control, name) {
  * control in `<FormControl>` yourself — that is what stamps `id`,
  * `aria-describedby` and `aria-invalid` onto it.
  */
-export function FormFieldBinding({ name, className, grouped, ...props }) {
+export function FormFieldBinding({ name, id, className, grouped, ...props }) {
   return (
     <FormField name={name}>
-      <FormItem className={cn("form-field", className)} grouped={grouped}>
+      <FormItem className={cn("form-field", className)} controlId={id} grouped={grouped}>
         <BoundField name={name} {...props} />
       </FormItem>
     </FormField>
@@ -141,6 +141,7 @@ function BoundField({
 
 export function TextField({
   name,
+  id,
   control,
   label,
   description,
@@ -150,6 +151,7 @@ export function TextField({
   return (
     <FormFieldBinding
       name={name}
+      id={id}
       control={control}
       label={label}
       description={description}
@@ -161,6 +163,7 @@ export function TextField({
 
 export function TextareaField({
   name,
+  id,
   control,
   label,
   description,
@@ -170,6 +173,7 @@ export function TextareaField({
   return (
     <FormFieldBinding
       name={name}
+      id={id}
       control={control}
       label={label}
       description={description}
@@ -196,6 +200,7 @@ export function TextareaField({
  */
 export function SelectField({
   name,
+  id,
   control,
   label,
   description,
@@ -211,6 +216,7 @@ export function SelectField({
     <FormFieldBinding
       controlled
       name={name}
+      id={id}
       control={control}
       label={label}
       description={description}
@@ -223,10 +229,8 @@ export function SelectField({
           onOpenChange={(open) => {
             // The trigger's blur, as the listbox takes focus, is what touches
             // the field, so that onTouched revalidates the pick. A click does
-            // not focus the trigger in Safari, so no blur comes. A caller's
-            // id wins over formItemId on the trigger, as FormControl spreads it.
-            const triggerId = props.id ?? formItemId
-            if (open && document.activeElement?.id !== triggerId) field.onBlur()
+            // not focus the trigger in Safari, so no blur comes.
+            if (open && document.activeElement?.id !== formItemId) field.onBlur()
           }}
         >
           <FormControl as={SelectTrigger} {...props} onBlur={composeHandlers(props.onBlur, field.onBlur)}>
@@ -252,6 +256,7 @@ export function SelectField({
 
 export function CheckboxField({
   name,
+  id,
   control,
   label,
   description,
@@ -264,6 +269,7 @@ export function CheckboxField({
       controlled
       layout="inline"
       name={name}
+      id={id}
       control={control}
       label={label}
       description={description}
@@ -284,6 +290,7 @@ export function CheckboxField({
 
 export function SwitchField({
   name,
+  id,
   control,
   label,
   description,
@@ -296,6 +303,7 @@ export function SwitchField({
       controlled
       layout="inline"
       name={name}
+      id={id}
       control={control}
       label={label}
       description={description}
@@ -323,6 +331,7 @@ export function SwitchField({
  */
 export function RadioGroupField({
   name,
+  id,
   control,
   label,
   description,
@@ -336,12 +345,13 @@ export function RadioGroupField({
       controlled
       grouped
       name={name}
+      id={id}
       control={control}
       label={label}
       description={description}
       rules={rules}
       defaultValue={defaultValue}
-      render={({ field, formItemId, labelId }) => (
+      render={({ field, labelId }) => (
         <FormControl
           as={RadioGroup}
           value={field.value ?? ""}
@@ -351,7 +361,7 @@ export function RadioGroupField({
           onBlur={composeHandlers(props.onBlur, field.onBlur)}
         >
           {items.map((item) => {
-            const itemId = `${formItemId}-${item.value}`
+            const itemId = `${labelId}-${item.value}`
             return (
               <div className="form-field-option" key={item.value}>
                 <RadioGroupItem
