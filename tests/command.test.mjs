@@ -303,7 +303,7 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
 
   await test("groups rank by their best item, beside items outside any group", async () => {
     await mount(["ui/command/command.jsx"], ({ h, kit }) => {
-      const scores = { a1: 0.5, a2: 0.9, b1: 0.9, b2: 0.7, solo: 0.8, forced: 0, c1: 5, c2: 1 }
+      const scores = { a1: 0.5, a2: 0.9, b1: 0.9, b2: 0.7, solo: 0.8, w1: 0.3, w2: 0.4, h1: 0.95, forced: 0, c1: 5, c2: 1 }
       const item = (value, props) => h(kit.CommandItem, { key: value, value, ...props }, value)
       return () =>
         h(kit.Command, { filter: (value, search) => (search === "c" ? value[0] === "c" : value[0] !== "c") && scores[value] },
@@ -311,17 +311,21 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
           h(kit.CommandList, { id: "cl" },
             h(kit.CommandGroup, { heading: "Forced" }, item("forced", { forceMount: true })),
             item("solo"),
-            h(kit.CommandGroup, { heading: "A" }, item("a1"), item("a2")),
+            h(kit.CommandGroup, { heading: "A" }, item("a1"), h("p", { id: "note" }, "note"), item("a2")),
+            h(kit.CommandGroup, { heading: "Wrapped" }, h("div", null, item("w1"), item("w2"))),
             h(kit.CommandGroup, { heading: "B" }, item("b1"), item("b2")),
             h(kit.CommandGroup, { heading: "C", id: "c" }, item("c2"), item("c1")),
             h(kit.CommandGroup, { heading: "Hidden", id: "hidden", hidden: true }, item("h1"))))
     }, async ({ at }) => {
+      const top = (selector) => at(selector).evaluate((el) => el.getBoundingClientRect().top)
       const rows = async () => (await painted("#cl")).filter((value) => value !== "h1").join(",")
-      eq(await rows(), "forced,solo,a1,a2,b1,b2,c2,c1", "authored order with no search")
+      eq(await rows(), "forced,solo,a1,a2,w1,w2,b1,b2,c2,c1", "authored order with no search")
+      eq((await top('[data-value="a1"]')) < (await top("#note")) && (await top("#note")) < (await top('[data-value="a2"]')), true, "the note sits where it was authored")
       eq(await at("#hidden").evaluate((el) => getComputedStyle(el).display), "none", "a hidden group stays hidden")
       await at("#ci").fill("x")
-      eq(await rows(), "a2,a1,b1,b2,solo,forced", "tied groups keep authored order; a forced row is last")
-      eq((await walk()).join(","), await rows(), "ArrowDown walks them as they paint")
+      eq(await rows(), "a2,a1,b1,b2,solo,w1,w2,forced", "tied groups keep authored order; a forced row is last")
+      eq((await walk()).join(","), await rows(), "ArrowDown walks them as they paint, past the hidden group")
+      eq((await top("#note")) > (await top('[data-value="a1"]')), true, "the note stays below its group's rows")
       await at("#ci").fill("c")
       eq(await rows(), "c1,c2,forced", "scores above 1 still rank")
       eq(await at("#c").evaluate((el) => el.firstElementChild.getBoundingClientRect().bottom <= Math.min(...[...el.querySelectorAll('[role="option"]')].map((row) => row.getBoundingClientRect().top))), true, "under the heading")

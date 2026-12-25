@@ -22,22 +22,25 @@ import {
 
 const CommandContext = createContext(null)
 
-const ROW = '[role="option"]:not([hidden])'
 const LAST = 999999
 
 const orderOf = (el) => parseInt(getComputedStyle(el).order, 10) || 0
-const enabledRows = (el) => [...el.querySelectorAll(`${ROW}:not([aria-disabled])`)]
-const byOrder = (a, b) => orderOf(a) - orderOf(b)
 
-/** Enabled options as they paint: groups and lone items by CSS `order`, then
- * each group's items by theirs. */
-function getOptions(listEl) {
-  if (!listEl) return []
-  const blocks = new Set(enabledRows(listEl).map((el) => el.closest(".command-group") ?? el))
-  return [...blocks]
-    .sort(byOrder)
-    .flatMap((el) => (el.matches(".command-group") ? enabledRows(el).sort(byOrder) : el))
+/** Visible options as they paint. CSS `order` counts only among the children
+ * of a flex or grid box, so each level sorts by its own display. */
+function getRows(el) {
+  if (!el) return []
+  const { display } = getComputedStyle(el)
+  if (display === "none") return []
+  const children = [...el.children]
+  if (/flex|grid/.test(display)) children.sort((a, b) => orderOf(a) - orderOf(b))
+  return children.flatMap((child) =>
+    child.matches('[role="option"]') ? (child.hidden ? [] : child) : getRows(child)
+  )
 }
+
+const isEnabled = (el) => !el.hasAttribute("aria-disabled")
+const getOptions = (listEl) => getRows(listEl).filter(isEnabled)
 
 /** Fuzzy scorer — returns a 0–1 score. Replaces the old substring filter.
  * Keywords and rendered label text are folded into the search. */
@@ -335,8 +338,9 @@ export function CommandList({ className, children, ...props }) {
   // registration it triggers is what re-runs this pass.
   const prevSearchRef = useRef(search)
   useLayoutEffect(() => {
-    const options = getOptions(listRef.current)
-    setEmpty(!listRef.current?.querySelector(ROW) && loadingCount === 0)
+    const rows = getRows(listRef.current)
+    const options = rows.filter(isEnabled)
+    setEmpty(rows.length === 0 && loadingCount === 0)
     const searchChanged = prevSearchRef.current !== search
     prevSearchRef.current = search
     if (options.length === 0) {
@@ -375,15 +379,14 @@ export function CommandGroup({ heading, forceMount, className, children, ...prop
   const groupRef = useRef(null)
   const refs = useComposedRefs(groupRef, props.ref)
   const { search, shouldFilter } = useContext(CommandContext)
+  const ranked = shouldFilter && search !== ""
 
-  // A group takes its best item's order. No deps: an item can mount or change
-  // its score with neither the search nor `children` changing.
+  // A group takes its best item's order. No deps: an item that mounts late
+  // scores on its second render, with neither the search nor `children` changed.
   useLayoutEffect(() => {
     const group = groupRef.current
-    group.style.order =
-      shouldFilter && search !== ""
-        ? Math.min(LAST, ...[...group.querySelectorAll(ROW)].map(orderOf))
-        : ""
+    const items = group.querySelectorAll('[role="option"]:not([hidden])')
+    group.style.order = ranked ? Math.min(LAST, ...[...items].map(orderOf)) : ""
   })
 
   return (
@@ -391,6 +394,7 @@ export function CommandGroup({ heading, forceMount, className, children, ...prop
       role="group"
       aria-labelledby={heading != null ? headingId : undefined}
       data-force-mount={forceMount ? "" : undefined}
+      data-ranked={ranked ? "" : undefined}
       className={cn("command-group", className)}
       {...props}
       ref={refs}

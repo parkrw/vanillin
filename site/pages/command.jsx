@@ -354,8 +354,8 @@ import "./ui/command/command.css"
           authored earlier.
         </p>
         <p>
-          A custom <code>filter</code> prop returning only 0 or 1 preserves
-          DOM (authored) order, which is the back-compat story for anyone
+          A custom <code>filter</code> prop returning only 0 or 1 keeps
+          matches in DOM (authored) order, which is the back-compat story for anyone
           who wrote a binary filter before scoring existed.
         </p>
         <ComponentPreview code={`{/* Default filtering: no props needed. */}

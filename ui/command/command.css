@@ -94,10 +94,15 @@
   color: var(--muted-foreground);
 }
 
-/* `order` ranks a group's items only inside a flex container. */
+/* `order` ranks a group's items only where the group is a flex container. */
 .command-group {
   display: flex;
   flex-direction: column;
+}
+
+/* Anything else authored after an item stays below the ranked rows. */
+.command-group[data-ranked] > .command-item ~ :not(.command-item) {
+  order: 2147483647;
 }
 
 /* A group whose items are all filtered out hides entirely (forceMount opts
