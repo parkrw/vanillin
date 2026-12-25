@@ -1178,7 +1178,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     })
   })
 
-  await test("an off-grid value holds until the drag reaches another step", async () => {
+  await test("an off-grid value holds until the drag is nearer to a step", async () => {
     await committing([["off-grid", [33], { step: 10 }]], async ({ at, log }) => {
       const handle = at("#off-grid [role=slider]")
       const { x, y } = await middle(handle)
@@ -1189,10 +1189,32 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       eq(await handle.getAttribute("aria-valuenow"), "33", "a pixel of jitter")
       eq(await log(), "[]")
       await page.mouse.down()
-      await page.mouse.move(x + 9, y)
+      await page.mouse.move(x + 14, y)
       await at('#off-grid [aria-valuenow="40"]').waitFor()
       await page.mouse.up()
       eq(await log(), '[["off-grid",40]]')
+    })
+  })
+
+  await test("a drag from an off-grid value lands on the nearest step, and back on the value where it began", async () => {
+    await committing([["last", [100], { step: 30 }]], async ({ at, log }) => {
+      const handle = at("#last [role=slider]")
+      const { x, y } = await middle(handle)
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      await page.mouse.move(x - 28.4, y, { steps: 3 })
+      await at('#last [aria-valuenow="90"]').waitFor({ timeout: 2000 }).catch(() => {})
+      eq(await handle.getAttribute("aria-valuenow"), "90", "10% left of 100")
+      await page.mouse.move(x, y, { steps: 3 })
+      await at('#last [aria-valuenow="100"]').waitFor({ timeout: 2000 }).catch(() => {})
+      await page.mouse.up()
+      eq(await handle.getAttribute("aria-valuenow"), "100", "back where it began")
+      eq(await log(), "[]")
+      await page.mouse.down()
+      await page.mouse.move(x - 28.4, y, { steps: 3 })
+      await at('#last [aria-valuenow="90"]').waitFor()
+      await page.mouse.up()
+      eq(await log(), '[["last",90]]', "one commit")
     })
   })
 

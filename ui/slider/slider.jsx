@@ -98,7 +98,7 @@ export function Slider({
   const refs = useComposedRefs(rootRef, props.ref)
   const thumbRefs = useRef([])
   const dragIndexRef = useRef(-1)
-  const grabRef = useRef(0)
+  const grabRef = useRef(null)
   const [dragging, setDragging] = useState(false)
   const valuesRef = useRef(values)
   valuesRef.current = values
@@ -172,7 +172,8 @@ export function Slider({
     flushSync(() => thumbRefs.current[pick()]?.focus())
     const index = pick()
     dragIndexRef.current = index
-    grabRef.current = pressed < 0 ? 0 : valuesRef.current[index] - at
+    const held = valuesRef.current[index]
+    grabRef.current = pressed < 0 ? null : { held, offset: held - at }
     setDragging(true)
     rootRef.current.setPointerCapture(event.pointerId)
     thumbRefs.current[index]?.focus()
@@ -181,9 +182,11 @@ export function Slider({
 
   function handlePointerMove(event) {
     if (dragIndexRef.current < 0) return
-    const next = snapToStep(pointerValue(event) + grabRef.current, min, max, step)
+    const { held, offset = 0 } = grabRef.current ?? {}
+    const at = pointerValue(event) + offset
+    let next = snapToStep(at, min, max, step)
+    if (Math.abs(at - held) < Math.abs(at - next)) next = held
     let index = dragIndexRef.current
-    if (next === snapToStep(valuesRef.current[index], min, max, step)) return
     setThumbValue(index, next)
     for (let to = unstack(index, next); to !== index; to = unstack(index, next)) {
       index = to
