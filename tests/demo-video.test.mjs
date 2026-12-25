@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs"
 
-const RELEASE_URL = "https://github.com/parkrw/vanillin/releases/download/demo-v17/vanillin-demo-v17.mp4"
+const RELEASE_URL = "https://github.com/parkrw/vanillin/releases/download/demo-v30/vanillin-demo-v30.mp4"
 
 export default async function run({ page, baseUrl, test, eq }) {
   // A checkout has no demo.mp4 and a developer may have fetched one, so every
