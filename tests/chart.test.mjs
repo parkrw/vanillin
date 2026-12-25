@@ -2691,6 +2691,32 @@ export default async function run({ page, baseUrl, test, eq, near, repoRoot }) {
     eq(errors.join("\n"), "", "no key warning")
   })
 
+  await test("references, defs, a tooltip and a table all work from inside a Fragment, beside their like at the root", async () => {
+    const errors = []
+    const onConsole = (message) => message.type() === "error" && errors.push(message.text())
+    page.on("console", onConsole)
+    try {
+      await mount(chartPath, ({ React, h, kit }) => () => {
+        const defs = (id) => h("defs", null, h("linearGradient", { id }))
+        const chart = (id, root) => h("div", { key: id, id }, h(kit.ChartContainer, { config: {}, style: { width: 320, height: 160 } }, root))
+        return [
+          chart("bars", h(kit.BarChart, { data: [{ n: "first", v: 1 }, { n: "second", v: 2 }] },
+            defs("bars-root"), h(kit.XAxis, { dataKey: "n" }), h(kit.Bar, { dataKey: "v" }), h(kit.ReferenceLine, { y: 1 }),
+            ...[defs("bars-inner"), h(kit.ReferenceLine, { y: 2 }), h(kit.ChartTooltip, { defaultIndex: 1 }), h(kit.ChartDataTable, { open: true })].map((part) => h(React.Fragment, null, part)))),
+          chart("tiles", h(kit.TreemapChart, { data: { name: "all", children: [{ name: "x", value: 1 }] } }, defs("tiles-root"), h(React.Fragment, null, defs("tiles-inner")))),
+        ]
+      }, async ({ at }) => {
+        eq(await at("#bars .chart-reference").count(), 2, "both lines")
+        eq((await at("linearGradient").evaluateAll((els) => els.map((el) => el.id))).join(), "bars-root,bars-inner,tiles-root,tiles-inner")
+        eq(await at("#bars .chart-tooltip-label").textContent(), "second")
+        eq(await at("#bars .chart-data").getAttribute("data-state"), "open")
+      })
+    } finally {
+      page.off("console", onConsole)
+    }
+    eq(errors.join("\n"), "", "no key warning")
+  })
+
   await test("a pie fades its slices only around a live one", async () => {
     await mount(chartPath, ({ h, kit }) => () => {
       const data = [{ n: "a", v: 2 }, { n: "b", v: 0 }, { n: "c", v: 3 }, { n: "d", v: 1 }]
