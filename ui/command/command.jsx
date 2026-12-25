@@ -22,18 +22,21 @@ import {
 
 const CommandContext = createContext(null)
 
-/** Collect visible options, sorted by CSS `order` (visual order). */
+const ROW = '[role="option"]:not([hidden])'
+const LAST = 999999
+
+const orderOf = (el) => parseInt(getComputedStyle(el).order, 10) || 0
+const enabledRows = (el) => [...el.querySelectorAll(`${ROW}:not([aria-disabled])`)]
+const byOrder = (a, b) => orderOf(a) - orderOf(b)
+
+/** Enabled options as they paint: groups and lone items by CSS `order`, then
+ * each group's items by theirs. */
 function getOptions(listEl) {
   if (!listEl) return []
-  const options = [...listEl.querySelectorAll('[role="option"]')].filter(
-    (el) => !el.hasAttribute("aria-disabled") && !el.hidden
-  )
-  options.sort((a, b) => {
-    const oa = parseInt(getComputedStyle(a).order, 10) || 0
-    const ob = parseInt(getComputedStyle(b).order, 10) || 0
-    return oa - ob
-  })
-  return options
+  const blocks = new Set(enabledRows(listEl).map((el) => el.closest(".command-group") ?? el))
+  return [...blocks]
+    .sort(byOrder)
+    .flatMap((el) => (el.matches(".command-group") ? enabledRows(el).sort(byOrder) : el))
 }
 
 /** Fuzzy scorer — returns a 0–1 score. Replaces the old substring filter.
@@ -75,9 +78,6 @@ export function Command({
   const inputRef = useRef(null)
   const listId = useId()
 
-  // Scores map: itemValue -> score (0–1). Updated per search change.
-  const scoresRef = useRef(new Map())
-
   // Items register their DOM id so aria-activedescendant can name the
   // highlighted option (root state is the item value, not the id).
   const registerId = useCallback((itemValue, id) => {
@@ -108,23 +108,6 @@ export function Command({
     [shouldFilter, search]
   )
 
-  /** Register a score for an item value. Called from CommandItem's layout effect. */
-  const setScore = useCallback((itemValue, s) => {
-    scoresRef.current.set(itemValue, s)
-  }, [])
-
-  /** Get the max score among a group's visible items. */
-  const getGroupScore = useCallback((groupEl) => {
-    if (!groupEl) return 0
-    const items = groupEl.querySelectorAll('[role="option"]:not([hidden])')
-    let max = 0
-    for (const item of items) {
-      const s = scoresRef.current.get(item.dataset.value) ?? 0
-      if (s > max) max = s
-    }
-    return max
-  }, [])
-
   // Loading indicator count — CommandEmpty checks this to avoid
   // showing "no results" while loading.
   const [loadingCount, setLoadingCount] = useState(0)
@@ -154,9 +137,7 @@ export function Command({
         vimBindings,
         disablePointerSelection,
         score,
-        setScore,
         shouldFilter,
-        getGroupScore,
         loadingCount,
         setLoadingCount,
       }}
@@ -355,7 +336,7 @@ export function CommandList({ className, children, ...props }) {
   const prevSearchRef = useRef(search)
   useLayoutEffect(() => {
     const options = getOptions(listRef.current)
-    setEmpty(options.length === 0 && loadingCount === 0)
+    setEmpty(!listRef.current?.querySelector(ROW) && loadingCount === 0)
     const searchChanged = prevSearchRef.current !== search
     prevSearchRef.current = search
     if (options.length === 0) {
@@ -393,20 +374,17 @@ export function CommandGroup({ heading, forceMount, className, children, ...prop
   const headingId = useId()
   const groupRef = useRef(null)
   const refs = useComposedRefs(groupRef, props.ref)
-  const { search, shouldFilter, getGroupScore } = useContext(CommandContext)
+  const { search, shouldFilter } = useContext(CommandContext)
 
-  // Set CSS order on the group based on its best item's score.
+  // A group takes its best item's order. No deps: an item can mount or change
+  // its score with neither the search nor `children` changing.
   useLayoutEffect(() => {
-    if (!shouldFilter || search === "" || !groupRef.current) {
-      // Reset order when not filtering.
-      groupRef.current.style.order = ""
-      return
-    }
-    const best = getGroupScore(groupRef.current)
-    // Higher score -> lower order number (appears first).
-    // Map 0–1 score to order 0–999999. Ties keep DOM order (stable).
-    groupRef.current.style.order = best > 0 ? String(Math.round((1 - best) * 999999)) : ""
-  }, [search, shouldFilter, getGroupScore, children])
+    const group = groupRef.current
+    group.style.order =
+      shouldFilter && search !== ""
+        ? Math.min(LAST, ...[...group.querySelectorAll(ROW)].map(orderOf))
+        : ""
+  })
 
   return (
     <div
@@ -446,7 +424,6 @@ export function CommandItem({
     unregisterId,
     disablePointerSelection,
     score: scoreFn,
-    setScore,
     shouldFilter,
     search,
   } = useContext(CommandContext)
@@ -471,22 +448,11 @@ export function CommandItem({
   const itemScore = scoreFn(value, keywords, text)
   const visible = forceMount || itemScore > 0
 
-  // Set CSS order based on score so higher-scoring items appear first.
+  // Higher score -> lower order number; ties keep DOM order.
   useLayoutEffect(() => {
-    if (!shouldFilter || search === "" || !itemRef.current) {
-      itemRef.current.style.order = ""
-      setScore(value, 1)
-      return
-    }
-    if (visible) {
-      // Higher score -> lower order number.
-      const order = Math.round((1 - itemScore) * 999999)
-      itemRef.current.style.order = String(order)
-      setScore(value, itemScore)
-    } else {
-      setScore(value, 0)
-    }
-  }, [shouldFilter, search, itemScore, visible, value, setScore])
+    itemRef.current.style.order =
+      shouldFilter && search !== "" ? Math.round((1 - itemScore) * LAST) : ""
+  }, [shouldFilter, search, itemScore])
 
   const handleClick = (event) => {
     onClick?.(event)

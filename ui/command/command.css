@@ -94,13 +94,22 @@
   color: var(--muted-foreground);
 }
 
+/* `order` ranks a group's items only inside a flex container. */
+.command-group {
+  display: flex;
+  flex-direction: column;
+}
+
 /* A group whose items are all filtered out hides entirely (forceMount opts
    out — its heading stays visible with no matches, cmdk parity). */
+.command-group[hidden],
 .command-group:not([data-force-mount]):not(:has([role="option"]:not([hidden]))) {
   display: none;
 }
 
+/* The lowest `order` there is: above items a custom filter scores past 1. */
 .command-group-heading {
+  order: -2147483648;
   padding-block: 0.375rem;
   padding-inline: 0.5rem;
   font-size: var(--text-xs);

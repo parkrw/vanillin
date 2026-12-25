@@ -402,7 +402,7 @@ import "./ui/command/command.css"
         </Command>
         </ComponentPreview>
         <p className="pg-desc">
-          Re-sorting happens through CSS <code>order</code>, so the DOM never reshuffles and focus survives every keystroke.
+          Groups sort by their best match and items by score inside their group, the order the arrow keys walk. Re-sorting happens through CSS <code>order</code>, so the DOM never reshuffles and focus survives every keystroke.
         </p>
       </section>
 

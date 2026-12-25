@@ -167,20 +167,30 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
 
   const fuzzyInput = page.locator('[data-pg="cmd-fuzzy-input"]')
 
-  /** Visible items in the fuzzy demo, sorted by computed CSS order (visual). */
-  const fuzzyVisual = () =>
+  /** Visible rows as they paint, top to bottom. */
+  const painted = (list) =>
+    page.locator(`${list} [role="option"]:not([hidden])`).evaluateAll((els) =>
+      els
+        .map((el) => ({ value: el.dataset.value, top: el.getBoundingClientRect().top }))
+        .sort((a, b) => a.top - b.top)
+        .map(({ value }) => value)
+    )
+  const highlighted = () =>
     page.evaluate(() => {
-      const els = document.querySelectorAll(
-        '[data-pg="cmd-fuzzy-list"] [role="option"]:not([hidden])'
-      )
-      return [...els]
-        .sort(
-          (a, b) =>
-            (parseInt(getComputedStyle(a).order, 10) || 0) -
-            (parseInt(getComputedStyle(b).order, 10) || 0)
-        )
-        .map((el) => el.dataset.value)
+      const id = document.activeElement?.getAttribute("aria-activedescendant")
+      return id ? document.getElementById(id)?.dataset.value : null
     })
+  /** The highlight, then where each ArrowDown moves it, until it stops. */
+  const walk = async () => {
+    const seen = [await highlighted()]
+    for (;;) {
+      await page.keyboard.press("ArrowDown")
+      const next = await highlighted()
+      if (next === seen.at(-1)) return seen
+      seen.push(next)
+    }
+  }
+  const fuzzyVisual = () => painted('[data-pg="cmd-fuzzy-list"]')
 
   await test("fuzzy: 'gp' ranks Git Push first", async () => {
     await fuzzyInput.fill("gp")
@@ -200,11 +210,7 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
       const groups = document.querySelectorAll('[data-pg="cmd-fuzzy-list"] [role="group"]')
       return [...groups]
         .filter((g) => g.querySelector('[role="option"]:not([hidden])'))
-        .sort(
-          (a, b) =>
-            (parseInt(getComputedStyle(a).order, 10) || 0) -
-            (parseInt(getComputedStyle(b).order, 10) || 0)
-        )
+        .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)
         .map((g) => g.getAttribute("aria-labelledby"))
         .map((id) => document.getElementById(id)?.textContent)
     })
@@ -233,21 +239,40 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
       return els.length > 0
     })
     await fuzzyInput.click()
-    // First highlight should be the visually-first item (Git Push).
-    const firstHighlight = await page.evaluate(() => {
-      const id = document.activeElement?.getAttribute("aria-activedescendant")
-      return id ? document.getElementById(id)?.dataset.value : null
-    })
-    eq(firstHighlight, "Git Push", "highlight starts on the top-scored item")
-    // ArrowDown should move to the next in visual order.
-    await page.keyboard.press("ArrowDown")
-    const secondHighlight = await page.evaluate(() => {
-      const id = document.activeElement?.getAttribute("aria-activedescendant")
-      return id ? document.getElementById(id)?.dataset.value : null
-    })
-    const visual = await fuzzyVisual()
-    eq(secondHighlight, visual[1], "ArrowDown moves to the next in visual order")
+    eq(await highlighted(), "Git Push", "highlight starts on the top-scored item")
+    eq((await walk()).join(","), (await fuzzyVisual()).join(","), "ArrowDown walks the rows as they paint")
     await fuzzyInput.fill("")
+  })
+
+  await test("fuzzy: a group paints its items by score, under its heading", async () => {
+    eq((await fuzzyVisual()).slice(-2).join(","), "Grep,Generate Report", "authored order with no search")
+    await fuzzyInput.fill("ge")
+    const rows = await fuzzyVisual()
+    eq(await highlighted(), "Generate Report", "the best match is highlighted")
+    eq(rows[0], "Generate Report", "and paints first")
+    eq(rows.includes("Grep"), true, "Grep matches too")
+    eq((await walk()).join(","), rows.join(","), "ArrowDown walks every row as it paints")
+    const headingFirst = await page.evaluate(() =>
+      [...document.querySelectorAll('[data-pg="cmd-fuzzy-list"] [role="group"]')].every((group) => {
+        const heading = group.querySelector(".command-group-heading").getBoundingClientRect()
+        return [...group.querySelectorAll('[role="option"]:not([hidden])')].every(
+          (el) => el.getBoundingClientRect().top >= heading.bottom
+        )
+      })
+    )
+    eq(headingFirst, true, "each heading stays above its rows")
+    await fuzzyInput.fill("")
+  })
+
+  await test("a disabled match shows without the empty message", async () => {
+    await input.fill("unavail")
+    eq((await visibleItems("cmd-list")).join(","), "launch", "the disabled row is the only match")
+    eq(await page.locator('[data-pg="cmd-empty"]').count(), 0, "no empty message beside it")
+    eq(await input.getAttribute("aria-activedescendant"), null, "and it takes no highlight")
+    await input.fill("zzz")
+    eq((await visibleItems("cmd-list")).length, 0, "nothing matches")
+    eq(await page.locator('[data-pg="cmd-empty"]').count(), 1, "the empty message shows")
+    await input.fill("")
   })
 
   await test("shouldFilter={false} does not reorder items", async () => {
@@ -275,6 +300,66 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
 
   await openRoute(page, baseUrl, "command")
   const mount = mounter({ page, repoRoot })
+
+  await test("groups rank by their best item, beside items outside any group", async () => {
+    await mount(["ui/command/command.jsx"], ({ h, kit }) => {
+      const scores = { a1: 0.5, a2: 0.9, b1: 0.9, b2: 0.7, solo: 0.8, forced: 0, c1: 5, c2: 1 }
+      const item = (value, props) => h(kit.CommandItem, { key: value, value, ...props }, value)
+      return () =>
+        h(kit.Command, { filter: (value, search) => (search === "c" ? value[0] === "c" : value[0] !== "c") && scores[value] },
+          h(kit.CommandInput, { id: "ci" }),
+          h(kit.CommandList, { id: "cl" },
+            h(kit.CommandGroup, { heading: "Forced" }, item("forced", { forceMount: true })),
+            item("solo"),
+            h(kit.CommandGroup, { heading: "A" }, item("a1"), item("a2")),
+            h(kit.CommandGroup, { heading: "B" }, item("b1"), item("b2")),
+            h(kit.CommandGroup, { heading: "C", id: "c" }, item("c2"), item("c1")),
+            h(kit.CommandGroup, { heading: "Hidden", id: "hidden", hidden: true }, item("h1"))))
+    }, async ({ at }) => {
+      const rows = async () => (await painted("#cl")).filter((value) => value !== "h1").join(",")
+      eq(await rows(), "forced,solo,a1,a2,b1,b2,c2,c1", "authored order with no search")
+      eq(await at("#hidden").evaluate((el) => getComputedStyle(el).display), "none", "a hidden group stays hidden")
+      await at("#ci").fill("x")
+      eq(await rows(), "a2,a1,b1,b2,solo,forced", "tied groups keep authored order; a forced row is last")
+      eq((await walk()).join(","), await rows(), "ArrowDown walks them as they paint")
+      await at("#ci").fill("c")
+      eq(await rows(), "c1,c2,forced", "scores above 1 still rank")
+      eq(await at("#c").evaluate((el) => el.firstElementChild.getBoundingClientRect().bottom <= Math.min(...[...el.querySelectorAll('[role="option"]')].map((row) => row.getBoundingClientRect().top))), true, "under the heading")
+    })
+  })
+
+  await test("a group re-ranks when a better item mounts mid-search", async () => {
+    await mount(["ui/command/command.jsx"], ({ React, h, kit, probe }) => () => {
+      const [late, setLate] = React.useState(false)
+      probe.add = () => setLate(true)
+      return h(kit.Command, null,
+        h(kit.CommandInput, { id: "ci" }),
+        h(kit.CommandList, { id: "cl" },
+          h(kit.CommandGroup, { heading: "A" }, h(kit.CommandItem, null, "Merge")),
+          h(kit.CommandGroup, { heading: "B" }, h(kit.CommandItem, null, "Grep"), late && h(kit.CommandItem, null, "Generate"))))
+    }, async ({ at }) => {
+      await at("#ci").fill("ge")
+      eq((await painted("#cl")).join(","), "Merge,Grep", "before it mounts")
+      await page.evaluate(() => window.__probe.add())
+      await at("#cl").getByText("Generate").waitFor()
+      eq((await painted("#cl")).join(","), "Generate,Grep,Merge", "its group leads")
+      await at("#ci").press("Home")
+      eq((await walk()).join(","), "Generate,Grep,Merge", "and the arrows follow")
+    })
+  })
+
+  await test("CommandDialog paints and walks a group by score", async () => {
+    await mount(["ui/command/command.jsx"], ({ h, kit }) => () =>
+      h(kit.CommandDialog, { defaultOpen: true },
+        h(kit.CommandInput, { id: "ci" }),
+        h(kit.CommandList, { id: "cl" },
+          h(kit.CommandGroup, { heading: "Tools" }, ["Grep", "Generate Report"].map((value) => h(kit.CommandItem, { key: value, value }, value))))),
+    async () => {
+      await page.locator("#ci").fill("ge")
+      eq((await painted("#cl")).join(","), "Generate Report,Grep", "best match first")
+      eq((await walk()).join(","), "Generate Report,Grep", "ArrowDown moves down")
+    })
+  })
 
   await test("Enter that confirms an IME composition runs no command", async () => {
     await mount(["ui/command/command.jsx"], ({ h, kit, log }) => () =>
