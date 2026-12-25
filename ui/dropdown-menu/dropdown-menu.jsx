@@ -185,7 +185,7 @@ export function DropdownMenuContent({
 
   // anchorRef overrides the trigger as the positioning anchor (context-menu
   // passes a virtual pointer-coord anchor); focus still returns to the trigger,
-  // except on Escape, which hands it back to whatever held it at open.
+  // except on Escape in the root menu, which hands it back to what held it at open.
   useAnchorPosition(open, anchorRef ?? triggerRef, contentRef, { side, align, sideOffset, alignOffset })
 
   const handleKeyDown = (event) => {
@@ -199,7 +199,8 @@ export function DropdownMenuContent({
     if (event.target.closest('[role="menu"]') !== menu) return
 
     if (event.key === "Escape") {
-      if (menu.querySelector('[popover="auto"]:popover-open:not([role="menu"]), dialog[open]')) return
+      if (event.nativeEvent.isComposing || event.keyCode === 229) return
+      if (menu.querySelector(':popover-open:not([popover="manual"], [role="menu"]), dialog[open]')) return
       event.preventDefault()
       if (!anchorRef) triggerRef.current?.focus({ preventScroll: true })
       menu.hidePopover()

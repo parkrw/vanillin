@@ -416,7 +416,11 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
   await test("Space on a submenu trigger opens it like Enter and never scrolls the page", async () => {
     await mount(["ui/menubar/menubar.jsx"], subs, async ({ at }) => {
       const focusedId = () => page.evaluate(() => document.activeElement.id)
-      const scrolled = () => page.evaluate(() => new Promise((resolve) => setTimeout(() => resolve(window.scrollY), 150)))
+      const scrolled = () =>
+        page.evaluate(async () => {
+          for (let frame = 0; frame < 6; frame++) await new Promise(requestAnimationFrame)
+          return window.scrollY
+        })
       eq(await page.evaluate(() => document.documentElement.scrollHeight > 2 * innerHeight), true, "precondition: the page can scroll")
       const before = await scrolled()
       await at("#open").click()

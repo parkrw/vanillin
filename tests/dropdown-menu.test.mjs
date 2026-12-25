@@ -1203,7 +1203,11 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
   await test("Space on a submenu trigger opens it like Enter and never scrolls the page", async () => {
     await mount(["ui/dropdown-menu/dropdown-menu.jsx"], subs, async ({ at }) => {
       const focusedId = () => page.evaluate(() => document.activeElement.id)
-      const scrolled = () => page.evaluate(() => new Promise((resolve) => setTimeout(() => resolve(window.scrollY), 150)))
+      const scrolled = () =>
+        page.evaluate(async () => {
+          for (let frame = 0; frame < 6; frame++) await new Promise(requestAnimationFrame)
+          return window.scrollY
+        })
       eq(await page.evaluate(() => document.documentElement.scrollHeight > 2 * innerHeight), true, "precondition: the page can scroll")
       const before = await scrolled()
       await at("#open").click()
@@ -1277,7 +1281,9 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
         h(kit.DropdownMenuTrigger, { id: "open", onMouseDown: (event) => event.preventDefault() }, "Open"),
         h(kit.DropdownMenuContent, { id: "menu" },
           h(kit.Popover, null, h(kit.PopoverTrigger, { id: "inner-open" }, "More"),
-            h(kit.PopoverContent, { id: "inner", "aria-label": "More" }, "Text")))),
+            h(kit.PopoverContent, { id: "inner", "aria-label": "More" }, "Text")),
+          h("div", { id: "bare", popover: "" }, "Bare"),
+          h("div", { id: "tip", popover: "manual" }, "Tip"))),
     async ({ at }) => {
       await at("#open").click()
       await page.waitForSelector("#menu:popover-open")
@@ -1288,9 +1294,54 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       await menuGone("inner")
       eq(await shown("#menu"), 1, "the menu stays")
       eq(await focused(), "inner-open", "and so does focus")
+      await at("#bare").evaluate((el) => el.showPopover())
+      await page.keyboard.press("Escape")
+      eq(await shown("#bare"), 0, "a plain popover closes first too")
+      eq(await shown("#menu"), 1)
+      await at("#tip").evaluate((el) => el.showPopover())
       await page.keyboard.press("Escape")
       await menuGone("menu")
+      eq(await focused(), "open", "a manual one, such as a tooltip, does not hold the menu open")
+    })
+  })
+
+  await test("Escape that ends an IME composition leaves the menu open", async () => {
+    await mount(["ui/dropdown-menu/dropdown-menu.jsx"], ({ h, kit }) => () =>
+      h(kit.DropdownMenu, null, h(kit.DropdownMenuTrigger, { id: "open" }, "Open"),
+        h(kit.DropdownMenuContent, { id: "menu" }, h("input", { id: "filter" }))),
+    async ({ at }) => {
+      await at("#open").click()
+      await page.waitForSelector("#menu:popover-open")
+      await at("#filter").focus()
+      const escape = (init) =>
+        at("#filter").evaluate((el, init) => {
+          el.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true, ...init }))
+        }, init)
+      await escape({ isComposing: true })
+      await escape({ keyCode: 229 })
+      eq(await shown("#menu"), 1)
+      eq(await focused(), "filter")
+      await escape({})
+      eq(await shown("#menu"), 0, "counter-check: a plain one closes it")
       eq(await focused(), "open")
+    })
+  }, { unsupported: { webkit: "it light-dismisses a popover on any Escape, a composing one included" } })
+
+  await test("Escape in a menu inside a dialog closes only the menu", async () => {
+    await mount(["ui/dropdown-menu/dropdown-menu.jsx", "ui/dialog/dialog.jsx"], ({ h, kit }) => () =>
+      h(kit.Dialog, { defaultOpen: true }, h(kit.DialogContent, { id: "dialog", "aria-label": "Edit" },
+        h(kit.DropdownMenu, null, h(kit.DropdownMenuTrigger, { id: "open" }, "Open"),
+          h(kit.DropdownMenuContent, { id: "menu" }, h(kit.DropdownMenuItem, { id: "first" }, "First"))))),
+    async () => {
+      const dialogOpen = () => page.locator("#dialog[open]").count()
+      await page.locator("#open").click()
+      await page.waitForFunction(() => document.activeElement.id === "first")
+      await page.keyboard.press("Escape")
+      await menuGone("menu")
+      eq(await dialogOpen(), 1, "the dialog stays")
+      eq(await focused(), "open")
+      await page.keyboard.press("Escape")
+      await page.locator("#dialog[open]").waitFor({ state: "detached" })
     })
   })
 }
