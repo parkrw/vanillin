@@ -105,33 +105,36 @@ function notify() {
   listeners.forEach((fn) => fn())
 }
 
+function isLive(t, id) {
+  return !t.dismissed && String(t.id) === String(id)
+}
+
 // Drop-oldest, so the newest toast always wins the slot. An id handed back by
-// toast() may already name a dropped toast; dismiss/update on it are no-ops.
+// toast() may already name a dropped toast; dismissing it is a no-op. A leaving
+// toast keeps its place until its exit ends, so its id can be live again beside
+// it: `key` is what tells the two apart.
 function addToast(opts) {
-  const id = String(++nextId)
-  const t = { id, createdAt: Date.now(), ...opts }
-  toasts = capped([t, ...toasts], currentLimit())
+  const key = String(++nextId)
+  const id = opts.id ?? `toast-${key}`
+  const live = opts.id != null && toasts.find((t) => isLive(t, id))
+  const next = { createdAt: Date.now(), promise: live?.promise, ...opts, id, key: live ? live.key : key }
+  toasts = live ? toasts.map((t) => (t === live ? next : t)) : capped([next, ...toasts], currentLimit())
   notify()
   return id
 }
 
-function updateToast(id, opts) {
-  toasts = toasts.map((t) => (t.id === id ? { ...t, ...opts } : t))
+function settleToast(id, promise, opts) {
+  toasts = toasts.map((t) => (isLive(t, id) && t.promise === promise ? { ...t, ...opts } : t))
   notify()
 }
 
-function dismissToast(id) {
-  if (id == null) {
-    // dismiss all
-    toasts = toasts.map((t) => ({ ...t, dismissed: true }))
-  } else {
-    toasts = toasts.map((t) => (t.id === id ? { ...t, dismissed: true } : t))
-  }
+function dismissWhere(match) {
+  toasts = toasts.map((t) => (!t.dismissed && match(t) ? { ...t, dismissed: true } : t))
   notify()
 }
 
-function removeToast(id) {
-  toasts = toasts.filter((t) => t.id !== id)
+function removeToast(key) {
+  toasts = toasts.filter((t) => t.key !== key)
   notify()
 }
 
@@ -144,6 +147,21 @@ function subscribe(fn) {
   return () => listeners.delete(fn)
 }
 
+function isOptions(message) {
+  return typeof message === "object" && message !== null && !("$$typeof" in message) && !(Symbol.iterator in message)
+}
+
+function toOptions(message, opts) {
+  if (message instanceof Error) return { title: message.message || String(message), ...opts }
+  if (isOptions(message)) return message
+  const title = typeof message === "number" || typeof message === "bigint" ? String(message) : message
+  return { title, ...opts }
+}
+
+function create(message, opts, fixed) {
+  return addToast({ ...toOptions(message, opts), ...fixed })
+}
+
 /**
  * Imperative toast API — callable outside React.
  *
@@ -152,68 +170,29 @@ function subscribe(fn) {
  *   toast.error("Failed")
  *   toast.promise(asyncFn, { loading, success, error })
  */
-export function toast(titleOrOpts, opts) {
-  const data = typeof titleOrOpts === "string" ? { title: titleOrOpts, ...opts } : titleOrOpts
-  return addToast(data)
+export function toast(message, opts) {
+  return create(message, opts)
 }
 
-toast.success = (titleOrOpts, opts) => {
-  const data = typeof titleOrOpts === "string" ? { title: titleOrOpts, ...opts } : titleOrOpts
-  return addToast({ ...data, type: "success" })
-}
-
-toast.error = (titleOrOpts, opts) => {
-  const data = typeof titleOrOpts === "string" ? { title: titleOrOpts, ...opts } : titleOrOpts
-  return addToast({ ...data, type: "error" })
-}
-
-toast.warning = (titleOrOpts, opts) => {
-  const data = typeof titleOrOpts === "string" ? { title: titleOrOpts, ...opts } : titleOrOpts
-  return addToast({ ...data, type: "warning" })
-}
-
-toast.info = (titleOrOpts, opts) => {
-  const data = typeof titleOrOpts === "string" ? { title: titleOrOpts, ...opts } : titleOrOpts
-  return addToast({ ...data, type: "info" })
-}
-
-toast.loading = (titleOrOpts, opts) => {
-  const data = typeof titleOrOpts === "string" ? { title: titleOrOpts, ...opts } : titleOrOpts
-  return addToast({ ...data, type: "loading", duration: Infinity })
-}
+toast.success = (message, opts) => create(message, opts, { type: "success" })
+toast.error = (message, opts) => create(message, opts, { type: "error" })
+toast.warning = (message, opts) => create(message, opts, { type: "warning" })
+toast.info = (message, opts) => create(message, opts, { type: "info" })
+toast.loading = (message, opts) => create(message, opts, { type: "loading", duration: Infinity })
 
 toast.promise = (promise, opts) => {
-  const id = addToast({
-    title: typeof opts.loading === "string" ? opts.loading : opts.loading?.title,
-    ...(typeof opts.loading === "object" ? opts.loading : {}),
-    type: "loading",
-    duration: Infinity,
-  })
+  const id = create(opts.loading, undefined, { type: "loading", duration: Infinity, promise })
+  const settle = (state, value, type) => {
+    const { title, description } = toOptions(typeof state === "function" ? state(value) : state)
+    settleToast(id, promise, { title, description, type, duration: undefined, custom: undefined })
+  }
   promise
-    .then((result) => {
-      const s = opts.success
-      const resolved = typeof s === "function" ? s(result) : s
-      updateToast(id, {
-        title: typeof resolved === "string" ? resolved : resolved?.title,
-        description: typeof resolved === "object" ? resolved.description : undefined,
-        type: "success",
-        duration: undefined,
-      })
-    })
-    .catch((err) => {
-      const e = opts.error
-      const resolved = typeof e === "function" ? e(err) : e
-      updateToast(id, {
-        title: typeof resolved === "string" ? resolved : resolved?.title,
-        description: typeof resolved === "object" ? resolved.description : undefined,
-        type: "error",
-        duration: undefined,
-      })
-    })
+    .then((result) => settle(opts.success, result, "success"))
+    .catch((err) => settle(opts.error, err, "error"))
   return id
 }
 
-toast.dismiss = dismissToast
+toast.dismiss = (id) => dismissWhere((t) => id == null || isLive(t, id))
 
 toast.custom = (jsx, opts) => {
   return addToast({ ...opts, custom: jsx })
@@ -339,10 +318,10 @@ export function Toaster({
     return () => unregisterQueueLimit(token)
   }, [queueCap])
 
-  const handleHeight = useCallback((id, height) => {
+  const handleHeight = useCallback((key, height) => {
     setHeights((prev) => {
-      if (prev[id] === height) return prev
-      return { ...prev, [id]: height }
+      if (prev[key] === height) return prev
+      return { ...prev, [key]: height }
     })
   }, [])
 
@@ -350,11 +329,11 @@ export function Toaster({
   // pruned from the queue itself rather than on removal.
   useEffect(() => {
     setHeights((prev) => {
-      const live = new Set(allToasts.map((t) => t.id))
-      const stale = Object.keys(prev).filter((id) => !live.has(id))
+      const live = new Set(allToasts.map((t) => t.key))
+      const stale = Object.keys(prev).filter((key) => !live.has(key))
       if (stale.length === 0) return prev
       const next = { ...prev }
-      for (const id of stale) delete next[id]
+      for (const key of stale) delete next[key]
       return next
     })
   }, [allToasts])
@@ -407,8 +386,8 @@ export function Toaster({
   let cumOffset = 0
   for (let i = 0; i < allToasts.length; i++) {
     const t = allToasts[i]
-    offsets[t.id] = cumOffset
-    const h = heights[t.id] || 0
+    offsets[t.key] = cumOffset
+    const h = heights[t.key] || 0
     cumOffset += h + GAP
   }
 
@@ -439,18 +418,18 @@ export function Toaster({
           that one, and a dismissal removing one reads nothing. */}
       <div className="toaster-live" role="status" aria-live="polite" aria-atomic="false">
         {announces && announcements.polite.map((t) => (
-          <div key={t.id}>{announceText(t)}</div>
+          <div key={t.key}>{announceText(t)}</div>
         ))}
       </div>
       <div className="toaster-live" role="alert" aria-live="assertive" aria-atomic="false">
         {announces && announcements.assertive.map((t) => (
-          <div key={t.id}>{announceText(t)}</div>
+          <div key={t.key}>{announceText(t)}</div>
         ))}
       </div>
       <ol className="toaster-list">
         {allToasts.map((t, index) => (
           <ToastItem
-            key={t.id}
+            key={t.key}
             toast={t}
             index={index}
             position={position}
@@ -458,10 +437,10 @@ export function Toaster({
             visibleToasts={presented}
             defaultDuration={defaultDuration}
             closeButton={closeButton}
-            onDismiss={() => dismissToast(t.id)}
-            onRemove={() => removeToast(t.id)}
-            onHeight={(h) => handleHeight(t.id, h)}
-            offset={offsets[t.id]}
+            onDismiss={() => dismissWhere((other) => other.key === t.key)}
+            onRemove={() => removeToast(t.key)}
+            onHeight={(h) => handleHeight(t.key, h)}
+            offset={offsets[t.key]}
             paused={paused}
           />
         ))}
@@ -500,7 +479,6 @@ function ToastItem({
   const [mounted, setMounted] = useState(false)
   const exiting = Boolean(t.dismissed)
   const remainingRef = useRef(null)
-  const mountedTypeRef = useRef(true)
 
   // Swipe-to-dismiss via the shared primitive.
   const swipeAxis = position.includes("center") ? "y" : "x"
@@ -552,38 +530,37 @@ function ToastItem({
   const announcedByRegion = fullyAnnounceable(t) && announceText(t) !== ""
   const Icon = TYPE_ICONS[t.type]
 
+  // A handler that updates this toast replaces `t` in the store, so matching on
+  // it keeps the new message up.
+  const act = (button) => {
+    button.onClick?.()
+    dismissWhere((other) => other === t)
+  }
+
   // Measure height
   useEffect(() => {
     if (!ref.current) return
     const h = ref.current.offsetHeight
     onHeight(h)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [t.title, t.description, t.type])
+  }, [t])
 
   // Entry animation
   useEffect(() => {
     requestAnimationFrame(() => setMounted(true))
   }, [])
 
-  // Reset timer refs on type change (e.g. promise loading → success).
-  // Declared BEFORE the timer effect so React runs this setup first on
-  // re-renders: refs are cleared, then the timer effect sees null and
-  // re-initializes them to a fresh duration.  Skip initial mount —
-  // the timer effect handles its own first initialization.
+  // The store replaces a toast's object only to update or dismiss it, so a new
+  // `t` restarts the timer. Declared BEFORE the timer effect so React runs this
+  // setup first on re-renders: the ref is cleared, then the timer effect sees
+  // null and re-initializes it to a fresh duration.
   useEffect(() => {
-    if (mountedTypeRef.current) {
-      mountedTypeRef.current = false
-      return
-    }
-    if (t.type !== "loading" && duration !== Infinity) {
-      remainingRef.current = null
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [t.type])
+    remainingRef.current = null
+  }, [t])
 
   // Auto-dismiss on one timeout per running segment — no polling. `paused` is
   // state, so pausing re-runs this effect: the cleanup banks what is left in
-  // remainingRef and the next run schedules exactly that. A type change is the
+  // remainingRef and the next run schedules exactly that. An update is the
   // other way round — the reset effect above is declared first, so its setup
   // has already nulled remainingRef by the time this one reads it, and a
   // promise toast resolving to success gets its full duration rather than
@@ -602,7 +579,7 @@ function ToastItem({
       remainingRef.current = Math.max(0, remaining - (Date.now() - start))
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [t.dismissed, duration, t.type, paused])
+  }, [t, duration, paused])
 
   // Exit: play animation, then remove from store
   useEffect(() => {
@@ -665,10 +642,7 @@ function ToastItem({
               <button
                 type="button"
                 className="toast-action"
-                onClick={() => {
-                  t.action.onClick?.()
-                  onDismiss()
-                }}
+                onClick={() => act(t.action)}
               >
                 {t.action.label}
               </button>
@@ -677,10 +651,7 @@ function ToastItem({
               <button
                 type="button"
                 className="toast-cancel"
-                onClick={() => {
-                  t.cancel.onClick?.()
-                  onDismiss()
-                }}
+                onClick={() => act(t.cancel)}
               >
                 {t.cancel.label}
               </button>

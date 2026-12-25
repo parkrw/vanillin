@@ -5,7 +5,7 @@
   "source": "github:parkrw/vanillin@v0.1.0",
   "requires": [],
   "files": {
-    "toast.css": "sha256-NaQAW8VQ3OTATn9R/nGDfh30qyhFwbdmvE4gjwab9DI=",
-    "toast.jsx": "sha256-mVBbSZMDj9HWh3bfSgvVU2muegUQPzSHdNkf26i39Fw="
+    "toast.css": "sha256-E+S5M+ewgKpBa7jogz5ATWqf1jCcOTYllk++qEOk4uE=",
+    "toast.jsx": "sha256-VORxZyCpQGryKAunKKgwPqoP1d7RfcideQ42LdpX/Yg="
   }
 }

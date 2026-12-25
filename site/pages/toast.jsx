@@ -160,6 +160,50 @@ toast("Delete item?", {
       </section>
 
       <section className="pg-section">
+        <h3>Updating a toast</h3>
+        <ComponentPreview code={`toast.loading("Saving draft...", { id: "draft" })
+
+// Later, under the same id
+toast.success("Draft saved", { id: "draft" })`}>
+          <Button
+            variant="outline"
+            onClick={() => {
+              toast.loading("Saving draft...", { id: "draft" })
+              setTimeout(() => toast.success("Draft saved", { id: "draft" }), 1500)
+            }}
+          >
+            Save draft
+          </Button>
+        </ComponentPreview>
+        <p className="pg-desc">
+          An <code>id</code> that names a toast on screen or in the queue updates it in place and restarts its timer. The new call replaces the old type, message and options, so a description or action it leaves out is gone. Once that toast is dismissed or dropped, the same <code>id</code> creates a new one. When two promises share an <code>id</code>, the later one settles the toast.
+        </p>
+      </section>
+
+      <section className="pg-section">
+        <h3>Message</h3>
+        <ComponentPreview code={`toast(<>Deployed <strong>v2.1</strong></>)
+
+toast.error(new Error("Connection lost"))`}>
+          <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+            <Button
+              variant="outline"
+              data-pg="node-message"
+              onClick={() => toast(<>Deployed <strong>v2.1</strong></>)}
+            >
+              React node
+            </Button>
+            <Button variant="outline" onClick={() => toast.error(new Error("Connection lost"))}>
+              Caught exception
+            </Button>
+          </div>
+        </ComponentPreview>
+        <p className="pg-desc">
+          The first argument is a string, a React node, an <code>Error</code>, whose <code>message</code> shows, or an object of options with a <code>title</code>.
+        </p>
+      </section>
+
+      <section className="pg-section">
         <h3>Promise</h3>
         <ComponentPreview code={`toast.promise(
   fetch("/api/save"),
@@ -333,7 +377,7 @@ for (let i = 1; i <= 11; i++) toast("Retry " + i)`}>
           <code>toast.error()</code> announces through the assertive region and renders <code>role=&quot;alert&quot;</code>, so it interrupts. <code>toast.warning()</code> stays polite &mdash; sonner escalates only a toast the caller marks important, and a quota notice is not worth cutting a screen reader off mid-sentence.
         </p>
         <p className="pg-desc">
-          The live queue is capped at <code>visibleToasts * 2</code> and drops the oldest past it, so a retry loop cannot grow the page without bound. A dropped toast is one that would have sat behind the collapsed stack; in a synchronous burst like the button above, it never renders at all. <code>toast()</code> still returns an id for a dropped toast; <code>dismiss</code> and <code>update</code> on it do nothing.
+          The live queue is capped at <code>visibleToasts * 2</code> and drops the oldest past it, so a retry loop cannot grow the page without bound. A dropped toast is one that would have sat behind the collapsed stack; in a synchronous burst like the button above, it never renders at all. <code>toast()</code> still returns an id for a dropped toast; <code>toast.dismiss()</code> with that id does nothing.
         </p>
         <p className="pg-desc">
           Announcement follows visibility. A toast queued behind the collapsed stack is not on screen, so it reaches the region when it is promoted to the front, not when it is created &mdash; and expanding the stack, which reveals the whole queue, announces the rest. One <code>Toaster</code> owns the regions even if an app mounts several, so a toast is never read twice; that owner&rsquo;s own <code>visibleToasts</code> and expansion decide what is announced, which is one more reason to mount <code>Toaster</code> once.
@@ -350,7 +394,7 @@ for (let i = 1; i <= 11; i++) toast("Retry " + i)`}>
       </section>
 
       <ApiReference title="toast()" props={[
-        { name: "toast(message)", type: "function", description: "Show a default toast" },
+        { name: "toast(message, options)", type: "function", description: "Show a default toast, or update the live one that options.id names; returns the id" },
         { name: "toast.success()", type: "function", description: "Success variant" },
         { name: "toast.error()", type: "function", description: 'Error variant — role="alert", announced assertively' },
         { name: "toast.warning()", type: "function", description: "Warning variant" },

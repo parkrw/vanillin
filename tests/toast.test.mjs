@@ -886,4 +886,396 @@ export default async function run({ page, baseUrl, test, eq }) {
       await page.evaluate(() => document.documentElement.style.removeProperty("--motion-scale"))
     }
   })
+
+  const consoleErrors = async (fn) => {
+    const errors = []
+    const listen = (message) => message.type() === "error" && errors.push(message.text())
+    page.on("console", listen)
+    try {
+      await fn()
+    } finally {
+      page.off("console", listen)
+    }
+    eq(errors.join("\n"), "", "no console errors")
+  }
+
+  /** Runs in the page: ms from now until the first toast is dismissed. */
+  const lifetime = () =>
+    page.evaluate(async () => {
+      const start = performance.now()
+      while (document.querySelector(".toast:not([data-dismissed])")) await new Promise(requestAnimationFrame)
+      return performance.now() - start
+    })
+
+  await test("loading then success under one id is one toast, updated in place and announced once", async () => {
+    await clearAll()
+    await consoleErrors(async () => {
+      await page.evaluate(() => window.__toast.loading("Saving", { id: "save", description: "3 files" }))
+      await page.waitForSelector(".toast--mounted")
+      eq(await firstToast().getAttribute("data-type"), "loading", "precondition: loading")
+      eq(await firstToast().locator(".toast-description").textContent(), "3 files", "precondition: described")
+      await page.evaluate(() => {
+        window.__toastNode = document.querySelector(".toast")
+        window.__toastSaid = []
+        window.__toastObserver = new MutationObserver((records) => {
+          for (const { type, target, addedNodes } of records) {
+            const text = type === "characterData" ? target.data : [...addedNodes].map((node) => node.textContent).join("")
+            if (text) window.__toastSaid.push(text)
+          }
+        })
+        for (const region of document.querySelectorAll(".toaster-live")) {
+          window.__toastObserver.observe(region, { childList: true, characterData: true, subtree: true })
+        }
+      })
+      eq(await page.evaluate(() => window.__toast.success("Saved", { id: "save" })), "save", "returns the caller's id")
+      await page.waitForSelector('.toast[data-type="success"]')
+      const left = await lifetime()
+      eq(left > 3000, true, `lives for the Toaster's own duration, left after ${left}ms`)
+      eq(await page.evaluate(() => window.__toastSaid.join("|")), "Saved", "announced once")
+      await waitFor(async () => (await allToasts().count()) === 0, "gone")
+    })
+    await page.evaluate(() => window.__toastObserver.disconnect())
+
+    await page.evaluate(() => {
+      window.__toast.loading("Saving", { id: "save", description: "3 files" })
+      window.__toast.success("Saved", { id: "save" })
+    })
+    await page.waitForSelector(".toast")
+    eq(await allToasts().count(), 1, "one toast")
+    eq(await firstToast().getAttribute("data-type"), "success", "of type success")
+    eq((await firstToast().textContent()).trim(), "Saved", "and nothing of the loading call is left")
+    await clearAll()
+  })
+
+  await test("an update keeps the toast's node", async () => {
+    await clearAll()
+    const same = await page.evaluate(async () => {
+      const text = async (value) => {
+        while (document.querySelector(".toast-title")?.textContent !== value) await new Promise(requestAnimationFrame)
+        return document.querySelector(".toast")
+      }
+      window.__toast("Before", { id: "node" })
+      const before = await text("Before")
+      window.__toast("After", { id: "node" })
+      return (await text("After")) === before && document.querySelectorAll(".toast").length === 1
+    })
+    eq(same, true, "one toast, the same element")
+    await clearAll()
+  })
+
+  await test("an update restarts the timer, though type and duration stay the same", async () => {
+    await clearAll()
+    await page.evaluate(() => window.__toast("One", { id: "timer", duration: 1500 }))
+    await page.waitForTimeout(1000)
+    eq(await allToasts().count(), 1, "precondition: still up")
+    await page.evaluate(() => window.__toast("Two", { id: "timer", duration: 1500 }))
+    const left = await lifetime()
+    eq(left > 1200, true, `a full duration from the update, left after ${left}ms`)
+    await clearAll()
+  })
+
+  await test("an update under the pointer gives the full duration once the pointer leaves", async () => {
+    await clearAll()
+    await page.evaluate(() => window.__toast("One", { id: "hover", duration: 2000 }))
+    await page.waitForTimeout(1200)
+    const box = await firstToast().evaluate((el) => el.getBoundingClientRect().toJSON())
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.evaluate(() => window.__toast("Two", { id: "hover", duration: 2000 }))
+    await page.waitForTimeout(2300)
+    eq(await firstToast().locator(".toast-title").textContent(), "Two", "precondition: held under the pointer")
+    await page.mouse.move(0, 0)
+    const left = await lifetime()
+    eq(left > 1500, true, `left ${left}ms after the pointer did`)
+    await clearAll()
+  })
+
+  await test("a timed toast updated to loading stays", async () => {
+    await clearAll()
+    await page.evaluate(() => window.__toast("Queued", { id: "stay", duration: 700 }))
+    await page.waitForSelector(".toast")
+    await page.evaluate(() => window.__toast.loading("Working", { id: "stay" }))
+    await page.waitForTimeout(1300)
+    eq(await page.locator(".toast:not([data-dismissed]) .toast-title").textContent(), "Working", "still up past 700ms")
+    await clearAll()
+  })
+
+  await test("an id whose toast is leaving or gone creates a new toast", async () => {
+    await clearAll()
+    await page.evaluate(() => document.documentElement.style.setProperty("--motion-scale", "4"))
+    try {
+      await consoleErrors(async () => {
+        await page.evaluate(() => window.__toast("Old", { id: "again", duration: Infinity }))
+        await page.waitForSelector(".toast--mounted")
+        await settle(firstToast())
+        const titles = await page.evaluate(async () => {
+          window.__toast.dismiss("again")
+          window.__toast("New", { id: "again", duration: Infinity })
+          while (document.querySelectorAll(".toast").length < 2) await new Promise(requestAnimationFrame)
+          return [...document.querySelectorAll(".toast")].map((el) => el.textContent + (el.hasAttribute("data-dismissed") ? " leaving" : ""))
+        })
+        eq(titles.join(), "New,Old leaving", "the old one leaves beside the new one")
+        await waitFor(async () => (await allToasts().count()) === 1, "the old one goes")
+        await page.waitForTimeout(300)
+        eq(await page.locator(".toast:not([data-dismissed])").textContent(), "New", "and does not take the new one with it")
+
+        await page.evaluate(() => window.__toast.dismiss("again"))
+        await waitFor(async () => (await allToasts().count()) === 0, "dismissed by its id")
+        await page.evaluate(() => window.__toast("Third", { id: "again" }))
+        await page.waitForSelector(".toast")
+        eq(await firstToast().textContent(), "Third", "the id works again")
+      })
+    } finally {
+      await page.evaluate(() => document.documentElement.style.removeProperty("--motion-scale"))
+      await clearAll()
+    }
+  })
+
+  await test("a number is an id, and never names a toast that was given none", async () => {
+    await clearAll()
+    await consoleErrors(async () => {
+      const number = await page.evaluate(() => {
+        const number = Number(window.__toast("Unnamed", { duration: Infinity }).match(/\d+/)[0])
+        window.__toast("Row", { id: number, duration: Infinity })
+        window.__toast("Row saved", { id: String(number), duration: Infinity })
+        return number
+      })
+      await page.waitForSelector(".toast")
+      eq((await page.locator(".toast-title").allTextContents()).join(), "Row saved,Unnamed", "two toasts, one updated")
+      await page.evaluate((id) => window.__toast.dismiss(id), number)
+      await waitFor(async () => (await allToasts().count()) === 1, "one dismissed")
+      eq(await firstToast().textContent(), "Unnamed", "the unnamed one stays")
+      await clearAll()
+
+      await page.evaluate(() => {
+        const number = Number(window.__toast("First", { duration: Infinity }).match(/\d+/)[0])
+        window.__toast("Mine", { id: `toast-${number + 2}`, duration: Infinity })
+        window.__toast("Second", { duration: Infinity })
+        window.__toast("Zero", { id: 0, duration: Infinity })
+        window.__toast.dismiss(0)
+      })
+      await waitFor(async () => (await allToasts().count()) === 3, "only the toast named 0 is dismissed")
+      eq((await page.locator(".toast-title").allTextContents()).join(), "Second,Mine,First", "a toast given no id takes no other's place")
+    })
+    await clearAll()
+  })
+
+  await test("an update leaves a full queue as it is", async () => {
+    await clearAll()
+    await page.evaluate(() => {
+      for (let i = 1; i <= 6; i++) window.__toast(`Job ${i}`, { id: i, duration: Infinity })
+      window.__toast("Job 1 done", { id: 1, duration: Infinity })
+    })
+    await page.waitForSelector(".toast")
+    eq((await page.locator(".toast-title").allTextContents()).join(), "Job 6,Job 5,Job 4,Job 3,Job 2,Job 1 done", "same six, same order")
+    await clearAll()
+  })
+
+  await test("an action or cancel that updates its own toast leaves the new message up", async () => {
+    for (const kind of ["action", "cancel"]) {
+      await clearAll()
+      await page.evaluate((kind) => {
+        const onClick = () => window.__toast.success("Restored", { id: "undo", duration: Infinity })
+        window.__toast("Deleted", { id: "undo", duration: Infinity, [kind]: { label: "Undo", onClick } })
+      }, kind)
+      await page.waitForSelector(".toast--mounted")
+      await page.locator(`.toast-${kind}`).click()
+      await page.waitForSelector('.toast[data-type="success"]')
+      await page.waitForTimeout(500)
+      eq((await page.locator(".toast:not([data-dismissed])").allTextContents()).join(), "Restored", `${kind}: still up`)
+    }
+    await clearAll()
+  })
+
+  await test("an update that removes the focused button lets the timer run", async () => {
+    await clearAll()
+    await page.evaluate(() => window.__toast("Deleted", { id: "focus", duration: Infinity, action: { label: "Undo", onClick() {} } }))
+    const undo = page.locator(".toast-action")
+    await undo.waitFor()
+    await page.keyboard.press("Tab")
+    await undo.focus()
+    await page.evaluate(() => window.__toast("Too late", { id: "focus", duration: 500 }))
+    await page.waitForFunction(() => document.querySelector(".toast-title")?.textContent === "Too late")
+    await page.waitForFunction(() => !document.querySelector(".toast"), null, { timeout: 4000 })
+  })
+
+  await test("two Toasters both update the toast an id names", async () => {
+    await clearAll()
+    await page.locator('[data-pg="second-toaster"]').click()
+    try {
+      await page.locator('[data-pg="toaster-second"]').waitFor({ state: "attached" })
+      await page.evaluate(() => window.__toast.loading("Saving", { id: "both" }))
+      await waitFor(async () => (await allToasts().count()) === 2, "one in each")
+      await page.evaluate(() => window.__toast.success("Saved", { id: "both" }))
+      await page.waitForSelector('.toast[data-type="success"]')
+      eq((await page.locator(".toast-title").allTextContents()).join(), "Saved,Saved", "still one in each")
+    } finally {
+      await page.locator('[data-pg="second-toaster"]').evaluate((el) => el.click())
+      await clearAll()
+    }
+  })
+
+  await test("a React node or an Error is the message, and neither sets the type", async () => {
+    await clearAll()
+    await page.locator('[data-pg="node-message"]').click()
+    await page.waitForSelector(".toast")
+    eq(await firstToast().locator(".toast-title strong").textContent(), "v2.1", "the node renders")
+    eq(await firstToast().getAttribute("data-type"), null, "a node sets no type")
+    await clearAll()
+
+    const show = async (source) => {
+      await page.evaluate(source)
+      await page.waitForSelector(".toast")
+      const shown = {
+        title: await page.locator(".toast-title").allTextContents(),
+        type: await firstToast().getAttribute("data-type"),
+        said: await page.locator(".toaster-live").allTextContents(),
+      }
+      await clearAll()
+      return JSON.stringify(shown)
+    }
+    const expected = (title, type, said) => JSON.stringify({ title, type, said })
+    eq(await show(() => window.__toast.error(new Error("boom"))), expected(["boom"], "error", ["", "boom"]), "toast.error(err)")
+    eq(await show(() => window.__toast(new Error("boom"))), expected(["boom"], null, ["boom", ""]), "toast(err)")
+    eq(await show(() => window.__toast.error(new TypeError())), expected(["TypeError"], "error", ["", "TypeError"]), "an Error without a message shows its name")
+    eq(await show(() => window.__toast.info(0)), expected(["0"], "info", ["0", ""]), "a number")
+    eq(await show(() => window.__toast(5n)), expected(["5"], null, ["5", ""]), "a bigint")
+    eq(await show(() => window.__toast(["Row ", 2])), expected(["Row 2"], null, ["", ""]), "an array of nodes")
+    eq(await show(() => window.__toast({ title: "Plain", type: "info" })), expected(["Plain"], "info", ["Plain", ""]), "an options object")
+    eq(await show(() => window.__toast(undefined)), expected([], null, ["", ""]), "undefined throws nothing")
+  })
+
+  await test("a promise under a caller's id resolves in place, and its Error shows", async () => {
+    await clearAll()
+    await page.evaluate(() => {
+      const work = new Promise((_, reject) => { window.__toastReject = reject })
+      window.__toast.promise(work, { loading: { title: "Saving", id: "work" }, success: "Saved", error: (err) => err })
+    })
+    await page.waitForSelector('.toast[data-type="loading"]')
+    await page.evaluate(() => window.__toastReject(new Error("Disk full")))
+    await page.waitForSelector('.toast[data-type="error"]')
+    eq((await page.locator(".toast-title").allTextContents()).join(), "Disk full", "one toast, with the message")
+    await clearAll()
+  })
+
+  await test("a promise settles the toast its id names, updated meanwhile or not, and never brings back a dismissed one", async () => {
+    const start = () => page.evaluate(() => {
+      const work = new Promise((resolve) => { window.__toastResolve = resolve })
+      window.__toast.promise(work, { loading: { title: "Uploading", id: "upload" }, success: "Uploaded" })
+    })
+    await clearAll()
+    await start()
+    await page.evaluate(() => window.__toast.loading("Uploading 50%", { id: "upload" }))
+    await page.waitForFunction(() => document.querySelector(".toast-title")?.textContent === "Uploading 50%")
+    await page.evaluate(() => window.__toastResolve())
+    await page.waitForSelector('.toast[data-type="success"]')
+    eq((await page.locator(".toast-title").allTextContents()).join(), "Uploaded", "one toast, resolved")
+    await clearAll()
+
+    await start()
+    await page.waitForSelector(".toast--mounted")
+    await clearAll()
+    eq(await allToasts().count(), 0, "precondition: dismissed while pending")
+    await page.evaluate(() => window.__toastResolve())
+    await page.waitForTimeout(200)
+    eq(await allToasts().count(), 0, "stays gone")
+  })
+
+  await test("a second promise under the same id still shows its error", async () => {
+    await clearAll()
+    await page.evaluate(() => {
+      const states = { loading: { title: "Saving", id: "save" }, success: "Saved", error: "Could not save" }
+      const first = new Promise((resolve) => { window.__firstResolve = resolve })
+      const second = new Promise((_, reject) => { window.__secondReject = reject })
+      window.__toast.promise(first, states)
+      window.__toast.promise(second, states)
+      window.__firstResolve()
+    })
+    await page.waitForTimeout(5000)
+    await page.evaluate(() => window.__secondReject(new Error("offline")))
+    await page.waitForSelector('.toast[data-type="error"]', { timeout: 2000 })
+    eq(await firstToast().locator(".toast-title").textContent(), "Could not save", "the second save's failure shows")
+    await clearAll()
+  })
+
+  await test("a promise whose toast shows a custom body still shows its error", async () => {
+    await clearAll()
+    await page.evaluate(() => {
+      const work = new Promise((_, reject) => { window.__toastReject = reject })
+      window.__toast.promise(work, { loading: { title: "Uploading", id: "upload" }, success: "Uploaded", error: "Upload failed" })
+      window.__toast.custom("50% uploaded", { id: "upload", duration: Infinity })
+    })
+    await page.waitForFunction(() => document.querySelector(".toast")?.textContent === "50% uploaded")
+    await page.evaluate(() => window.__toastReject(new Error("offline")))
+    await page.waitForSelector('.toast[data-type="error"]')
+    eq((await page.locator(".toast-title").allTextContents()).join(), "Upload failed", "the failure shows")
+    await clearAll()
+  })
+
+  await test("toast() returns a number id as given", async () => {
+    await clearAll()
+    eq(await page.evaluate(() => window.__toast("Row", { id: 7 }) === 7), true, "returns the id it was given")
+    await clearAll()
+  })
+
+  await test("a custom body receives a number id as given", async () => {
+    await clearAll()
+    await page.evaluate(() => {
+      window.__toast.custom(({ id }) => `${typeof id} ${id}`, { id: 7, duration: Infinity })
+    })
+    await page.waitForSelector(".toast")
+    eq(await firstToast().textContent(), "number 7", "the callback gets the id the caller gave")
+    await clearAll()
+  })
+
+  await test("an update that changes only the custom body moves the toasts behind it", async () => {
+    await clearAll()
+    await page.evaluate(() => {
+      window.__toast("Behind", { duration: Infinity })
+      window.__toast.custom("Short", { id: "grow", duration: Infinity })
+    })
+    const measured = () => page.evaluate(() => {
+      const [front, behind] = document.querySelectorAll(".toast")
+      return { height: front.offsetHeight, offset: parseFloat(behind.style.getPropertyValue("--toast-offset")) }
+    })
+    const placed = () => waitFor(async () => {
+      const { height, offset } = await measured()
+      return offset === height + 8 && height
+    }, "the toast behind sits past the front one's height")
+    await page.waitForFunction(() => document.querySelectorAll(".toast").length === 2)
+    const before = await placed()
+    await page.evaluate(() => window.__toast.custom("Taller ".repeat(60), { id: "grow", duration: Infinity }))
+    await page.waitForFunction((before) => document.querySelector(".toast").offsetHeight > before, before)
+    await placed()
+    await clearAll()
+  })
+
+  await test("the close button shows while focus is on it or on another control in its toast", async () => {
+    await clearAll()
+    const close = page.locator(".toast-close")
+    const look = () => close.evaluate((el) => {
+      const { opacity, outlineStyle, outlineWidth } = getComputedStyle(el)
+      return [opacity, outlineStyle, outlineWidth].join(" ")
+    })
+    const opacity = (value) => waitFor(async () => (await look()).startsWith(`${value} `), `opacity ${value}`)
+    await page.evaluate(() => window.__toast("Deleted", { duration: Infinity, action: { label: "Undo", onClick() {} } }))
+    await page.waitForSelector(".toast--mounted")
+    await settle(firstToast())
+    try {
+      for (const scheme of ["light", "dark"]) {
+        await page.evaluate((dark) => document.documentElement.classList.toggle("dark", dark), scheme === "dark")
+        eq((await look()).split(" ")[0], "0", `${scheme}: hidden at rest`)
+        await page.keyboard.press("Tab")
+        await page.locator(".toast-action").focus()
+        await opacity(1)
+        eq((await look()).includes("none"), true, `${scheme}: no ring while Undo has focus`)
+        await close.focus()
+        await waitFor(async () => (await look()) === "1 solid 2px", `${scheme}: shown with its ring`)
+        await close.blur()
+        await opacity(0)
+      }
+    } finally {
+      await page.evaluate(() => document.documentElement.classList.remove("dark"))
+      await clearAll()
+    }
+  })
 }
