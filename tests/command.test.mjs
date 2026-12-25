@@ -401,6 +401,43 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
     })
   })
 
+  await test("a search set while CSS hides the list highlights the best match", async () => {
+    await mount(["ui/command/command.jsx"], ({ h, kit }) => () =>
+      h(kit.Command, { id: "palette" },
+        h("style", null, "#palette:not(:focus-within) #cl { display: none }"),
+        h(kit.CommandInput, { id: "ci", value: "ge" }),
+        h(kit.CommandList, { id: "cl" },
+          ["Grep", "Generate Report"].map((value) => h(kit.CommandItem, { key: value, value }, value)))),
+    async ({ at }) => {
+      eq(await at("#cl").evaluate((el) => getComputedStyle(el).display), "none", "hidden before focus")
+      await at("#ci").focus()
+      eq((await painted("#cl")).join(","), "Generate Report,Grep", "best match paints first")
+      eq(await highlighted(), "Generate Report", "and is highlighted")
+    })
+  })
+
+  await test("notes after contents-wrapped items stay below the ranked rows", async () => {
+    await mount(["ui/command/command.jsx"], ({ h, kit }) => () =>
+      h(kit.Command, null,
+        h(kit.CommandInput, { id: "ci" }),
+        h(kit.CommandList, { id: "cl" },
+          h(kit.CommandGroup, { heading: "Tools" },
+            h("div", { style: { display: "contents" } },
+              ["Grep", "Generate Report"].map((value) => h(kit.CommandItem, { key: value, value }, value)),
+              h("p", { className: "note" }, "inside the wrapper")),
+            h("p", { className: "note" }, "after it")))),
+    async ({ at }) => {
+      const notesLast = () => at("#cl").evaluate((el) => {
+        const top = Math.min(...[...el.querySelectorAll(".note")].map((note) => note.getBoundingClientRect().top))
+        return [...el.querySelectorAll('[role="option"]:not([hidden])')].every((row) => row.getBoundingClientRect().bottom <= top)
+      })
+      eq(await notesLast(), true, "below the rows with no search")
+      await at("#ci").fill("ge")
+      eq((await painted("#cl")).join(","), "Generate Report,Grep", "both rows match and rank")
+      eq(await notesLast(), true, "still below the rows while searching")
+    })
+  })
+
   await test("Enter that confirms an IME composition runs no command", async () => {
     await mount(["ui/command/command.jsx"], ({ h, kit, log }) => () =>
       h(kit.Command, null, h(kit.CommandInput, { id: "ci" }), h(kit.CommandList, null, h(kit.CommandItem, { value: "deploy", onSelect: () => log.push("ran") }, "Deploy"))),

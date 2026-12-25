@@ -34,11 +34,12 @@ const boxesOf = (el) =>
   })
 
 /** Visible options as they paint. CSS `order` counts only among the boxes of a
- * flex or grid container, so each level sorts by its own display. */
+ * flex or grid container, so each level sorts by its own display. A list under
+ * `display: none` sorts as the flex column it opens as. */
 function getRows(el) {
   if (!el) return []
   const boxes = boxesOf(el)
-  if (/flex|grid/.test(getComputedStyle(el).display)) boxes.sort((a, b) => orderOf(a) - orderOf(b))
+  if (/flex|grid|none/.test(getComputedStyle(el).display)) boxes.sort((a, b) => orderOf(a) - orderOf(b))
   return boxes.flatMap((box) => (box.matches('[role="option"]') ? box : getRows(box)))
 }
 

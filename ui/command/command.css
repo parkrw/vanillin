@@ -101,7 +101,7 @@
 }
 
 /* Anything else authored after an item stays below the ranked rows. */
-.command-group[data-ranked] > .command-item ~ :not(.command-item) {
+.command-group[data-ranked] :is(.command-item, :has(.command-item)) ~ :not(.command-item) {
   order: 2147483647;
 }
 
