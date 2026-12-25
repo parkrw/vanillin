@@ -913,7 +913,7 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     eq(await texts(order.locator(".ck-slider-row").first().locator(".slider-tick")), "0 | 2.5K | 5K | 7.5K | 10K")
     const trackBox = await rect(order.locator(".ck-slider-row").first().locator(".slider-track"))
     const lastTick = await rect(order.locator(".ck-slider-row").first().locator(".slider-tick").last())
-    near(lastTick.x + lastTick.width / 2, trackBox.x + trackBox.width, 2, "the last tick sits under the track's end")
+    near(lastTick.x + lastTick.width / 2, trackBox.x + trackBox.width - 8, 2, "the last tick sits under the thumb's center at the maximum")
     eq(await order.locator(".ck-storage-mix-total").textContent(), "750 GB · $45.00/mo")
     eq(await order.locator(".ck-storage-mix-seg").count(), 2, "only tiers holding storage draw a segment")
     eq(await order.locator(".ck-order-draw").textContent(), "Boot volumes for the machines below take 40 GB of the 750 GB provisioned.")
