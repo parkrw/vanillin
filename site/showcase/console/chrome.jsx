@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useState } from "react"
 import { Avatar, AvatarFallback } from "../../../ui/avatar/avatar.jsx"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "../../../ui/collapsible/collapsible.jsx"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "../../../ui/dropdown-menu/dropdown-menu.jsx"
@@ -56,11 +56,6 @@ function ContextPill({ label, value, options, onChange, menuLabel }) {
 
 export function ConsoleTopbar({ project, setProject, region, setRegion, orderHref, onOpenPalette, isDark, onIsDarkChange }) {
   const hint = searchHint()
-  /* addToast never collapses ids — a repeated id would leave several toasts
-     sharing one, and dismiss filters on equality, so it would then clear them
-     all. Keep the last id and dismiss it instead, so repeated clicks show one
-     hint rather than a stack. */
-  const lastHint = useRef(null)
   const [moon, setMoon] = useState(false)
   const flipLamp = (next) => {
     setMoon(next)
@@ -81,8 +76,7 @@ export function ConsoleTopbar({ project, setProject, region, setRegion, orderHre
           aria-describedby="ck-search-hint"
           onClick={() => {
             onOpenPalette()
-            if (lastHint.current) toast.dismiss(lastHint.current)
-            lastHint.current = toast(hint)
+            toast(hint, { id: "search-hint" })
           }}
         >
           <SearchIcon />
