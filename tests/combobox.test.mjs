@@ -523,19 +523,22 @@ export default async function run({ page, baseUrl, test, eq, near, repoRoot }) {
   })
 
   // The options' state lives in the owner or in a component inside the list,
-  // which re-renders without the owner or the Combobox.
-  const loaded = (home) => ({ toString: () => `({ React, h, kit, log, probe }) => {
+  // which re-renders without the owner or the Combobox. A leading "-" disables.
+  const loaded = (home, props = "autoHighlight: true", key = "v") => ({ toString: () => `({ React, h, kit, log, probe }) => {
     const useOptions = () => {
       const [values, setValues] = React.useState([])
       probe.show = setValues
-      return values.map((v) => h(kit.ComboboxItem, { key: v, value: v, disabled: v.startsWith("-") }, v))
+      return values.map((given, i) => {
+        const v = given.replace("-", "")
+        return h(kit.ComboboxItem, { key: ${key}, value: v, disabled: given !== v }, v)
+      })
     }
     const Inner = () => useOptions()
     return () => {
       const [, render] = React.useReducer((count) => count + 1, 0)
       probe.render = render
       const options = ${home === "owner" ? "useOptions()" : "h(Inner)"}
-      return h(kit.Combobox, { autoHighlight: true }, h(kit.ComboboxInput, { id: "cb" }),
+      return h(kit.Combobox, { ${props} }, h(kit.ComboboxInput, { id: "cb" }),
         h(kit.ComboboxContent, null, h(kit.ComboboxEmpty, { id: "none" }, "None"), h(kit.ComboboxList, null, options)))
     }
   }` })
@@ -565,17 +568,74 @@ export default async function run({ page, baseUrl, test, eq, near, repoRoot }) {
         eq(await highlighted(), "grape", `${home}: a render that changes no option leaves the highlight`)
         await show(["apex", "pear", "grape"])
         await waitHighlighted("apex")
+        await show(["pear", "grape", "apex"])
+        await waitHighlighted("pear")
+        await show(["-pear", "grape", "apex"])
+        await waitHighlighted("grape")
       })
     }
   })
 
-  await test("autoHighlight follows a new order of the same options", async () => {
-    await mount(boxPath, loaded("owner"), async ({ at }) => {
+  await test("autoHighlight returns to the first match when options keyed by index change", async () => {
+    await mount(boxPath, loaded("list", "autoHighlight: true", "i"), async ({ at }) => {
       await at("#cb").fill("pe")
       await show(["pear", "grape"])
       await waitHighlighted("pear")
-      await show(["grape", "pear"])
+      await page.keyboard.press("ArrowDown")
       await waitHighlighted("grape")
+      await show(["apex", "pepper"])
+      await waitHighlighted("apex")
+    })
+  })
+
+  await test("without autoHighlight a highlight stays on its option until that option goes", async () => {
+    await mount(boxPath, loaded("list", ""), async ({ at }) => {
+      await at("#cb").fill("pe")
+      await show(["pear", "grape"])
+      await at('[data-value="grape"]').waitFor()
+      await twoFrames()
+      eq(await highlighted(), null, "nothing is highlighted unasked")
+      await page.keyboard.press("ArrowDown")
+      await page.keyboard.press("ArrowDown")
+      await waitHighlighted("grape")
+      await show(["apex", "grape", "pear"])
+      await at('[data-value="apex"]').waitFor()
+      await twoFrames()
+      eq(await highlighted(), "grape")
+      await show(["apex", "-grape", "pear"])
+      await waitHighlighted(null)
+    })
+  })
+
+  await test("under autoHighlight a new query highlights and shows the first match of a scrolled list", async () => {
+    await mount(boxPath, loaded("owner"), async ({ at }) => {
+      await show(Array.from({ length: 60 }, (_, i) => `pear ${i}`))
+      await at("#cb").fill("p")
+      await waitHighlighted("pear 0")
+      await page.keyboard.press("End")
+      await waitHighlighted("pear 59")
+      const scrolled = () => at(".combobox-content").evaluate((el) => el.scrollTop)
+      eq((await scrolled()) > 0, true, "precondition: the last option scrolled into view")
+      await page.keyboard.type("e")
+      await waitHighlighted("pear 0")
+      eq(await scrolled(), 0)
+    })
+  })
+
+  await test("multiple: a pick keeps the highlight, and a value named like an Object.prototype key toggles", async () => {
+    await mount(boxPath, loaded("owner", "autoHighlight: true, multiple: true, onValueChange: (next) => log.push(next)"), async ({ at, log }) => {
+      await show(["constructor", "__proto__"])
+      await at("#cb").fill("o")
+      await waitHighlighted("constructor")
+      await page.keyboard.press("ArrowDown")
+      await page.keyboard.press("Enter")
+      await at(".combobox-chip").waitFor()
+      eq((await at(".combobox-chip").textContent()).trim(), "__proto__")
+      await twoFrames()
+      eq(await highlighted(), "__proto__")
+      await page.keyboard.press("Enter")
+      await at(".combobox-chip").waitFor({ state: "detached" })
+      eq(await log(), '[["__proto__"],[]]')
     })
   })
 
@@ -583,7 +643,7 @@ export default async function run({ page, baseUrl, test, eq, near, repoRoot }) {
     await mount(boxPath, loaded("owner"), async ({ at }) => {
       await show(["-pear", "-grape"])
       await at("#cb").fill("pe")
-      await at('[data-value="-pear"]').waitFor()
+      await at('[data-value="pear"]').waitFor()
       await twoFrames()
       eq(await at("#none").count(), 0)
       await page.keyboard.press("ArrowDown")
@@ -645,6 +705,16 @@ export default async function run({ page, baseUrl, test, eq, near, repoRoot }) {
       const now = getComputedStyle(document.querySelector("#panel"))
       return now.display === display && now.opacity === opacity
     }, [display, opacity], { timeout: 5000 })
+
+  await test("Backspace under an owner who keeps the value reports it and the label returns", async () => {
+    await mount(boxPath, combobox('{ showClear: true, value: "apple", onValueChange: (next) => log.push(next) }'), async ({ at, log }) => {
+      await at("#cb").fill("")
+      await page.keyboard.press("Backspace")
+      eq(await log(), '[""]')
+      await page.keyboard.press("Escape")
+      await page.waitForFunction(() => document.querySelector("#cb").value === "Apple", null, { timeout: 5000 })
+    })
+  })
 
   await test("a closed list is gone, whatever display its author sets", async () => {
     for (const look of looks) {

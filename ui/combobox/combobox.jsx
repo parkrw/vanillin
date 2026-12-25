@@ -6,10 +6,10 @@ import {
   useId,
   useImperativeHandle,
   useLayoutEffect,
-  useReducer,
   useRef,
   useState,
 } from "react"
+import { flushSync } from "react-dom"
 import { cn } from "../../lib/cn.js"
 import { Chip } from "../badge/badge.jsx"
 import { useControllableState } from "../../lib/use-controllable-state.js"
@@ -82,7 +82,6 @@ export function Combobox({
   const [query, setQuery] = useState("")
   const [highlightedId, setHighlightedId] = useState(null)
   const [empty, setEmpty] = useState(false)
-  const [, optionsChanged] = useReducer((count) => count + 1, 0)
   const anchorRef = useRef(null)
   const inputRef = useRef(null)
   const contentRef = useRef(null)
@@ -209,7 +208,6 @@ export function Combobox({
         resetHighlight,
         empty,
         setEmpty,
-        optionsChanged,
         anchorRef,
         inputRef,
         contentRef,
@@ -580,18 +578,30 @@ export function ComboboxContent({
 
   // Post-render, after items toggled `hidden` for the new query: empty
   // state, stale-highlight cleanup, and autoHighlight of the first match.
-  const matchedRef = useRef("")
   useLayoutEffect(() => {
     const el = contentRef.current
     if (!el) return
-    setEmpty(query !== "" && !el.querySelector('[role="option"]:not([hidden])'))
-    const ids = getOptions(el).map((opt) => opt.id)
-    const matched = [query, ...ids].join("\n")
-    if (matched === matchedRef.current) return
-    matchedRef.current = matched
-    if (autoHighlight && query !== "") resetHighlight()
-    else setHighlightedId((id) => (ids.includes(id) ? id : null))
-  })
+    const highlightsFirst = autoHighlight && query !== ""
+    let matched
+    const sync = () => {
+      setEmpty(query !== "" && !el.querySelector('[role="option"]:not([hidden])'))
+      const options = getOptions(el)
+      const next = JSON.stringify(options.map((opt) => [opt.id, opt.dataset.value]))
+      if (next === matched) return
+      matched = next
+      if (highlightsFirst) resetHighlight()
+      else setHighlightedId((id) => (options.some((opt) => opt.id === id) ? id : null))
+    }
+    sync()
+    if (highlightsFirst) el.scrollTop = 0
+    const observer = new MutationObserver(() => flushSync(sync))
+    observer.observe(el, {
+      subtree: true,
+      childList: true,
+      attributeFilter: ["hidden", "aria-disabled", "data-value"],
+    })
+    return () => observer.disconnect()
+  }, [query, autoHighlight, resetHighlight, contentRef, setEmpty, setHighlightedId])
 
   return (
     <div
@@ -653,7 +663,6 @@ export function ComboboxItem({
     resetHighlight,
     multiple,
     registerLabel,
-    optionsChanged,
     matches,
     selectValue,
   } = useContext(ComboboxContext)
@@ -675,11 +684,6 @@ export function ComboboxItem({
   }, [itemValue, textValue, registerLabel, children])
 
   const visible = matches(label)
-
-  useLayoutEffect(() => {
-    optionsChanged()
-    return optionsChanged
-  }, [visible, disabled, optionsChanged])
 
   const handleClick = (event) => {
     onClick?.(event)
