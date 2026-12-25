@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { cn } from "../../lib/cn.js"
 import { useControllableState } from "../../lib/use-controllable-state.js"
-import { useDirection } from "../../lib/direction.jsx"
+import { useDirection, useLocale } from "../../lib/direction.jsx"
 import { composeHandlers } from "../../lib/compose-handlers.js"
 import { useComposedRefs } from "../../lib/compose-refs.js"
 
 /* ---------- dates: native Date at local midnight, no library ---------- */
 
+const isDate = (date) => !!date && !isNaN(date)
 const startOfDay = (date) => new Date(date.getFullYear(), date.getMonth(), date.getDate())
 const startOfMonth = (date) => new Date(date.getFullYear(), date.getMonth(), 1)
 const addDays = (date, count) =>
@@ -88,7 +89,6 @@ function buildWeeks(month, weekStartsOn) {
  */
 export function Calendar({
   mode = "single",
-  selected,
   defaultSelected,
   onSelect,
   month,
@@ -101,28 +101,32 @@ export function Calendar({
   startMonth,
   endMonth,
   disabled,
-  locale,
+  locale: localeProp,
   weekStartsOn,
   buttonVariant = "ghost",
   className,
-  ...props
+  ...rest
 }) {
+  const { selected, ...props } = rest
   const rootRef = useRef(null)
   const refs = useComposedRefs(rootRef, props.ref)
   const pendingFocusRef = useRef(null)
   const captionId = useId()
   const direction = useDirection()
+  const providerLocale = useLocale()
+  const locale = localeProp ?? providerLocale
   const today = useMemo(() => startOfDay(new Date()), [])
 
+  const held = useMemo(() => datesIn(mode, selected), [mode, selected])
   const [value, setValue] = useControllableState({
-    value: selected,
-    defaultValue: defaultSelected,
+    value: "selected" in rest ? held : undefined,
+    defaultValue: datesIn(mode, defaultSelected),
     onChange: onSelect,
   })
 
   const [displayed, setDisplayed] = useControllableState({
-    value: month === undefined ? undefined : startOfMonth(month),
-    defaultValue: startOfMonth(defaultMonth ?? firstSelectedDate(mode, selected ?? defaultSelected) ?? today),
+    value: isDate(month) ? startOfMonth(month) : undefined,
+    defaultValue: startOfMonth([defaultMonth, firstSelectedDate(mode, value), today].find(isDate)),
     onChange: onMonthChange,
   })
 
@@ -479,8 +483,8 @@ function CalendarDropdowns({ month, captionId, locale, startMonth, endMonth, onM
     return Array.from({ length: 12 }, (_, index) => format.format(new Date(2024, index, 1)))
   }, [locale])
 
-  const firstYear = (startMonth ?? new Date(month.getFullYear() - 10, 0, 1)).getFullYear()
-  const lastYear = (endMonth ?? new Date(month.getFullYear() + 10, 11, 1)).getFullYear()
+  const firstYear = isDate(startMonth) ? startMonth.getFullYear() : month.getFullYear() - 10
+  const lastYear = isDate(endMonth) ? endMonth.getFullYear() : month.getFullYear() + 10
   const years = Array.from({ length: lastYear - firstYear + 1 }, (_, index) => firstYear + index)
 
   return (
@@ -517,6 +521,7 @@ export function CalendarDayButton({ date, label, modifiers, className, ...props 
   return (
     <button
       type="button"
+      role="gridcell"
       aria-label={label}
       aria-selected={modifiers.selected ? "true" : undefined}
       aria-disabled={modifiers.disabled ? "true" : undefined}
@@ -555,6 +560,14 @@ function ChevronIcon({ orientation }) {
       <path d={orientation === "start" ? "m15 18-6-6 6-6" : "m9 18 6-6-6-6"} />
     </svg>
   )
+}
+
+function datesIn(mode, value) {
+  if (!value) return null
+  if (mode === "multiple") return value.filter(isDate)
+  if (mode === "range")
+    return { from: isDate(value.from) ? value.from : undefined, to: isDate(value.to) ? value.to : undefined }
+  return isDate(value) ? value : null
 }
 
 function firstSelectedDate(mode, value) {

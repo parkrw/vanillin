@@ -253,14 +253,14 @@ const [date, setDate] = useState(new Date())
 
       <ApiReference props={[
         { name: "mode", type: '"single" | "multiple" | "range"', description: "Selection mode" },
-        { name: "selected", type: "Date | Date[] | { from: Date, to?: Date }", description: "Current selection (controlled)" },
+        { name: "selected", type: "Date | Date[] | { from: Date, to?: Date } | null", description: "Current selection. Passing the prop makes the calendar controlled, and undefined, null or an invalid Date is then no selection" },
         { name: "defaultSelected", type: "Date | Date[] | { from: Date, to?: Date }", description: "Initial selection (uncontrolled)" },
-        { name: "onSelect", type: "(value) => void", description: "Called when selection changes" },
+        { name: "onSelect", type: "(value) => void", description: "Called when selection changes; clicking the selected day in single mode passes undefined" },
         { name: "month", type: "Date", description: "Controlled displayed month" },
         { name: "defaultMonth", type: "Date", description: "Initial displayed month (uncontrolled)" },
         { name: "onMonthChange", type: "(month: Date) => void", description: "Called when the displayed month changes" },
         { name: "disabled", type: "Matcher | Matcher[]", description: "Days to disable: date, range, dayOfWeek, or function" },
-        { name: "locale", type: "string", description: "BCP 47 locale for weekday names and formatting" },
+        { name: "locale", type: "string", description: "BCP 47 locale for the caption, weekday names and week start; unset, it follows the nearest DirectionProvider's, then the browser's" },
         { name: "weekStartsOn", type: "number", description: "Override the locale's first day of week (0=Sunday)" },
         { name: "numberOfMonths", type: "number", default: "1", description: "Number of month grids to display" },
         { name: "captionLayout", type: '"label" | "dropdown"', default: '"label"', description: "Month/year navigation style" },

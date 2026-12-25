@@ -5,15 +5,18 @@ import { useControllableState } from "../../lib/use-controllable-state.js"
 import { parseDate, formatDateLocale } from "../../lib/parse-date.js"
 import { composeHandlers } from "../../lib/compose-handlers.js"
 import { useComposedRefs } from "../../lib/compose-refs.js"
+import { useFormReset } from "../../lib/use-form-reset.js"
+
+const dateOrNull = (date) => (date && !isNaN(date) ? date : null)
 
 /**
  * DateInput — a typeable date field that parses natural language and
- * numeric dates on blur, reformats to the locale's canonical form,
+ * numeric dates on blur or Enter, reformats to the locale's canonical form,
  * and announces its interpretation via a live region.
  *
  * Props:
  *   value / defaultValue  — controlled / uncontrolled Date
- *   onChange              — (date: Date | null) => void
+ *   onValueChange         — (date: Date | null) => void
  *   locale                — BCP 47 tag
  *   placeholder           — input placeholder
  *   className             — extra class on the wrapper
@@ -23,7 +26,7 @@ import { useComposedRefs } from "../../lib/compose-refs.js"
 export function DateInput({
   value,
   defaultValue,
-  onChange,
+  onValueChange,
   locale: localeProp,
   placeholder = "Type a date…",
   className,
@@ -37,11 +40,13 @@ export function DateInput({
   const autoId = useId()
   const liveId = idProp ? `${idProp}-live` : `${autoId}-live`
 
-  const [date, setDate] = useControllableState({
+  const initial = dateOrNull(defaultValue)
+  const [held, setDate] = useControllableState({
     value,
-    defaultValue: defaultValue ?? null,
-    onChange,
+    defaultValue: initial,
+    onChange: onValueChange,
   })
+  const date = dateOrNull(held)
 
   const shown = date ? formatDateLocale(date, locale) : ""
   // The raw text the user sees — kept separate from the Date value
@@ -62,25 +67,33 @@ export function DateInput({
     }
   }
 
+  useFormReset(inputRef, () => {
+    if (value === undefined)
+      setDate((prev) => (prev?.getTime() === initial?.getTime() ? prev : initial))
+    setError(null)
+    setAnnouncement("")
+    setSyncedShown(null)
+  })
+
   function handleChange(e) {
     setText(e.target.value)
     // Clear error while typing
     if (error) setError(null)
   }
 
-  function handleBlur() {
+  function commit() {
     const trimmed = text.trim()
     if (trimmed === shown) {
       setText(shown)
       setAnnouncement(shown && `Date set to ${shown}`)
-      return
+      return true
     }
     if (!trimmed) {
       // Clearing the field
       setDate(null)
       setError(null)
       setAnnouncement("")
-      return
+      return true
     }
 
     const result = parseDate(trimmed, { locale })
@@ -98,13 +111,12 @@ export function DateInput({
       setError("Unrecognised date format")
       setAnnouncement("Unrecognised date format")
     }
+    return !!result
   }
 
   function handleKeyDown(e) {
-    if (e.key === "Enter" && !e.nativeEvent.isComposing && e.keyCode !== 229) {
-      // Parse on Enter as well
-      inputRef.current?.blur()
-    }
+    if (e.key === "Enter" && !e.nativeEvent.isComposing && e.keyCode !== 229 && !commit())
+      e.preventDefault()
   }
 
   return (
@@ -114,7 +126,6 @@ export function DateInput({
         inputMode="text"
         className="date-input-field"
         value={text}
-        onChange={handleChange}
         placeholder={placeholder}
         disabled={disabled}
         aria-invalid={error ? "true" : undefined}
@@ -122,8 +133,9 @@ export function DateInput({
         id={idProp}
         {...rest}
         ref={refs}
+        onChange={composeHandlers(rest.onChange, handleChange)}
         onBlur={(event) => {
-          handleBlur()
+          commit()
           onBlur?.(event)
         }}
         onKeyDown={composeHandlers(rest.onKeyDown, handleKeyDown)}

@@ -257,7 +257,7 @@ const [date, setDate] = useState()
         { name: "defaultMonth", type: "Date", description: "Initially visible month" },
         { name: "startMonth", type: "Date", description: "Earliest navigable month" },
         { name: "endMonth", type: "Date", description: "Latest navigable month" },
-        { name: "locale", type: "string", default: '"en-US"', description: "BCP 47 locale for month/day names" },
+        { name: "locale", type: "string", description: "BCP 47 locale for month/day names; unset, it follows the nearest DirectionProvider's, then the browser's" },
       ]} />
     </>
   )
