@@ -513,6 +513,68 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     })
   })
 
+  await test("a parent that takes the date late hears each entry once and never replaces newer typing", async () => {
+    await mount(["ui/date-input/date-input.jsx"], ({ React, h, kit, log, probe }) => () => {
+      const [date, setDate] = React.useState(() => new Date(2026, 0, 15))
+      probe.set = (day) => setDate(day && new Date(2026, 2, day))
+      return h("div", null,
+        h(kit.DateInput, { value: date, onValueChange: (next) => log.push(next && next.getDate()) }),
+        h("b", null, date ? String(date.getDate()) : "none"))
+    }, async ({ at, log }) => {
+      const field = at("input")
+      const land = async (day) => {
+        await page.evaluate((day) => window.__probe.set(day), day)
+        await page.waitForFunction((day) => document.querySelector("#probe b").textContent === String(day ?? "none"), day)
+      }
+      await field.fill("soonish")
+      await field.press("Enter")
+      await field.blur()
+      eq(await log(), "[null]", "Enter then blur is one report of a lost date")
+      await field.fill("3/4/2026")
+      await land(null)
+      eq(await field.inputValue(), "3/4/2026", "the correction being typed stays")
+      await field.press("Enter")
+      await field.blur()
+      eq(await log(), "[null,4]", "and one report of a new one")
+      await field.fill("3/5/2026")
+      await land(4)
+      eq(await field.inputValue(), "3/5/2026", "typing past a date that lands stays too")
+      await field.blur()
+      eq(await log(), "[null,4,5]")
+      await land(20)
+      eq(await field.inputValue(), "Mar 20, 2026", "a date the field never asked for replaces the text")
+      await land(5)
+      eq(await field.inputValue(), "Mar 5, 2026", "even one it asked for before")
+    })
+  })
+
+  await test("text put back to the held date while another is pending ends on the date that lands", async () => {
+    await mount(["ui/date-input/date-input.jsx"], ({ React, h, kit, probe }) => () => {
+      const [date, setDate] = React.useState(() => new Date(2026, 0, 15))
+      probe.set = () => setDate(new Date(2026, 2, 4))
+      return h(kit.DateInput, { value: date, onValueChange: () => {} })
+    }, async ({ at }) => {
+      await at("input").fill("3/4/2026")
+      await at("input").press("Enter")
+      await at("input").fill("Jan 15, 2026")
+      await at("input").press("Enter")
+      await page.evaluate(() => window.__probe.set())
+      await page.waitForFunction(() => document.querySelector("#probe input").value === "Mar 4, 2026")
+    })
+  })
+
+  await test("junk retyped after an edit is marked invalid again", async () => {
+    await mount(["ui/date-input/date-input.jsx"], ({ h, kit }) => () => h(kit.DateInput, {}), async ({ at }) => {
+      await at("input").fill("soonish")
+      await at("input").blur()
+      await at("input").fill("soon")
+      eq(await at("input").getAttribute("aria-invalid"), null, "precondition: typing clears the error")
+      await at("input").fill("soonish")
+      await at("input").blur()
+      eq(await at("input").getAttribute("aria-invalid"), "true")
+    })
+  })
+
   await test("Enter on text that is no date submits nothing and keeps the text", async () => {
     await mount(["ui/date-input/date-input.jsx"], ({ h, kit, log }) => () =>
       h("form", { onSubmit: (event) => { event.preventDefault(); log.push("submitted") } },

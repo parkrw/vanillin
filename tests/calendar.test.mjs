@@ -536,6 +536,34 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
     })
   })
 
+  await test("a locale whose calendar has other months still names the grid's own", async () => {
+    await mount(["ui/calendar/calendar.jsx", "lib/direction.jsx"], ({ h, kit }) => () =>
+      ["fa-IR", "th-TH"].map((locale) =>
+        h(kit.DirectionProvider, { key: locale, locale },
+          h(kit.Calendar, { className: `${locale} label`, selected: new Date(2026, 0, 15), defaultMonth: new Date(2026, 0, 1) }),
+          h(kit.Calendar, { className: `${locale} menu`, captionLayout: "dropdown", defaultMonth: new Date(2026, 0, 1) }))),
+    async ({ at }) => {
+      const engine = await page.evaluate(() => {
+        const format = (locale, options) => new Intl.DateTimeFormat(locale, options).format(new Date(2026, 0, 1))
+        return {
+          calendar: new Intl.DateTimeFormat("fa-IR").resolvedOptions().calendar,
+          persian: format("fa-IR", { month: "long", year: "numeric" }),
+          january: format("fa-IR", { calendar: "gregory", month: "long", year: "numeric" }),
+          short: format("fa-IR", { calendar: "gregory", month: "short" }),
+          thai: format("th-TH", { month: "long", year: "numeric" }),
+        }
+      })
+      eq(engine.calendar, "persian", "precondition: the locale's own calendar is not Gregorian")
+      const caption = (locale) => at(`.${locale}.label .calendar-caption-label`).textContent()
+      eq(await caption("fa-IR"), engine.january, "January, not the Persian month it starts in")
+      eq((await caption("fa-IR")) === engine.persian, false)
+      eq(await at('.fa-IR.menu [aria-label="Month"] option').first().textContent(), engine.short, "the menu agrees")
+      const label = await at('.fa-IR.label [aria-selected="true"]').getAttribute("aria-label")
+      eq(label.startsWith("۱۵"), true, `the 15th is read as the 15th: ${label}`)
+      eq(await caption("th-TH"), engine.thai, "Thai keeps its Buddhist year over the same months")
+    })
+  })
+
   for (const timezoneId of ["Europe/Berlin", "America/Los_Angeles"]) {
     await test(`in ${timezoneId} the day and range print as picked`, async () => {
       const context = await page.context().browser().newContext({ timezoneId })

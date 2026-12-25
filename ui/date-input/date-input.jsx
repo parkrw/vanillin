@@ -55,12 +55,15 @@ export function DateInput({
   const [error, setError] = useState(null)
   const [announcement, setAnnouncement] = useState("")
   const [syncedShown, setSyncedShown] = useState(shown)
+  const [awaitedShown, setAwaitedShown] = useState(null)
+  const [edited, setEdited] = useState(false)
   const inputRef = useRef(null)
   const refs = useComposedRefs(inputRef, rest.ref)
 
   if (shown !== syncedShown) {
     setSyncedShown(shown)
-    if (shown ? text !== shown || error : text && !error) {
+    setAwaitedShown(null)
+    if (shown !== awaitedShown && (text !== shown || error)) {
       setText(shown)
       setError(null)
       setAnnouncement("")
@@ -72,17 +75,21 @@ export function DateInput({
       setDate((prev) => (prev?.getTime() === initial?.getTime() ? prev : initial))
     setError(null)
     setAnnouncement("")
+    setAwaitedShown(null)
     setSyncedShown(null)
   })
 
   function handleChange(e) {
     setText(e.target.value)
+    setEdited(true)
     // Clear error while typing
     if (error) setError(null)
   }
 
   function commit() {
     const trimmed = text.trim()
+    setEdited(false)
+    setAwaitedShown(null)
     if (trimmed === shown) {
       setText(shown)
       setAnnouncement(shown && `Date set to ${shown}`)
@@ -91,6 +98,7 @@ export function DateInput({
     if (!trimmed) {
       // Clearing the field
       setDate(null)
+      setAwaitedShown("")
       setError(null)
       setAnnouncement("")
       return true
@@ -102,12 +110,14 @@ export function DateInput({
       setDate(result.date)
       const formatted = formatDateLocale(result.date, locale)
       setText(formatted)
+      setAwaitedShown(formatted)
       setError(null)
       // Announce interpretation for screen readers
       setAnnouncement(`Date set to ${formatted}`)
     } else {
       // Keep the text as-is, mark invalid
       if (date) setDate(null)
+      setAwaitedShown("")
       setError("Unrecognised date format")
       setAnnouncement("Unrecognised date format")
     }
@@ -135,7 +145,7 @@ export function DateInput({
         ref={refs}
         onChange={composeHandlers(rest.onChange, handleChange)}
         onBlur={(event) => {
-          commit()
+          if (edited || awaitedShown === null) commit()
           onBlur?.(event)
         }}
         onKeyDown={composeHandlers(rest.onKeyDown, handleKeyDown)}

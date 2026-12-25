@@ -38,6 +38,11 @@ function firstDayOfWeek(locale) {
   }
 }
 
+function gridCalendar(locale) {
+  const { calendar } = new Intl.DateTimeFormat(locale).resolvedOptions()
+  return ["buddhist", "japanese", "roc"].includes(calendar) ? calendar : "gregory"
+}
+
 /**
  * react-day-picker's matcher shapes: a date, a list, a predicate, an
  * inclusive `{ from, to }` range, an exclusive `{ before, after }` interval,
@@ -117,9 +122,8 @@ export function Calendar({
   const locale = localeProp ?? providerLocale
   const today = useMemo(() => startOfDay(new Date()), [])
 
-  const held = useMemo(() => datesIn(mode, selected), [mode, selected])
   const [value, setValue] = useControllableState({
-    value: "selected" in rest ? held : undefined,
+    value: "selected" in rest ? datesIn(mode, selected) : undefined,
     defaultValue: datesIn(mode, defaultSelected),
     onChange: onSelect,
   })
@@ -134,15 +138,15 @@ export function Calendar({
   const [hovered, setHovered] = useState(null)
   const weekStart = weekStartsOn ?? firstDayOfWeek(locale)
 
-  const formatters = useMemo(
-    () => ({
-      caption: new Intl.DateTimeFormat(locale, { month: "long", year: "numeric" }),
+  const formatters = useMemo(() => {
+    const calendar = gridCalendar(locale)
+    return {
+      caption: new Intl.DateTimeFormat(locale, { calendar, month: "long", year: "numeric" }),
       weekdayShort: new Intl.DateTimeFormat(locale, { weekday: "short" }),
       weekdayLong: new Intl.DateTimeFormat(locale, { weekday: "long" }),
-      day: new Intl.DateTimeFormat(locale, { dateStyle: "long" }),
-    }),
-    [locale]
-  )
+      day: new Intl.DateTimeFormat(locale, { calendar, dateStyle: "long" }),
+    }
+  }, [locale])
 
   const outOfBounds = useCallback(
     (date) =>
@@ -479,7 +483,7 @@ function CalendarMonth({
 
 function CalendarDropdowns({ month, captionId, locale, startMonth, endMonth, onMonthChange }) {
   const monthNames = useMemo(() => {
-    const format = new Intl.DateTimeFormat(locale, { month: "short" })
+    const format = new Intl.DateTimeFormat(locale, { calendar: gridCalendar(locale), month: "short" })
     return Array.from({ length: 12 }, (_, index) => format.format(new Date(2024, index, 1)))
   }, [locale])
 
