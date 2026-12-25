@@ -706,6 +706,44 @@ export default async function run({ page, baseUrl, test, eq, repoRoot, engine })
     }
   })
 
+  for (const closed of ["under", "over"]) {
+    await test(`focus stays put when the ${closed} dialog is shown again`, async () => {
+      await mount(["ui/dialog/dialog.jsx"], ({ h, kit }) => () =>
+        h("div", null,
+          h(kit.Dialog, { open: true }, h(kit.DialogContent, { id: "under", "aria-label": "Under" }, "Saving")),
+          h(kit.Dialog, { open: true }, h(kit.DialogContent, { id: "over", "aria-label": "Over" },
+            h("input", { id: "first" }), h("input", { id: "second" })))),
+      async () => {
+        await page.locator("#second").focus()
+        eq(await page.evaluate(() => document.activeElement.id), "second", "precondition: the second field holds focus")
+        await forceClose(`#${closed}`)
+        await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 60)))
+        eq(await page.locator("#over:modal").count(), 1, "precondition: still modal")
+        eq(await page.evaluate(() => document.activeElement.id), "second")
+      })
+    })
+  }
+
+  await test("a nested dialog's close is heard while a lower dialog is shown again", async () => {
+    await mount(["ui/dialog/dialog.jsx"], ({ h, kit, log }) => () =>
+      h("div", null,
+        h(kit.Dialog, { open: true }, h(kit.DialogContent, { id: "under", "aria-label": "Under" })),
+        h(kit.Dialog, { open: true, onOpenChange: (open) => log.push(`outer ${open}`) },
+          h(kit.DialogContent, { id: "outer", "aria-label": "Outer" },
+            h(kit.Dialog, { open: true, onOpenChange: (open) => log.push(`inner ${open}`) },
+              h(kit.DialogContent, { id: "inner", "aria-label": "Inner" }))))),
+    async ({ log }) => {
+      eq(await page.locator("#probe dialog:modal").count(), 3, "precondition: all three are modal")
+      await page.evaluate(() => new Promise((resolve) => {
+        document.querySelector("#under").close()
+        document.querySelector("#inner").close()
+        setTimeout(resolve, 100)
+      }))
+      eq(await log(), '["inner false"]')
+      eq(await page.locator("#probe dialog:modal").count(), 3, "all three are modal again")
+    })
+  })
+
   await test("a callout inside a dialog that is shown again still stacks above it", async () => {
     await mount(["ui/dialog/dialog.jsx", "ui/tour-callout/tour-callout.jsx"], ({ React, h, kit, probe }) => () => {
       const anchorRef = React.useRef(null)

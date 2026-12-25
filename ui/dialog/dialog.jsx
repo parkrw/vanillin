@@ -18,18 +18,26 @@ import { usePartIds } from "../../lib/use-part-ids.js"
 const DialogContext = createContext(null)
 const DialogContentContext = createContext(null)
 const stack = []
+const lastFocused = new WeakMap()
 
 function showStack() {
   const dialogs = stack.filter((dialog) => dialog.isConnected && dialog.dataset.state === "open")
   const lowest = dialogs.findIndex((dialog) => !dialog.matches(":modal"))
   if (lowest < 0) return
   for (const dialog of dialogs.slice(lowest)) {
+    const focused = lastFocused.get(dialog)
     if (dialog.matches(":modal")) {
-      dialog.addEventListener("close", (event) => event.stopImmediatePropagation(), { capture: true, once: true })
+      const swallow = (event) => {
+        if (event.target !== dialog) return
+        event.stopImmediatePropagation()
+        dialog.removeEventListener("close", swallow, true)
+      }
+      dialog.addEventListener("close", swallow, true)
       dialog.close()
     }
     dialog.removeAttribute("open")
     dialog.showModal()
+    focused?.focus({ preventScroll: true })
     for (const layer of dialog.querySelectorAll('[popover="manual"]:popover-open')) {
       layer.hidePopover()
       layer.showPopover()
@@ -126,7 +134,12 @@ export function DialogContent({
     if (!node) return
     const nested = stack.findIndex((dialog) => node.contains(dialog))
     stack.splice(nested < 0 ? stack.length : nested, 0, node)
+    const onFocusIn = (event) => {
+      if (event.target.closest("dialog") === node) lastFocused.set(node, event.target)
+    }
+    node.addEventListener("focusin", onFocusIn)
     return () => {
+      node.removeEventListener("focusin", onFocusIn)
       stack.splice(stack.indexOf(node), 1)
     }
   }, [present])
