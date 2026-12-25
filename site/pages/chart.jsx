@@ -3159,7 +3159,7 @@ const activeIndex = chartData.findIndex((row) => row.browser === browser)
         { name: "open", type: "boolean", default: "false", description: "Paint the table over the chart; closed, it stays in the page for assistive technology" },
         { name: "caption", type: "string", default: '"Chart data"', description: "Names the table" },
         { name: "formatter", type: "fn", description: "(value, name, item, index, payload) => node; defaults to the chart tooltip's" },
-        { name: "labelFormatter", type: "(value, payload) => node", description: "Row heading; defaults to the chart tooltip's" },
+        { name: "labelFormatter", type: "(value, payload) => node", description: "Row heading; defaults to the chart tooltip's; not called for a null category" },
       ]} />
 
       <ApiReference title="ChartTooltip / ChartLegend" props={[

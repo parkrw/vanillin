@@ -1,4 +1,4 @@
-import { Children, Fragment, createContext, isValidElement, useContext, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { Children, Fragment, cloneElement, createContext, isValidElement, useContext, useEffect, useLayoutEffect, useRef, useState } from "react"
 
 /*
  * What chart.jsx and every family beside it (funnel.jsx, sankey.jsx, …) share:
@@ -22,13 +22,15 @@ export function useChart() {
   return context
 }
 
-export function collect(children, parts, out = { series: [], references: [], passthrough: [], unknown: [], stray: [], duplicates: [] }) {
-  for (const child of Children.toArray(children)) {
-    if (!isValidElement(child)) continue
-    if (child.type === Fragment) {
-      collect(child.props.children, parts, out)
+export function collect(children, parts, out = { series: [], references: [], passthrough: [], unknown: [], stray: [], duplicates: [] }, path = "") {
+  for (const el of Children.toArray(children)) {
+    if (!isValidElement(el)) continue
+    const key = path + el.key
+    if (el.type === Fragment) {
+      collect(el.props.children, parts, out, `${key}:`)
       continue
     }
+    const child = path ? cloneElement(el, { key }) : el
     const role = child.type?.chartRole
     if (parts.series.has(role)) out.series.push(child)
     else if (parts.references?.has(role)) out.references.push(child)

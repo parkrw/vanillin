@@ -2617,4 +2617,158 @@ export default async function run({ page, baseUrl, test, eq, near, repoRoot }) {
       }
     }
   })
+
+  await test("a data table leaves a null category's heading empty and hands labelFormatter every other one", async () => {
+    await mount(chartPath, ({ h, kit, log }) => () => {
+      const values = ["Jan", null, undefined, 0, ""]
+      const data = values.map((m, i) => ({ m, v: i + 1 }))
+      const shout = (label) => {
+        log.push(label)
+        return label.toString().toUpperCase() + "!"
+      }
+      const bars = (id, config, ...rest) => h("div", { key: id, id }, h(kit.ChartContainer, { config, style: { width: 320, height: 160 } },
+        h(kit.BarChart, { data }, h(kit.XAxis, { dataKey: "m" }), h(kit.Bar, { dataKey: "v" }), ...rest)))
+      return [
+        bars("own", {}, h(kit.ChartDataTable, { key: "d", labelFormatter: shout })),
+        bars("lent", {}, h(kit.ChartTooltip, { key: "t", content: h(kit.ChartTooltipContent, { labelFormatter: shout }) }), h(kit.ChartDataTable, { key: "d" })),
+        bars("named", { null: { label: "Nothing" } }, h(kit.ChartDataTable, { key: "d" })),
+        h("div", { key: "pie", id: "pie" }, h(kit.ChartContainer, { config: {}, style: { width: 320, height: 160 } },
+          h(kit.PieChart, null, h(kit.Pie, { data, dataKey: "v", nameKey: "m" }), h(kit.ChartDataTable, { labelFormatter: shout })))),
+      ]
+    }, async ({ at, log }) => {
+      const heads = (id) => at("#" + id + ' .chart-data-table th[scope="row"]').allTextContents()
+      for (const id of ["own", "lent", "pie"]) eq((await heads(id)).join("|"), "JAN!|||0!|!", id)
+      eq((await heads("named")).join("|"), "Jan|||0|", "a config entry called null names no missing category")
+      eq([...new Set(JSON.parse(await log()).map((label) => JSON.stringify(label)))].join(), '"Jan",0,""', "what the formatter was handed")
+    })
+  })
+
+  await test("series split between Fragments and the chart root have their own keys, and outlive the first one's removal", async () => {
+    const cases = {
+      "a root series and a Fragment": ({ h, F, a, b, show }) => [show && a(), h(F, null, b())],
+      "two Fragments": ({ h, F, a, b, show }) => [show && h(F, null, a()), h(F, null, b())],
+      "a Fragment in a Fragment": ({ h, F, a, b, show }) => [h(F, null, show && a(), h(F, null, b()))],
+      "a key that spells a Fragment's path": ({ h, F, a, b, show }) => [h(F, { key: "x" }, show && a({ key: "y" })), b({ key: "x:.$y" })],
+    }
+    const errors = []
+    const onConsole = (message) => message.type() === "error" && errors.push(message.text())
+    page.on("console", onConsole)
+    try {
+      for (const [name, split] of Object.entries(cases)) {
+        for (const root of ["BarChart", "PieChart"]) {
+          const define = `({ React, h, kit }) => () => {
+            const [show, setShow] = React.useState(true)
+            const rows = { a: [1, 3], b: [4, 2] }
+            const draw = (key) => (props) => "${root}" === "PieChart"
+              ? h(kit.Pie, { ...props, data: rows[key].map((v) => ({ v })), dataKey: "v", className: key }, h(kit.Cell, { fill: "rgb(1, 2, 3)" }))
+              : h(kit.Bar, { ...props, dataKey: key, className: key }, h(kit.Cell, { fill: "rgb(1, 2, 3)" }))
+            return h("div", null, h("button", { id: "drop", onClick: () => setShow(false) }, "drop"),
+              h(kit.ChartContainer, { config: {}, style: { width: 260, height: 260 } },
+                h(kit.${root}, { data: [{ a: 1, b: 4 }, { a: 3, b: 2 }] }, ...(${split})({ h, F: React.Fragment, a: draw("a"), b: draw("b"), show }))))
+          }`
+          await mount(chartPath, { toString: () => define }, async ({ at }) => {
+            const drawn = () => at(".chart-series").evaluateAll((els) => els.map((el) => {
+              const marks = [...el.querySelectorAll(".chart-bar, .chart-sector")]
+              const size = (mark) => (mark.dataset.start ? Math.abs(mark.dataset.end - mark.dataset.start) : mark.getBoundingClientRect().height)
+              return { key: el.classList[1], marks: marks.length, ratio: size(marks[0]) / size(marks[1]), first: getComputedStyle(marks[0]).fill, kept: el.dataset.kept }
+            }))
+            const label = root + ", " + name
+            const before = await drawn()
+            eq(before.map((s) => s.key).join(), "a,b", label + ": precondition: both draw")
+            await at(".chart-series.b").evaluate((el) => { el.dataset.kept = "yes" })
+            await at("#drop").click()
+            await at(".chart-series.a").waitFor({ state: "detached" })
+            const [left, ...rest] = await drawn()
+            eq(rest.length, 0, label + ": one series is left")
+            eq([left.key, left.marks, left.first, left.kept].join(), "b,2,rgb(1, 2, 3),yes", label + ": the second, with its Cell and on its own element")
+            near(left.ratio, 2, 0.05, label + ": on its own data")
+          })
+        }
+      }
+    } finally {
+      page.off("console", onConsole)
+    }
+    eq(errors.join("\n"), "", "no key warning")
+  })
+
+  await test("references, defs, a tooltip and a table all work from inside a Fragment, beside their like at the root", async () => {
+    const errors = []
+    const onConsole = (message) => message.type() === "error" && errors.push(message.text())
+    page.on("console", onConsole)
+    try {
+      await mount(chartPath, ({ React, h, kit }) => () => {
+        const defs = (id) => h("defs", null, h("linearGradient", { id }))
+        const chart = (id, root) => h("div", { key: id, id }, h(kit.ChartContainer, { config: {}, style: { width: 320, height: 160 } }, root))
+        return [
+          chart("bars", h(kit.BarChart, { data: [{ n: "first", v: 1 }, { n: "second", v: 2 }] },
+            defs("bars-root"), h(kit.XAxis, { dataKey: "n" }), h(kit.Bar, { dataKey: "v" }), h(kit.ReferenceLine, { y: 1 }),
+            ...[defs("bars-inner"), h(kit.ReferenceLine, { y: 2 }), h(kit.ChartTooltip, { defaultIndex: 1 }), h(kit.ChartDataTable, { open: true })].map((part) => h(React.Fragment, null, part)))),
+          chart("tiles", h(kit.TreemapChart, { data: { name: "all", children: [{ name: "x", value: 1 }] } }, defs("tiles-root"), h(React.Fragment, null, defs("tiles-inner")))),
+        ]
+      }, async ({ at }) => {
+        eq(await at("#bars .chart-reference").count(), 2, "both lines")
+        eq((await at("linearGradient").evaluateAll((els) => els.map((el) => el.id))).join(), "bars-root,bars-inner,tiles-root,tiles-inner")
+        eq(await at("#bars .chart-tooltip-label").textContent(), "second")
+        eq(await at("#bars .chart-data").getAttribute("data-state"), "open")
+      })
+    } finally {
+      page.off("console", onConsole)
+    }
+    eq(errors.join("\n"), "", "no key warning")
+  })
+
+  await test("a pie fades its slices only around a live one", async () => {
+    await mount(chartPath, ({ h, kit }) => () => {
+      const data = [{ n: "a", v: 2 }, { n: "b", v: 0 }, { n: "c", v: 3 }, { n: "d", v: 1 }]
+      const chart = (id, { index, ...pie }) => h("div", { key: id, "data-case": id }, h(kit.ChartContainer, { config: {}, style: { width: 160, height: 160 } },
+        h(kit.PieChart, null, h(kit.Pie, { data, dataKey: "v", nameKey: "n", inactiveShape: { fillOpacity: 0.4 }, ...pie }), index === undefined ? null : h(kit.ChartTooltip, { defaultIndex: index }))))
+      return Object.entries({
+        "default 0": { index: 0 }, "default past": { index: 9 },
+        "pinned 0": { activeIndex: 0 }, "pinned past": { activeIndex: 9 }, "pinned below": { activeIndex: -1 }, "pinned on zero": { activeIndex: 1 },
+        "list past": { activeIndex: [9] }, "list mixed": { activeIndex: [0, 9] }, "list empty": { activeIndex: [] },
+        "no rows": { data: [], activeIndex: 0 },
+      }).map(([id, props]) => chart(id, props))
+    }, async ({ at }) => {
+      const read = Object.fromEntries(await at("[data-case]").evaluateAll((els) => els.map((el) => [el.dataset.case,
+        el.querySelectorAll(".chart-sector").length + ":" + [...el.querySelectorAll(".chart-sector-inactive")].map((g) => g.dataset.index)])))
+      const expected = {
+        "default 0": "3:2,3", "default past": "3:",
+        "pinned 0": "3:2,3", "pinned past": "3:", "pinned below": "3:", "pinned on zero": "3:0,2,3",
+        "list past": "3:", "list mixed": "3:2,3", "list empty": "3:",
+        "no rows": "0:",
+      }
+      for (const name of Object.keys(expected)) eq(read[name], expected[name], name)
+    })
+  })
+
+  await test("of two pies only the one under the pointer fades", async () => {
+    await mount(chartPath, ({ h, kit }) => () => {
+      const pie = (key, count, ring) => h(kit.Pie, { key, className: key, data: Array.from({ length: count }, (_, i) => ({ n: key + i, v: 1 })), dataKey: "v", nameKey: "n", inactiveShape: { fillOpacity: 0.4 }, ...ring })
+      return h(kit.ChartContainer, { config: {}, style: { width: 260, height: 260 } },
+        h(kit.PieChart, null, pie("inner", 2, { outerRadius: 50 }), pie("outer", 4, { innerRadius: 70, outerRadius: 100 }), h(kit.ChartTooltip)))
+    }, async ({ at }) => {
+      const faded = async () => {
+        const read = (key) => at(".chart-series." + key + " .chart-sector-inactive").evaluateAll((els) => els.map((el) => el.dataset.index).join())
+        return (await read("inner")) + "|" + (await read("outer"))
+      }
+      eq(await at(".chart-sector").count(), 6, "precondition: both pies draw")
+      eq(await faded(), "|", "nothing fades at rest")
+      const hover = async (key, index) => {
+        const p = await at(".chart-series." + key).evaluate((el, index) => {
+          const svg = el.ownerSVGElement.getBoundingClientRect()
+          const { start, end } = el.querySelector('.chart-sector[data-index="' + index + '"]').dataset
+          const angle = ((Number(start) + Number(end)) / 2) * (Math.PI / 180)
+          const radius = (Number(el.dataset.inner) + Number(el.dataset.outer)) / 2
+          return { x: svg.x + Number(el.dataset.cx) + Math.cos(angle) * radius, y: svg.y + Number(el.dataset.cy) - Math.sin(angle) * radius }
+        }, index)
+        await page.mouse.move(p.x, p.y)
+      }
+      await hover("outer", 3)
+      await at(".outer .chart-sector-inactive").first().waitFor()
+      eq(await faded(), "|0,1,2")
+      await hover("inner", 1)
+      await at(".inner .chart-sector-inactive").first().waitFor()
+      eq(await faded(), "0|")
+    })
+  })
 }
