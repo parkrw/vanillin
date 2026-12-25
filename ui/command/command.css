@@ -100,11 +100,6 @@
   flex-direction: column;
 }
 
-/* Anything else authored after an item stays below the ranked rows. */
-.command-group[data-ranked] :is(.command-item, :has(.command-item)) ~ :not(.command-item) {
-  order: 2147483647;
-}
-
 /* A group whose items are all filtered out hides entirely (forceMount opts
    out — its heading stays visible with no matches, cmdk parity). */
 .command-group[hidden],
@@ -112,7 +107,7 @@
   display: none;
 }
 
-/* The lowest `order` there is: above items a custom filter scores past 1. */
+/* The lowest `order` there is: above every ranked item. */
 .command-group-heading {
   order: -2147483648;
   padding-block: 0.375rem;

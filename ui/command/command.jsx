@@ -22,7 +22,7 @@ import {
 
 const CommandContext = createContext(null)
 
-const LAST = 999999
+const RANKS = 1000000
 
 const orderOf = (el) => parseInt(getComputedStyle(el).order, 10) || 0
 
@@ -383,14 +383,15 @@ export function CommandGroup({ heading, forceMount, className, children, ...prop
   const groupRef = useRef(null)
   const refs = useComposedRefs(groupRef, props.ref)
   const { search, shouldFilter } = useContext(CommandContext)
-  const ranked = shouldFilter && search !== ""
 
-  // A group takes its best item's order. No deps: an item that mounts late
-  // scores on its second render, with neither the search nor `children` changed.
+  // A group takes its best item's rank, or the last with none. No deps: an item
+  // that mounts late scores on its second render, with neither the search nor
+  // `children` changed.
   useLayoutEffect(() => {
     const group = groupRef.current
     const items = group.querySelectorAll('[role="option"]:not([hidden])')
-    group.style.order = ranked ? Math.min(LAST, ...[...items].map(orderOf)) : ""
+    group.style.order =
+      shouldFilter && search !== "" ? RANKS + Math.min(-1, ...[...items].map(orderOf)) : ""
   })
 
   return (
@@ -398,7 +399,6 @@ export function CommandGroup({ heading, forceMount, className, children, ...prop
       role="group"
       aria-labelledby={heading != null ? headingId : undefined}
       data-force-mount={forceMount ? "" : undefined}
-      data-ranked={ranked ? "" : undefined}
       className={cn("command-group", className)}
       {...props}
       ref={refs}
@@ -456,10 +456,13 @@ export function CommandItem({
   const itemScore = scoreFn(value, keywords, text)
   const visible = forceMount || itemScore > 0
 
-  // Higher score -> lower order number; ties keep DOM order.
+  // Higher score -> lower order number; ties keep DOM order. Inside a group the
+  // numbers are negative, so its other content, at 0, stays below the rows.
   useLayoutEffect(() => {
-    itemRef.current.style.order =
-      shouldFilter && search !== "" ? Math.round((1 - itemScore) * LAST) : ""
+    const item = itemRef.current
+    const rank = Math.round((1 - itemScore) * (RANKS - 1))
+    const ranked = shouldFilter && search !== ""
+    item.style.order = ranked ? (item.closest(".command-group") ? rank - RANKS : rank) : ""
   }, [shouldFilter, search, itemScore])
 
   const handleClick = (event) => {

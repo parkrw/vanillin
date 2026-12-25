@@ -309,6 +309,7 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
         h(kit.Command, { filter: (value, search) => (search === "c" ? value[0] === "c" : value[0] !== "c") && scores[value] },
           h(kit.CommandInput, { id: "ci" }),
           h(kit.CommandList, { id: "cl" },
+            h(kit.CommandGroup, { heading: "Kept", id: "kept", forceMount: true }, item("k1")),
             h(kit.CommandGroup, { heading: "Forced" }, item("forced", { forceMount: true })),
             item("solo"),
             h(kit.CommandGroup, { heading: "A" }, item("a1"), h("p", { id: "note" }, "note"), item("a2")),
@@ -319,13 +320,14 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
     }, async ({ at }) => {
       const top = (selector) => at(selector).evaluate((el) => el.getBoundingClientRect().top)
       const rows = async () => (await painted("#cl")).filter((value) => value !== "h1").join(",")
-      eq(await rows(), "forced,solo,a1,a2,w1,w2,b1,b2,c2,c1", "authored order with no search")
+      eq(await rows(), "k1,forced,solo,a1,a2,w1,w2,b1,b2,c2,c1", "authored order with no search")
       eq((await top('[data-value="a1"]')) < (await top("#note")) && (await top("#note")) < (await top('[data-value="a2"]')), true, "the note sits where it was authored")
       eq(await at("#hidden").evaluate((el) => getComputedStyle(el).display), "none", "a hidden group stays hidden")
       await at("#ci").fill("x")
       eq(await rows(), "a2,a1,b1,b2,solo,w1,w2,forced", "tied groups keep authored order; a forced row is last")
       eq((await walk()).join(","), await rows(), "ArrowDown walks them as they paint, past the hidden group")
-      eq((await top("#note")) > (await top('[data-value="a1"]')), true, "the note stays below its group's rows")
+      eq((await top("#note")) > (await top('[data-value="a1"]')), true, "the note drops below its group's rows")
+      eq((await top("#kept")) > (await top('[data-value="w2"]')), true, "a kept group with no match drops below every match")
       await at("#ci").fill("c")
       eq(await rows(), "c1,c2,forced", "scores above 1 still rank")
       eq(await at("#c").evaluate((el) => el.firstElementChild.getBoundingClientRect().bottom <= Math.min(...[...el.querySelectorAll('[role="option"]')].map((row) => row.getBoundingClientRect().top))), true, "under the heading")
@@ -413,6 +415,27 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
       await at("#ci").focus()
       eq((await painted("#cl")).join(","), "Generate Report,Grep", "best match paints first")
       eq(await highlighted(), "Generate Report", "and is highlighted")
+    })
+  })
+
+  await test("bare text after a group's items stays below the ranked rows", async () => {
+    await mount(["ui/command/command.jsx"], ({ h, kit }) => () =>
+      h(kit.Command, null,
+        h(kit.CommandInput, { id: "ci" }),
+        h(kit.CommandList, { id: "cl" },
+          h(kit.CommandGroup, { heading: "Tools", id: "g" },
+            h(kit.CommandItem, { value: "Grep" }, "Grep"),
+            "2 more hidden"))),
+    async ({ at }) => {
+      const textBelow = () => at("#g").evaluate((el) => {
+        const range = document.createRange()
+        range.selectNodeContents(el.lastChild)
+        return range.getBoundingClientRect().top > el.querySelector('[role="option"]').getBoundingClientRect().top
+      })
+      eq(await textBelow(), true, "below the row with no search")
+      await at("#ci").fill("ge")
+      eq((await painted("#cl")).join(","), "Grep", "the row matches")
+      eq(await textBelow(), true, "still below the row while searching")
     })
   })
 
