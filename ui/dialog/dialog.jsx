@@ -3,6 +3,7 @@ import {
   useContext,
   useEffect,
   useId,
+  useReducer,
   useRef,
 } from "react"
 import { cn } from "../../lib/cn.js"
@@ -16,6 +17,34 @@ import { usePartIds } from "../../lib/use-part-ids.js"
 
 const DialogContext = createContext(null)
 const DialogContentContext = createContext(null)
+const stack = []
+const positions = new WeakMap()
+
+function showStack() {
+  const dialogs = stack.filter((dialog) => dialog.isConnected && dialog.dataset.state === "open")
+  const lowest = dialogs.findIndex((dialog) => !dialog.matches(":modal"))
+  if (lowest < 0) return
+  const raised = dialogs.slice(lowest).map((dialog) => ({ dialog, ...positions.get(dialog) }))
+  for (const { dialog, focused, scrolled } of raised) {
+    if (dialog.matches(":modal")) {
+      const swallow = (event) => {
+        if (event.target !== dialog) return
+        event.stopImmediatePropagation()
+        dialog.removeEventListener("close", swallow, true)
+      }
+      dialog.addEventListener("close", swallow, true)
+      dialog.close()
+    }
+    dialog.removeAttribute("open")
+    dialog.showModal()
+    for (const layer of dialog.querySelectorAll('[popover="manual"]:popover-open')) {
+      layer.hidePopover()
+      layer.showPopover()
+    }
+    focused?.focus({ preventScroll: true })
+    for (const [element, [left, top]] of scrolled) element.scrollTo({ left, top, behavior: "instant" })
+  }
+}
 
 /** Internal hook for dialog-recipe reuses that must close through state so
  * the exit animation plays (e.g. drawer swipe-dismiss). */
@@ -85,6 +114,7 @@ export function DialogContent({
   ...props
 }) {
   const { open, setOpen, openerRef } = useContext(DialogContext)
+  const outer = useContext(DialogContentContext)
   const baseId = useId()
   const titleId = `${baseId}-title`
   const descriptionId = `${baseId}-description`
@@ -96,16 +126,39 @@ export function DialogContent({
 
   const partIds = usePartIds(titleId, descriptionId, props, "Dialog", present)
 
+  const [nativeCloses, countNativeClose] = useReducer((count) => count + 1, 0)
+
   // Plain useEffect, declared after useReturnFocus: its effect must run
   // first, while the trigger still has focus, before showModal() moves it.
   useEffect(() => {
     const node = ref.current
-    if (present && node && !node.open) node.showModal()
+    if (!node) return
+    const nested = stack.findIndex((dialog) => node.contains(dialog))
+    stack.splice(nested < 0 ? stack.length : nested, 0, node)
+    const position = { focused: null, scrolled: new Map() }
+    positions.set(node, position)
+    const onFocusIn = ({ target }) => {
+      if (target.closest("dialog") === node) position.focused = target
+    }
+    const onScroll = ({ target }) => {
+      if (node.open) position.scrolled.set(target, [target.scrollLeft, target.scrollTop])
+    }
+    node.addEventListener("focusin", onFocusIn)
+    node.addEventListener("scroll", onScroll, { capture: true, passive: true })
+    return () => {
+      node.removeEventListener("focusin", onFocusIn)
+      node.removeEventListener("scroll", onScroll, true)
+      stack.splice(stack.indexOf(node), 1)
+    }
   }, [present])
+  useEffect(() => {
+    if (open && (!outer || stack.includes(outer.ref.current))) showStack()
+  }, [open, present, nativeCloses])
 
   if (!present) return null
   return (
     <dialog
+      open
       {...partIds}
       data-state={open ? "open" : "closed"}
       className={cn("dialog", className)}
@@ -117,13 +170,15 @@ export function DialogContent({
         setOpen(false)
       })}
       onClose={composeHandlers(props.onClose, (event) => {
-        if (event.target === event.currentTarget) setOpen(false)
-      })}
+        if (event.target !== event.currentTarget) return
+        if (!event.defaultPrevented) setOpen(false)
+        countNativeClose()
+      }, { always: true })}
       onPointerDown={composeHandlers(props.onPointerDown, (event) => {
         if (dismissible && isBackdropPress(event)) setOpen(false)
       })}
     >
-      <DialogContentContext.Provider value={{ titleId, descriptionId }}>
+      <DialogContentContext.Provider value={{ ref, titleId, descriptionId }}>
         {children}
         {showCloseButton && (
           <button

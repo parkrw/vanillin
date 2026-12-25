@@ -341,7 +341,7 @@ import "./ui/sheet/sheet.css"
         { name: "onOpenChange", type: "(open: boolean) => void", description: "Called when open state changes" },
       ]} />
       <ApiReference title="SheetContent" props={[
-        { name: "side", type: '"right" | "left" | "top" | "bottom"', default: '"right"', description: "Edge the sheet slides in from" },
+        { name: "side", type: '"right" | "left" | "top" | "bottom"', default: '"right"', description: "Physical viewport edge the sheet rests on and slides in from; it does not mirror in RTL" },
         { name: "dismissible", type: "boolean", default: "true", description: "Allow backdrop click to close" },
         { name: "showCloseButton", type: "boolean", default: "true", description: "Render the X close button" },
       ]} />

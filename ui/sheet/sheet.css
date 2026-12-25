@@ -23,35 +23,31 @@
 /* The UA gives <dialog> height/width: fit-content — side sheets need the
    full edge explicitly. */
 .sheet--right {
-  inset-block: 0;
-  inset-inline: auto 0;
+  inset: 0 0 0 auto;
   width: 20rem;
   max-width: calc(100% - 3rem);
   height: 100%;
-  border-inline-start: var(--border-width) solid var(--border);
+  border-left: var(--border-width) solid var(--border);
 }
 
 .sheet--left {
-  inset-block: 0;
-  inset-inline: 0 auto;
+  inset: 0 auto 0 0;
   width: 20rem;
   max-width: calc(100% - 3rem);
   height: 100%;
-  border-inline-end: var(--border-width) solid var(--border);
+  border-right: var(--border-width) solid var(--border);
 }
 
 .sheet--top {
-  inset-block: 0 auto;
-  inset-inline: 0;
+  inset: 0 0 auto;
   width: 100%;
-  border-block-end: var(--border-width) solid var(--border);
+  border-bottom: var(--border-width) solid var(--border);
 }
 
 .sheet--bottom {
-  inset-block: auto 0;
-  inset-inline: 0;
+  inset: auto 0 0;
   width: 100%;
-  border-block-start: var(--border-width) solid var(--border);
+  border-top: var(--border-width) solid var(--border);
 }
 
 .sheet--right[data-state="open"] {

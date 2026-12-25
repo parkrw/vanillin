@@ -180,6 +180,32 @@
   padding: 0;
 }
 
+.sidebar--mobile.sheet--left:dir(rtl) {
+  inset: 0 0 0 auto;
+}
+
+.sidebar--mobile.sheet--right:dir(rtl) {
+  inset: 0 auto 0 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sidebar--mobile.sheet--left[data-state="open"]:dir(rtl) {
+    animation-name: sheet-in-right;
+  }
+
+  .sidebar--mobile.sheet--left[data-state="closed"]:dir(rtl) {
+    animation-name: sheet-out-right;
+  }
+
+  .sidebar--mobile.sheet--right[data-state="open"]:dir(rtl) {
+    animation-name: sheet-in-left;
+  }
+
+  .sidebar--mobile.sheet--right[data-state="closed"]:dir(rtl) {
+    animation-name: sheet-out-left;
+  }
+}
+
 /* Hide the dialog close button on mobile sidebar */
 .sidebar--mobile .dialog-close {
   display: none;
