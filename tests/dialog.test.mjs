@@ -1,7 +1,7 @@
 import { mounter } from "./helpers/mount.mjs"
 import { openRoute } from "./route.mjs"
 
-export default async function run({ page, baseUrl, test, eq, repoRoot }) {
+export default async function run({ page, baseUrl, test, eq, repoRoot, engine }) {
   await page.goto(`${baseUrl}/#dialog`)
 
   const trigger = page.locator('button:has-text("Open dialog")')
@@ -478,6 +478,168 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
       await page.keyboard.press("Escape")
       eq(await log(), '["cancel"]', "asked, and held")
       eq(await page.locator("#outer[open]").count(), 1, "still open")
+    })
+  })
+
+  // The owner refuses every close until probe.accept is set.
+  const held = (Outer, Content) => ({
+    toString: () => `({ React, h, kit, log, probe }) => () => {
+      const [open, setOpen] = React.useState(false)
+      probe.setOpen = setOpen
+      return h("div", null,
+        h("button", { id: "go", onClick: () => setOpen(true) }, "Go"),
+        h(kit.${Outer}, { open, onOpenChange: (next) => { log.push(next); if (probe.accept) setOpen(next) } },
+          h(kit.${Content}, { id: "held", "aria-label": "Saving" }, "Saving")))
+    }`,
+  })
+  const look = () =>
+    page.evaluate(() => {
+      const el = document.querySelector("#held")
+      const go = document.querySelector("#go").getBoundingClientRect()
+      return {
+        open: el.open,
+        modal: el.matches(":modal"),
+        state: el.dataset.state,
+        backdrop: getComputedStyle(el, "::backdrop").backgroundColor,
+        behind: document.elementFromPoint(go.x + go.width / 2, go.y + go.height / 2)?.id,
+        lock: `${document.body.style.position} ${document.body.style.overflow}`,
+      }
+    })
+  const bodyLock = () => page.evaluate(() => `${document.body.style.position}${document.body.style.overflow}`)
+  const forceClose = (selector) =>
+    page.evaluate((selector) => new Promise((resolve) => {
+      const el = document.querySelector(selector)
+      el.addEventListener("close", () => setTimeout(resolve), { once: true })
+      el.close()
+    }), selector)
+
+  // Chrome lets a repeated Escape past a prevented cancel, and counts the
+  // presses per page, so the page is loaded afresh.
+  await page.goto("about:blank")
+  await openRoute(page, baseUrl, "dialog")
+  await test("a dialog whose owner refuses to close stays modal through five Escapes", async () => {
+    await mount(["ui/dialog/dialog.jsx"], held("Dialog", "DialogContent"), async ({ log }) => {
+      await page.locator("#go").click()
+      await page.waitForSelector("#held:modal")
+      const before = await look()
+      eq(before.behind, "held", "precondition: the backdrop covers the page")
+      await page.evaluate(() => {
+        window.__probe.closes = 0
+        document.querySelector("#held").addEventListener("close", () => window.__probe.closes++)
+      })
+      for (let i = 0; i < 5; i++) {
+        await page.keyboard.press("Escape")
+        await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve))))
+      }
+      if (engine === "chrome") eq(await page.evaluate(() => window.__probe.closes > 0), true, "precondition: the browser forced a close")
+      eq(JSON.parse(await log()).length >= 5, true, "each Escape asked the owner")
+      eq(JSON.stringify(await look()), JSON.stringify(before), "still modal, over an inert page")
+      await page.mouse.click(4, 4)
+      eq(JSON.stringify(await look()), JSON.stringify(before), "a refused backdrop press leaves it too")
+
+      await page.evaluate(() => window.__probe.setOpen(false))
+      await page.waitForSelector("#held", { state: "detached" })
+      eq(await bodyLock(), "", "the owner's close releases the scroll lock")
+      eq(await page.evaluate(() => document.activeElement.id), "go", "and returns focus")
+    })
+  })
+
+  for (const [slug, Outer] of [["dialog", "Dialog"], ["alert-dialog", "AlertDialog"], ["sheet", "Sheet"], ["drawer", "Drawer"]]) {
+    await test(`${slug}: a native close is undone while the owner refuses it, and stands once the owner accepts`, async () => {
+      await mount([`ui/${slug}/${slug}.jsx`], held(Outer, `${Outer}Content`), async ({ log }) => {
+        await page.locator("#go").click()
+        await page.waitForSelector("#held:modal")
+        const before = await look()
+        await forceClose("#held")
+        eq(await log(), "[false]", "the owner was asked")
+        eq(JSON.stringify(await look()), JSON.stringify(before), "refused: modal again")
+        await page.evaluate(() => { window.__probe.accept = true })
+        await forceClose("#held")
+        await page.waitForSelector("#held", { state: "detached" })
+        eq(await log(), "[false,false]", "asked once more")
+        eq(await bodyLock(), "", "accepted: the scroll lock is released")
+      })
+    })
+  }
+
+  await test("onClose keeps the dialog open by preventing the close", async () => {
+    await mount(["ui/dialog/dialog.jsx"], ({ h, kit, log }) => () =>
+      h(kit.Dialog, { defaultOpen: true, onOpenChange: (open) => log.push(open) },
+        h(kit.DialogContent, { id: "outer", "aria-label": "Busy", onClose: (event) => { event.preventDefault(); log.push("close") } })),
+    async ({ log }) => {
+      await forceClose("#outer")
+      eq(await log(), '["close"]', "asked, and held")
+      eq(await page.locator("#outer:modal").count(), 1, "shown again")
+    })
+  })
+
+  await test("a nested dialog closed along with the one around it comes back on top of it", async () => {
+    await mount(["ui/dialog/dialog.jsx"], ({ React, h, kit }) => () => {
+      const [inner, setInner] = React.useState(false)
+      return h(kit.Dialog, { open: true },
+        h(kit.DialogContent, { id: "outer", "aria-label": "Outer", style: { height: 400 } },
+          h("button", { id: "ask", onClick: () => setInner(true) }, "Ask"),
+          h(kit.Dialog, { open: inner }, h(kit.DialogContent, { id: "inner", "aria-label": "Inner" }, "Discard?"))))
+    }, async () => {
+      await page.locator("#ask").click()
+      await page.waitForSelector("#inner:modal")
+      const top = () =>
+        page.evaluate(() => {
+          const rect = document.querySelector("#inner").getBoundingClientRect()
+          const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)
+          return [document.querySelectorAll("#probe dialog:modal").length, hit?.closest("dialog")?.id].join(" ")
+        })
+      eq(await top(), "2 inner", "precondition: the inner one is on top")
+      await page.evaluate(() => new Promise((resolve) => {
+        const outer = document.querySelector("#outer")
+        outer.addEventListener("close", () => setTimeout(resolve), { once: true })
+        document.querySelector("#inner").close()
+        outer.close()
+      }))
+      eq(await top(), "2 inner", "both are modal again, in the same order")
+    })
+  })
+
+  await test("a dialog element that is not open is not rendered, and a closing one plays its exit", async () => {
+    await mount(["ui/dialog/dialog.jsx"], held("Dialog", "DialogContent"), async () => {
+      const display = await page.evaluate(() => {
+        const el = document.createElement("dialog")
+        el.className = "dialog"
+        el.dataset.state = "open"
+        document.querySelector("#probe").append(el)
+        const closed = getComputedStyle(el).display
+        el.setAttribute("open", "")
+        const opened = getComputedStyle(el).display
+        el.remove()
+        return `${closed} ${opened}`
+      })
+      eq(display, "none flex")
+      await page.locator("#go").click()
+      await page.waitForSelector("#held:modal")
+      const exit = await page.evaluate(() => new Promise((resolve) => {
+        const el = document.querySelector("#held")
+        new MutationObserver(() => {
+          const { display, animationName } = getComputedStyle(el)
+          resolve(`${el.dataset.state} ${display} ${animationName}`)
+        }).observe(el, { attributeFilter: ["data-state"] })
+        window.__probe.setOpen(false)
+      }))
+      eq(exit, "closed flex dialog-out")
+      await page.waitForSelector("#held", { state: "detached" })
+    })
+  })
+
+  await test("content that measures itself on mount has its size before the dialog is shown", async () => {
+    await mount(["ui/dialog/dialog.jsx"], ({ React, h, kit, log }) => {
+      const Child = () => {
+        const ref = React.useRef(null)
+        React.useLayoutEffect(() => { log.push(ref.current.offsetHeight) }, [])
+        return h("div", { ref, style: { height: 40 } })
+      }
+      return () => h(kit.Dialog, { defaultOpen: true }, h(kit.DialogContent, { id: "outer", "aria-label": "Sized" }, h(Child)))
+    }, async ({ log }) => {
+      eq(await log(), "[40]")
+      eq(await page.locator("#outer:modal").count(), 1, "and it is modal")
     })
   })
 }

@@ -3,6 +3,7 @@ import {
   useContext,
   useEffect,
   useId,
+  useReducer,
   useRef,
 } from "react"
 import { cn } from "../../lib/cn.js"
@@ -16,6 +17,7 @@ import { usePartIds } from "../../lib/use-part-ids.js"
 
 const DialogContext = createContext(null)
 const DialogContentContext = createContext(null)
+const UNSHOWN = '.dialog[data-state="open"]:not(:modal)'
 
 /** Internal hook for dialog-recipe reuses that must close through state so
  * the exit animation plays (e.g. drawer swipe-dismiss). */
@@ -96,16 +98,24 @@ export function DialogContent({
 
   const partIds = usePartIds(titleId, descriptionId, props, "Dialog", present)
 
+  const [nativeCloses, countNativeClose] = useReducer((count) => count + 1, 0)
+
   // Plain useEffect, declared after useReturnFocus: its effect must run
   // first, while the trigger still has focus, before showModal() moves it.
   useEffect(() => {
     const node = ref.current
-    if (present && node && !node.open) node.showModal()
-  }, [present])
+    if (!open || !node || node.parentElement?.closest(UNSHOWN)) return
+    for (const dialog of [node, ...node.querySelectorAll(UNSHOWN)]) {
+      if (dialog.matches(":modal")) continue
+      dialog.removeAttribute("open")
+      dialog.showModal()
+    }
+  }, [open, present, nativeCloses])
 
   if (!present) return null
   return (
     <dialog
+      open
       {...partIds}
       data-state={open ? "open" : "closed"}
       className={cn("dialog", className)}
@@ -117,8 +127,10 @@ export function DialogContent({
         setOpen(false)
       })}
       onClose={composeHandlers(props.onClose, (event) => {
-        if (event.target === event.currentTarget) setOpen(false)
-      })}
+        if (event.target !== event.currentTarget) return
+        if (!event.defaultPrevented) setOpen(false)
+        countNativeClose()
+      }, { always: true })}
       onPointerDown={composeHandlers(props.onPointerDown, (event) => {
         if (dismissible && isBackdropPress(event)) setOpen(false)
       })}

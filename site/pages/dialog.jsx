@@ -243,6 +243,9 @@ import "./ui/dialog/dialog.css"
         <p className="pg-desc">
           Closing returns focus to whatever held it when the dialog opened. When that was nothing, as after a click in Safari, which does not focus the button it clicks, focus goes to the trigger that opened the dialog. A dialog opened from page state has no trigger, so focus stays where the browser puts it.
         </p>
+        <p className="pg-desc">
+          Leave <code>open</code> true when <code>onOpenChange</code> reports <code>false</code> and the dialog stays open and modal, for example while a save is running. A browser can close a dialog without asking, as Chrome does on a repeated Escape; the dialog is then shown again.
+        </p>
       </section>
 
       <section className="pg-section">
@@ -345,7 +348,7 @@ import "./ui/dialog/dialog.css"
 
       <ApiReference title="DialogContent" props={[
         { name: "showCloseButton", type: "boolean", default: "true", description: "Show the X close button" },
-        { name: "dismissible", type: "boolean", default: "true", description: "Allow closing via backdrop click; Escape always closes" },
+        { name: "dismissible", type: "boolean", default: "true", description: "Allow closing via backdrop click; Escape asks to close either way" },
         { name: "className", type: "string", description: "Additional CSS classes" },
       ]} />
     </>

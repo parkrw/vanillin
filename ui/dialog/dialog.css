@@ -17,6 +17,10 @@
   box-shadow: var(--shadow-lg);
 }
 
+.dialog:not([open]) {
+  display: none;
+}
+
 /* How large a modal should be is a viewport question, so this one stays a media
    query — and it could not be a container query anyway, since the dialog cannot
    query the container it declares itself. */

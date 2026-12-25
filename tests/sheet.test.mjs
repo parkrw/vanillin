@@ -1,4 +1,6 @@
-export default async function run({ page, baseUrl, test, eq, near }) {
+import { mounter } from "./helpers/mount.mjs"
+
+export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
   await page.goto(`${baseUrl}/#sheet`)
 
   const sheet = page.locator(".sheet")
@@ -108,4 +110,35 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     await page.waitForSelector(".sheet", { state: "detached" })
     eq(look, "320px sheet-in-right")
   })
+
+  const mount = mounter({ page, repoRoot })
+  for (const dir of ["rtl", "ltr"]) {
+    await test(`${dir}: each side names a physical edge, and the sheet enters from beyond it`, async () => {
+      for (const side of ["right", "left", "top", "bottom"]) {
+        const define = `({ h, kit }) => () => h("div", { dir: "${dir}" },
+          h(kit.Sheet, { defaultOpen: true }, h(kit.SheetContent, { id: "edge", side: "${side}", "aria-label": "Edge" }, "Body")))`
+        await mount(["ui/sheet/sheet.jsx"], { toString: () => define }, async () => {
+          await page.waitForSelector("#edge:modal")
+          const seen = await page.locator("#edge").evaluate((el) => {
+            const gaps = () => {
+              const rect = el.getBoundingClientRect()
+              return { left: rect.left, right: innerWidth - rect.right, top: rect.top, bottom: innerHeight - rect.bottom }
+            }
+            const slide = el.getAnimations().find((animation) => animation.animationName?.startsWith("sheet-in"))
+            slide.pause()
+            slide.currentTime = 0
+            const first = gaps()
+            slide.finish()
+            const { width, height } = el.getBoundingClientRect()
+            return { direction: getComputedStyle(el).direction, first, rest: gaps(), width, height }
+          })
+          eq(seen.direction, dir, "precondition: direction")
+          near(seen.rest[side], 0, 1, `${side}: rests on its edge`)
+          near(seen.first[side], -(side === "left" || side === "right" ? seen.width : seen.height), 1, `${side}: first frame is past its edge`)
+          if (side === "left" || side === "right") near(seen.width, 320, 1, `${side}: width`)
+          else near(seen.rest.left + seen.rest.right, 0, 1, `${side}: spans the viewport`)
+        })
+      }
+    })
+  }
 }
