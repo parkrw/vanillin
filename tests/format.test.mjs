@@ -385,6 +385,120 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
     })
   })
 
+  await test("a live RelativeTime reads a new date or locale against the real clock, whatever now says", async () => {
+    await mount(["ui/format/format.jsx", "lib/direction.jsx"], ({ React, h, kit, probe }) => () => {
+      const [start] = React.useState(() => Date.now())
+      const [date, setDate] = React.useState(start - 3600000)
+      const [locale, setLocale] = React.useState("en-US")
+      const [live, setLive] = React.useState(true)
+      Object.assign(probe, { setDate, setLocale, setLive })
+      return h(kit.DirectionProvider, { locale }, h(kit.RelativeTime, { live, "data-live": live, now: start - 600000, date }))
+    }, async ({ at }) => {
+      const leaves = async (was) => {
+        await page.waitForFunction((was) => document.querySelector("#probe time").textContent !== was, was)
+        return at("time").textContent()
+      }
+      eq(await at("time").textContent(), "1 hour ago", "precondition: it reads the clock")
+      await page.evaluate(() => window.__probe.setLocale("de"))
+      eq(await leaves("1 hour ago"), "vor 1 Stunde")
+      await page.evaluate(() => window.__probe.setDate(Date.now()))
+      eq(await leaves("vor 1 Stunde"), "jetzt")
+      await page.evaluate(() => window.__probe.setDate(null))
+      eq(await leaves("jetzt"), "", "a live time clears when its date goes")
+      eq(await at("time").getAttribute("title"), null)
+      await page.evaluate(() => window.__probe.setDate(Date.now() - 7200000))
+      eq(await leaves(""), "vor 2 Stunden")
+      await page.evaluate(() => window.__probe.setLive(false))
+      await at('time[data-live="false"]').waitFor()
+      eq(await at("time").textContent(), "vor 2 Stunden", "a paused time keeps its last reading")
+    })
+  })
+
+  await test("a RelativeTime rendered in the server's zone hydrates cleanly, then titles itself in the reader's", async () => {
+    const { createServer } = await import("vite")
+    const { default: react } = await import("@vitejs/plugin-react")
+    const { renderToString } = await import("react-dom/server")
+    const { createElement } = await import("react")
+    const vite = await createServer({ root: repoRoot, configFile: false, plugins: [react()], appType: "custom", logLevel: "silent", optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, ws: false } })
+    const zone = process.env.TZ
+    let RelativeTime
+    try {
+      ({ RelativeTime } = await vite.ssrLoadModule("/ui/format/format.jsx"))
+    } finally {
+      await vite.close()
+    }
+    const props = { date: 0, now: 0 }
+    process.env.TZ = "UTC"
+    let html
+    try {
+      html = renderToString(createElement(RelativeTime, props))
+    } finally {
+      if (zone === undefined) delete process.env.TZ
+      else process.env.TZ = zone
+    }
+    eq(html.includes(">now</time>"), true, `precondition: the server wrote the text (${html})`)
+    const context = await page.context().browser().newContext({ timezoneId: "Asia/Tokyo" })
+    try {
+      const tokyo = await context.newPage()
+      await openRoute(tokyo, baseUrl, "separator")
+      const out = await tokyo.evaluate(
+        async ({ html, props, url }) => {
+          const pick = (module) => module.default ?? module
+          const [dom, React, { RelativeTime }] = await Promise.all([import("/@id/react-dom/client").then(pick), import("/@id/react").then(pick), import(url)])
+          const host = document.createElement("div")
+          host.innerHTML = html
+          document.body.append(host)
+          const errors = []
+          const log = console.error
+          console.error = (...args) => errors.push(args.join(" "))
+          const root = dom.hydrateRoot(host, React.createElement(RelativeTime, props), { onRecoverableError: (e) => errors.push(e.message) })
+          await new Promise((resolve) => setTimeout(resolve, 100))
+          console.error = log
+          const time = host.querySelector("time")
+          const read = { errors, text: time.textContent, title: time.title, local: new Date(0).toLocaleString() }
+          root.unmount()
+          host.remove()
+          return read
+        },
+        { html, props, url: `/@fs/${repoRoot.replace(/^\//, "")}ui/format/format.jsx` },
+      )
+      eq(JSON.stringify(out.errors), "[]")
+      eq(out.text, "now")
+      eq(out.local.includes("9:00:00"), true, `precondition: the browser is in Tokyo (${out.local})`)
+      eq(out.title, out.local)
+    } finally {
+      await context.close()
+    }
+  })
+
+  await test("Duration's style reaches the span under both engines, and unitDisplay sets the width", async () => {
+    await mount(["ui/format/format.jsx", "lib/format.js", "lib/direction.jsx"], ({ h, kit, log }) => {
+      const widths = [undefined, "narrow", "digital", "short", "long"]
+      log.push(...widths.map((style) => kit.formatDuration(3723000, { locale: "en-US", style, engine: "auto" })))
+      return () => h(kit.DirectionProvider, { locale: "en-US" }, ["portable", "auto"].flatMap((engine) =>
+        widths.map((unitDisplay) => h(kit.Duration, { key: engine + unitDisplay, value: 3723000, engine, unitDisplay, style: { fontWeight: 600 } }))))
+    }, async ({ at, log }) => {
+      const spans = await at(".format-duration").evaluateAll((els) => els.map((el) => [el.textContent, getComputedStyle(el).fontWeight]))
+      const texts = spans.map(([text]) => text.replace(/\s/g, " "))
+      eq(spans.length, 10, "precondition: every width under both engines")
+      eq(spans.every(([, weight]) => weight === "600"), true, JSON.stringify(spans))
+      eq(texts.slice(0, 5).join(" | "), "1h 2m 3s | 1h 2m 3s | 1h 2m 3s | 1 hr, 2 min, 3 sec | 1 hour, 2 minutes, and 3 seconds")
+      eq(JSON.stringify(texts.slice(5)), JSON.stringify(JSON.parse(await log()).map((text) => text.replace(/\s/g, " "))))
+    })
+  })
+
+  await test("Cost shows the number alone for a currency Intl rejects", async () => {
+    await mount(["ui/format/format.jsx", "lib/direction.jsx"], ({ h, kit }) => () =>
+      h(kit.DirectionProvider, { locale: "en-US" }, [
+        { currency: null }, { currency: "" }, { currency: "XXXX" }, { currency: undefined }, { currency: "USD" }, { currency: "usd" }, { currency: "JPY" }, { currency: null, value: 0 },
+        { currency: null, value: 0.0000012 }, { currency: null, value: 5, minimumFractionDigits: 2 }, { currency: null, value: 5.678, maximumFractionDigits: 1 },
+        { currency: null, minimumFractionDigits: null, maximumFractionDigits: null }, { currency: null, value: 0.0000012, minimumFractionDigits: 9 },
+      ].map((props, key) => h(kit.Cost, { key, value: 1234.5, ...props }))),
+    async ({ at }) => {
+      eq((await at(".format-cost").allTextContents()).join(" | "), "1,234.5 | 1,234.5 | 1,234.5 | $1,234.50 | $1,234.50 | $1,234.50 | ¥1,235 | 0 | 0.0000012 | 5.00 | 5.7 | 1,234.5 | 0.000001200")
+    })
+  })
+
   await test("a fresh live time ticks within seconds beside hours-old ones, also in a busy feed", async () => {
     const context = await page.context().browser().newContext()
     const clocked = await context.newPage()

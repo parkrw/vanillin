@@ -2,7 +2,9 @@
 // Colours are compared through a probe element so oklch/color-mix
 // serialisation never has to be parsed (see docs/QUIRKS.md).
 
-export default async function run({ page, baseUrl, test, eq }) {
+import { mounter } from "./helpers/mount.mjs"
+
+export default async function run({ page, baseUrl, repoRoot, test, eq }) {
   await page.goto(`${baseUrl}/#live-value`)
   const controlled = page.locator('[data-pg="lv-controlled"] .live-value')
   await controlled.waitFor()
@@ -131,6 +133,51 @@ export default async function run({ page, baseUrl, test, eq }) {
     eq(await slow.textContent(), "0", "the 60s sampler has not ticked")
     eq(await fast.getAttribute("data-trend"), "up")
     eq(await twin.getAttribute("data-trend"), "up")
+  })
+
+  const mount = mounter({ page, repoRoot })
+
+  await test("a parent re-render between beats neither samples nor changes the text", async () => {
+    await mount(["ui/live-value/live-value.jsx"], ({ React, h, kit, log, probe }) => () => {
+      const [turn, setTurn] = React.useState(0)
+      const [on, setOn] = React.useState(true)
+      const [unit, setUnit] = React.useState("")
+      Object.assign(probe, { setTurn, setOn, setUnit })
+      const sample = () => {
+        log.push(turn)
+        return performance.now()
+      }
+      return h("div", { "data-turn": turn }, h(kit.LiveValue, on ? { interval: 60000, sample, format: (v) => v + unit } : { value: "off" }))
+    }, async ({ at, log }) => {
+      const first = await at(".live-value").textContent()
+      for (let turn = 1; turn <= 10; turn++) {
+        await page.evaluate((turn) => window.__probe.setTurn(turn), turn)
+        await at(`[data-turn="${turn}"]`).waitFor()
+      }
+      eq(await at(".live-value").textContent(), first)
+      await page.evaluate(() => window.__probe.setUnit(" ms"))
+      await at(".live-value").filter({ hasText: " ms" }).waitFor()
+      eq(await at(".live-value").textContent(), first + " ms", "a new format rewords the held value")
+      eq(await log(), "[0]", "one sample, from the first render")
+      await page.evaluate(() => window.__probe.setOn(false))
+      await at(".live-value").filter({ hasText: "off" }).waitFor()
+      await page.evaluate(() => window.__probe.setOn(true))
+      await at(".live-value").filter({ hasNotText: "off" }).waitFor()
+      eq(await log(), "[0,10]", "a sampler handed back reads at once")
+    })
+  })
+
+  await test("the end of a flash does not sample", async () => {
+    await mount(["ui/live-value/live-value.jsx"], ({ h, kit, log }) => () =>
+      h("div", { style: { "--motion-medium": "20ms" }, onAnimationEnd: () => log.push("end") },
+        h(kit.LiveValue, { interval: 410, sample: (tick) => (log.push(tick), performance.now()) })),
+    async ({ log }) => {
+      await page.waitForFunction(() => window.__probe.log.filter((entry) => entry === "end").length >= 3)
+      const entries = JSON.parse(await log())
+      const ticks = entries.filter((entry) => entry !== "end")
+      eq(ticks.length >= 4, true, `precondition: it ticked between flashes (${entries})`)
+      eq(ticks.join(), [...new Set(ticks)].join(), "each tick sampled once")
+    })
   })
 
   await test("format renders text and tabular digits", async () => {

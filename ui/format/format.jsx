@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useState, useSyncExternalStore } from "react"
 import { useLocale } from "../../lib/direction.jsx"
 import {
   formatRelativeTime,
@@ -57,6 +57,8 @@ function subscribe(fn) {
 // RelativeTime
 // ---------------------------------------------------------------------------
 
+const subscribeNever = () => () => {}
+
 /**
  * Renders a relative time string inside a <time> element.
  * `date` is a Date or epoch ms. When `live` is true the display updates
@@ -67,6 +69,9 @@ function subscribe(fn) {
  * "2 minutes ago" hydrates against the browser's "3 minutes ago". A `live`
  * instance switches to the real clock once it starts ticking; `now` only fixes
  * the render that has to match the server's.
+ *
+ * `title` is the absolute time in the reader's zone and locale, set after
+ * hydration because the server knows neither.
  */
 export function RelativeTime({
   date,
@@ -83,36 +88,28 @@ export function RelativeTime({
   const read = () => (known ? formatRelativeTime(dateMs, locale, nowMs) : { text: "", unit: "second" })
 
   const [result, setResult] = useState(read)
+  const hydrated = useSyncExternalStore(subscribeNever, () => true, () => false)
+  const ticking = live && known
 
-  const localeRef = useRef(locale)
-  localeRef.current = locale
-  const dateRef = useRef(dateMs)
-  dateRef.current = dateMs
-
-  // Update when locale, date or the injected basis changes (non-live)
   useEffect(() => {
-    setResult(read())
+    if (!ticking) setResult(read())
   }, [dateMs, locale, nowMs]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Live ticking
   useEffect(() => {
-    if (!live || !known) return
-    // Immediately compute with real Date.now()
-    const r = formatRelativeTime(dateRef.current, localeRef.current)
-    setResult(r)
-
-    const unsub = subscribe(() => {
-      const r = formatRelativeTime(dateRef.current, localeRef.current)
+    if (!ticking) return
+    const update = () => {
+      const r = formatRelativeTime(dateMs, locale)
       setResult(r)
       return tickCadence(r.unit)
-    })
-    return unsub
-  }, [live, known]) // eslint-disable-line react-hooks/exhaustive-deps
+    }
+    update()
+    return subscribe(update)
+  }, [ticking, dateMs, locale])
 
   return (
     <time
       dateTime={known ? at.toISOString() : undefined}
-      title={known ? at.toLocaleString(locale) : undefined}
+      title={known && hydrated ? at.toLocaleString(locale) : undefined}
       className={cn("format-relative", className)}
       {...rest}
     >
@@ -172,16 +169,18 @@ export function Compact({ value, decimals, className, ...rest }) {
  * that has it and a browser that does not render different words for the same
  * value. Pass `engine="auto"` to use it where available, once you know the
  * output is not being hydrated.
+ *
+ * `unitDisplay` is the width of the unit labels; `style` is the span's own.
  */
 export function Duration({
   value,
-  style = "narrow",
+  unitDisplay = "narrow",
   engine = "portable",
   className,
   ...rest
 }) {
   const locale = useLocale()
-  const text = fmtDuration(value, { locale, style, engine })
+  const text = fmtDuration(value, { locale, style: unitDisplay, engine })
   return (
     <span className={cn("format-duration", className)} {...rest}>
       {text}
@@ -193,9 +192,19 @@ export function Duration({
 // Cost
 // ---------------------------------------------------------------------------
 
+function bareAmount(value, locale, { minimumFractionDigits, maximumFractionDigits }) {
+  const least = minimumFractionDigits ?? 0
+  const most = Math.max(Math.abs(value) < 0.01 ? 7 : 3, least)
+  return new Intl.NumberFormat(locale, {
+    minimumFractionDigits: least,
+    maximumFractionDigits: maximumFractionDigits ?? most,
+  }).format(value)
+}
+
 /**
  * Display a currency value. Automatically picks extra fraction digits for
- * micro-prices (cloud per-request billing), overridable via props.
+ * micro-prices (cloud per-request billing), overridable via props. A currency
+ * `Intl.NumberFormat` would reject shows the number alone.
  */
 export function Cost({
   value,
@@ -206,12 +215,10 @@ export function Cost({
   ...rest
 }) {
   const locale = useLocale()
-  const text = fmtCost(value, {
-    locale,
-    currency,
-    minimumFractionDigits,
-    maximumFractionDigits,
-  })
+  const bounds = { minimumFractionDigits, maximumFractionDigits }
+  const text = /^[a-z]{3}$/i.test(currency)
+    ? fmtCost(value, { locale, currency, ...bounds })
+    : bareAmount(value, locale, bounds)
   return (
     <span className={cn("format-cost", className)} {...rest}>
       {text}

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { cn } from "../../lib/cn.js"
 import { useTicker } from "../../lib/use-ticker.js"
 
@@ -10,10 +10,12 @@ import { useTicker } from "../../lib/use-ticker.js"
  *   <LiveValue interval={2000} sample={(tick) => readCpu(tick)} />   // self-sampling
  *   <LiveValue value={cpu} />                                         // controlled
  *
- * `sample(tick)` runs on every beat of a timer shared by every LiveValue with
+ * `sample(tick)` runs once per beat of a timer shared by every LiveValue with
  * the same `interval` (see `lib/use-ticker.js`), so a dashboard of gauges
- * ticks in phase instead of flickering. Tick 0 is the first render, so a
- * sampler keyed on the tick paints deterministically before the timer fires.
+ * ticks in phase instead of flickering. The value holds until the next beat
+ * through any re-render, so a new `sample` function is first called then. The
+ * tick is 0 until the timer first fires, so a sampler keyed on it paints
+ * deterministically before then.
  *
  * On each change the text flashes: `data-trend="up"` when the new number is
  * higher, `"down"` when lower, `"changed"` for non-numeric text. The colours are
@@ -35,7 +37,8 @@ export function LiveValue({
   ...props
 }) {
   const tick = useTicker(sample ? interval : null)
-  const current = sample ? sample(tick) : value
+  const sampled = useMemo(() => (sample ? sample(tick) : undefined), [tick, !sample]) // eslint-disable-line react-hooks/exhaustive-deps
+  const current = sample ? sampled : value
   const text = format ? format(current) : String(current)
 
   const prev = useRef({ current, text })
