@@ -5,7 +5,7 @@
   "source": "github:parkrw/vanillin@v0.1.0",
   "requires": [],
   "files": {
-    "tooltip.css": "sha256-5DZOGrAZnQfi09xLOOu4tRYlpImrZRr71wmkkRNLnqI=",
-    "tooltip.jsx": "sha256-iLdpQtRCbd7DmmEb415p9qyKqgB5ifTnbZ/pRNg4V88="
+    "tooltip.css": "sha256-prY3GbW1uIMIa+ffJ7Ei2aEcJcRglCspKMlkPX/hwLg=",
+    "tooltip.jsx": "sha256-e7+9hyOdKau8xSY4soUvn/nqxV9v+syqy2ph74O/k0E="
   }
 }

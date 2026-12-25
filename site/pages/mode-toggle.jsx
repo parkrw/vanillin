@@ -123,7 +123,7 @@ const { theme, setTheme } = useTheme()
         { name: "defaultIsDark", type: "boolean", default: "false", description: "Initial state (uncontrolled)" },
         { name: "onIsDarkChange", type: "(isDark: boolean) => void", description: "Called when the scheme changes" },
         { name: "children", type: "ReactNode", default: "<ModeToggleIcon />", description: "Custom icon to replace the default lamp glyph" },
-        { name: "labels", type: "{ toDark: string, toLight: string }", default: '{ toDark: "Switch to dark mode", toLight: "Switch to light mode" }', description: "Accessible labels for each direction" },
+        { name: "labels", type: "{ toDark?: string, toLight?: string }", default: '{ toDark: "Switch to dark mode", toLight: "Switch to light mode" }', description: "Accessible labels for each direction; one left out keeps its default" },
         { name: "className", type: "string", description: "Additional CSS classes" },
       ]} />
     </>

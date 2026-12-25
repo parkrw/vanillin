@@ -1,8 +1,10 @@
 import { firstFrame } from "./helpers/first-frame.mjs"
+import { mounter } from "./helpers/mount.mjs"
 
-export default async function run({ page, baseUrl, test, eq, near }) {
+export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
   await page.goto(`${baseUrl}/#hover-card`)
   const { armFirstFrame, expectFirstFrameInPlace } = firstFrame({ page, eq, near })
+  const mount = mounter({ page, repoRoot })
 
   const waitOpen = () => page.waitForSelector(".hover-card:popover-open")
   const waitClosed = () =>
@@ -107,6 +109,101 @@ export default async function run({ page, baseUrl, test, eq, near }) {
       el.dispatchEvent(new PointerEvent("pointerleave", {
         bubbles: true, pointerType: "touch",
       }))
+    })
+  })
+
+  const press = (pointerType) => trigger.dispatchEvent("pointerdown", { pointerType })
+  const openCount = (on = page) => on.locator(".hover-card:popover-open").count()
+
+  await test("the focus a touch press brings opens nothing, and the next focus opens", async () => {
+    await trigger.focus()
+    await waitOpen()
+    await cleanup()
+
+    await press("touch")
+    await trigger.focus()
+    await page.waitForTimeout(250)
+    eq(await trigger.evaluate((el) => el === document.activeElement), true, "precondition: the trigger took focus")
+    eq(await openCount(), 0, "nothing opened")
+
+    await page.evaluate(() => document.activeElement.blur())
+    await trigger.focus()
+    await waitOpen()
+    await cleanup()
+  })
+
+  await test("a touch press that moved no focus does not hold back a later keyboard focus", async () => {
+    await press("touch")
+    await page.keyboard.press("Shift")
+    await trigger.focus()
+    await waitOpen()
+    await cleanup()
+  })
+
+  await test("the focus a pen press brings still opens, even after a touch", async () => {
+    await press("touch")
+    await press("pen")
+    await trigger.focus()
+    await waitOpen()
+    await cleanup()
+  })
+
+  await test("a tap on a touch screen activates the trigger and opens nothing", async () => {
+    const context = await page.context().browser().newContext({ hasTouch: true })
+    try {
+      const phone = await context.newPage()
+      await phone.goto(`${baseUrl}/#hover-card`)
+      const tapped = phone.locator('[data-pg="hover-card-trigger"]')
+      await tapped.evaluate((el) => el.addEventListener("click", () => (window.__tapped = true)))
+      await tapped.tap()
+      await phone.waitForFunction(() => window.__tapped)
+      await phone.waitForTimeout(250)
+      eq(await openCount(phone), 0, "nothing opened")
+    } finally {
+      await context.close()
+    }
+  })
+
+  await test("a caller's onPointerDown runs, and its tap still opens nothing", async () => {
+    await mount(["ui/hover-card/hover-card.jsx"], ({ h, kit, log }) => () =>
+      h(kit.HoverCard, null,
+        h(kit.HoverCardTrigger, { as: "button", id: "own", onPointerDown: (event) => log.push(event.pointerType) }, "Own"),
+        h(kit.HoverCardContent, null, "Info")),
+    async ({ at, log }) => {
+      await at("#own").dispatchEvent("pointerdown", { pointerType: "touch" })
+      await at("#own").focus()
+      await page.waitForTimeout(250)
+      eq(await log(), '["touch"]', "the handler ran")
+      eq(await openCount(), 0, "nothing opened")
+    })
+  })
+
+  await test("closed content is gone, whatever display its author sets", async () => {
+    await mount(["ui/hover-card/hover-card.jsx"], ({ h, kit }) => () =>
+      [["class", { className: "probe-grid" }], ["style", { style: { display: "grid" } }]].map(([id, look]) =>
+        h("div", { key: id }, h("style", null, ".hover-card.probe-grid { display: grid }"),
+          h(kit.HoverCard, null,
+            h(kit.HoverCardTrigger, { as: "button", id: `${id}-trigger` }, "Open"),
+            h(kit.HoverCardContent, { "data-look": id, ...look }, "Info")))),
+    async ({ at }) => {
+      for (const id of ["class", "style"]) {
+        const reads = (display) =>
+          page.waitForFunction(([id, display]) =>
+            getComputedStyle(document.querySelector(`#probe [data-look="${id}"]`)).display === display, [id, display], { timeout: 5000 })
+        await reads("none")
+        await at(`#${id}-trigger`).focus()
+        await reads("grid")
+        await page.keyboard.press("Escape")
+        await reads("none")
+      }
+    })
+  })
+
+  await test("a caller's className joins the trigger's own", async () => {
+    await mount(["ui/hover-card/hover-card.jsx"], ({ h, kit }) => () =>
+      h(kit.HoverCard, null, h(kit.HoverCardTrigger, { className: "mine", href: "#" }, "Ada")),
+    async ({ at }) => {
+      eq(await at("a").getAttribute("class"), "hover-card-trigger mine")
     })
   })
 
