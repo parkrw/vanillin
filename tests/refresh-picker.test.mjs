@@ -8,7 +8,7 @@ const clearKeys = (page) =>
   page.evaluate((keys) => keys.forEach((key) => localStorage.removeItem(key)), [...DEMO_KEYS, KEY, OTHER])
 
 export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
-  await page.goto(`${baseUrl}/#refresh-picker`)
+  await openRoute(page, baseUrl, "refresh-picker")
   await clearKeys(page)
   try {
     await onPage({ page, baseUrl, repoRoot, test, eq, near })
