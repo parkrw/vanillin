@@ -673,4 +673,119 @@ export default async function run({ page, baseUrl, test, eq, near, repoRoot }) {
       eq(await at("#one-link").isVisible(), true, "an open panel stays open across the switch")
     })
   })
+
+  const authored = ({ h, kit }) => () =>
+    [["class", { className: "probe-grid" }], ["style", { style: { display: "grid" } }]].map(([id, look]) =>
+      h("div", { key: id }, h("style", null, ".probe-grid { display: grid }"),
+        h(kit.NavigationMenu, { viewport: false }, h(kit.NavigationMenuList, null,
+          h(kit.NavigationMenuItem, null, h(kit.NavigationMenuTrigger, { id: `${id}-open` }, "Open"),
+            h(kit.NavigationMenuContent, { id: `${id}-panel`, ...look }, h("input", { id: `${id}-inside` }))))),
+        h("input", { id: `${id}-after` })))
+  const authoredReads = (id, display, opacity) =>
+    page.waitForFunction(([id, display, opacity]) => {
+      const now = getComputedStyle(document.getElementById(id))
+      return now.display === display && now.opacity === opacity
+    }, [`${id}-panel`, display, opacity], { timeout: 5000 })
+  const authoredMidFade = (id) =>
+    page.waitForFunction((id) => {
+      const { opacity, display } = getComputedStyle(document.getElementById(id))
+      return opacity > 0 && opacity < 1 && display === "grid"
+    }, `${id}-panel`, { timeout: 5000 })
+  const slowly = async (fn) => {
+    await page.evaluate(() => document.documentElement.style.setProperty("--motion-scale", "10"))
+    try {
+      await fn()
+    } finally {
+      await page.evaluate(() => document.documentElement.style.removeProperty("--motion-scale"))
+    }
+  }
+
+  await test("a closed per-item panel is gone, whatever display its author sets, and reopens with its entry fade", async () => {
+    await mount(["ui/navigation-menu/navigation-menu.jsx"], authored, async ({ at }) => {
+      for (const id of ["class", "style"]) {
+        const tabLandsOn = async () => {
+          await at(`#${id}-open`).focus()
+          await page.keyboard.press("Tab")
+          return page.evaluate(() => document.activeElement.id)
+        }
+        await authoredReads(id, "none", "0")
+        eq(await tabLandsOn(), `${id}-after`, `${id}: before the first open`)
+        await at(`#${id}-open`).click()
+        await authoredReads(id, "grid", "1")
+        const middle = await at(`#${id}-panel`).evaluate((el) => {
+          const box = el.getBoundingClientRect()
+          return [box.x + box.width / 2, box.y + box.height / 2]
+        })
+        const hit = () =>
+          page.evaluate(([id, [x, y]]) => document.getElementById(id).contains(document.elementFromPoint(x, y)), [`${id}-panel`, middle])
+        eq(await hit(), true, `${id}: precondition: open, the panel is under that point`)
+        await page.keyboard.press("Escape")
+        await authoredReads(id, "none", "0")
+        eq(await hit(), false, `${id}: closed, it is not`)
+        eq(await tabLandsOn(), `${id}-after`, `${id}: closed again`)
+        await slowly(async () => {
+          await at(`#${id}-open`).click()
+          await authoredMidFade(id)
+        })
+        await authoredReads(id, "grid", "1")
+        await page.keyboard.press("Escape")
+        await authoredReads(id, "none", "0")
+      }
+    })
+  })
+
+  await test("a per-item panel with its author's display still fades out", async () => {
+    await mount(["ui/navigation-menu/navigation-menu.jsx"], authored, async ({ at }) => {
+      for (const id of ["class", "style"]) {
+        await at(`#${id}-open`).click()
+        await authoredReads(id, "grid", "1")
+        await slowly(async () => {
+          await page.keyboard.press("Escape")
+          await authoredMidFade(id)
+        })
+        await authoredReads(id, "none", "0")
+      }
+    })
+  }, { unsupported: { webkit: "a popover drops to display: none at once, so no exit fade runs" } })
+
+  await test("a shared-panel menu with no NavigationMenuViewport warns once, on its first open", async () => {
+    await page.evaluate(() => {
+      window.__warned = []
+      window.__warn = console.warn
+      console.warn = (...args) => window.__warned.push(args.join(" "))
+    })
+    const warned = () => page.evaluate(() => window.__warned.filter((text) => text.includes("NavigationMenuViewport")).length)
+    try {
+      await mount(["ui/navigation-menu/navigation-menu.jsx"], ({ React, h, kit }) => () => {
+        const menu = (id, props, after) =>
+          h(kit.NavigationMenu, { key: id, ...props },
+            h(kit.NavigationMenuList, null, ["one", "two"].map((item) =>
+              h(kit.NavigationMenuItem, { key: item, value: item },
+                h(kit.NavigationMenuTrigger, { id: `${id}-${item}` }, item),
+                h(kit.NavigationMenuContent, null, "Panel")))),
+            after)
+        return h(React.StrictMode, null,
+          menu("shared", { defaultValue: "one" }, h(kit.NavigationMenuViewport)),
+          menu("own", { viewport: false }),
+          menu("bare"))
+      }, async ({ at }) => {
+        const press = async (id) => {
+          await at(`#${id}`).focus()
+          await page.keyboard.press("Enter")
+          await at(`#${id}[aria-expanded="true"]`).waitFor()
+        }
+        await press("shared-two")
+        await press("own-one")
+        eq(await warned(), 0, "silent with a viewport, open from the start too, and under viewport={false}")
+        await press("bare-one")
+        await press("bare-two")
+        eq(await warned(), 1, "once")
+        eq(await page.evaluate(() => window.__warned.some((text) => text.includes("viewport={false}"))), true, "and names both fixes")
+      })
+    } finally {
+      await page.evaluate(() => {
+        console.warn = window.__warn
+      })
+    }
+  })
 }

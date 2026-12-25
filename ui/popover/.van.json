@@ -5,7 +5,7 @@
   "source": "github:parkrw/vanillin@v0.1.0",
   "requires": [],
   "files": {
-    "popover.css": "sha256-FobKiyZ1Pda8vWpfXdWHIPCylIBjdwggLOR9gDYHQXs=",
+    "popover.css": "sha256-glV7PuxW9g87t3NeR7W/xtiUIWe1/hgev11JNPePyjM=",
     "popover.jsx": "sha256-BxSgCvXH0fLx2QH4CivWiDrBiMTu301CdlE54bp80nU="
   }
 }

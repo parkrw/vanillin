@@ -1118,4 +1118,179 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       await page.waitForSelector("#on-menu:popover-open")
     })
   })
+
+  const authored = ({ h, kit }) => () =>
+    [["class", { className: "probe-grid" }], ["style", { style: { display: "grid" } }]].map(([id, look]) =>
+      h("div", { key: id }, h("style", null, ".probe-grid { display: grid }"),
+        h(kit.DropdownMenu, null, h(kit.DropdownMenuTrigger, { id: `${id}-open` }, "Open"),
+          h(kit.DropdownMenuContent, { id: `${id}-panel`, ...look }, h(kit.DropdownMenuItem, null, "Item"), h("input", { id: `${id}-inside` }))),
+        h("input", { id: `${id}-after` })))
+  const authoredReads = (id, display, opacity) =>
+    page.waitForFunction(([id, display, opacity]) => {
+      const now = getComputedStyle(document.getElementById(id))
+      return now.display === display && now.opacity === opacity
+    }, [`${id}-panel`, display, opacity], { timeout: 5000 })
+  const authoredMidFade = (id) =>
+    page.waitForFunction((id) => {
+      const { opacity, display } = getComputedStyle(document.getElementById(id))
+      return opacity > 0 && opacity < 1 && display === "grid"
+    }, `${id}-panel`, { timeout: 5000 })
+  const slowly = async (fn) => {
+    await page.evaluate(() => document.documentElement.style.setProperty("--motion-scale", "10"))
+    try {
+      await fn()
+    } finally {
+      await page.evaluate(() => document.documentElement.style.removeProperty("--motion-scale"))
+    }
+  }
+
+  await test("a closed menu is gone, whatever display its author sets, and reopens with its entry fade", async () => {
+    await mount(["ui/dropdown-menu/dropdown-menu.jsx"], authored, async ({ at }) => {
+      for (const id of ["class", "style"]) {
+        const tabLandsOn = async () => {
+          await at(`#${id}-open`).focus()
+          await page.keyboard.press("Tab")
+          return page.evaluate(() => document.activeElement.id)
+        }
+        await authoredReads(id, "none", "0")
+        eq(await tabLandsOn(), `${id}-after`, `${id}: before the first open`)
+        await at(`#${id}-open`).click()
+        await authoredReads(id, "grid", "1")
+        const middle = await at(`#${id}-panel`).evaluate((el) => {
+          const box = el.getBoundingClientRect()
+          return [box.x + box.width / 2, box.y + box.height / 2]
+        })
+        const hit = () =>
+          page.evaluate(([id, [x, y]]) => document.getElementById(id).contains(document.elementFromPoint(x, y)), [`${id}-panel`, middle])
+        eq(await hit(), true, `${id}: precondition: open, the panel is under that point`)
+        await page.keyboard.press("Escape")
+        await authoredReads(id, "none", "0")
+        eq(await hit(), false, `${id}: closed, it is not`)
+        eq(await tabLandsOn(), `${id}-after`, `${id}: closed again`)
+        await slowly(async () => {
+          await at(`#${id}-open`).click()
+          await authoredMidFade(id)
+        })
+        await authoredReads(id, "grid", "1")
+        await page.keyboard.press("Escape")
+        await authoredReads(id, "none", "0")
+      }
+    })
+  })
+
+  await test("a menu with its author's display still fades out", async () => {
+    await mount(["ui/dropdown-menu/dropdown-menu.jsx"], authored, async ({ at }) => {
+      for (const id of ["class", "style"]) {
+        await at(`#${id}-open`).click()
+        await authoredReads(id, "grid", "1")
+        await slowly(async () => {
+          await page.keyboard.press("Escape")
+          await authoredMidFade(id)
+        })
+        await authoredReads(id, "none", "0")
+      }
+    })
+  }, { unsupported: { webkit: "a popover drops to display: none at once, so no exit fade runs" } })
+
+  const subs = ({ h, kit }) => () => {
+    const sub = (id, disabled, more) =>
+      h(kit.DropdownMenuSub, { key: id }, h(kit.DropdownMenuSubTrigger, { id, disabled }, id),
+        h(kit.DropdownMenuSubContent, { id: `${id}-menu` }, h(kit.DropdownMenuItem, { id: `${id}-item` }, "Item"), more))
+    return h(kit.DropdownMenu, null, h(kit.DropdownMenuTrigger, { id: "open" }, "Open"),
+      h(kit.DropdownMenuContent, null, h(kit.DropdownMenuItem, null, "First"), sub("off", true), sub("on", false, sub("deep", false))))
+  }
+
+  await test("Space on a submenu trigger opens it like Enter and never scrolls the page", async () => {
+    await mount(["ui/dropdown-menu/dropdown-menu.jsx"], subs, async ({ at }) => {
+      const focusedId = () => page.evaluate(() => document.activeElement.id)
+      const scrolled = () => page.evaluate(() => new Promise((resolve) => setTimeout(() => resolve(window.scrollY), 150)))
+      eq(await page.evaluate(() => document.documentElement.scrollHeight > 2 * innerHeight), true, "precondition: the page can scroll")
+      const before = await scrolled()
+      await at("#open").click()
+      await page.waitForSelector('#probe [role="menu"]:popover-open')
+      await at("#off").focus()
+      await page.keyboard.press("Space")
+      eq(await scrolled(), before, "disabled: no scroll")
+      eq(await at("#off").getAttribute("aria-expanded"), "false", "disabled: stays shut")
+      eq(await focusedId(), "off", "disabled: focus stays")
+      await at("#on").focus()
+      await page.keyboard.press("Space")
+      await page.waitForSelector("#on-menu:popover-open")
+      eq(await scrolled(), before, "no scroll")
+      eq(await at("#on").getAttribute("aria-expanded"), "true")
+      eq(await focusedId(), "on-item", "its first item has focus")
+      await at("#deep").focus()
+      await page.keyboard.press("Space")
+      await page.waitForSelector("#deep-menu:popover-open")
+      eq(await focusedId(), "deep-item", "and so for a submenu inside it")
+      eq(await at("#on").getAttribute("aria-expanded"), "true", "which leaves its parent open")
+    })
+  })
+
+  // A prevented mousedown leaves the trigger unfocused, as every click does in Safari.
+  const unfocused = ({ h, kit, log }) => () => [
+    h(kit.DropdownMenu, { key: 1, onOpenChange: (open) => log.push(open) },
+      h(kit.DropdownMenuTrigger, { id: "open", onMouseDown: (event) => event.preventDefault() }, "Open"),
+      h(kit.DropdownMenuContent, { id: "menu" },
+        h(kit.DropdownMenuItem, { id: "first" }, "First"),
+        h(kit.DropdownMenuSub, null, h(kit.DropdownMenuSubTrigger, { id: "sub" }, "Sub"),
+          h(kit.DropdownMenuSubContent, { id: "sub-menu" }, h(kit.DropdownMenuItem, null, "Item"))))),
+    h("input", { key: 2, id: "outside" }),
+  ]
+  const menuGone = (id) => page.waitForFunction((id) => document.getElementById(id).dataset.state === "closed", id)
+
+  await test("Escape returns focus to a trigger the click did not focus, and reports one close", async () => {
+    await mount(["ui/dropdown-menu/dropdown-menu.jsx"], unfocused, async ({ at, log }) => {
+      const open = async () => {
+        await page.evaluate(() => document.activeElement.blur())
+        await at("#open").click()
+        await page.waitForFunction(() => document.activeElement.id === "first")
+      }
+      await open()
+      await page.keyboard.press("Escape")
+      await menuGone("menu")
+      eq(await focused(), "open", "from an item")
+      eq(await log(), "[true,false]")
+
+      await open()
+      await at("#sub").hover()
+      await page.waitForSelector("#sub-menu:popover-open")
+      eq(await focused(), "sub", "precondition: hover left focus in the root menu")
+      await page.keyboard.press("Escape")
+      await menuGone("menu")
+      await menuGone("sub-menu")
+      eq(await focused(), "open", "with a submenu open by hover")
+      eq(await log(), "[true,false,true,false]")
+
+      await open()
+      await at("#outside").evaluate((el) => el.focus())
+      eq(await shown("#menu"), 1, "precondition: the menu is still open")
+      await page.keyboard.press("Escape")
+      await menuGone("menu")
+      eq(await focused(), "outside", "focus outside the menu is not moved")
+    })
+  })
+
+  await test("Escape closes a popover open inside the menu first, then the menu, which needs no items", async () => {
+    await mount(["ui/dropdown-menu/dropdown-menu.jsx", "ui/popover/popover.jsx"], ({ h, kit }) => () =>
+      h(kit.DropdownMenu, null,
+        h(kit.DropdownMenuTrigger, { id: "open", onMouseDown: (event) => event.preventDefault() }, "Open"),
+        h(kit.DropdownMenuContent, { id: "menu" },
+          h(kit.Popover, null, h(kit.PopoverTrigger, { id: "inner-open" }, "More"),
+            h(kit.PopoverContent, { id: "inner", "aria-label": "More" }, "Text")))),
+    async ({ at }) => {
+      await at("#open").click()
+      await page.waitForSelector("#menu:popover-open")
+      await at("#inner-open").focus()
+      await page.keyboard.press("Enter")
+      await page.waitForSelector("#inner:popover-open")
+      await page.keyboard.press("Escape")
+      await menuGone("inner")
+      eq(await shown("#menu"), 1, "the menu stays")
+      eq(await focused(), "inner-open", "and so does focus")
+      await page.keyboard.press("Escape")
+      await menuGone("menu")
+      eq(await focused(), "open")
+    })
+  })
 }

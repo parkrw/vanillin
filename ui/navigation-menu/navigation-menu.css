@@ -112,6 +112,7 @@
 .navigation-menu:not([data-viewport]) .navigation-menu-content:not(:popover-open) {
   opacity: 0;
   transform: scale(0.96);
+  display: none !important;
 }
 
 .navigation-menu:not([data-viewport]) .navigation-menu-content[data-side="bottom"] {

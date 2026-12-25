@@ -184,7 +184,8 @@ export function DropdownMenuContent({
   }, [open, contentRef, focusLastRef, skipItemFocusRef])
 
   // anchorRef overrides the trigger as the positioning anchor (context-menu
-  // passes a virtual pointer-coord anchor); focus still returns to the trigger.
+  // passes a virtual pointer-coord anchor); focus still returns to the trigger,
+  // except on Escape, which hands it back to whatever held it at open.
   useAnchorPosition(open, anchorRef ?? triggerRef, contentRef, { side, align, sideOffset, alignOffset })
 
   const handleKeyDown = (event) => {
@@ -196,6 +197,14 @@ export function DropdownMenuContent({
     // Defense (b): if the event originated inside a nested submenu,
     // bail — that submenu's own handler will take care of it.
     if (event.target.closest('[role="menu"]') !== menu) return
+
+    if (event.key === "Escape") {
+      if (menu.querySelector('[popover="auto"]:popover-open:not([role="menu"]), dialog[open]')) return
+      event.preventDefault()
+      if (!anchorRef) triggerRef.current?.focus({ preventScroll: true })
+      menu.hidePopover()
+      return
+    }
 
     const items = getMenuItems(menu)
     if (items.length === 0) return
@@ -496,8 +505,10 @@ export function DropdownMenuSubTrigger({ disabled = false, className, onClick, o
 
   const handleKeyDown = (event) => {
     onKeyDown?.(event)
-    if (event.defaultPrevented || disabled) return
-    if (event.key === openKey || event.key === "Enter") {
+    if (event.defaultPrevented) return
+    if (event.key === " ") event.preventDefault()
+    if (disabled) return
+    if (event.key === openKey || event.key === "Enter" || event.key === " ") {
       event.preventDefault()
       event.stopPropagation()
       openNow()

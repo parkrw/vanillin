@@ -209,7 +209,7 @@ import "./ui/context-menu/context-menu.css"
           </ContextMenu>
         </ComponentPreview>
         <p className="pg-desc">
-          A submenu opens on hover after a short delay and on ArrowRight from the keyboard. ArrowLeft closes it and returns focus to the sub trigger.
+          A submenu opens on hover after a short delay and on ArrowRight, Enter or Space from the keyboard. ArrowLeft closes it and returns focus to the sub trigger.
         </p>
       </section>
 

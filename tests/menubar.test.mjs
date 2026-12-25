@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
+import { mounter } from "./helpers/mount.mjs"
+import { openRoute } from "./route.mjs"
 
 export default async function run({ page, baseUrl, repoRoot, test, eq }) {
   await page.goto(`${baseUrl}/#menubar`)
@@ -398,5 +400,71 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     await page.waitForFunction(() => ![...document.querySelectorAll('[role="menu"]')].some((el) => el.matches(":popover-open")))
     eq(await openMenus(), 0, "menu closed")
     eq(await page.locator('[data-pg="mb-destructive-readout"]').textContent(), "delete-branch", "onSelect ran")
+  })
+
+  await openRoute(page, baseUrl, "menubar")
+  const mount = mounter({ page, repoRoot })
+
+  const subs = ({ h, kit }) => () => {
+    const sub = (id, disabled, more) =>
+      h(kit.MenubarSub, { key: id }, h(kit.MenubarSubTrigger, { id, disabled }, id),
+        h(kit.MenubarSubContent, { id: `${id}-menu` }, h(kit.MenubarItem, { id: `${id}-item` }, "Item"), more))
+    return h(kit.Menubar, null, h(kit.MenubarMenu, null, h(kit.MenubarTrigger, { id: "open" }, "Open"),
+      h(kit.MenubarContent, null, h(kit.MenubarItem, null, "First"), sub("off", true), sub("on", false, sub("deep", false)))))
+  }
+
+  await test("Space on a submenu trigger opens it like Enter and never scrolls the page", async () => {
+    await mount(["ui/menubar/menubar.jsx"], subs, async ({ at }) => {
+      const focusedId = () => page.evaluate(() => document.activeElement.id)
+      const scrolled = () => page.evaluate(() => new Promise((resolve) => setTimeout(() => resolve(window.scrollY), 150)))
+      eq(await page.evaluate(() => document.documentElement.scrollHeight > 2 * innerHeight), true, "precondition: the page can scroll")
+      const before = await scrolled()
+      await at("#open").click()
+      await page.waitForSelector('#probe [role="menu"]:popover-open')
+      await at("#off").focus()
+      await page.keyboard.press("Space")
+      eq(await scrolled(), before, "disabled: no scroll")
+      eq(await at("#off").getAttribute("aria-expanded"), "false", "disabled: stays shut")
+      eq(await focusedId(), "off", "disabled: focus stays")
+      await at("#on").focus()
+      await page.keyboard.press("Space")
+      await page.waitForSelector("#on-menu:popover-open")
+      eq(await scrolled(), before, "no scroll")
+      eq(await at("#on").getAttribute("aria-expanded"), "true")
+      eq(await focusedId(), "on-item", "its first item has focus")
+      await at("#deep").focus()
+      await page.keyboard.press("Space")
+      await page.waitForSelector("#deep-menu:popover-open")
+      eq(await focusedId(), "deep-item", "and so for a submenu inside it")
+      eq(await at("#on").getAttribute("aria-expanded"), "true", "which leaves its parent open")
+    })
+  })
+
+  await test("Escape returns focus to a trigger the click did not focus, and leaves focus outside alone", async () => {
+    // A prevented mousedown leaves the trigger unfocused, as every click does in Safari.
+    await mount(["ui/menubar/menubar.jsx"], ({ h, kit, log }) => () => [
+      h(kit.Menubar, { key: 1, onValueChange: (value) => log.push(value) },
+        ["one", "two"].map((id) =>
+          h(kit.MenubarMenu, { key: id, value: id },
+            h(kit.MenubarTrigger, { id, onMouseDown: (event) => event.preventDefault() }, id),
+            h(kit.MenubarContent, { id: `${id}-menu` }, h(kit.MenubarItem, { id: `${id}-item` }, "Item"))))),
+      h("input", { key: 2, id: "outside" }),
+    ], async ({ at, log }) => {
+      const open = async () => {
+        await at("#two").click()
+        await page.waitForFunction(() => document.activeElement.id === "two-item")
+      }
+      const closed = () => page.waitForFunction(() => document.getElementById("two-menu").dataset.state === "closed")
+      await open()
+      await page.keyboard.press("Escape")
+      await closed()
+      eq(await page.evaluate(() => document.activeElement.id), "two")
+      eq(await log(), '["two",""]', "one report each way")
+      await open()
+      await at("#outside").evaluate((el) => el.focus())
+      await page.keyboard.press("Escape")
+      await closed()
+      eq(await page.evaluate(() => document.activeElement.id), "outside")
+    })
   })
 }
