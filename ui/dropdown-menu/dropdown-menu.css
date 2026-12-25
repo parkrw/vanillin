@@ -42,6 +42,7 @@
 .dropdown-menu:not(:popover-open) {
   opacity: 0;
   transform: scale(0.96);
+  display: none !important;
 }
 
 /* Placement-aware transform origin */

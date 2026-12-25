@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
+import { mounter } from "./helpers/mount.mjs"
+import { openRoute } from "./route.mjs"
 
 export default async function run({ page, baseUrl, repoRoot, test, eq }) {
   await page.goto(`${baseUrl}/#context-menu`)
@@ -562,5 +564,65 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     await page.waitForFunction(() => ![...document.querySelectorAll('[role="menu"]')].some((el) => el.matches(":popover-open")))
     eq(await openMenus(), 0, "menu closed")
     eq(await page.locator('[data-pg="context-readout"]').textContent(), "delete", "onSelect ran")
+  })
+
+  await openRoute(page, baseUrl, "context-menu")
+  const mount = mounter({ page, repoRoot })
+
+  const subs = ({ h, kit }) => () => {
+    const sub = (id, disabled, more) =>
+      h(kit.ContextMenuSub, { key: id }, h(kit.ContextMenuSubTrigger, { id, disabled }, id),
+        h(kit.ContextMenuSubContent, { id: `${id}-menu` }, h(kit.ContextMenuItem, { id: `${id}-item` }, "Item"), more))
+    return h(kit.ContextMenu, { defaultOpen: true }, h(kit.ContextMenuTrigger, null, "Surface"),
+      h(kit.ContextMenuContent, null, h(kit.ContextMenuItem, null, "First"), sub("off", true), sub("on", false, sub("deep", false))))
+  }
+
+  await test("Space on a submenu trigger opens it like Enter and never scrolls the page", async () => {
+    await mount(["ui/context-menu/context-menu.jsx"], subs, async ({ at }) => {
+      const focusedId = () => page.evaluate(() => document.activeElement.id)
+      const scrolled = () =>
+        page.evaluate(async () => {
+          for (let frame = 0; frame < 6; frame++) await new Promise(requestAnimationFrame)
+          return window.scrollY
+        })
+      eq(await page.evaluate(() => document.documentElement.scrollHeight > 2 * innerHeight), true, "precondition: the page can scroll")
+      await page.evaluate(() => window.scrollTo({ top: 200, behavior: "instant" }))
+      const before = await scrolled()
+      eq(before, 200, "precondition: scrolled part way")
+      await page.waitForSelector('#probe [role="menu"]:popover-open')
+      await at("#off").focus()
+      await page.keyboard.press("Space")
+      eq(await scrolled(), before, "disabled: no scroll")
+      eq(await at("#off").getAttribute("aria-expanded"), "false", "disabled: stays shut")
+      eq(await focusedId(), "off", "disabled: focus stays")
+      await at("#on").focus()
+      await page.keyboard.press("Space")
+      await page.waitForSelector("#on-menu:popover-open")
+      eq(await scrolled(), before, "no scroll")
+      eq(await at("#on").getAttribute("aria-expanded"), "true")
+      eq(await focusedId(), "on-item", "its first item has focus")
+      await at("#deep").focus()
+      await page.keyboard.press("Space")
+      await page.waitForSelector("#deep-menu:popover-open")
+      eq(await focusedId(), "deep-item", "and so for a submenu inside it")
+      eq(await at("#on").getAttribute("aria-expanded"), "true", "which leaves its parent open")
+    })
+  })
+
+  await test("Escape hands focus back to what held it, not to a focusable surface around it", async () => {
+    await mount(["ui/context-menu/context-menu.jsx"], ({ React, h, kit, probe }) => () => {
+      const [open, setOpen] = React.useState(false)
+      probe.open = () => setOpen(true)
+      return h(kit.ContextMenu, { open, onOpenChange: setOpen },
+        h(kit.ContextMenuTrigger, { id: "surface", tabIndex: 0 }, h("button", { id: "row" }, "Row")),
+        h(kit.ContextMenuContent, { id: "menu" }, h(kit.ContextMenuItem, { id: "item" }, "Item")))
+    }, async ({ at }) => {
+      await at("#row").focus()
+      await page.evaluate(() => window.__probe.open())
+      await page.waitForFunction(() => document.activeElement.id === "item")
+      await page.keyboard.press("Escape")
+      await page.waitForFunction(() => document.getElementById("menu").dataset.state === "closed")
+      eq(await page.evaluate(() => document.activeElement.id), "row")
+    })
   })
 }

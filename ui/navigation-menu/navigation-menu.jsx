@@ -55,7 +55,23 @@ export function NavigationMenu({
   setValueRef.current = setValue
 
   // --- Viewport element registration (state so Content re-renders) ---
-  const [viewportEl, setViewportEl] = useState(null)
+  const [viewportEl, setViewportState] = useState(null)
+  const viewportRef = useRef(null)
+  const setViewportEl = useCallback((el) => {
+    viewportRef.current = el
+    setViewportState(el)
+  }, [])
+  const warnedRef = useRef(false)
+  const warnWithoutViewport = useCallback(() => {
+    if (process.env.NODE_ENV !== "production") {
+      if (viewportRef.current || warnedRef.current) return
+      warnedRef.current = true
+      console.warn(
+        "<NavigationMenu> has no <NavigationMenuViewport>, so its panels never show. Add " +
+          "<NavigationMenuViewport /> after the list, or pass viewport={false} for a panel per item."
+      )
+    }
+  }, [])
 
   // --- Trigger registration for direction detection ---
   const triggerMapRef = useRef(new Map())
@@ -165,13 +181,14 @@ export function NavigationMenu({
       useViewport,
       viewportEl,
       setViewportEl,
+      warnWithoutViewport,
       registerTrigger,
       motionDirection,
     }),
     [
       current, setValue, scheduleOpen, scheduleClose, cancelSchedule,
-      closeNow, useViewport, viewportEl, setViewportEl, registerTrigger,
-      motionDirection,
+      closeNow, useViewport, viewportEl, setViewportEl, warnWithoutViewport,
+      registerTrigger, motionDirection,
     ]
   )
 
@@ -366,7 +383,7 @@ function NavigationMenuContentViewport({
   children,
   ...props
 }) {
-  const { value, scheduleClose, cancelSchedule, closeNow, viewportEl, motionDirection } =
+  const { value, scheduleClose, cancelSchedule, closeNow, viewportEl, warnWithoutViewport, motionDirection } =
     useContext(NavigationMenuContext)
   const { itemValue, triggerRef, contentRef, contentId, focusFirstRef } =
     useContext(NavigationMenuItemContext)
@@ -380,6 +397,10 @@ function NavigationMenuContentViewport({
     // Exiting panel (was open last render, now closing).
     return motionDirection === 1 ? "to-start" : "to-end"
   })()
+
+  useEffect(() => {
+    if (open) warnWithoutViewport()
+  }, [open, warnWithoutViewport])
 
   // Focus first link when ArrowDown opened the panel.
   useEffect(() => {

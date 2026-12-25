@@ -350,4 +350,77 @@ export default async function run({ page, baseUrl, test, eq, near, repoRoot }) {
       await page.waitForFunction(() => !document.querySelector("#pc").matches(":popover-open"))
     })
   })
+
+  const authored = ({ h, kit }) => () =>
+    [["class", { className: "probe-grid" }], ["style", { style: { display: "grid" } }]].map(([id, look]) =>
+      h("div", { key: id }, h("style", null, ".probe-grid { display: grid }"),
+        h(kit.Popover, null, h(kit.PopoverTrigger, { id: `${id}-open` }, "Open"),
+          h(kit.PopoverContent, { id: `${id}-panel`, "aria-label": "Info", ...look }, h("input", { id: `${id}-inside` }))),
+        h("input", { id: `${id}-after` })))
+  const authoredReads = (id, display, opacity) =>
+    page.waitForFunction(([id, display, opacity]) => {
+      const now = getComputedStyle(document.getElementById(id))
+      return now.display === display && now.opacity === opacity
+    }, [`${id}-panel`, display, opacity], { timeout: 5000 })
+  const authoredMidFade = (id) =>
+    page.waitForFunction((id) => {
+      const { opacity, display } = getComputedStyle(document.getElementById(id))
+      return opacity > 0 && opacity < 1 && display === "grid"
+    }, `${id}-panel`, { timeout: 5000 })
+  const slowly = async (fn) => {
+    await page.evaluate(() => document.documentElement.style.setProperty("--motion-scale", "10"))
+    try {
+      await fn()
+    } finally {
+      await page.evaluate(() => document.documentElement.style.removeProperty("--motion-scale"))
+    }
+  }
+
+  await test("a closed popover is gone, whatever display its author sets, and reopens with its entry fade", async () => {
+    await mount(["ui/popover/popover.jsx"], authored, async ({ at }) => {
+      for (const id of ["class", "style"]) {
+        const tabLandsOn = async () => {
+          await at(`#${id}-open`).focus()
+          await page.keyboard.press("Tab")
+          return page.evaluate(() => document.activeElement.id)
+        }
+        await authoredReads(id, "none", "0")
+        eq(await tabLandsOn(), `${id}-after`, `${id}: before the first open`)
+        await at(`#${id}-open`).click()
+        await authoredReads(id, "grid", "1")
+        const middle = await at(`#${id}-panel`).evaluate((el) => {
+          const box = el.getBoundingClientRect()
+          return [box.x + box.width / 2, box.y + box.height / 2]
+        })
+        const hit = () =>
+          page.evaluate(([id, [x, y]]) => document.getElementById(id).contains(document.elementFromPoint(x, y)), [`${id}-panel`, middle])
+        eq(await hit(), true, `${id}: precondition: open, the panel is under that point`)
+        await page.keyboard.press("Escape")
+        await authoredReads(id, "none", "0")
+        eq(await hit(), false, `${id}: closed, it is not`)
+        eq(await tabLandsOn(), `${id}-after`, `${id}: closed again`)
+        await slowly(async () => {
+          await at(`#${id}-open`).click()
+          await authoredMidFade(id)
+        })
+        await authoredReads(id, "grid", "1")
+        await page.keyboard.press("Escape")
+        await authoredReads(id, "none", "0")
+      }
+    })
+  })
+
+  await test("a popover with its author's display still fades out", async () => {
+    await mount(["ui/popover/popover.jsx"], authored, async ({ at }) => {
+      for (const id of ["class", "style"]) {
+        await at(`#${id}-open`).click()
+        await authoredReads(id, "grid", "1")
+        await slowly(async () => {
+          await page.keyboard.press("Escape")
+          await authoredMidFade(id)
+        })
+        await authoredReads(id, "none", "0")
+      }
+    })
+  }, { unsupported: { webkit: "a popover drops to display: none at once, so no exit fade runs" } })
 }
