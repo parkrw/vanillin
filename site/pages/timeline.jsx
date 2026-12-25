@@ -113,7 +113,9 @@ import "./ui/spinner/spinner.css"
         <p className="pg-desc">
           Without <code>formatAt</code>, a time reads through <code>Intl.DateTimeFormat</code> in the locale of the nearest{" "}
           <code>DirectionProvider</code>, or the browser&apos;s, and a time it cannot read shows none. A <code>formatAt</code> of
-          your own receives every <code>at</code> that is not null.
+          your own receives every <code>at</code> that is not null. In server-rendered markup the default time is left out
+          until the page hydrates, since the server does not know the reader&apos;s time zone; a <code>formatAt</code> renders
+          on both sides, so give it a fixed zone.
         </p>
       </section>
 

@@ -127,6 +127,67 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     eq(bad.time, null, "an unreadable at")
   })
 
+  await test("a server's Timeline hydrates in another zone, then shows the reader's local time; formatAt's text is the server's too", async () => {
+    const { createServer } = await import("vite")
+    const { default: react } = await import("@vitejs/plugin-react")
+    const { renderToString } = await import("react-dom/server")
+    const { createElement } = await import("react")
+    const vite = await createServer({ root: repoRoot, configFile: false, plugins: [react()], appType: "custom", logLevel: "silent", optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, ws: false } })
+    const zone = process.env.TZ
+    let Timeline
+    try {
+      ({ Timeline } = await vite.ssrLoadModule("/ui/timeline/timeline.jsx"))
+    } finally {
+      await vite.close()
+    }
+    const props = { items: [{ title: "Deployed", at: 0 }, { title: "Checked" }] }
+    process.env.TZ = "UTC"
+    let html, formatted
+    try {
+      html = renderToString(createElement(Timeline, props))
+      formatted = renderToString(createElement(Timeline, { ...props, formatAt: (at) => `t+${at}` }))
+    } finally {
+      if (zone === undefined) delete process.env.TZ
+      else process.env.TZ = zone
+    }
+    eq(html.includes("Deployed"), true, "precondition: the server wrote the steps")
+    eq(formatted.includes(">t+0</bdi>"), true, formatted)
+    const context = await page.context().browser().newContext({ timezoneId: "Asia/Tokyo" })
+    try {
+      const tokyo = await context.newPage()
+      await openRoute(tokyo, baseUrl, "separator")
+      const out = await tokyo.evaluate(
+        async ({ html, props, url }) => {
+          const pick = (module) => module.default ?? module
+          const [dom, React, { Timeline }] = await Promise.all([import("/@id/react-dom/client").then(pick), import("/@id/react").then(pick), import(url)])
+          const host = document.createElement("div")
+          host.innerHTML = html
+          document.body.append(host)
+          const errors = []
+          const log = console.error
+          console.error = (...args) => errors.push(args.join(" "))
+          const root = dom.hydrateRoot(host, React.createElement(Timeline, props), { onRecoverableError: (e) => errors.push(e.message) })
+          await new Promise((resolve) => setTimeout(resolve, 100))
+          console.error = log
+          const read = {
+            errors,
+            times: [...host.querySelectorAll("li")].map((li) => li.querySelector("bdi.timeline-time")?.textContent ?? null),
+            local: new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(0),
+          }
+          root.unmount()
+          host.remove()
+          return read
+        },
+        { html, props, url: `/@fs/${repoRoot.replace(/^\//, "")}ui/timeline/timeline.jsx` },
+      )
+      eq(JSON.stringify(out.errors), "[]")
+      eq(out.local.includes("9:00"), true, `precondition: the browser is in Tokyo (${out.local})`)
+      eq(JSON.stringify(out.times), JSON.stringify([out.local, null]))
+    } finally {
+      await context.close()
+    }
+  })
+
   await test("formatAt replaces how a time reads", async () => {
     const [build] = await steps("tl-format")
     eq(build.time, "09:02 UTC")

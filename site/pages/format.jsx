@@ -120,7 +120,8 @@ import "./ui/format/format.css"
                   Renders a <code>&lt;time dateTime&gt;</code> element with the
                   absolute ISO timestamp in the <code>dateTime</code> attribute
                   and a human-readable relative string as content. The absolute
-                  date appears in the <code>title</code> tooltip.
+                  date appears in the <code>title</code> tooltip, in the reader's
+                  time zone, once the page has hydrated.
                 </p>
                 <p>
                   The <code>live</code> prop enables automatic updates. All live
@@ -192,7 +193,7 @@ import "./ui/format/format.css"
             <h3>Duration</h3>
             <ComponentPreview code={`<Duration value={0} />
 <Duration value={90_000} />
-<Duration value={(2 * 3600 + 14 * 60) * 1000} style="long" />
+<Duration value={(2 * 3600 + 14 * 60) * 1000} unitDisplay="long" />
 <Duration value={-45_000} />`}>
               <div>
                 <p>
@@ -210,7 +211,7 @@ import "./ui/format/format.css"
                 <div className="pg-row" style={{ flexDirection: "column", alignItems: "flex-start", gap: "0.25rem" }}>
                   <span>0 ms: <Duration value={0} data-pg="d-zero" /></span>
                   <span>90 s (narrow): <Duration value={90_000} data-pg="d-90s" /></span>
-                  <span>2 h 14 m (long): <Duration value={(2 * 3600 + 14 * 60) * 1000} style="long" data-pg="d-long" /></span>
+                  <span>2 h 14 m (long): <Duration value={(2 * 3600 + 14 * 60) * 1000} unitDisplay="long" data-pg="d-long" /></span>
                   <span>Negative (-45 s): <Duration value={-45_000} data-pg="d-neg" /></span>
                 </div>
               </div>
@@ -230,7 +231,9 @@ import "./ui/format/format.css"
                   USD and 0 for JPY, scaling up automatically below its
                   smallest unit so cloud per-request billing
                   like <code>$0.0000012/req</code> renders all significant
-                  digits instead of rounding to <code>$0.00</code>.
+                  digits instead of rounding to <code>$0.00</code>. A currency{" "}
+                  <code>Intl</code> rejects, such as <code>null</code>, shows the
+                  number alone.
                 </p>
                 <div className="pg-row" style={{ flexDirection: "column", alignItems: "flex-start", gap: "0.25rem" }}>
                   <span>$12.40: <Cost value={12.40} data-pg="c-normal" /></span>
@@ -264,17 +267,17 @@ import "./ui/format/format.css"
 
       <ApiReference props={[
         { name: "RelativeTime: date", type: "number | Date", description: "Timestamp to format relative to now" },
-        { name: "RelativeTime: live", type: "boolean", default: "false", description: "Auto-update on a shared interval" },
+        { name: "RelativeTime: live", type: "boolean", default: "false", description: "Auto-update on a shared interval, reading the real clock" },
         { name: "RelativeTime: now", type: "number | Date", description: "Basis for the comparison — pass one server timestamp so hydration matches" },
         { name: "Bytes: value", type: "number", description: "Byte count to format" },
         { name: "Bytes: base", type: '"iec" | "si"', default: '"iec"', description: "Binary (1024, KiB) or decimal (1000, kB) units" },
         { name: "Compact: value", type: "number", description: "Number to shorten" },
         { name: "Compact: decimals", type: "number", default: "1", description: "Most fraction digits to show; trailing zeros are dropped" },
         { name: "Duration: value", type: "number", description: "Duration in milliseconds" },
-        { name: "Duration: style", type: '"narrow" | "short" | "long"', default: '"narrow"', description: "Label width: 1m vs 1 min vs 1 minute" },
+        { name: "Duration: unitDisplay", type: '"narrow" | "short" | "long" | "digital"', default: '"narrow"', description: 'Label width: 1m vs 1 min vs 1 minute. "digital" is a clock, 1:02:03, where engine="auto" finds Intl.DurationFormat, and narrow otherwise' },
         { name: "Duration: engine", type: '"portable" | "auto"', default: '"portable"', description: 'Composition path; "auto" uses Intl.DurationFormat where present' },
         { name: "Cost: value", type: "number", description: "Amount to format" },
-        { name: "Cost: currency", type: "string", default: '"USD"', description: "ISO 4217 currency code" },
+        { name: "Cost: currency", type: "string", default: '"USD"', description: "ISO 4217 currency code; one Intl rejects shows the number alone" },
       ]} />
     </>
   )

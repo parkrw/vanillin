@@ -47,7 +47,7 @@ export default function LiveValuePage() {
         <ComponentPreview defaultTab="code" code={`import { LiveValue } from "./ui/live-value/live-value"
 import "./ui/live-value/live-value.css"
 
-// Self-sampling: runs sample(tick) on every beat of the shared 2s timer.
+// Self-sampling: runs sample(tick) once per beat of the shared 2s timer.
 <LiveValue interval={2000} sample={(tick) => readCpu(tick)} format={(v) => \`\${v}%\`} />
 
 // Controlled: flashes whenever the value you pass changes.
@@ -94,7 +94,8 @@ import "./ui/live-value/live-value.css"
 <LiveValue interval={60000} sample={(tick) => tick} />`}>
           <div>
             <p className="pg-prose">
-              <code>interval</code> is milliseconds between samples. The two fast
+              <code>interval</code> is milliseconds between samples. The text holds
+              between beats, whatever re-renders around it. The two fast
               counters share one timer and never drift apart; the slow one holds
               its first sample for a minute. A timer starts with its first
               subscriber and stops with its last.
@@ -174,7 +175,7 @@ import "./ui/live-value/live-value.css"
 
       <ApiReference props={[
         { name: "value", type: "number | string", description: "Controlled value; the text flashes whenever it changes. Ignored when sample is set" },
-        { name: "sample", type: "(tick: number) => number | string", description: "Called on every beat of the shared timer; tick 0 is the first render" },
+        { name: "sample", type: "(tick: number) => number | string", description: "Called once per beat of the shared timer, never for a re-render between beats; tick 0 is the first render" },
         { name: "interval", type: "number", default: "2000", description: "Milliseconds between samples. LiveValues sharing an interval share one timer" },
         { name: "format", type: "(v) => string", default: "String", description: "Turns the current value into the rendered text" },
         { name: "as", type: "ElementType", default: '"span"', description: "Render as a different element" },

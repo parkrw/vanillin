@@ -1,4 +1,4 @@
-import { useMemo } from "react"
+import { useMemo, useSyncExternalStore } from "react"
 import { cn } from "../../lib/cn.js"
 import { useLocale } from "../../lib/direction.jsx"
 import { Spinner } from "../spinner/spinner.jsx"
@@ -11,6 +11,8 @@ const MARKS = {
   waiting: { tone: "neutral", label: "Waiting" },
 }
 
+const subscribeNever = () => () => {}
+
 export function Timeline({ items, orientation = "vertical", formatAt, className, ...props }) {
   const locale = useLocale()
   const formatDateTime = useMemo(() => {
@@ -20,6 +22,8 @@ export function Timeline({ items, orientation = "vertical", formatAt, className,
       return Number.isNaN(date.getTime()) ? null : format.format(date)
     }
   }, [locale])
+  const hydrated = useSyncExternalStore(subscribeNever, () => true, () => false)
+  const readAt = formatAt ?? (hydrated ? formatDateTime : () => null)
   const steps = items?.filter(Boolean) ?? []
   if (steps.length === 0) return null
 
@@ -33,7 +37,7 @@ export function Timeline({ items, orientation = "vertical", formatAt, className,
       {steps.map((step, i) => {
         const state = Object.hasOwn(MARKS, step.state) ? step.state : "waiting"
         const { tone, label } = MARKS[state]
-        const at = step.at == null ? null : (formatAt ?? formatDateTime)(step.at)
+        const at = step.at == null ? null : readAt(step.at)
         return (
           <li key={step.key ?? i} className="timeline-item" data-state={state}>
             <span className="timeline-track">
