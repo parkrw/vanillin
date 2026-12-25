@@ -4,4 +4,4 @@ The focus a tap leaves on a `TooltipTrigger` or `HoverCardTrigger` no longer ope
 
 `HoverCardTrigger` keeps its `hover-card-trigger` class when you pass a `className`, and closed tooltip or hover card content stays hidden when a class or inline style sets its `display`.
 
-`ModeToggle` takes one of its two `labels` and keeps the default for the other, so the button always has a name.
+`ModeToggle` takes one of its two `labels` and keeps the default for the other.
