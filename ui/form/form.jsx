@@ -4,6 +4,7 @@ import {
   createContext,
   createElement,
   useActionState,
+  useCallback,
   useContext,
   useId,
   useLayoutEffect,
@@ -117,11 +118,17 @@ export function FormField({ name, children }) {
  */
 export function FormItem({ className, grouped = false, controlId, ...props }) {
   const id = useId()
-  const ownId = controlId || `${id}-form-item`
-  const [reportedId, reportId] = useState()
-  const formItemId = reportedId || ownId
+  const formItemId = controlId || `${id}-form-item`
+  // Each FormControl's own id, undefined for one that takes formItemId.
+  const [controls] = useState(() => new Map())
+  const [labelFor, setLabelFor] = useState()
+  const trackControls = useCallback((change) => {
+    change(controls)
+    const ids = [...controls.values()]
+    setLabelFor(ids.every(Boolean) ? ids[0] : undefined)
+  }, [controls])
   return (
-    <FormItemContext.Provider value={{ id, grouped, ownId, formItemId, reportId }}>
+    <FormItemContext.Provider value={{ id, grouped, formItemId, labelFor, trackControls }}>
       <div className={cn("form-item", className)} {...props} />
     </FormItemContext.Provider>
   )
@@ -131,9 +138,10 @@ export function FormItem({ className, grouped = false, controlId, ...props }) {
 
 export function FormLabel({ className, ...props }) {
   const { formItemId, labelId, grouped, error } = useFormField()
+  const { labelFor } = useContext(FormItemContext) || {}
   return (
     <Label
-      htmlFor={grouped ? undefined : formItemId}
+      htmlFor={grouped ? undefined : labelFor || formItemId}
       id={grouped ? labelId : undefined}
       className={cn("form-label", error && "form-label--error", className)}
       data-error={error ? "" : undefined}
@@ -145,17 +153,23 @@ export function FormLabel({ className, ...props }) {
 /* ── FormControl ──────────────────────────────────────────────────── */
 
 export function FormControl({ as: Component, children, ...props }) {
-  const { formDescriptionId, formMessageId, labelId, grouped, error } = useFormField()
-  const { ownId, reportId } = useContext(FormItemContext) || {}
+  const { formItemId, formDescriptionId, formMessageId, labelId, grouped, error } =
+    useFormField()
+  const { trackControls } = useContext(FormItemContext) || {}
+  const key = useId()
 
   const child = Component ? null : Children.only(children)
-  const id = child?.props.id || props.id || ownId
+  const id = child?.props.id || props.id || formItemId
+  const ownId = id === formItemId ? undefined : id
 
   useLayoutEffect(() => {
-    if (!reportId || id === ownId) return
-    reportId(id)
-    return () => reportId(undefined)
-  }, [id, ownId, reportId])
+    trackControls?.((controls) => controls.set(key, ownId))
+  }, [trackControls, key, ownId])
+  // Apart from the effect above: a control whose id changes keeps its place.
+  useLayoutEffect(
+    () => () => trackControls?.((controls) => controls.delete(key)),
+    [trackControls, key]
+  )
 
   const describedBy =
     [

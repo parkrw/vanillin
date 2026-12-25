@@ -408,6 +408,28 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
     })
   })
 
+  await test("a second control in a FormItem leaves the label on the first", async () => {
+    await mount(["ui/form/form.jsx"], ({ React, h, kit, probe }) => () => {
+      const [first, setFirst] = React.useState("first")
+      probe.setFirst = setFirst
+      const item = (name, id) =>
+        h(kit.FormField, { key: name, name }, h(kit.FormItem, null,
+          h(kit.FormLabel, null, name),
+          h(kit.FormControl, { as: "input", id }),
+          h(kit.FormControl, { as: "input", id: `${name}-second`, "aria-label": "Extension" })))
+      return [item("generated"), item("given", first)]
+    }, async ({ at }) => {
+      const labels = () => at("input").evaluateAll((inputs) => inputs.map((el) => el.labels.length).join())
+      eq(await labels(), "1,0,1,0")
+      await page.evaluate(async () => {
+        window.__probe.setFirst("renamed")
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+      })
+      eq(await at("#renamed").count(), 1, "precondition: the first control took its new id")
+      eq(await labels(), "1,0,1,0")
+    })
+  })
+
   await test("a FormControl outside a FormItem keeps the caller's id and aria-describedby", async () => {
     await mount(["ui/form/form.jsx", "ui/input/input.jsx"], ({ h, kit }) => () => {
       const own = (id) => ({ id, "aria-describedby": "hint" })
