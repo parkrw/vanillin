@@ -7,6 +7,7 @@ import {
   LayoutContext,
   PointerContext,
   collect,
+  rowsOf,
   surfaceA11y,
   useActiveIndex,
   useChart,
@@ -188,8 +189,8 @@ function sankeyModel({ nodes, links, linkColor, config, margin, labelSize, nodeW
 // ── Root ────────────────────────────────────────────────────────────
 
 export function SankeyChart({
-  nodes = [],
-  links = [],
+  nodes: nodesProp,
+  links: linksProp,
   nodeWidth = 12,
   nodePadding = 8,
   align = "justify",
@@ -207,6 +208,8 @@ export function SankeyChart({
   ...props
 }) {
   const chart = useChart()
+  const nodes = rowsOf(nodesProp)
+  const links = rowsOf(Array.isArray(nodesProp) ? linksProp : null)
   const plotRef = useRef(null)
   const gradientId = `${chart.id}-sankey-${useId().replace(/[^\w-]/g, "")}`
   const summaryId = `${gradientId}-summary`

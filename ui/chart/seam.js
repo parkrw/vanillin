@@ -12,6 +12,10 @@ export const LayoutContext = createContext(null)
 export const ActiveIndexContext = createContext(null)
 export const PointerContext = createContext(null)
 
+const EMPTY_DATA = []
+
+export const rowsOf = (data) => (Array.isArray(data) ? data : EMPTY_DATA)
+
 export function useChart() {
   const context = useContext(ChartContext)
   if (!context) throw new Error("useChart must be used within a <ChartContainer />")
@@ -81,7 +85,7 @@ function broadcast(syncId, from, index) {
  * its own layout. It clears only an index it was handed, never its own.
  */
 export function useActiveIndex({ count, defaultIndex, indexAt, trigger = "hover", syncId, nav, upDownSteps = false }) {
-  const [activeIndex, setActiveIndex] = useState(() => (Number.isInteger(defaultIndex) ? defaultIndex : null))
+  const [activeIndex, setActiveIndex] = useState(() => (Number.isInteger(defaultIndex) && defaultIndex >= 0 ? defaultIndex : null))
   const [activeSeries, setActiveSeries] = useState(null)
   const [pointer, setPointer] = useState({ source: "default", point: null })
   const layoutRef = useRef(null)

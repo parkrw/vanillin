@@ -6,6 +6,7 @@ import {
   LayoutContext,
   PointerContext,
   collect,
+  rowsOf,
   surfaceA11y,
   useActiveIndex,
   useChart,
@@ -110,7 +111,7 @@ function funnelModel({ data, nameKey, valueKey, formatter, stageGap, margin, lab
     indexAt,
     anchorAt: (i) => [centre, (stages[i]?.y ?? plot.y) + rowHeight / 2],
     payloadAt,
-    category: { count: stages.length, labels: stages.map((s) => s.name) },
+    category: { count: stages.length, labels: data.map((datum) => datum?.[nameKey]) },
     labelLines: step >= TWO_LINES ? 2 : step >= ONE_LINE ? 1 : 0,
   }
 }
@@ -127,7 +128,7 @@ function summarize(stages, formatter) {
 // ── Root ────────────────────────────────────────────────────────────
 
 export function FunnelChart({
-  data = [],
+  data: dataProp,
   nameKey = "name",
   valueKey = "value",
   formatter = plain,
@@ -144,6 +145,7 @@ export function FunnelChart({
   ...props
 }) {
   const chart = useChart()
+  const data = rowsOf(dataProp)
   const plotRef = useRef(null)
   const summaryId = `chart-funnel-summary-${useId().replace(/[^\w-]/g, "")}`
   const { width, height } = useElementSize(plotRef, chart.initialDimension)

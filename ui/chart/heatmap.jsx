@@ -7,6 +7,7 @@ import {
   LayoutContext,
   PointerContext,
   collect,
+  rowsOf,
   surfaceA11y,
   useActiveIndex,
   useChart,
@@ -399,7 +400,7 @@ function GridChart({
 const json = (value) => JSON.stringify(value ?? null)
 
 export function HeatmapChart({
-  data = [],
+  data: dataProp,
   xKey = "x",
   yKey = "y",
   valueKey = "value",
@@ -414,6 +415,7 @@ export function HeatmapChart({
   ...props
 }) {
   const { config } = useChart()
+  const data = rowsOf(dataProp)
   const name = config?.[valueKey]?.label ?? valueKey
   const fullMargin = { ...DEFAULT_MARGIN, ...margin }
   const options = { xKey, yKey, valueKey, xDomain, yDomain, domain, steps, cellGap, margin: fullMargin, yAxisWidth, xAxisHeight }
@@ -423,7 +425,7 @@ export function HeatmapChart({
 }
 
 export function CalendarHeatmap({
-  data = [],
+  data: dataProp,
   year: yearProp,
   dateKey = "date",
   valueKey = "value",
@@ -438,6 +440,7 @@ export function CalendarHeatmap({
   ...props
 }) {
   const { config } = useChart()
+  const data = rowsOf(dataProp)
   const name = config?.[valueKey]?.label ?? valueKey
   const fullMargin = { ...DEFAULT_MARGIN, ...margin }
   const parsedYear = wholeNumber(yearProp)

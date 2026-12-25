@@ -2251,7 +2251,7 @@ export default async function run({ page, baseUrl, test, eq, near, repoRoot }) {
     h(kit.ChartContainer, { config: {}, style: { width: 400, height: 200 } },
       h(kit.BarChart, { data: ${JSON.stringify(data)}, accessibilityLayer: true, ...${chart} },
         h(kit.XAxis, { dataKey: "n" }), h(kit.YAxis, ${axis}), h(kit.Bar, { dataKey: "v" }), h(kit.ChartTooltip)))` })
-  const chartPath = ["ui/chart/chart.jsx", "ui/dialog/dialog.jsx"]
+  const chartPath = ["ui/chart/chart.jsx", "ui/dialog/dialog.jsx", "ui/error-boundary/error-boundary.jsx"]
   const rows = (...values) => values.map((v, i) => ({ n: String.fromCharCode(97 + i), v }))
   const barBoxes = (at) => at(".chart-bar").evaluateAll((els) => els.map((el) => { const box = el.getBoundingClientRect(); return { top: box.top, bottom: box.bottom, height: box.height } }))
 
@@ -2366,5 +2366,255 @@ export default async function run({ page, baseUrl, test, eq, near, repoRoot }) {
       eq((await shortTipAfter(at, "ArrowDown")).slice(0, 1), "c")
       eq((await shortTipAfter(at, "ArrowUp")).slice(0, 1), "c")
     })
+  })
+
+  // Every chart root on two rows (a treemap or Sankey: two leaves), so one table of cases reaches them all. A root that throws leaves its message in place of the chart.
+  const rootCases = (cases) => ({ toString: () => `(tools) => {
+    const { React, h, kit } = tools
+    class Catch extends React.Component {
+      static getDerivedStateFromError(error) { return { threw: String(error.message) } }
+      render() { return this.state?.threw ? h("b", { className: "threw" }, this.state.threw) : this.props.children }
+    }
+    const rows = [{ n: "a", v: 3, w: 1 }, { n: "b", v: 5, w: 2 }]
+    const bar = [h(kit.XAxis, { key: "x", dataKey: "n" }), h(kit.Bar, { key: "s", dataKey: "v" })]
+    const boxes = rows.map((r) => ({ name: r.n, min: 1, q1: 2, median: 3, q3: 4, max: 5 }))
+    const candles = rows.map((r) => ({ date: r.n, open: 1, high: 4, low: 0, close: 3, volume: 5 }))
+    const roots = {
+      BarChart: { rows, parts: bar },
+      LineChart: { rows, parts: [h(kit.Line, { key: "s", dataKey: "v" })] },
+      AreaChart: { rows, parts: [h(kit.Area, { key: "s", dataKey: "v" })] },
+      ComposedChart: { rows, parts: bar },
+      RadarChart: { rows, parts: [h(kit.PolarAngleAxis, { key: "x", dataKey: "n" }), h(kit.Radar, { key: "s", dataKey: "v" })] },
+      RadialBarChart: { rows, parts: [h(kit.RadialBar, { key: "s", dataKey: "v" })] },
+      PieChart: { rows, parts: [], pie: true },
+      FunnelChart: { rows: rows.map((r) => ({ name: r.n, value: r.v })) },
+      BoxPlot: { rows: boxes },
+      CandlestickChart: { rows: candles },
+      CandlestickVolume: { rows: candles },
+      HeatmapChart: { rows: rows.map((r) => ({ x: r.n, y: "one", value: r.v })) },
+      CalendarHeatmap: { rows: [{ date: "2023-01-01", value: 1 }], props: { year: 2023 }, count: 365 },
+      SankeyChart: { rows: { nodes: [{ id: "a" }, { id: "b" }], links: [{ source: "a", target: "b", value: 2 }] }, count: 3 },
+      TreemapChart: { rows: { name: "all", children: [{ name: "a", value: 2 }, { name: "b", value: 1 }] }, count: 3 },
+    }
+    const Chart = ({ root, data, index, layer = false }) => {
+      const { parts = [], props, pie } = roots[root]
+      const given = root === "SankeyChart" ? (data?.nodes ? data : { nodes: data, links: data }) : pie ? {} : { data }
+      return h(Catch, null, h(kit.ChartContainer, { id: "case", config: {}, style: { width: 320, height: 160 } },
+        h(kit[root], { ...props, ...given, accessibilityLayer: layer }, ...parts, pie ? h(kit.Pie, { key: "s", data, dataKey: "v", nameKey: "n" }) : null, h(kit.ChartTooltip, { key: "t", defaultIndex: index }))))
+    }
+    return (${cases})({ ...tools, roots, Chart })
+  }` })
+
+  await test("a chart root given data that is no array draws what it draws for an empty one", async () => {
+    await mount(chartPath, rootCases(({ h, roots, Chart }) => () => {
+      const given = { empty: [], null: null, number: 7, string: "rows", object: {} }
+      // A treemap's data is one node, and a Pie's is a prop of the series: both already draw empty.
+      return Object.keys(roots).filter((root) => root !== "TreemapChart").flatMap((root) =>
+        Object.entries(given).map(([name, data]) => h("div", { key: root + name, "data-root": root, "data-given": name }, h(Chart, { root, data, index: 0, layer: true }))))
+    }), async ({ at }) => {
+      const drawn = await at("[data-root]").evaluateAll((els) =>
+        els.map((el) => ({ root: el.dataset.root, given: el.dataset.given, svg: Boolean(el.querySelector(".chart-surface")), html: el.innerHTML.replace(/ (id|aria-describedby)="[^"]*"/g, "") })))
+      const empty = Object.fromEntries(drawn.filter((c) => c.given === "empty").map((c) => [c.root, c]))
+      eq(Object.keys(empty).length, 14, "precondition: every root is here")
+      for (const { root, given, svg, html } of drawn) {
+        eq(svg, true, `${root} given ${given} draws a surface: ${html.slice(0, 120)}`)
+        eq(html, empty[root].html, `${root} given ${given}`)
+      }
+    })
+  })
+
+  // A link that names a missing node throws, so links without their nodes are dropped.
+  await test("a Sankey whose nodes are still loading draws empty though its links are there, and one with no links draws its nodes", async () => {
+    await mount(chartPath, rootCases(({ h, Chart, kit }) => () => [
+      h("div", { key: "n", id: "no-nodes" }, h(kit.ErrorBoundary, { fallback: "threw" }, h(kit.ChartContainer, { config: {} }, h(kit.SankeyChart, { nodes: null, links: [{ source: "a", target: "b", value: 2 }] })))),
+      h("div", { key: "l", id: "no-links" }, h(kit.ErrorBoundary, { fallback: "threw" }, h(kit.ChartContainer, { config: {} }, h(kit.SankeyChart, { nodes: [{ id: "a" }, { id: "b" }], links: null })))),
+    ]), async ({ at }) => {
+      eq(await at("#no-nodes .chart-surface").count(), 1)
+      eq(await at("#no-nodes .chart-sankey-node").count(), 0)
+      eq(await at("#no-links .chart-sankey-node").count(), 2)
+    })
+  })
+
+  await test("defaultIndex opens a tooltip on a row the chart has, and none below zero, between rows or past the end", async () => {
+    await mount(chartPath, rootCases(({ h, roots, Chart }) => () =>
+      Object.entries(roots).flatMap(([root, { rows, count = 2 }]) =>
+        [-1, 1.5, NaN, count, 0, count - 1].map((index) =>
+          h("div", { key: root + index, "data-root": root, "data-index-given": String(index), "data-opens": String(index === 0 || index === count - 1) }, h(Chart, { root, data: rows, index }))))
+    ), async ({ at }) => {
+      const cases = await at("[data-root]").evaluateAll((els) =>
+        els.map((el) => ({ name: `${el.dataset.root} at ${el.dataset.indexGiven}`, opens: el.dataset.opens === "true", threw: el.querySelector(".threw")?.textContent ?? null, tips: el.querySelectorAll(".chart-tooltip").length })))
+      eq(cases.length, 90, "precondition: 15 roots by six indices")
+      for (const { name, opens, threw, tips } of cases) eq(`${threw} ${tips}`, `null ${opens ? 1 : 0}`, name)
+    })
+  })
+
+  await test("a defaultIndex past the end opens its tooltip once the data reaches it", async () => {
+    await mount(chartPath, ({ React, h, kit }) => () => {
+      const [data, setData] = React.useState(null)
+      return h("div", null, h("button", { id: "load", onClick: () => setData(["a", "b", "c"].map((n, i) => ({ n, v: i + 1 }))) }, "load"),
+        h(kit.ChartContainer, { config: {}, style: { width: 320, height: 160 } }, h(kit.BarChart, { data }, h(kit.XAxis, { dataKey: "n" }), h(kit.Bar, { dataKey: "v" }), h(kit.ChartTooltip, { defaultIndex: 2 }))))
+    }, async ({ at }) => {
+      eq(await at(".chart-surface").count(), 1, "precondition: the chart is up")
+      eq(await at(".chart-tooltip").count(), 0, "nothing to show yet")
+      await at("#load").click()
+      await at(".chart-tooltip").waitFor()
+      eq(await at(".chart-tooltip-label").textContent(), "c")
+    })
+  })
+
+  // One tooltip per category value, pinned on it; "none" is a tooltip with no heading.
+  const headings = async (define) => {
+    let read
+    let rowHeads
+    await mount(chartPath, define, async ({ at }) => {
+      read = Object.fromEntries(await at("[data-case]").evaluateAll((els) =>
+        els.map((el) => [el.dataset.case, el.querySelector(".chart-tooltip") ? (el.querySelector(".chart-tooltip-label")?.textContent ?? "none") : "no tooltip"])))
+      rowHeads = await at('.chart-data-table th[scope="row"]').allTextContents()
+    })
+    return { read, rowHeads }
+  }
+
+  await test("tooltip: a category heads it whatever its type, and labelFormatter gets the value itself", async () => {
+    const { read } = await headings(({ h, kit }) => () => {
+      const day = new Date(Date.UTC(2024, 0, 2))
+      const values = { year: 2022, zero: 0, date: day, epoch: day.getTime(), flag: false, text: "Q2", null: null, missing: undefined }
+      const config = { v: { label: "Sales" }, 2023: { label: "Last year" } }
+      const seen = (value) => `${value instanceof Date ? "date" : typeof value} ${Number(value)}`
+      const chart = (name, value, content, axis = h(kit.XAxis, { dataKey: "n" })) => h("div", { key: name, "data-case": name },
+        h(kit.ChartContainer, { config, style: { width: 320, height: 160 } }, h(kit.BarChart, { data: [{ n: "first", v: 1 }, { n: value, v: 2 }] }, axis, h(kit.Bar, { dataKey: "v" }), h(kit.ChartTooltip, { defaultIndex: 1, content: h(kit.ChartTooltipContent, content) }))))
+      return [
+        ...Object.entries(values).map(([name, value]) => chart(name, value)),
+        chart("nested", 2022, { indicator: "line" }),
+        chart("configured", 2023),
+        chart("labelKey", 2022, { labelKey: "v" }),
+        chart("no axis", 2022, {}, null),
+        ...["year", "zero", "date", "epoch", "null"].map((name) => chart("formatted " + name, values[name], { labelFormatter: seen })),
+      ]
+    })
+    const day = Date.UTC(2024, 0, 2)
+    const dayText = await page.evaluate((day) => String(new Date(day)), day)
+    const expected = {
+      year: "2022", zero: "0", date: dayText, epoch: String(day), flag: "false", text: "Q2", null: "none", missing: "none",
+      nested: "2022", configured: "Last year", labelKey: "Sales", "no axis": "Sales",
+      "formatted year": "number 2022", "formatted zero": "number 0", "formatted date": `date ${day}`, "formatted epoch": `number ${day}`, "formatted null": "none",
+    }
+    for (const name of Object.keys(expected)) eq(read[name], expected[name], name)
+  })
+
+  await test("tooltip: numeric categories head it on polar charts too, and a Date names its slice and its table row", async () => {
+    const { read, rowHeads } = await headings(({ h, kit }) => () => {
+      const day = new Date(Date.UTC(2024, 0, 2))
+      const rows = (n) => [{ n: 2021, v: 1 }, { n, v: 2 }]
+      const tip = h(kit.ChartTooltip, { defaultIndex: 1, content: h(kit.ChartTooltipContent) })
+      const chart = (name, root) => h("div", { key: name, "data-case": name }, h(kit.ChartContainer, { config: { v: { label: "Sales" } }, style: { width: 320, height: 160 } }, root))
+      return [
+        chart("radar", h(kit.RadarChart, { data: rows(2022) }, h(kit.PolarAngleAxis, { dataKey: "n" }), h(kit.Radar, { dataKey: "v" }), tip)),
+        chart("radial", h(kit.RadialBarChart, { data: rows(2022) }, h(kit.PolarRadiusAxis, { dataKey: "n" }), h(kit.RadialBar, { dataKey: "v" }), tip)),
+        chart("radar, no axis", h(kit.RadarChart, { data: rows(2022) }, h(kit.Radar, { dataKey: "v" }), tip)),
+        chart("radial, no axis", h(kit.RadialBarChart, { data: rows(2022) }, h(kit.RadialBar, { dataKey: "v" }), tip)),
+        chart("pie", h(kit.PieChart, null, h(kit.Pie, { data: rows(2022), dataKey: "v", nameKey: "n" }), tip)),
+        chart("pie, no nameKey", h(kit.PieChart, null, h(kit.Pie, { data: rows(2022), dataKey: "v" }), tip)),
+        chart("pie of dates", h(kit.PieChart, null, h(kit.Pie, { data: rows(day), dataKey: "v", nameKey: "n" }), tip, h(kit.ChartDataTable))),
+        chart("bars of dates", h(kit.BarChart, { data: rows(day) }, h(kit.XAxis, { dataKey: "n" }), h(kit.Bar, { dataKey: "v" }), tip, h(kit.ChartDataTable))),
+      ]
+    })
+    const dayText = await page.evaluate((day) => String(new Date(day)), Date.UTC(2024, 0, 2))
+    const expected = { radar: "2022", radial: "2022", "radar, no axis": "Sales", "radial, no axis": "Sales", pie: "2022", "pie, no nameKey": "Sales", "pie of dates": dayText, "bars of dates": dayText }
+    for (const name of Object.keys(expected)) eq(read[name], expected[name], name)
+    eq(rowHeads.join(), `2021,${dayText},2021,${dayText}`, "both tables name the date")
+  })
+
+  await test("tooltip: a funnel stage, box or candle is headed by its own category, and by nothing when that is null", async () => {
+    const { read } = await headings(({ h, kit }) => () => {
+      const seen = (value) => `${typeof value} ${value}`
+      const prices = { open: 1, high: 4, low: 0, close: 3, volume: 5 }
+      const roots = { FunnelChart: ["name", { value: 3 }], BoxPlot: ["name", { min: 1, q1: 2, median: 3, q3: 4, max: 5 }], CandlestickChart: ["date", prices], CandlestickVolume: ["date", prices] }
+      return Object.entries(roots).flatMap(([root, [key, row]]) => [2022, 0, null].flatMap((value) => [{}, { labelFormatter: seen }].map((content) => {
+        const name = `${root} ${value}${content.labelFormatter ? " formatted" : ""}`
+        return h("div", { key: name, "data-case": name }, h(kit.ChartContainer, { config: {}, style: { width: 320, height: 160 } },
+          h(kit[root], { data: [{ ...row, [key]: "first" }, { ...row, [key]: value }] }, h(kit.ChartTooltip, { defaultIndex: 1, content: h(kit.ChartTooltipContent, content) }))))
+      })))
+    })
+    eq(Object.keys(read).length, 24, "precondition: four roots, three categories, with and without a formatter")
+    for (const [name, heading] of Object.entries(read)) {
+      const value = name.split(" ")[1]
+      eq(heading, value === "null" ? "none" : name.endsWith("formatted") ? `number ${value}` : value, name)
+    }
+  })
+
+  await test("pies on one dataKey each draw their own ring, paint and slices, and log no warning", async () => {
+    const warnings = []
+    const onConsole = (message) => message.type() === "warning" && warnings.push(message.text())
+    page.on("console", onConsole)
+    try {
+      await mount(chartPath, ({ h, kit }) => () => {
+        const slices = (...names) => names.map((region, i) => ({ region, value: i + 1 }))
+        const pies = [
+          h(kit.Pie, { key: "a", data: slices("inner one", "inner two"), dataKey: "value", nameKey: "region", outerRadius: 40, pattern: "hatch", fill: "rgb(1, 2, 3)" }),
+          h(kit.Pie, { key: "b", data: slices("middle one", "middle two", "middle three"), dataKey: "value", nameKey: "region", innerRadius: 50, outerRadius: 70, pattern: "hatch", fill: "rgb(4, 5, 6)" }),
+          h(kit.Pie, { key: "c", data: slices("outer one"), dataKey: "value", nameKey: "region", innerRadius: 80, outerRadius: 100 }),
+        ]
+        const chart = (id, series, Root = kit.PieChart) => h("div", { key: id, id }, h(kit.ChartContainer, { config: {}, style: { width: 260, height: 260 } }, h(Root, { data: [{ v: 1 }] }, ...series, h(kit.ChartTooltip))))
+        const named = pies.slice(0, 2).map((pie) => h(kit.Pie, { ...pie.props, key: pie.key, name: "Share" }))
+        const bars = ["x", "y"].map((key) => h(kit.Bar, { key, dataKey: "v" }))
+        return [chart("two", pies.slice(0, 2)), chart("three", pies), chart("named", named), chart("bars", bars, kit.BarChart)]
+      }, async ({ at }) => {
+        const rings = async (id) => (await at(`#${id} g[data-role="pie"]`).evaluateAll((els) => els.map((el) => `${el.dataset.inner}-${el.dataset.outer}:${el.querySelectorAll(".chart-sector").length}`))).join()
+        eq(await rings("two"), "0-40:2,50-70:3")
+        eq(await rings("three"), "0-40:2,50-70:3,80-100:1")
+        eq(await rings("named"), "0-40:2,50-70:3", "one name between them")
+        const paints = await at("#two g[data-role='pie']").evaluateAll((els) => els.map((el) => {
+          const id = /#([^")]+)/.exec(el.querySelector(".chart-sector").getAttribute("fill"))[1]
+          return document.getElementById(id).querySelector("rect").getAttribute("fill")
+        }))
+        eq(paints.join("|"), "rgb(1, 2, 3)|rgb(4, 5, 6)", "each pie's pattern is in its own color")
+
+        await at("#three").evaluate((el) => { document.querySelector("#probe").style.top = `${8 - el.offsetTop}px` })
+        const box = await at("#three .chart-surface").evaluate((el) => { const b = el.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 } })
+        for (const [r, name] of [[30, "inner one"], [60, "middle one"], [90, "outer one"]]) {
+          await page.mouse.move(box.x + r * Math.cos(0.3), box.y - r * Math.sin(0.3))
+          await page.waitForFunction((name) => document.querySelector("#three .chart-tooltip-name")?.textContent === name, name, { timeout: 2000 })
+        }
+      })
+      eq(warnings.some((text) => text.includes("bar:v")), true, "precondition: two bars on one key still warn")
+      eq(warnings.filter((text) => text.includes("pie")).join(), "")
+    } finally {
+      page.off("console", onConsole)
+    }
+  })
+
+  await test("a pie's config key that is no CSS identifier paints the palette color of its place, on the slice, the swatch and the dot", async () => {
+    for (const colorScheme of ["light", "dark"]) {
+      await page.emulateMedia({ colorScheme })
+      try {
+        await mount(chartPath, ({ h, kit }) => () => {
+          const names = ["North America", "v1.2", "Süd", "2021", "plain"]
+          const config = Object.fromEntries(names.map((name) => [name, name === "v1.2" ? { label: name, theme: { light: "rgb(1, 2, 3)", dark: "rgb(4, 5, 6)" } } : { label: name, color: "rgb(1, 2, 3)" }]))
+          return h("div", null, ...names.map((_, i) => h("div", { key: i, "data-case": i },
+            h(kit.ChartContainer, { config, style: { width: 260, height: 260 } },
+              h(kit.PieChart, null, h(kit.Pie, { data: names.map((region) => ({ region, value: 1 })), dataKey: "value", nameKey: "region" }), h(kit.ChartTooltip, { defaultIndex: i }), h(kit.ChartLegend, { content: h(kit.ChartLegendContent, { nameKey: "region" }) }))))))
+        }, async ({ at }) => {
+          const painted = await at("[data-case]").evaluateAll((els) => els.map((el, i) => {
+            const probe = document.createElement("span")
+            probe.style.color = `var(--chart-${i + 1})`
+            el.append(probe)
+            const palette = getComputedStyle(probe).color
+            return {
+              palette,
+              slice: getComputedStyle(el.querySelector(`.chart-sector[data-index="${i}"]`)).fill,
+              swatch: getComputedStyle(el.querySelectorAll(".chart-legend-swatch")[i]).backgroundColor,
+              dot: getComputedStyle(el.querySelector(".chart-tooltip-indicator")).backgroundColor,
+            }
+          }))
+          eq(new Set(painted.map((p) => p.palette)).size, 5, "precondition: five palette colors")
+          painted.forEach(({ palette, slice, swatch, dot }, i) => {
+            const own = i < 3 ? palette : "rgb(1, 2, 3)"
+            eq([slice, swatch, dot].join("|"), [own, own, own].join("|"), `${colorScheme}: slice ${i}`)
+          })
+        })
+      } finally {
+        await page.emulateMedia({ colorScheme: null })
+      }
+    }
   })
 }

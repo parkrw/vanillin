@@ -8,6 +8,7 @@ import {
   LayoutContext,
   PointerContext,
   collect,
+  rowsOf,
   surfaceA11y,
   useActiveIndex,
   useChart,
@@ -98,14 +99,14 @@ function boxModel({ data, categoryKey, valuesKey, whiskers, range, horizontal, d
     indexAt,
     anchorAt,
     payloadAt,
-    category: { count: boxes.length, labels: boxes.map((b) => b.label) },
+    category: { count: boxes.length, labels: data.map((datum) => datum?.[categoryKey]) },
   }
 }
 
 // ── Root ────────────────────────────────────────────────────────────
 
 export function BoxPlot({
-  data = [],
+  data: dataProp,
   categoryKey = "name",
   valuesKey = "values",
   whiskers = "iqr",
@@ -127,6 +128,7 @@ export function BoxPlot({
   ...props
 }) {
   const chart = useChart()
+  const data = rowsOf(dataProp)
   const plotRef = useRef(null)
   const { width, height } = useElementSize(plotRef, chart.initialDimension)
   const parts = collect(children, PARTS)
