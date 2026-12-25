@@ -353,15 +353,18 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
         h("p", { id: "outer" }, "Outer"),
         field("as", h(kit.FormControl, { as: kit.Input, id: "x-as", "aria-describedby": "hint" })),
         field("child", h(kit.FormControl, { "aria-describedby": "outer" }, h(kit.Input, { id: "x-child", "aria-describedby": "hint" }))),
+        field("wrap", h(kit.FormControl, { id: "x-wrap", "aria-describedby": "hint" }, h(kit.Input))),
         field("valid", h(kit.FormControl, { as: kit.Input, id: "x-valid", "aria-describedby": "hint" })))
     }, async ({ at }) => {
       const described = {
         as: "Hint | as help | as error",
         child: "Outer | Hint | child help | child error",
+        wrap: "Hint | wrap help",
         valid: "Hint | valid help",
       }
       for (const [i, name] of Object.keys(described).entries()) {
         const input = at("input").nth(i)
+        eq(await input.evaluate((el, id) => document.getElementById(id) === el, `x-${name}`), true, `${name}: the caller's id finds the control`)
         eq(await input.evaluate((el) => el.labels.length), 1, `${name}: one label names the control`)
         await at("label").nth(i).click()
         eq(await input.evaluate((el) => el === document.activeElement), true, `${name}: a click on the label focuses it`)
@@ -373,6 +376,35 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
           `${name}: the caller's ids, the description's, then an error's`
         )
       }
+    })
+  })
+
+  await test("a FormControl's id that changes or goes away keeps the label wired", async () => {
+    await mount(["ui/form/form.jsx", "ui/input/input.jsx"], ({ React, h, kit, probe }) => () => {
+      const [id, setId] = React.useState("one")
+      probe.setId = setId
+      const field = (name, control) =>
+        h(kit.FormField, { key: name, name }, h(kit.FormItem, null, h(kit.FormLabel, null, name), control))
+      return [
+        field("as", h(kit.FormControl, { as: kit.Input, id: id && `as-${id}` })),
+        field("child", h(kit.FormControl, null, h(kit.Input, { id: id && `child-${id}` }))),
+      ]
+    }, async ({ at }) => {
+      const wired = () =>
+        at("input").evaluateAll((inputs) =>
+          inputs.map((el) => `${/-form-item$/.test(el.id) ? "generated" : el.id} ${[...el.labels].map((label) => label.textContent)}`).join()
+        )
+      const setId = (id) => page.evaluate(async (id) => {
+        window.__probe.setId(id)
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+      }, id)
+      eq(await wired(), "as-one as,child-one child")
+      await setId("two")
+      eq(await wired(), "as-two as,child-two child")
+      await setId(undefined)
+      eq(await wired(), "generated as,generated child")
+      await setId("three")
+      eq(await wired(), "as-three as,child-three child")
     })
   })
 

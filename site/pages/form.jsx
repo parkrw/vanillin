@@ -860,11 +860,12 @@ const { register, handleSubmit, formState } = useForm({
 
       <ApiReference title="FormItem" props={[
         { name: "grouped", type: "boolean", description: "Drop htmlFor on FormLabel, use aria-labelledby instead" },
+        { name: "controlId", type: "string", description: "The control's id; FormLabel points at it from the first render, server HTML included" },
       ]} />
 
       <ApiReference title="FormControl" props={[
         { name: "as", type: "ElementType", description: "Render as a specific component (e.g. Input)" },
-        { name: "id", type: "string", description: "Not applied inside a FormItem: the control keeps the item's own" },
+        { name: "id", type: "string", description: "The control's id. FormLabel follows it in an effect, so only after hydration; for server HTML, set controlId on FormItem" },
         { name: "aria-describedby", type: "string", description: "Your ids, read before the description and the error" },
       ]} />
 

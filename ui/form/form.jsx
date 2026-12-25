@@ -6,6 +6,8 @@ import {
   useActionState,
   useContext,
   useId,
+  useLayoutEffect,
+  useState,
 } from "react"
 import { useFormStatus } from "react-dom"
 import { cn } from "../../lib/cn.js"
@@ -37,12 +39,10 @@ export function useFormField() {
   }
 
   const { name } = field
-  const { id, grouped = false } = item || {}
+  const { id, formItemId, grouped = false } = item || {}
   const raw = getByPath(form?.formState?.errors, name)
   const error =
     raw && typeof raw === "object" && "message" in raw ? raw : undefined
-
-  const formItemId = id ? `${id}-form-item` : undefined
 
   return {
     name,
@@ -50,7 +50,7 @@ export function useFormField() {
     formItemId,
     formDescriptionId: id ? `${id}-form-item-description` : undefined,
     formMessageId: id ? `${id}-form-item-message` : undefined,
-    labelId: formItemId ? `${formItemId}-label` : undefined,
+    labelId: id ? `${id}-form-item-label` : undefined,
     grouped,
     error,
   }
@@ -111,11 +111,17 @@ export function FormField({ name, children }) {
  * cannot bind to those, so the wiring switches to `aria-labelledby`. It has to
  * be declared here: only an ancestor can tell `FormLabel` what the control
  * will turn out to be.
+ *
+ * `controlId` is the control's id, known here so that the label's `for` is
+ * right in server HTML. An `id` on the control itself arrives in an effect.
  */
-export function FormItem({ className, grouped = false, ...props }) {
+export function FormItem({ className, grouped = false, controlId, ...props }) {
   const id = useId()
+  const ownId = controlId || `${id}-form-item`
+  const [reportedId, reportId] = useState()
+  const formItemId = reportedId || ownId
   return (
-    <FormItemContext.Provider value={{ id, grouped }}>
+    <FormItemContext.Provider value={{ id, grouped, ownId, formItemId, reportId }}>
       <div className={cn("form-item", className)} {...props} />
     </FormItemContext.Provider>
   )
@@ -139,10 +145,17 @@ export function FormLabel({ className, ...props }) {
 /* ── FormControl ──────────────────────────────────────────────────── */
 
 export function FormControl({ as: Component, children, ...props }) {
-  const { formItemId, formDescriptionId, formMessageId, labelId, grouped, error } =
-    useFormField()
+  const { formDescriptionId, formMessageId, labelId, grouped, error } = useFormField()
+  const { ownId, reportId } = useContext(FormItemContext) || {}
 
   const child = Component ? null : Children.only(children)
+  const id = child?.props.id || props.id || ownId
+
+  useLayoutEffect(() => {
+    if (!reportId || id === ownId) return
+    reportId(id)
+    return () => reportId(undefined)
+  }, [id, ownId, reportId])
 
   const describedBy =
     [
@@ -154,10 +167,7 @@ export function FormControl({ as: Component, children, ...props }) {
       .filter(Boolean)
       .join(" ") || undefined
 
-  const ids = {
-    id: formItemId ?? (child ? child.props.id : props.id),
-    "aria-describedby": describedBy,
-  }
+  const ids = { id, "aria-describedby": describedBy }
   const ariaProps = {
     "aria-invalid": error ? true : undefined,
     // A grouped control gets no `<label for>`, so name it from the label.

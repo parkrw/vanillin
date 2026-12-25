@@ -69,12 +69,13 @@ function useBoundControl(control, name) {
  *
  * `render` receives `{ field, fieldState, formItemId, labelId }`. Wrap the
  * control in `<FormControl>` yourself — that is what stamps `id`,
- * `aria-describedby` and `aria-invalid` onto it.
+ * `aria-describedby` and `aria-invalid` onto it. `id` is the control's id,
+ * which the label follows.
  */
-export function FormFieldBinding({ name, className, grouped, ...props }) {
+export function FormFieldBinding({ name, id, className, grouped, ...props }) {
   return (
     <FormField name={name}>
-      <FormItem className={cn("form-field", className)} grouped={grouped}>
+      <FormItem className={cn("form-field", className)} grouped={grouped} controlId={id}>
         <BoundField name={name} {...props} />
       </FormItem>
     </FormField>
@@ -150,6 +151,7 @@ export function TextField({
   return (
     <FormFieldBinding
       name={name}
+      id={props.id}
       control={control}
       label={label}
       description={description}
@@ -170,6 +172,7 @@ export function TextareaField({
   return (
     <FormFieldBinding
       name={name}
+      id={props.id}
       control={control}
       label={label}
       description={description}
@@ -211,6 +214,7 @@ export function SelectField({
     <FormFieldBinding
       controlled
       name={name}
+      id={props.id}
       control={control}
       label={label}
       description={description}
@@ -262,6 +266,7 @@ export function CheckboxField({
       controlled
       layout="inline"
       name={name}
+      id={props.id}
       control={control}
       label={label}
       description={description}
@@ -294,6 +299,7 @@ export function SwitchField({
       controlled
       layout="inline"
       name={name}
+      id={props.id}
       control={control}
       label={label}
       description={description}
@@ -334,6 +340,7 @@ export function RadioGroupField({
       controlled
       grouped
       name={name}
+      id={props.id}
       control={control}
       label={label}
       description={description}

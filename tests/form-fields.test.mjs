@@ -448,6 +448,7 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
         ["pick", "[role=combobox]", "[aria-expanded=true]"],
       ]
       for (const [i, [name, control, worked]] of cases.entries()) {
+        eq(await at(control).evaluate((el, id) => document.getElementById(id) === el, `mine-${name}`), true, `${name}: the caller's id finds the control`)
         eq(await at(control).evaluate((el) => el.labels.length), 1, `${name}: one label names the control`)
         eq(await at(control + worked).count(), 0, `${name}: precondition: not focused, checked or open yet`)
         await at(".form-label").nth(i).click()
@@ -460,11 +461,74 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
     await mount(FORM_MODULES, callerIds, async ({ at }) => {
       const group = at("[role=radiogroup]")
       eq(await group.evaluate((el) => document.getElementById(el.getAttribute("aria-labelledby")).textContent), "radio")
-      eq(await at("#mine-radio").count(), 0, "the group's id is the field's own")
+      eq(await group.getAttribute("id"), "mine-radio", "the caller's id is the group's")
       eq(await at(".form-label").last().getAttribute("for"), null, "the group's label has no for")
       await at(".form-field-option label").last().click()
       await at(".form-field-option:last-child [role=radio][aria-checked=true]").waitFor({ timeout: 2000 })
     })
+  })
+
+  await test("a label that targets the caller's id names the control", async () => {
+    await mount(FORM_MODULES, ({ h, kit }) => () => {
+      const { control } = kit.useForm({ defaultValues: { q: "" } })
+      return h(kit.Form, null,
+        h("label", { htmlFor: "own-q" }, "Search"),
+        h(kit.TextField, { control, name: "q", id: "own-q" }),
+        h(kit.FormField, { name: "email" },
+          h(kit.FormItem, null,
+            h(kit.FormLabel, { htmlFor: "own-email" }, "Email"),
+            h(kit.FormControl, { as: "input", id: "own-email" }))))
+    }, async ({ at }) => {
+      eq(await at("input").evaluateAll((inputs) => inputs.map((el) => el.labels.length).join()), "1,1")
+    })
+  })
+
+  await test("a bound field's id that changes or goes away keeps the label wired", async () => {
+    await mount(FORM_MODULES, ({ React, h, kit, probe }) => () => {
+      const { control } = kit.useForm({ defaultValues: { text: "", check: false } })
+      const [id, setId] = React.useState("one")
+      probe.setId = setId
+      return h(kit.Form, null,
+        h(kit.TextField, { control, name: "text", label: "text", id: id && `text-${id}` }),
+        h(kit.CheckboxField, { control, name: "check", label: "check", id: id && `check-${id}` }))
+    }, async ({ at }) => {
+      for (const id of ["one", "two", undefined, "three"]) {
+        await page.evaluate(async (id) => {
+          window.__probe.setId(id)
+          await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+        }, id)
+        eq(
+          await at("input[name=text], #probe [role=checkbox]").evaluateAll((controls) =>
+            controls.map((el) => `${/-form-item$/.test(el.id) ? "generated" : el.id} ${[...el.labels].map((label) => label.textContent)}`).join()
+          ),
+          id ? `text-${id} text,check-${id} check` : "generated text,generated check"
+        )
+      }
+    })
+  })
+
+  await test("server HTML wires the label to a bound field's id and to a FormItem's controlId", async () => {
+    const { createServer } = await import("vite")
+    const { default: react } = await import("@vitejs/plugin-react")
+    const { renderToString } = await import("react-dom/server")
+    const { createElement: h } = await import("react")
+    const vite = await createServer({ root: repoRoot, configFile: false, plugins: [react()], appType: "custom", logLevel: "silent", server: { middlewareMode: true, hmr: false } })
+    try {
+      const { TextField } = await vite.ssrLoadModule("/ui/form-fields/form-fields.jsx")
+      const { FormControl, FormField, FormItem, FormLabel } = await vite.ssrLoadModule("/ui/form/form.jsx")
+      const { useForm } = await vite.ssrLoadModule("/lib/use-form.js")
+      const Bound = () => h(TextField, { control: useForm({ defaultValues: { q: "" } }).control, name: "q", label: "Q", id: "own-q" })
+      const Hand = () =>
+        h(FormField, { name: "email" },
+          h(FormItem, { controlId: "own-email" }, h(FormLabel, null, "Email"), h(FormControl, { as: "input" })))
+      for (const [Field, id] of [[Bound, "own-q"], [Hand, "own-email"]]) {
+        const html = renderToString(h(Field))
+        eq(html.match(/<label[^>]* for="([^"]*)"/)?.[1], id, "the label's for")
+        eq(html.match(/<input[^>]* id="([^"]*)"/)?.[1], id, "the control's id")
+      }
+    } finally {
+      await vite.close()
+    }
   })
 
   await test("a caller's aria-describedby joins the description and the error", async () => {
