@@ -5,7 +5,7 @@
   "source": "github:parkrw/vanillin@v0.1.0",
   "requires": [],
   "files": {
-    "time-picker.css": "sha256-UZFVBsy3O0Hn1bg8H0naZvk9dNKCQNnCj0rytSoP6fE=",
-    "time-picker.jsx": "sha256-8mQLl5Tf6gDZ4tAkVAfpZuctIh6er3x5XR9fIGBGYRw="
+    "time-picker.css": "sha256-dMzIOwAodMwLAI/qhVXqYpy5ZDZGN0qlU+77lgNV86k=",
+    "time-picker.jsx": "sha256-HOPXjHwmJwlx2pDGyXSbqLYqrFHVn3ZoPpgydqHYEnw="
   }
 }

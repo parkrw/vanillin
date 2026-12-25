@@ -21,7 +21,7 @@ export default function InputOTPPage() {
   return (
     <>
       <h2>Input OTP</h2>
-      <p>One-time-password input rendered as individual slots over a single hidden <code>&lt;input&gt;</code>, so native autofill and IME keep working.</p>
+      <p>One-time-password input rendered as individual slots over a single hidden <code>&lt;input&gt;</code>, so native autofill and IME keep working. A code reads left to right on a right-to-left page too.</p>
 
       <InstallSnippet slug="input-otp" />
 
@@ -152,7 +152,7 @@ import "./ui/input-otp/input-otp.css"
       <ApiReference title="InputOTP" props={[
         { name: "maxLength", type: "number", default: "6", description: "Number of slots" },
         { name: "value", type: "string", description: "Controlled value" },
-        { name: "defaultValue", type: "string", default: '""', description: "Initial value (uncontrolled)" },
+        { name: "defaultValue", type: "string", default: '""', description: "Initial value (uncontrolled), which a form reset brings back" },
         { name: "onChange", type: "(value: string) => void", description: "Called on every character change" },
         { name: "onComplete", type: "(value: string) => void", description: "Called when all slots are filled" },
         { name: "pattern", type: "string", description: "Regex pattern; rejects the entire change if it fails (e.g. REGEXP_ONLY_DIGITS)" },

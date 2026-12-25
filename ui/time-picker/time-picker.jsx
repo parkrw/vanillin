@@ -9,7 +9,7 @@ import { useControllableState } from "../../lib/use-controllable-state.js"
  * Props:
  *   value / defaultValue  — controlled / uncontrolled { hour, minute, second }
  *                           (24h internal, always)
- *   onChange              — ({ hour, minute, second }) => void
+ *   onValueChange         — ({ hour, minute, second }) => void
  *   locale                — BCP 47 tag; derives 12h/24h default
  *   hour12                — override locale's hour cycle
  *   showSeconds           — show seconds segment (default false)
@@ -21,7 +21,7 @@ import { useControllableState } from "../../lib/use-controllable-state.js"
 export function TimePicker({
   value,
   defaultValue,
-  onChange,
+  onValueChange,
   locale,
   hour12: hour12Prop,
   showSeconds = false,
@@ -39,7 +39,7 @@ export function TimePicker({
   const [time, setTime] = useControllableState({
     value,
     defaultValue: defaultValue ?? { hour: 0, minute: 0, second: 0 },
-    onChange,
+    onChange: onValueChange,
   })
 
   const [draft, setDraft] = useState(null)
@@ -185,9 +185,9 @@ export function TimePicker({
   }
 
   function handleMeridiemInput(e) {
-    const c = e.nativeEvent.data?.toUpperCase()
-    if (c === "A" && shown.hour >= 12) type({ hour: shown.hour - 12 })
-    else if (c === "P" && shown.hour < 12) type({ hour: shown.hour + 12 })
+    const letters = e.nativeEvent.data?.toUpperCase() ?? ""
+    if (letters.includes("A") && shown.hour >= 12) type({ hour: shown.hour - 12 })
+    else if (letters.includes("P") && shown.hour < 12) type({ hour: shown.hour + 12 })
   }
 
   const pad = (n) => String(n).padStart(2, "0")
@@ -246,6 +246,7 @@ export function TimePicker({
           onInput={handleMeridiemInput}
           disabled={disabled}
           data-segment="meridiem"
+          inputMode="text"
           className="time-picker-meridiem"
         />
       )}

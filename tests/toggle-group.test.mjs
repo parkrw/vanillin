@@ -1,4 +1,6 @@
-export default async function run({ page, baseUrl, test, eq }) {
+import { mounter } from "./helpers/mount.mjs"
+
+export default async function run({ page, baseUrl, repoRoot, test, eq }) {
   await page.goto(`${baseUrl}/#toggle-group`)
   await page.waitForSelector(".toggle-group")
 
@@ -128,5 +130,33 @@ export default async function run({ page, baseUrl, test, eq }) {
   await test("disabled group disables items", async () => {
     const disabled = page.locator('[aria-label="Disabled group"] button').first()
     eq(await disabled.isDisabled(), true)
+  })
+
+  await test("an outline group is closed and rounded at both ends, in either direction", async () => {
+    // Read left to right on screen: left and right border, then top-left, top-right, bottom-right and bottom-left corner.
+    const lone = "1 1 8 8 8 8"
+    const expected = {
+      ltr: { 1: [lone], 2: ["1 1 8 0 0 8", "0 1 0 8 8 0"], 3: ["1 1 8 0 0 8", "0 1 0 0 0 0", "0 1 0 8 8 0"] },
+      rtl: { 1: [lone], 2: ["1 0 8 0 0 8", "1 1 0 8 8 0"], 3: ["1 0 8 0 0 8", "1 0 0 0 0 0", "1 1 0 8 8 0"] },
+    }
+    await mounter({ page, repoRoot })(["ui/toggle-group/toggle-group.jsx", "lib/direction.jsx"], ({ h, kit }) => () =>
+      ["ltr", "rtl"].map((dir) => h(kit.DirectionProvider, { key: dir, dir }, [1, 2, 3].map((count) =>
+        h(kit.ToggleGroup, { key: count, id: `${dir}-${count}`, variant: "outline" },
+          Array.from({ length: count }, (_, i) => h(kit.ToggleGroupItem, { key: i, value: String(i) }, String(i))))))),
+    async ({ at }) => {
+      for (const [dir, groups] of Object.entries(expected)) {
+        for (const [count, items] of Object.entries(groups)) {
+          const group = at(`#${dir}-${count}`)
+          eq(await group.evaluate((el) => getComputedStyle(el).direction), dir, "precondition")
+          const drawn = await group.locator("button").evaluateAll((els) =>
+            els.sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left).map((el) => {
+              const s = getComputedStyle(el)
+              return [s.borderLeftWidth, s.borderRightWidth, s.borderTopLeftRadius, s.borderTopRightRadius, s.borderBottomRightRadius, s.borderBottomLeftRadius]
+                .map(parseFloat).join(" ")
+            }))
+          eq(drawn.join(" | "), items.join(" | "), `${dir}, ${count}`)
+        }
+      }
+    })
   })
 }

@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
+import { mounter } from "./helpers/mount.mjs"
 import { openRoute } from "./route.mjs"
 
 export default async function run({ page, baseUrl, repoRoot, test, eq }) {
@@ -163,5 +164,54 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
   await test("the browser's own reveal button is hidden, so one eye shows", async () => {
     const sheet = readFileSync(resolve(repoRoot, "ui/password-input/password-input.css"), "utf8")
     eq(/\.password-input-input::-ms-reveal \{\s*display: none;\s*\}/.test(sheet), true)
+  })
+
+  await test("a revealed password submits masked, and shows again when the form stays on the page", async () => {
+    // The owner re-renders the field from its submit handler, and React writes an input's type on every render.
+    await mounter({ page, repoRoot })(["ui/password-input/password-input.jsx"], ({ React, h, kit, log, probe }) => () => {
+      const [sends, setSends] = React.useState(0)
+      const field = (name, props) => h(kit.PasswordInput, { name, "aria-label": name, "data-sends": sends, defaultValue: "hunter2", ...props })
+      const types = () => [...document.querySelectorAll("#probe input")].map((el) => el.type).join()
+      probe.types = types
+      return [
+        h("form", {
+          key: 1, id: "login", target: "sink", action: "about:blank",
+          onSubmit: (event) => {
+            setSends((n) => n + 1)
+            log.push("submit " + types())
+            if (probe.cancel) event.preventDefault()
+          },
+        }, field("pw", { defaultVisible: true }), field("owned", { visible: true }), field("hidden"), h("button", { type: "submit" }, "Sign in")),
+        h("form", { key: 2 }, field("elsewhere", { defaultVisible: true }), field("linked", { form: "login", defaultVisible: true })),
+        h("iframe", { key: 3, name: "sink", title: "sink", hidden: true }),
+      ]
+    }, async ({ at, log }) => {
+      const resting = "text,text,password,text,text"
+      const masked = "password,password,password,text,password"
+      const types = () => page.evaluate(() => window.__probe.types())
+      const shownAgain = () => page.waitForFunction((want) => window.__probe.types() === want, resting)
+      await at("#login").evaluate((form) => form.addEventListener("formdata", () => window.__probe.log.push("sent " + window.__probe.types())))
+      eq(await types(), resting, "precondition: revealed")
+      const ways = {
+        "the button": () => at("#login [type=submit]").click(),
+        Enter: () => at("[name=pw]").press("Enter"),
+        requestSubmit: () => at("#login").evaluate((form) => form.requestSubmit()),
+      }
+      for (const [name, submit] of Object.entries(ways)) {
+        await page.evaluate(() => (window.__probe.log.length = 0))
+        await submit()
+        await page.waitForFunction(() => window.__probe.log.length === 2)
+        eq(await log(), JSON.stringify([`submit ${masked}`, `sent ${masked}`]), name)
+        await shownAgain()
+        eq(await at("[name=pw]").inputValue(), "hunter2", `${name}: the text is kept`)
+      }
+      await page.evaluate(() => {
+        window.__probe.cancel = true
+        window.__probe.log.length = 0
+      })
+      await at("#login [type=submit]").click()
+      eq(await log(), JSON.stringify([`submit ${masked}`]), "a submit the page handles itself")
+      await shownAgain()
+    })
   })
 }

@@ -12,7 +12,8 @@ import { Button } from "../button/button.jsx"
  *   <CopyField value={connectionString} label="Connection string" secret />
  *   <CopyField value={id} truncate="end" onCopy={(v) => track(v)} />
  *
- * `value` is always copied in full — masking and truncation change what is
+ * `value` is shown and copied as text, `null` and `undefined` as an empty string.
+ * It is always copied in full — masking and truncation change what is
  * painted, never what reaches the clipboard.
  *
  * `truncate="middle"` (the default) keeps the last 8 characters in
@@ -50,22 +51,23 @@ export function CopyField({
   const [copied, setCopied] = useState(false)
   const [revealed, setRevealed] = useState(false)
   const timer = useRef(null)
+  const text = String(value ?? "")
 
   useEffect(() => () => clearTimeout(timer.current), [])
 
   const handleCopy = useCallback(() => {
-    writeClipboard(value).then(
+    writeClipboard(text).then(
       () => {
         setCopied(true)
         clearTimeout(timer.current)
         timer.current = setTimeout(() => setCopied(false), COPIED_MS)
-        onCopy?.(value)
+        onCopy?.(text)
       },
       // A refused write leaves the field in its idle state; there is no error
       // slot in the API, and a stuck "Copied" would be the worse lie.
       () => {},
     )
-  }, [value, onCopy])
+  }, [text, onCopy])
 
   const masked = secret && !revealed
   // The accessible name carries the field's own label so a form of them does
@@ -87,11 +89,11 @@ export function CopyField({
       <code className="copy-field-value" dir="ltr">
         {!masked && truncate === "middle" ? (
           <>
-            <span className="copy-field-head">{value.slice(0, -TAIL_CHARS)}</span>
-            <span className="copy-field-tail">{value.slice(-TAIL_CHARS)}</span>
+            <span className="copy-field-head">{text.slice(0, -TAIL_CHARS)}</span>
+            <span className="copy-field-tail">{text.slice(-TAIL_CHARS)}</span>
           </>
         ) : (
-          <span className="copy-field-text">{masked ? MASK : value}</span>
+          <span className="copy-field-text">{masked ? MASK : text}</span>
         )}
       </code>
 

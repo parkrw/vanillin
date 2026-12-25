@@ -4,9 +4,14 @@
 
 .input-otp {
   position: relative;
+  direction: ltr;
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
+}
+
+.input-otp:dir(rtl) {
+  justify-content: flex-end;
 }
 
 .input-otp[data-disabled] {
