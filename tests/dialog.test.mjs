@@ -706,6 +706,59 @@ export default async function run({ page, baseUrl, test, eq, repoRoot, engine })
     }
   })
 
+  await test("a callout inside a dialog that is shown again still stacks above it", async () => {
+    await mount(["ui/dialog/dialog.jsx", "ui/tour-callout/tour-callout.jsx"], ({ React, h, kit, probe }) => () => {
+      const anchorRef = React.useRef(null)
+      const [tour, setTour] = React.useState(false)
+      probe.setTour = setTour
+      return h(kit.Dialog, { open: true },
+        h(kit.DialogContent, { id: "outer", "aria-label": "Saving", style: { height: 400 } },
+          h("button", { ref: anchorRef }, "Name"),
+          tour && h(kit.TourCallout, { anchorRef, title: "Name it" }, "Body")))
+    }, async () => {
+      await page.waitForSelector("#outer:modal")
+      await page.evaluate(() => window.__probe.setTour(true))
+      await page.waitForSelector("#outer .tour-callout:popover-open")
+      const onTop = () =>
+        page.evaluate(() => {
+          const el = document.querySelector("#outer .tour-callout")
+          const rect = el.getBoundingClientRect()
+          return el.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2))
+        })
+      eq(await onTop(), true, "precondition: the callout is on top")
+      await forceClose("#outer")
+      eq(await page.locator("#outer:modal").count(), 1, "precondition: the dialog is shown again")
+      eq(await onTop(), true, "the callout is still on top")
+    })
+  })
+
+  await test("a dialog reopened during its exit stays below the one opened over it", async () => {
+    await mount(["ui/dialog/dialog.jsx"], ({ React, h, kit, probe }) => () => {
+      const [under, setUnder] = React.useState(true)
+      const [over, setOver] = React.useState(false)
+      Object.assign(probe, { setUnder, setOver })
+      return h("div", { style: { "--motion-fast": "30s" } },
+        h(kit.Dialog, { open: under }, h(kit.DialogContent, { id: "under", "aria-label": "Under", style: { height: 400 } }, "Saving")),
+        h(kit.Dialog, { open: over }, h(kit.DialogContent, { id: "over", "aria-label": "Over" }, "Discard?")))
+    }, async () => {
+      const top = () =>
+        page.evaluate(() => {
+          const rect = document.querySelector("#over").getBoundingClientRect()
+          const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)
+          return [document.querySelectorAll("#probe dialog:modal").length, hit?.closest("dialog")?.id].join(" ")
+        })
+      await page.evaluate(() => window.__probe.setOver(true))
+      await page.waitForSelector("#over:modal")
+      await page.evaluate(() => window.__probe.setUnder(false))
+      await page.waitForSelector('#under[data-state="closed"]')
+      await page.evaluate(() => window.__probe.setUnder(true))
+      await page.waitForSelector('#under[data-state="open"]')
+      eq(await top(), "2 over", "precondition: the second one is on top")
+      await forceClose("#over")
+      eq(await top(), "2 over", "same order after it is shown again")
+    })
+  })
+
   await test("a dialog opens after another root's open dialog left the document", async () => {
     await mount(["ui/dialog/dialog.jsx"], held("Dialog", "DialogContent"), async () => {
       await page.evaluate(async (url) => {

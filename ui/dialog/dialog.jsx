@@ -20,7 +20,7 @@ const DialogContentContext = createContext(null)
 const stack = []
 
 function showStack() {
-  const dialogs = stack.filter((dialog) => dialog.isConnected)
+  const dialogs = stack.filter((dialog) => dialog.isConnected && dialog.dataset.state === "open")
   const lowest = dialogs.findIndex((dialog) => !dialog.matches(":modal"))
   if (lowest < 0) return
   for (const dialog of dialogs.slice(lowest)) {
@@ -30,6 +30,10 @@ function showStack() {
     }
     dialog.removeAttribute("open")
     dialog.showModal()
+    for (const layer of dialog.querySelectorAll('[popover="manual"]:popover-open')) {
+      layer.hidePopover()
+      layer.showPopover()
+    }
   }
 }
 
@@ -119,13 +123,13 @@ export function DialogContent({
   // first, while the trigger still has focus, before showModal() moves it.
   useEffect(() => {
     const node = ref.current
-    if (!open || !node) return
+    if (!node) return
     const nested = stack.findIndex((dialog) => node.contains(dialog))
     stack.splice(nested < 0 ? stack.length : nested, 0, node)
     return () => {
       stack.splice(stack.indexOf(node), 1)
     }
-  }, [open, present])
+  }, [present])
   useEffect(() => {
     if (open && (!outer || stack.includes(outer.ref.current))) showStack()
   }, [open, present, nativeCloses])
