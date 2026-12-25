@@ -65,8 +65,9 @@ function thumbName(props, id, index, count) {
  * Controlled via `value` + `onValueChange`, uncontrolled via `defaultValue`;
  * both accept a number or an array (one thumb per entry). Thumbs move by
  * pointer drag and Arrow/PageUp/PageDown/Home/End keys (Shift = 10× step);
- * `onValueCommit` fires at the end of a drag and after a key, when the value
- * is no longer the one the drag or key started with.
+ * `onValueCommit` fires at the end of a drag and after a key, with the value
+ * asked for, when that is no longer the one the drag or key started with. It
+ * can be a value the owner refused in `onValueChange`.
  */
 export function Slider({
   value,

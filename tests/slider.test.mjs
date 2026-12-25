@@ -1251,7 +1251,8 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       await page.keyboard.press("End")
       eq(await handle.getAttribute("aria-valuenow"), "60", "precondition: the owner caps at 60")
       await page.keyboard.press("End")
-      eq(JSON.parse(await log()).filter(([kind]) => kind === "asked").length, 2, "the owner is asked again")
+      // An owner may take a value later, so the commit carries the one asked for.
+      eq(await log(), '[["asked",100],["commit",100],["asked",100],["commit",100]]', "each key asks the owner again")
       const { x, y } = await middle(handle)
       await page.mouse.move(x, y)
       await page.mouse.down()
