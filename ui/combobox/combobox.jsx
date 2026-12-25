@@ -666,7 +666,8 @@ export function ComboboxItem({
     matches,
     selectValue,
   } = useContext(ComboboxContext)
-  const id = useId()
+  const ownId = useId()
+  const id = props.id ?? ownId
   const itemRef = useRef(null)
   const refs = useComposedRefs(itemRef, props.ref)
   const selected = multiple

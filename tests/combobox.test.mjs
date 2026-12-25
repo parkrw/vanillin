@@ -696,6 +696,23 @@ export default async function run({ page, baseUrl, test, eq, near, repoRoot }) {
     })
   })
 
+  await test("an option with its own id is highlighted by the pointer, and Enter picks it", async () => {
+    await mount(boxPath, ({ h, kit, log }) => () =>
+      h(kit.Combobox, { autoHighlight: true, onValueChange: (next) => log.push(next) },
+        h(kit.ComboboxInput, { id: "cb" }),
+        h(kit.ComboboxContent, null, h(kit.ComboboxList, null,
+          ["pear", "grape"].map((v) => h(kit.ComboboxItem, { key: v, id: `fruit-${v}`, value: v }, v))))),
+    async ({ at, log }) => {
+      await at("#cb").fill("pe")
+      await waitHighlighted("pear")
+      eq(await at('[data-value="pear"]').getAttribute("data-highlighted"), "", "and is painted so")
+      await at('[data-value="grape"]').hover()
+      await twoFrames()
+      await page.keyboard.press("Enter")
+      eq(await log(), '["grape"]')
+    })
+  })
+
   await test("Backspace in an empty input clears a single value only with showClear", async () => {
     for (const [props, reported, left] of [["showClear: true,", '[""]', ""], ["", "[]", "Apple"]]) {
       await mount(boxPath, combobox(`{ ${props} defaultValue: "apple", onValueChange: (next) => log.push(next) }`), async ({ at, log }) => {
