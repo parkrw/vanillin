@@ -351,7 +351,7 @@ import "./ui/combobox/combobox.css"
         { name: "items", type: "Array<{ value, label }>", description: "Data source; enables function-as-child in ComboboxList" },
         { name: "multiple", type: "boolean", default: "false", description: "Allow multiple selections (chips + aria-multiselectable)" },
         { name: "autoHighlight", type: "boolean", default: "false", description: "Highlight the first match as the user types" },
-        { name: "showClear", type: "boolean", default: "false", description: "Show a clear button when a value is selected" },
+        { name: "showClear", type: "boolean", default: "false", description: "Show a clear button when a value is selected; Backspace in an empty input clears a single value too" },
         { name: "name", type: "string", description: "Form field name; renders a hidden native <select> for validation" },
         { name: "required", type: "boolean", description: "Marks the hidden select as required" },
         { name: "disabled", type: "boolean", default: "false", description: "Disables the combobox" },

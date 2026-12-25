@@ -9,6 +9,7 @@ import {
   useRef,
   useState,
 } from "react"
+import { flushSync } from "react-dom"
 import { cn } from "../../lib/cn.js"
 import { Chip } from "../badge/badge.jsx"
 import { useControllableState } from "../../lib/use-controllable-state.js"
@@ -94,7 +95,7 @@ export function Combobox({
   const getLabel = useCallback(
     (itemValue) =>
       items?.map(normalizeItem).find((item) => item.value === itemValue)?.label ??
-      labels[itemValue],
+      (Object.hasOwn(labels, itemValue) ? labels[itemValue] : undefined),
     [items, labels]
   )
 
@@ -102,6 +103,11 @@ export function Combobox({
     (label) => query === "" || label.toLowerCase().includes(query.toLowerCase()),
     [query]
   )
+
+  const resetHighlight = useCallback(() => {
+    const first = autoHighlight && query !== "" ? getOptions(contentRef.current)[0] : null
+    setHighlightedId(first?.id ?? null)
+  }, [autoHighlight, query])
 
   const selectValue = useCallback(
     (itemValue) => {
@@ -199,6 +205,7 @@ export function Combobox({
         setQuery,
         highlightedId,
         setHighlightedId,
+        resetHighlight,
         empty,
         setEmpty,
         anchorRef,
@@ -241,7 +248,7 @@ export function Combobox({
           ))}
           {/* Emit options for values with no matching registered item */}
           {(multiple ? currentValue : [currentValue])
-            .filter((v) => v !== "" && labels[v] == null)
+            .filter((v) => v !== "" && !Object.hasOwn(labels, v))
             .map((v) => (
               <option key={v} value={v}>{v}</option>
             ))}
@@ -385,9 +392,10 @@ export function ComboboxInput({
         break
       }
       case "Backspace": {
-        if (multiple && inputValue === "" && Array.isArray(value) && value.length > 0) {
-          removeValue(value[value.length - 1])
-        }
+        if (inputValue !== "") break
+        if (multiple) {
+          if (Array.isArray(value) && value.length > 0) removeValue(value[value.length - 1])
+        } else if (showClear && value !== "") clearValue()
         break
       }
       case "Tab": {
@@ -523,8 +531,8 @@ export function ComboboxContent({
     open,
     setOpen,
     query,
-    highlightedId,
     setHighlightedId,
+    resetHighlight,
     setEmpty,
     anchorRef,
     contentRef,
@@ -570,20 +578,30 @@ export function ComboboxContent({
 
   // Post-render, after items toggled `hidden` for the new query: empty
   // state, stale-highlight cleanup, and autoHighlight of the first match.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = contentRef.current
     if (!el) return
-    const options = getOptions(el)
-    setEmpty(query !== "" && options.length === 0)
-    const highlightedVisible =
-      highlightedId != null && options.some((opt) => opt.id === highlightedId)
-    if (autoHighlight && query !== "") {
-      const first = options[0]?.id ?? null
-      if (first !== highlightedId) setHighlightedId(first)
-    } else if (!highlightedVisible && highlightedId != null) {
-      setHighlightedId(null)
+    const highlightsFirst = autoHighlight && query !== ""
+    let matched
+    const sync = () => {
+      setEmpty(query !== "" && !el.querySelector('[role="option"]:not([hidden], .combobox-empty *)'))
+      const options = getOptions(el)
+      const next = JSON.stringify(options.map((opt) => [opt.id, opt.dataset.value]))
+      if (next === matched) return
+      matched = next
+      if (highlightsFirst) resetHighlight()
+      else setHighlightedId((id) => (options.some((opt) => opt.id === id) ? id : null))
     }
-  }, [query, open, children, highlightedId, autoHighlight, contentRef, setEmpty, setHighlightedId])
+    sync()
+    if (highlightsFirst) el.scrollTop = 0
+    const observer = new MutationObserver(() => flushSync(sync))
+    observer.observe(el, {
+      subtree: true,
+      childList: true,
+      attributeFilter: ["hidden", "aria-disabled", "data-value"],
+    })
+    return () => observer.disconnect()
+  }, [query, autoHighlight, resetHighlight, contentRef, setEmpty, setHighlightedId])
 
   return (
     <div
@@ -642,12 +660,14 @@ export function ComboboxItem({
     value,
     highlightedId,
     setHighlightedId,
+    resetHighlight,
     multiple,
     registerLabel,
     matches,
     selectValue,
   } = useContext(ComboboxContext)
-  const id = useId()
+  const ownId = useId()
+  const id = props.id ?? ownId
   const itemRef = useRef(null)
   const refs = useComposedRefs(itemRef, props.ref)
   const selected = multiple
@@ -672,7 +692,7 @@ export function ComboboxItem({
     selectValue(itemValue)
   }
 
-  // Highlight follows the pointer; leaving clears it (no real focus moves —
+  // Highlight follows the pointer; leaving resets it (no real focus moves —
   // combobox delta vs select).
   const handlePointerMove = (event) => {
     onPointerMove?.(event)
@@ -683,7 +703,7 @@ export function ComboboxItem({
   const handlePointerLeave = (event) => {
     onPointerLeave?.(event)
     if (event.defaultPrevented || event.pointerType !== "mouse") return
-    if (highlighted) setHighlightedId(null)
+    if (highlighted) resetHighlight()
   }
 
   return (

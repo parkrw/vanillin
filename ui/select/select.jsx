@@ -80,7 +80,8 @@ export function Select({
 
   const getLabel = useCallback(
     (itemValue) =>
-      items?.find((item) => item.value === itemValue)?.label ?? labels[itemValue],
+      items?.find((item) => item.value === itemValue)?.label ??
+      (Object.hasOwn(labels, itemValue) ? labels[itemValue] : undefined),
     [items, labels]
   )
 
