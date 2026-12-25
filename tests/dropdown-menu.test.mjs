@@ -1209,7 +1209,9 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
           return window.scrollY
         })
       eq(await page.evaluate(() => document.documentElement.scrollHeight > 2 * innerHeight), true, "precondition: the page can scroll")
+      await page.evaluate(() => window.scrollTo({ top: 200, behavior: "instant" }))
       const before = await scrolled()
+      eq(before, 200, "precondition: scrolled part way")
       await at("#open").click()
       await page.waitForSelector('#probe [role="menu"]:popover-open')
       await at("#off").focus()
