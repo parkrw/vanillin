@@ -445,4 +445,250 @@ export default async function run({ page, baseUrl, test, eq, near, repoRoot }) {
       eq((await at("#cb").getAttribute("aria-activedescendant")) !== null, true, "and the list still moves")
     })
   })
+
+  await test("a value named like an Object.prototype key shows its label and submits", async () => {
+    const complaints = []
+    const listen = (message) => message.type() === "error" && complaints.push(message.text())
+    page.on("console", listen)
+    try {
+      await mount(boxPath, ({ h, kit }) => () => {
+        const names = ["__proto__", "constructor", "toString", "hasOwnProperty"]
+        const listed = names.map((value) => ({ value, label: `Listed ${value}` }))
+        const box = (kind, value, options, items) => ["one", "many"].map((count) =>
+          h(kit.Combobox, { key: kind + count + value, name: `${kind} ${count} ${value}`, multiple: count === "many", defaultValue: count === "many" ? [value] : value, items },
+            h(kit.ComboboxInput, { "data-count": count }),
+            h(kit.ComboboxContent, null, h(kit.ComboboxList, null, options.map((v) => h(kit.ComboboxItem, { key: v, value: v }, `Item ${v}`))))))
+        return h("form", null, names.map((v) => [box("item", v, names), box("listed", v, names, listed), box("bare", v, [])]))
+      }, async ({ at }) => {
+        const names = ["__proto__", "constructor", "toString", "hasOwnProperty"]
+        const labels = names.flatMap((v) => [`Item ${v}`, `Listed ${v}`, v]).join()
+        eq(await at('[data-count="one"]').evaluateAll((els) => els.map((el) => el.value).join()), labels, "single")
+        eq(await at(".combobox-chip").evaluateAll((els) => els.map((el) => el.textContent.trim()).join()), labels, "multiple")
+        eq(
+          await at("form").evaluate((form) => JSON.stringify([...new FormData(form)])),
+          JSON.stringify(names.flatMap((v) => ["item", "listed", "bare"].flatMap((kind) => ["one", "many"].map((count) => [`${kind} ${count} ${v}`, v])))),
+        )
+      })
+    } finally {
+      page.off("console", listen)
+    }
+    eq(complaints.join(), "", "and React has nothing to say, the first render included")
+  })
+
+  const highlighted = () =>
+    page.evaluate(() => document.getElementById(document.activeElement.getAttribute("aria-activedescendant"))?.dataset.value ?? null)
+  const waitHighlighted = (value) =>
+    page.waitForFunction(
+      (value) => (document.getElementById(document.activeElement.getAttribute("aria-activedescendant"))?.dataset.value ?? null) === value,
+      value,
+      { timeout: 5000 },
+    )
+  const twoFrames = () => page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+
+  await test("autoHighlight: arrows, Home, End and the pointer move the highlight, and Enter picks it", async () => {
+    await openRoute(page, baseUrl, "combobox")
+    const ahInput = page.locator('[data-pg="cbx-ah-input"]')
+    const search = async () => {
+      await ahInput.click()
+      await ahInput.fill("a")
+      await waitOpen("cbx-ah-content")
+      await waitHighlighted("apple")
+      eq((await visibleItems("cbx-ah-content")).join(), "apple,banana,carrot", "precondition: three match")
+    }
+    await search()
+    await page.keyboard.press("ArrowDown")
+    await twoFrames()
+    eq(await highlighted(), "banana", "ArrowDown")
+    await page.keyboard.press("End")
+    await twoFrames()
+    eq(await highlighted(), "carrot", "End")
+    await page.keyboard.press("Home")
+    await twoFrames()
+    eq(await highlighted(), "apple", "Home")
+    await page.keyboard.press("ArrowDown")
+    await page.keyboard.press("Enter")
+    await waitAllClosed()
+    eq(await ahInput.inputValue(), "Banana", "Enter picks the second match")
+
+    await search()
+    await page.locator('[data-pg="cbx-item-carrot"]').hover()
+    await waitHighlighted("carrot")
+    await twoFrames()
+    eq(await highlighted(), "carrot", "the hovered option keeps it")
+    await page.mouse.move(0, 0)
+    await waitHighlighted("apple")
+    await page.keyboard.press("Enter")
+    await waitAllClosed()
+    eq(await ahInput.inputValue(), "Apple", "with the pointer gone, Enter picks the first match again")
+  })
+
+  // The options' state lives in the owner or in a component inside the list,
+  // which re-renders without the owner or the Combobox.
+  const loaded = (home) => ({ toString: () => `({ React, h, kit, log, probe }) => {
+    const useOptions = () => {
+      const [values, setValues] = React.useState([])
+      probe.show = setValues
+      return values.map((v) => h(kit.ComboboxItem, { key: v, value: v, disabled: v.startsWith("-") }, v))
+    }
+    const Inner = () => useOptions()
+    return () => {
+      const [, render] = React.useReducer((count) => count + 1, 0)
+      probe.render = render
+      const options = ${home === "owner" ? "useOptions()" : "h(Inner)"}
+      return h(kit.Combobox, { autoHighlight: true }, h(kit.ComboboxInput, { id: "cb" }),
+        h(kit.ComboboxContent, null, h(kit.ComboboxEmpty, { id: "none" }, "None"), h(kit.ComboboxList, null, options)))
+    }
+  }` })
+  const show = (values) => page.evaluate((values) => window.__probe.show(values), values)
+
+  await test("options that come and go under a typed query move the empty message and the highlight", async () => {
+    for (const home of ["owner", "list"]) {
+      await mount(boxPath, loaded(home), async ({ at }) => {
+        await at("#cb").click()
+        eq(await at("#none").count(), 0, `${home}: no options and no query, no message`)
+        await at("#cb").fill("pe")
+        await at("#none").waitFor()
+        eq(await highlighted(), null)
+        for (const load of ["first load", "loaded again, its label already known"]) {
+          await show(["pear"])
+          await waitHighlighted("pear")
+          eq(await at("#none").count(), 0, `${home}: ${load}`)
+          await show([])
+          await at("#none").waitFor()
+          await waitHighlighted(null)
+        }
+        await show(["pear", "grape"])
+        await waitHighlighted("pear")
+        await page.keyboard.press("ArrowDown")
+        await page.evaluate(() => window.__probe.render())
+        await twoFrames()
+        eq(await highlighted(), "grape", `${home}: a render that changes no option leaves the highlight`)
+        await show(["apex", "pear", "grape"])
+        await waitHighlighted("apex")
+      })
+    }
+  })
+
+  await test("autoHighlight follows a new order of the same options", async () => {
+    await mount(boxPath, loaded("owner"), async ({ at }) => {
+      await at("#cb").fill("pe")
+      await show(["pear", "grape"])
+      await waitHighlighted("pear")
+      await show(["grape", "pear"])
+      await waitHighlighted("grape")
+    })
+  })
+
+  await test("a query that matches only disabled options shows no empty message and highlights nothing", async () => {
+    await mount(boxPath, loaded("owner"), async ({ at }) => {
+      await show(["-pear", "-grape"])
+      await at("#cb").fill("pe")
+      await at('[data-value="-pear"]').waitFor()
+      await twoFrames()
+      eq(await at("#none").count(), 0)
+      await page.keyboard.press("ArrowDown")
+      eq(await highlighted(), null, "autoHighlight and arrows pass them over")
+      await at("#cb").fill("pex")
+      await at("#none").waitFor()
+    })
+    await input.fill("emb")
+    await page.locator('[data-pg="cbx-item-ember"]').waitFor()
+    await twoFrames()
+    eq((await visibleItems("cbx-content")).join(), "ember", "precondition: the disabled option is the only match")
+    eq(await page.locator('[data-pg="cbx-empty"]').count(), 0)
+    await page.keyboard.press("Escape")
+    await waitAllClosed()
+  })
+
+  await test("function children that match again take the empty message away", async () => {
+    const ctrlInput = page.locator('[data-pg="cbx-ctrl-input"]')
+    const none = page.locator('[data-pg="cbx-ctrl-content"] .combobox-empty')
+    await ctrlInput.fill("ez")
+    await none.waitFor()
+    await page.keyboard.press("Backspace")
+    await page.locator('[data-pg="cbx-item-est"]').waitFor()
+    await twoFrames()
+    eq((await visibleItems("cbx-ctrl-content")).join(), "est,cst")
+    eq(await none.count(), 0)
+    await page.keyboard.press("Escape")
+    await waitAllClosed()
+  })
+
+  await test("Backspace in an empty input clears a single value only with showClear", async () => {
+    for (const [props, reported, left] of [["showClear: true,", '[""]', ""], ["", "[]", "Apple"]]) {
+      await mount(boxPath, combobox(`{ ${props} defaultValue: "apple", onValueChange: (next) => log.push(next) }`), async ({ at, log }) => {
+        await at("#cb").click()
+        await page.keyboard.press("End")
+        await page.keyboard.press("Backspace")
+        eq(await at("#cb").inputValue(), "Appl", "with text left, Backspace edits it")
+        await at("#cb").fill("")
+        eq(await log(), "[]", "precondition: emptying the text keeps the value")
+        await page.keyboard.press("Backspace")
+        await page.keyboard.press("Backspace")
+        eq(await log(), reported, "reported once")
+        await page.keyboard.press("Tab")
+        await at('#cb[aria-expanded="false"]').waitFor()
+        await twoFrames()
+        eq(await at("#cb").inputValue(), left)
+      })
+    }
+  })
+
+  const looks = ['className: "probe-grid"', 'style: { display: "grid" }']
+  const panel = (look) => ({ toString: () => `({ h, kit }) => () => h("div", null,
+    h("style", null, ".probe-grid { display: grid }"),
+    h(kit.Combobox, null, h(kit.ComboboxInput, { id: "opener" }),
+      h(kit.ComboboxContent, { id: "panel", ${look} }, h(kit.ComboboxList, null, h(kit.ComboboxItem, { value: "a" }, "A")), h("input", { id: "inside" }))),
+    h("input", { id: "after" }))` })
+  const panelReads = (display, opacity) =>
+    page.waitForFunction(([display, opacity]) => {
+      const now = getComputedStyle(document.querySelector("#panel"))
+      return now.display === display && now.opacity === opacity
+    }, [display, opacity], { timeout: 5000 })
+
+  await test("a closed list is gone, whatever display its author sets", async () => {
+    for (const look of looks) {
+      await mount(boxPath, panel(look), async ({ at }) => {
+        const tabLandsOn = async () => {
+          await at("#opener").focus()
+          await page.keyboard.press("Tab")
+          return page.evaluate(() => document.activeElement.id)
+        }
+        await panelReads("none", "0")
+        eq(await tabLandsOn(), "after", `${look}: before the first open`)
+        await at("#opener").click()
+        await panelReads("grid", "1")
+        const middle = await at("#panel").evaluate((el) => {
+          const box = el.getBoundingClientRect()
+          return [box.x + box.width / 2, box.y + box.height / 2]
+        })
+        const hit = () => page.evaluate(([x, y]) => document.querySelector("#panel").contains(document.elementFromPoint(x, y)), middle)
+        eq(await hit(), true, "precondition: open, the panel is under that point")
+        await page.keyboard.press("Escape")
+        await panelReads("none", "0")
+        eq(await hit(), false, `${look}: closed, it is not`)
+        eq(await tabLandsOn(), "after", `${look}: closed again`)
+      })
+    }
+  })
+
+  await test("a list with its author's display still fades out", async () => {
+    for (const look of looks) {
+      await mount(boxPath, panel(look), async ({ at }) => {
+        await at("#opener").click()
+        await panelReads("grid", "1")
+        await page.evaluate(() => document.documentElement.style.setProperty("--motion-scale", "10"))
+        try {
+          await page.keyboard.press("Escape")
+          await page.waitForFunction(() => {
+            const { opacity, display } = getComputedStyle(document.querySelector("#panel"))
+            return opacity > 0 && opacity < 1 && display === "grid"
+          }, null, { timeout: 5000 })
+        } finally {
+          await page.evaluate(() => document.documentElement.style.removeProperty("--motion-scale"))
+        }
+        await panelReads("none", "0")
+      })
+    }
+  }, { unsupported: { webkit: "a popover drops to display: none at once, so no exit fade runs" } })
 }

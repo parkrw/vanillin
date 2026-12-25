@@ -443,4 +443,88 @@ export default async function run({ page, baseUrl, test, eq, near, repoRoot }) {
       eq(await sent("set"), '[[["region","eu-west"]],true]', "and still once its item loads")
     })
   })
+
+  await test("a value named like an Object.prototype key shows its label and submits", async () => {
+    const complaints = []
+    const listen = (message) => message.type() === "error" && complaints.push(message.text())
+    page.on("console", listen)
+    try {
+      await mount(["ui/select/select.jsx"], ({ h, kit }) => () => {
+        const names = ["__proto__", "constructor", "toString", "hasOwnProperty"]
+        const select = (kind, value, options, items) => h(kit.Select, { key: kind + value, name: `${kind} ${value}`, defaultValue: value, items },
+          h(kit.SelectTrigger, null, h(kit.SelectValue)),
+          h(kit.SelectContent, null, options.map((v) => h(kit.SelectItem, { key: v, value: v }, `Item ${v}`))))
+        const listed = names.map((value) => ({ value, label: `Listed ${value}` }))
+        return h("form", null, names.map((v) => [select("item", v, names), select("listed", v, names, listed), select("bare", v, [])]))
+      }, async ({ at }) => {
+        const names = ["__proto__", "constructor", "toString", "hasOwnProperty"]
+        eq((await at(".select-value").allTextContents()).join(), names.flatMap((v) => [`Item ${v}`, `Listed ${v}`, v]).join())
+        eq(
+          await at("form").evaluate((form) => JSON.stringify([...new FormData(form)])),
+          JSON.stringify(names.flatMap((v) => ["item", "listed", "bare"].map((kind) => [`${kind} ${v}`, v]))),
+        )
+      })
+    } finally {
+      page.off("console", listen)
+    }
+    eq(complaints.join(), "", "and React has nothing to say, the first render included")
+  })
+
+  const looks = ['className: "probe-grid"', 'style: { display: "grid" }']
+  const panel = (look) => ({ toString: () => `({ h, kit }) => () => h("div", null,
+    h("style", null, ".probe-grid { display: grid }"),
+    h(kit.Select, null, h(kit.SelectTrigger, { id: "opener" }, h(kit.SelectValue)),
+      h(kit.SelectContent, { id: "panel", ${look} }, h(kit.SelectItem, { value: "a" }, "A"), h("input", { id: "inside" }))),
+    h("input", { id: "after" }))` })
+  const panelReads = (display, opacity) =>
+    page.waitForFunction(([display, opacity]) => {
+      const now = getComputedStyle(document.querySelector("#panel"))
+      return now.display === display && now.opacity === opacity
+    }, [display, opacity], { timeout: 5000 })
+
+  await test("a closed list is gone, whatever display its author sets", async () => {
+    for (const look of looks) {
+      await mount(["ui/select/select.jsx"], panel(look), async ({ at }) => {
+        const tabLandsOn = async () => {
+          await at("#opener").focus()
+          await page.keyboard.press("Tab")
+          return page.evaluate(() => document.activeElement.id)
+        }
+        await panelReads("none", "0")
+        eq(await tabLandsOn(), "after", `${look}: before the first open`)
+        await at("#opener").click()
+        await panelReads("grid", "1")
+        const middle = await at("#panel").evaluate((el) => {
+          const box = el.getBoundingClientRect()
+          return [box.x + box.width / 2, box.y + box.height / 2]
+        })
+        const hit = () => page.evaluate(([x, y]) => document.querySelector("#panel").contains(document.elementFromPoint(x, y)), middle)
+        eq(await hit(), true, "precondition: open, the panel is under that point")
+        await page.keyboard.press("Escape")
+        await panelReads("none", "0")
+        eq(await hit(), false, `${look}: closed, it is not`)
+        eq(await tabLandsOn(), "after", `${look}: closed again`)
+      })
+    }
+  })
+
+  await test("a list with its author's display still fades out", async () => {
+    for (const look of looks) {
+      await mount(["ui/select/select.jsx"], panel(look), async ({ at }) => {
+        await at("#opener").click()
+        await panelReads("grid", "1")
+        await page.evaluate(() => document.documentElement.style.setProperty("--motion-scale", "10"))
+        try {
+          await page.keyboard.press("Escape")
+          await page.waitForFunction(() => {
+            const { opacity, display } = getComputedStyle(document.querySelector("#panel"))
+            return opacity > 0 && opacity < 1 && display === "grid"
+          }, null, { timeout: 5000 })
+        } finally {
+          await page.evaluate(() => document.documentElement.style.removeProperty("--motion-scale"))
+        }
+        await panelReads("none", "0")
+      })
+    }
+  }, { unsupported: { webkit: "a popover drops to display: none at once, so no exit fade runs" } })
 }

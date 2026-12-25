@@ -6,6 +6,7 @@ import {
   useId,
   useImperativeHandle,
   useLayoutEffect,
+  useReducer,
   useRef,
   useState,
 } from "react"
@@ -81,6 +82,7 @@ export function Combobox({
   const [query, setQuery] = useState("")
   const [highlightedId, setHighlightedId] = useState(null)
   const [empty, setEmpty] = useState(false)
+  const [, optionsChanged] = useReducer((count) => count + 1, 0)
   const anchorRef = useRef(null)
   const inputRef = useRef(null)
   const contentRef = useRef(null)
@@ -94,7 +96,7 @@ export function Combobox({
   const getLabel = useCallback(
     (itemValue) =>
       items?.map(normalizeItem).find((item) => item.value === itemValue)?.label ??
-      labels[itemValue],
+      (Object.hasOwn(labels, itemValue) ? labels[itemValue] : undefined),
     [items, labels]
   )
 
@@ -102,6 +104,11 @@ export function Combobox({
     (label) => query === "" || label.toLowerCase().includes(query.toLowerCase()),
     [query]
   )
+
+  const resetHighlight = useCallback(() => {
+    const first = autoHighlight && query !== "" ? getOptions(contentRef.current)[0] : null
+    setHighlightedId(first?.id ?? null)
+  }, [autoHighlight, query])
 
   const selectValue = useCallback(
     (itemValue) => {
@@ -199,8 +206,10 @@ export function Combobox({
         setQuery,
         highlightedId,
         setHighlightedId,
+        resetHighlight,
         empty,
         setEmpty,
+        optionsChanged,
         anchorRef,
         inputRef,
         contentRef,
@@ -241,7 +250,7 @@ export function Combobox({
           ))}
           {/* Emit options for values with no matching registered item */}
           {(multiple ? currentValue : [currentValue])
-            .filter((v) => v !== "" && labels[v] == null)
+            .filter((v) => v !== "" && !Object.hasOwn(labels, v))
             .map((v) => (
               <option key={v} value={v}>{v}</option>
             ))}
@@ -385,9 +394,10 @@ export function ComboboxInput({
         break
       }
       case "Backspace": {
-        if (multiple && inputValue === "" && Array.isArray(value) && value.length > 0) {
-          removeValue(value[value.length - 1])
-        }
+        if (inputValue !== "") break
+        if (multiple) {
+          if (Array.isArray(value) && value.length > 0) removeValue(value[value.length - 1])
+        } else if (showClear && value !== "") clearValue()
         break
       }
       case "Tab": {
@@ -523,8 +533,8 @@ export function ComboboxContent({
     open,
     setOpen,
     query,
-    highlightedId,
     setHighlightedId,
+    resetHighlight,
     setEmpty,
     anchorRef,
     contentRef,
@@ -570,20 +580,18 @@ export function ComboboxContent({
 
   // Post-render, after items toggled `hidden` for the new query: empty
   // state, stale-highlight cleanup, and autoHighlight of the first match.
-  useEffect(() => {
+  const matchedRef = useRef("")
+  useLayoutEffect(() => {
     const el = contentRef.current
     if (!el) return
-    const options = getOptions(el)
-    setEmpty(query !== "" && options.length === 0)
-    const highlightedVisible =
-      highlightedId != null && options.some((opt) => opt.id === highlightedId)
-    if (autoHighlight && query !== "") {
-      const first = options[0]?.id ?? null
-      if (first !== highlightedId) setHighlightedId(first)
-    } else if (!highlightedVisible && highlightedId != null) {
-      setHighlightedId(null)
-    }
-  }, [query, open, children, highlightedId, autoHighlight, contentRef, setEmpty, setHighlightedId])
+    setEmpty(query !== "" && !el.querySelector('[role="option"]:not([hidden])'))
+    const ids = getOptions(el).map((opt) => opt.id)
+    const matched = [query, ...ids].join("\n")
+    if (matched === matchedRef.current) return
+    matchedRef.current = matched
+    if (autoHighlight && query !== "") resetHighlight()
+    else setHighlightedId((id) => (ids.includes(id) ? id : null))
+  })
 
   return (
     <div
@@ -642,8 +650,10 @@ export function ComboboxItem({
     value,
     highlightedId,
     setHighlightedId,
+    resetHighlight,
     multiple,
     registerLabel,
+    optionsChanged,
     matches,
     selectValue,
   } = useContext(ComboboxContext)
@@ -666,6 +676,11 @@ export function ComboboxItem({
 
   const visible = matches(label)
 
+  useLayoutEffect(() => {
+    optionsChanged()
+    return optionsChanged
+  }, [visible, disabled, optionsChanged])
+
   const handleClick = (event) => {
     onClick?.(event)
     if (event.defaultPrevented || disabled) return
@@ -683,7 +698,7 @@ export function ComboboxItem({
   const handlePointerLeave = (event) => {
     onPointerLeave?.(event)
     if (event.defaultPrevented || event.pointerType !== "mouse") return
-    if (highlighted) setHighlightedId(null)
+    if (highlighted) resetHighlight()
   }
 
   return (
