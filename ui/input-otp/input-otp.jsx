@@ -1,8 +1,9 @@
-import { createContext, useContext, useRef, useState } from "react"
+import { createContext, useContext, useEffect, useRef, useState } from "react"
 import { cn } from "../../lib/cn.js"
 import { useControllableState } from "../../lib/use-controllable-state.js"
 import { composeHandlers } from "../../lib/compose-handlers.js"
 import { useComposedRefs } from "../../lib/compose-refs.js"
+import { useFormReset } from "../../lib/use-form-reset.js"
 
 /** Upstream's pattern constants (input-otp). */
 export const REGEXP_ONLY_DIGITS = "^\\d+$"
@@ -40,12 +41,19 @@ export function InputOTP({
   const [focused, setFocused] = useState(false)
   const inputRef = useRef(null)
   const refs = useComposedRefs(inputRef, props.ref)
+  useFormReset(inputRef, () => {
+    if (value === undefined) setValue(defaultValue)
+  })
 
   const syncSelection = () => {
     const el = inputRef.current
     if (!el) return
     setSelection({ start: el.selectionStart, end: el.selectionEnd })
   }
+
+  useEffect(() => {
+    if (focused) syncSelection()
+  }, [currentValue])
 
   // The caret always parks at the end of the typed value — slots are not
   // individually clickable, so there is no hole-in-the-middle state.

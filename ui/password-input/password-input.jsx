@@ -1,6 +1,7 @@
-import { useEffect } from "react"
+import { useEffect, useRef, useState } from "react"
 import { cn } from "../../lib/cn.js"
 import { useControllableState } from "../../lib/use-controllable-state.js"
+import { useComposedRefs } from "../../lib/compose-refs.js"
 import {
   InputGroup,
   InputGroupAddon,
@@ -25,10 +26,26 @@ export function PasswordInput({
   })
   const shown = visible && !disabled
   const controlled = visibleProp !== undefined
+  const [submitting, setSubmitting] = useState(false)
+  const inputRef = useRef(null)
+  const refs = useComposedRefs(inputRef, props.ref)
 
   useEffect(() => {
     if (disabled && visible && !controlled) setVisible(false)
   }, [disabled, visible, controlled, setVisible])
+
+  useEffect(() => {
+    if (!shown) return
+    const mask = (event) => {
+      const input = inputRef.current
+      if (!input || event.target !== input.form) return
+      input.type = "password"
+      setSubmitting(true)
+      setTimeout(() => setSubmitting(false))
+    }
+    document.addEventListener("submit", mask, true)
+    return () => document.removeEventListener("submit", mask, true)
+  }, [shown])
 
   return (
     <InputGroup
@@ -43,7 +60,8 @@ export function PasswordInput({
         autoCorrect="off"
         {...props}
         className="password-input-input"
-        type={shown ? "text" : "password"}
+        type={shown && !submitting ? "text" : "password"}
+        ref={refs}
         disabled={disabled}
       />
       <InputGroupAddon align="inline-end">

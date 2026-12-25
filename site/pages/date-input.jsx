@@ -143,7 +143,7 @@ const [date, setDate] = useState(null)
       <section className="pg-section">
         <h3>Datetime (date input + time picker)</h3>
         <ComponentPreview code={`<DateInput value={dtDate} onValueChange={setDtDate} placeholder="Date…" />
-<TimePicker value={dtTime} onChange={setDtTime} />`}>
+<TimePicker value={dtTime} onValueChange={setDtTime} />`}>
           <div>
             <div style={{ display: "flex", gap: "0.5rem", alignItems: "start", flexWrap: "wrap" }}>
               <DateInput
@@ -169,7 +169,7 @@ const [date, setDate] = useState(null)
               </Popover>
               <TimePicker
                 value={dtTime}
-                onChange={setDtTime}
+                onValueChange={setDtTime}
                 data-pg="dp-dt-time"
               />
             </div>

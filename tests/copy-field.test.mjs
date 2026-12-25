@@ -54,6 +54,7 @@ async function suite({ page, baseUrl, repoRoot, test, eq }) {
   const readClipboard = () => page.evaluate(() => navigator.clipboard.readText())
 
   const field = (pg) => page.locator(`[data-pg="${pg}"] .copy-field`)
+  const mount = mounter({ page, repoRoot })
   const copyBtn = (pg) => field(pg).locator(".copy-field-btn")
 
   // The copied state is a 2000ms JS timeout; wait for the flip, never sleep.
@@ -217,6 +218,33 @@ async function suite({ page, baseUrl, repoRoot, test, eq }) {
     eq(await copyBtn("cf-default").getAttribute("aria-label"), "Copy")
   })
 
+  await test("a value that is no string, or is empty, is shown and copied as text in every mode", async () => {
+    const texts = ["12345", "1234567890123", "0", "", "", ""]
+    for (const truncate of ["middle", "end", false]) {
+      for (const secret of [false, true]) {
+        const mode = `truncate=${truncate} secret=${secret}`
+        await mount(["ui/copy-field/copy-field.jsx"], new Function(`return ({ h, kit, log }) => () =>
+          [12345, 1234567890123, 0, "", undefined, null].map((value, i) =>
+            h(kit.CopyField, { key: i, id: "cf" + i, value, truncate: ${JSON.stringify(truncate)}, secret: ${secret}, onCopy: (text) => log.push(text) }))`)(),
+        async ({ at, log }) => {
+          for (const [i, text] of texts.entries()) {
+            const shown = () => at(`#cf${i} .copy-field-value`).textContent()
+            if (secret) {
+              eq(await shown(), "•".repeat(12), `${mode}, ${i}: masked`)
+              await at(`#cf${i} .copy-field-reveal`).click()
+            }
+            eq(await shown(), text, `${mode}, ${i}: shown`)
+            await seedClipboard()
+            await at(`#cf${i} .copy-field-btn`).click()
+            await at(`#cf${i}[data-state="copied"]`).waitFor()
+            eq(await readClipboard(), text, `${mode}, ${i}: copied`)
+          }
+          eq(await log(), JSON.stringify(texts), `${mode}: onCopy gets the text`)
+        })
+      }
+    }
+  })
+
   await test("a copy without the async clipboard gives focus back to the button", async () => {
     await page.evaluate(() => Object.defineProperty(navigator, "clipboard", { configurable: true, get: () => undefined }))
     await page.evaluate(() => {
@@ -247,7 +275,6 @@ async function suite({ page, baseUrl, repoRoot, test, eq }) {
   })
 
   await openRoute(page, baseUrl, "copy-field")
-  const mount = mounter({ page, repoRoot })
   const KIT = ["ui/copy-field/copy-field.jsx", "ui/stat-tile/stat-tile.jsx", "ui/dialog/dialog.jsx"]
 
   // Plain HTTP has no navigator.clipboard. The copy event's selection is what

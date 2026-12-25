@@ -151,4 +151,72 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
       eq(await page.evaluate(() => window.__probe.ref.current.tagName), "INPUT")
     })
   })
+
+  const slots = ({ h, kit }, count) =>
+    h(kit.InputOTPGroup, null, Array.from({ length: count }, (_, index) => h(kit.InputOTPSlot, { key: index, index })))
+
+  await test("under RTL a code still reads left to right, pasted or typed, and the arrow keys move the way they point", async () => {
+    await mount(["ui/input-otp/input-otp.jsx", "lib/direction.jsx"], new Function(`return ({ h, kit }) => () =>
+      h(kit.DirectionProvider, { dir: "rtl" }, h(kit.InputOTP, { maxLength: 6, pattern: kit.REGEXP_ONLY_DIGITS }, (${slots})({ h, kit }, 6)))`)(),
+    async ({ at }) => {
+      eq(await at(".input-otp").evaluate((el) => getComputedStyle(el.parentElement).direction), "rtl", "precondition")
+      const read = () => at(".input-otp-slot").evaluateAll((els) =>
+        els.sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left).map((el) => el.textContent).join(""))
+      const active = () => at(".input-otp-slot[data-active]").evaluate((el) => el.getBoundingClientRect().left)
+      await at("input").focus()
+      await page.keyboard.insertText("123456")
+      eq(await read(), "123456", "pasted")
+      await at("input").fill("")
+      await page.keyboard.type("4821")
+      eq(await read(), "4821", "typed")
+      const end = await active()
+      await page.keyboard.press("ArrowLeft")
+      const back = await active()
+      eq(back < end, true, `ArrowLeft moved from ${end} to ${back}`)
+      await page.keyboard.press("ArrowRight")
+      eq(await active(), end, "ArrowRight moves back to the right")
+    })
+  })
+
+  await test("a form reset returns an uncontrolled code to its default and leaves an owned one alone", async () => {
+    await mount(["ui/input-otp/input-otp.jsx"], new Function(`return ({ React, h, kit, log }) => () => {
+      const [owned, setOwned] = React.useState("")
+      const otp = (name, props) => h("div", { id: name }, h(kit.InputOTP, { name, maxLength: 4, ...props }, (${slots})({ h, kit }, 4)))
+      return h("form", null,
+        otp("owned", { value: owned, onChange: setOwned }),
+        otp("start", { defaultValue: "12" }),
+        otp("code", { pattern: kit.REGEXP_ONLY_DIGITS, onChange: (code) => log.push(code) }),
+        h("button", { type: "reset" }, "Reset"))
+    }`)(), async ({ at, log }) => {
+      const sent = () => at("form").evaluate((form) => new URLSearchParams(new FormData(form)).toString())
+      const shown = (name) => at(`#${name} .input-otp-group`).textContent()
+      const emptied = () => page.waitForFunction(() => document.querySelector("#probe #code .input-otp-group").textContent === "")
+      for (const [name, typed] of [["owned", "1234"], ["start", "34"], ["code", "1234"]]) {
+        await at(`[name=${name}]`).focus()
+        await page.keyboard.type(typed)
+      }
+      eq(await sent(), "owned=1234&start=1234&code=1234", "precondition")
+      await at("[type=reset]").click()
+      await emptied()
+      eq(await sent(), "owned=1234&start=12&code=")
+      eq(await shown("start"), "12", "the default is back in the slots")
+      eq(await shown("owned"), "1234", "the owner's code stays")
+      eq(await log(), '["1","12","123","1234",""]', "the emptied code is reported")
+
+      await at("[name=code]").focus()
+      await page.keyboard.type("987")
+      await at("form").evaluate((form) => form.reset())
+      await emptied()
+      eq(await at("#code .input-otp-slot").evaluateAll((els) => els.findIndex((el) => el.hasAttribute("data-active"))), 0, "a focused code waits at its first slot")
+      await page.keyboard.type("5")
+      eq(await shown("code"), "5", "and takes the next digit there")
+
+      await at("[name=start]").focus()
+      await page.keyboard.press("Backspace")
+      eq(await shown("start"), "1", "precondition: shorter than the default")
+      await at("form").evaluate((form) => form.reset())
+      await emptied()
+      eq(await at("#start .input-otp-slot").evaluateAll((els) => els.findIndex((el) => el.hasAttribute("data-active"))), 2, "and one brought back to a longer default waits after it")
+    })
+  })
 }

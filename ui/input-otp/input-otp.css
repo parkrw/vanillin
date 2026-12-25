@@ -4,6 +4,7 @@
 
 .input-otp {
   position: relative;
+  direction: ltr;
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;

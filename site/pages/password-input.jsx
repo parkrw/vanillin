@@ -23,7 +23,7 @@ export default function PasswordInputPage() {
   return (
     <>
       <h2>Password Input</h2>
-      <p>A password field with a button that shows and hides what was typed.</p>
+      <p>A password field with a button that shows and hides what was typed. A shown password is masked while its form submits, so the browser does not keep it with other text entries.</p>
 
       <InstallSnippet slug="password-input" />
 

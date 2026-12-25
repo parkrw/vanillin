@@ -260,9 +260,9 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
         const [time, setTime] = React.useState(start)
         probe.set = setTime
         const pad = (n) => String(n).padStart(2, "0")
-        const onChange = (next) => { log.push(pad(next.hour) + ":" + pad(next.minute)); setTime(next) }
+        const onValueChange = (next) => { log.push(pad(next.hour) + ":" + pad(next.minute)); setTime(next) }
         return h("div", null,
-          h(kit.TimePicker, { hour12: false, ...props, onChange, ...(${owned} ? { value: time } : { defaultValue: start }) }),
+          h(kit.TimePicker, { hour12: false, ...props, onValueChange, ...(${owned} ? { value: time } : { defaultValue: start }) }),
           h("button", { id: "after" }, "After"))
       }`)(), (probe) => use({ ...probe, owned, leave: () => probe.at("#after").focus() }))
     }
@@ -381,7 +381,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
       const [renders, setRenders] = React.useState(0)
       probe.rerender = () => setRenders((n) => n + 1)
       return h("div", { "data-renders": renders },
-        h(kit.TimePicker, { hour12: false, min: { hour: 9, minute: 0 }, value: { hour: 14, minute: 30, second: 0 }, onChange: (next) => log.push(next.hour) }),
+        h(kit.TimePicker, { hour12: false, min: { hour: 9, minute: 0 }, value: { hour: 14, minute: 30, second: 0 }, onValueChange: (next) => log.push(next.hour) }),
         h("button", { id: "after" }, "After"))
     }, async ({ at, log }) => {
       await type(at, "hour", "1")
@@ -399,7 +399,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
       const [min, setMin] = React.useState({ hour: 9, minute: 0 })
       probe.loosen = () => setMin({ hour: 1, minute: 0 })
       return h("div", { "data-min": min.hour },
-        h(kit.TimePicker, { hour12: false, min, defaultValue: { hour: 0, minute: 30, second: 0 }, onChange: (next) => log.push([next.hour, next.minute].join(":")) }),
+        h(kit.TimePicker, { hour12: false, min, defaultValue: { hour: 0, minute: 30, second: 0 }, onValueChange: (next) => log.push([next.hour, next.minute].join(":")) }),
         h("button", { id: "after" }, "After"))
     }, async ({ at, log }) => {
       await at('[data-segment="hour"]').focus()
@@ -418,7 +418,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     await mount(["ui/time-picker/time-picker.jsx"], ({ React, h, kit, log, probe }) => () => {
       const [disabled, setDisabled] = React.useState(false)
       probe.disable = () => setDisabled(true)
-      return h(kit.TimePicker, { hour12: false, disabled, min: { hour: 9, minute: 0 }, defaultValue: { hour: 14, minute: 30, second: 0 }, onChange: (next) => log.push(next.hour) })
+      return h(kit.TimePicker, { hour12: false, disabled, min: { hour: 9, minute: 0 }, defaultValue: { hour: 14, minute: 30, second: 0 }, onValueChange: (next) => log.push(next.hour) })
     }, async ({ at }) => {
       await type(at, "hour", "1")
       eq(await shows(at), "01 30", "precondition: held under min")
@@ -431,9 +431,9 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
   await test("an owner that moves focus on a change keeps the typed time", async () => {
     await mount(["ui/time-picker/time-picker.jsx"], ({ React, h, kit, log }) => () => {
       const [time, setTime] = React.useState({ hour: 14, minute: 30, second: 0 })
-      const onChange = (next) => { log.push(next.hour); setTime(next); document.querySelector("#probe #after").focus() }
+      const onValueChange = (next) => { log.push(next.hour); setTime(next); document.querySelector("#probe #after").focus() }
       return h("div", null,
-        h(kit.TimePicker, { hour12: false, min: { hour: 9, minute: 0 }, value: time, onChange }),
+        h(kit.TimePicker, { hour12: false, min: { hour: 9, minute: 0 }, value: time, onValueChange }),
         h("button", { id: "after" }, "After"))
     }, async ({ at, log }) => {
       await type(at, "hour", "10")
@@ -446,7 +446,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     await mount(["ui/time-picker/time-picker.jsx"], ({ h, kit, log }) => () => h("div", null,
       h(kit.TimePicker, {
         hour12: false, min: { hour: 9, minute: 0 }, defaultValue: { hour: 14, minute: 30, second: 0 },
-        onChange: (next) => log.push(next.hour), onBlur: () => log.push("blur"),
+        onValueChange: (next) => log.push(next.hour), onBlur: () => log.push("blur"),
       }),
       h("button", { id: "after" }, "After")), async ({ at, log }) => {
       await type(at, "hour", "1")
@@ -467,6 +467,62 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
       eq(await shows(at, "#prop"), "02 30 PM", "the prop wins")
       eq(await shows(at, "#unset"), "02 30 PM", "a provider with no locale")
       eq(await shows(at, "#bare"), "02 30 PM", "no provider")
+    })
+  })
+
+  await test("onValueChange gets the whole time", async () => {
+    await mount(["ui/time-picker/time-picker.jsx"], ({ h, kit, log }) => () =>
+      h(kit.TimePicker, { showSeconds: true, defaultValue: { hour: 14, minute: 30, second: 5 }, onValueChange: (next) => log.push(next) }),
+    async ({ at, log }) => {
+      await at('[data-segment="second"]').focus()
+      await page.keyboard.press("ArrowUp")
+      eq(await log(), '[{"hour":14,"minute":30,"second":6}]')
+    })
+  })
+
+  await test("the AM/PM segment asks for a letter keyboard, the digits for a number pad", async () => {
+    const modes = await page.locator('[data-pg="dp-time-sec"] [data-segment]').evaluateAll((els) => els.map((el) => `${el.dataset.segment} ${el.inputMode}`))
+    eq(modes.join(", "), "hour numeric, minute numeric, second numeric, meridiem text")
+  })
+
+  await test("a letter keyboard that rewrites the shown word still sets the meridiem", async () => {
+    await mount(["ui/time-picker/time-picker.jsx"], ({ h, kit, log }) => () =>
+      h(kit.TimePicker, { defaultValue: { hour: 14, minute: 30, second: 0 }, onValueChange: (next) => log.push(next.hour) }),
+    async ({ at, log }) => {
+      // An IME can compose over the whole field, so the event carries "PMa" where a hardware key sends "a".
+      const compose = (data) => at('[data-segment="meridiem"]').evaluate((el, data) => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(el, data)
+        el.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertCompositionText", data }))
+      }, data)
+      await compose("PMa")
+      eq(await shows(at), "02 30 AM")
+      await compose("AMp")
+      eq(await shows(at), "02 30 PM")
+      eq(await log(), "[2,14]")
+    })
+  })
+
+  await test("under RTL a time still reads left to right, and the arrow keys move the way they point", async () => {
+    await mount(["ui/time-picker/time-picker.jsx", "lib/direction.jsx"], ({ h, kit }) => () =>
+      h(kit.DirectionProvider, { dir: "rtl" }, [true, false].map((hour12) =>
+        h(kit.TimePicker, { key: hour12, className: hour12 ? "h12" : "h24", hour12, showSeconds: true, defaultValue: { hour: 10, minute: 12, second: 0 } }))),
+    async ({ at }) => {
+      const focused = () => page.evaluate(() => document.activeElement.dataset.segment)
+      for (const [name, order] of [["h24", ["hour", "minute", "second"]], ["h12", ["hour", "minute", "second", "meridiem"]]]) {
+        eq(await at(`.${name}`).evaluate((el) => getComputedStyle(el.parentElement).direction), "rtl", `${name}: precondition`)
+        const placed = await at(`.${name} [data-segment]`).evaluateAll((els) =>
+          els.sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left).map((el) => el.dataset.segment))
+        eq(placed.join(), order.join(), `${name}: left to right`)
+        await at(`.${name} [data-segment="hour"]`).focus()
+        for (const next of order.slice(1)) {
+          await page.keyboard.press("ArrowRight")
+          eq(await focused(), next, `${name}: ArrowRight`)
+        }
+        for (const previous of order.slice(0, -1).reverse()) {
+          await page.keyboard.press("ArrowLeft")
+          eq(await focused(), previous, `${name}: ArrowLeft`)
+        }
+      }
     })
   })
 }

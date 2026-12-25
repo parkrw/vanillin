@@ -123,7 +123,7 @@ import "./ui/copy-field/copy-field.css"
           <div>
             <p className="pg-prose">
               <code>onCopy</code> runs after a successful write and receives the
-              full value. <code>copyLabel</code> and <code>copiedLabel</code>{" "}
+              copied text. <code>copyLabel</code> and <code>copiedLabel</code>{" "}
               replace the button's accessible name and the announcement.
             </p>
             <div className="pg-row" data-pg="cf-callback">
@@ -142,13 +142,13 @@ import "./ui/copy-field/copy-field.css"
       </section>
 
       <ApiReference props={[
-        { name: "value", type: "string", description: "The string copied. Always copied in full, even when masked or truncated" },
+        { name: "value", type: "any", description: "Shown and copied as text; null and undefined are an empty string. Always copied in full, even when masked or truncated" },
         { name: "label", type: "string", description: "Visible label; also joins the buttons' accessible names" },
         { name: "truncate", type: '"middle" | "end" | false', default: '"middle"', description: "middle keeps the last 8 characters and ellipsises the head; end ellipsises the end; false wraps" },
         { name: "secret", type: "boolean", default: "false", description: "Paint twelve dots and add a reveal toggle; copying still copies value" },
         { name: "copyLabel", type: "string", default: '"Copy"', description: "The copy button's accessible name before a copy" },
         { name: "copiedLabel", type: "string", default: '"Copied"', description: "Its name after a copy, and the text announced politely" },
-        { name: "onCopy", type: "(value: string) => void", description: "Called with the full value after a successful write" },
+        { name: "onCopy", type: "(value: string) => void", description: "Called with the copied text after a successful write" },
         { name: "as", type: "ElementType", default: '"div"', description: "Render as a different element" },
         { name: "className", type: "string", description: "Additional CSS classes" },
       ]} />

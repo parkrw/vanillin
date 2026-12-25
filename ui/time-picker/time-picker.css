@@ -1,6 +1,7 @@
 /* TimePicker — segmented hour/minute/second/meridiem input. */
 
 .time-picker {
+  direction: ltr;
   display: inline-flex;
   align-items: center;
   gap: 0;
