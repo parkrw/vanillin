@@ -80,9 +80,9 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
   await test("pointer drag updates continuously", async () => {
     const box = await page.locator('.slider[aria-label="Default"]').boundingBox()
     const y = box.y + box.height / 2
-    await page.mouse.move(box.x + box.width * 0.8, y)
+    await page.mouse.move(spot(box.x, box.width, 0.6), y)
     await page.mouse.down()
-    near(await now(thumb("Default")), 80, 2, "the press sets the value")
+    near(await now(thumb("Default")), 60, 2, "the press on the track sets the value")
     await page.mouse.move(box.x + box.width * 0.3, y, { steps: 5 })
     // React renders a pointermove at continuous priority, in a task after the
     // event, so the last move's value can land after mouse.move resolves.
@@ -1235,6 +1235,31 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       await page.mouse.click(x, y)
       eq(await handle.getAttribute("aria-valuenow"), "60", "precondition: the owner keeps its value")
       eq(await log(), '[["asked",20]]', "the refused one")
+    })
+  })
+
+  await test("after a key the owner caps, a drag and a repeat of the key start from the value shown", async () => {
+    await mount(["ui/slider/slider.jsx"], ({ React, h, kit, log }) => () => {
+      const [value, setValue] = React.useState(60)
+      return h("div", { style: { width: 300 } }, h(kit.Slider, { value, "aria-label": "Capped", onValueChange: ([next]) => {
+        log.push(["asked", next])
+        setValue(Math.min(next, 60))
+      }, onValueCommit: ([next]) => log.push(["commit", next]) }))
+    }, async ({ at, log }) => {
+      const handle = at("[role=slider]")
+      await handle.focus()
+      await page.keyboard.press("End")
+      eq(await handle.getAttribute("aria-valuenow"), "60", "precondition: the owner caps at 60")
+      await page.keyboard.press("End")
+      eq(JSON.parse(await log()).filter(([kind]) => kind === "asked").length, 2, "the owner is asked again")
+      const { x, y } = await middle(handle)
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      await page.mouse.move(x - 71, y, { steps: 3 })
+      await at('[aria-valuenow="35"]').waitFor({ timeout: 2000 }).catch(() => {})
+      await page.mouse.up()
+      eq(await handle.getAttribute("aria-valuenow"), "35", "25% left of 60")
+      eq(JSON.parse(await log()).at(-1).join(), "commit,35", "the drag commits the value shown")
     })
   })
 

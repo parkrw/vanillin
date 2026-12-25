@@ -165,6 +165,7 @@ export function Slider({
   function handlePointerDown(event) {
     if (disabled || event.button !== 0) return
     event.preventDefault()
+    if (dragIndexRef.current < 0) valuesRef.current = values
     const at = pointerValue(event)
     const next = snapToStep(at, min, max, step)
     const pressed = thumbRefs.current.indexOf(event.target)
@@ -228,6 +229,7 @@ export function Slider({
       next = snapToStep(values[index] + stepsByKey[event.key] * multiplier * step, min, max, step)
     } else return
     event.preventDefault()
+    if (dragIndexRef.current < 0) valuesRef.current = values
     const before = valuesRef.current
     const updated = setThumbValue(index, next)
     if (updated === before) return
