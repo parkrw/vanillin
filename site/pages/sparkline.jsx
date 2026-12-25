@@ -555,7 +555,8 @@ const { points, times } = useRequests(range) // your query, ~48 readings across 
           A series that crosses zero keeps its baseline inside the box, with the wash filling to
           the zero line on either side. A value past <code>min</code> or <code>max</code> pegs to
           that edge, as a gauge needle does, so a spike over a pinned scale neither clips nor
-          rescales the line.
+          rescales the line. Readings that all fall below a pinned <code>min</code> run along the
+          bottom, and readings all above a pinned <code>max</code> along the top.
         </p>
       </section>
 
@@ -579,8 +580,8 @@ const { points, times } = useRequests(range) // your query, ~48 readings across 
         </ComponentPreview>
         <p className="pg-desc">
           A log scale has no zero. <code>min</code> and <code>max</code> must be positive, an unset
-          end is the smallest or largest positive reading, and a reading of zero or below sits on the
-          floor, as the quiet minute does here.
+          end is the smallest or largest positive reading, or the pinned end where that lies past it,
+          and a reading of zero or below sits on the floor, as the quiet minute does here.
         </p>
       </section>
 
@@ -670,8 +671,8 @@ const { points, times } = useRequests(range) // your query, ~48 readings across 
         { name: "areaOpacity", type: "number", default: "0.12", description: "Opacity of the wash, 0 to 1" },
         { name: "rescale", type: "boolean", default: "false", description: "Fit the scales to the drawn series only, so the rest fill the box when one is hidden" },
         { name: "thresholds", type: "[warn, critical]", description: "Colour by band, like a meter: green, amber from warn, red from critical. Ascending is higher-is-worse, descending lower-is-worse. Replaces color and theme" },
-        { name: "min", type: "number", default: "the smaller of 0 and the data's minimum", description: "Bottom of the y axis; a value below it pegs to the edge" },
-        { name: "max", type: "number", default: "the larger of 0 and the data's maximum", description: "Top of the y axis; a value above it pegs to the edge" },
+        { name: "min", type: "number", default: "the smallest of 0, max and the data's minimum", description: "Bottom of the y axis; a value below it pegs to the edge" },
+        { name: "max", type: "number", default: "the largest of 0, min and the data's maximum", description: "Top of the y axis; a value above it pegs to the edge" },
         { name: "area", type: "boolean", default: "true", description: "Fill under the line with a wash of the stroke colour" },
         { name: "dot", type: "boolean", default: "true", description: "Mark the latest point" },
         { name: "type", type: '"linear" | "monotone" | "step" | …', default: '"linear"', description: "Line shape: straight segments, a curve through every reading that never overshoots, or steps (step, stepBefore, stepAfter)" },

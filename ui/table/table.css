@@ -14,7 +14,7 @@
   width: 100%;
   border-collapse: collapse;
   font-size: var(--text-md);
-  text-align: left;
+  text-align: start;
   caption-side: bottom;
 }
 

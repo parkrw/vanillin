@@ -979,4 +979,27 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       await page.emulateMedia({ forcedColors: "none" })
     }
   }, { unsupported: { webkit: "no forced-color-adjust" } })
+
+  await test("a trend series takes points or pts, and points wins", async () => {
+    const read = (item) =>
+      mount("TileChartTrend", { series: [{ name: "in", ...item }] }, (el) => ({
+        name: el.querySelector("[role=img]").getAttribute("aria-label"),
+        line: el.querySelector(".chart-area")?.getAttribute("d") ?? null,
+      }))
+    const points = await read({ points: [1, 2, 3] })
+    eq(points.name, "latest in 3")
+    eq(/^M .*[CL]/.test(points.line ?? ""), true, "the line draws: " + points.line)
+    json(await read({ pts: [1, 2, 3] }), points)
+    json(await read({ points: [1, 2, 3], pts: [9, 9] }), points)
+    eq((await read({ points: null, pts: [1, 2, 3] })).name, "latest in 3", "points still loading leaves pts")
+  })
+
+  await test("tone error paints the destructive red, on bars and on a ring", async () => {
+    const bar = (tone) => mount("TileChartBars", { tone, values: [1, 2, 3] }, (el) => getComputedStyle(el.querySelector(".chart-bar")).fill)
+    const [error, destructive, plain] = [await bar("error"), await bar("destructive"), await bar(undefined)]
+    eq(error, destructive)
+    eq(error !== plain, true, "counter-precondition: not the first chart color, " + plain)
+    const ring = (tone) => mount("TileChartRing", { parts: [[1, tone, "failed"]] }, (el) => getComputedStyle(el.querySelector(".chart-sector")).fill)
+    eq(await ring("error"), await ring("destructive"))
+  })
 }

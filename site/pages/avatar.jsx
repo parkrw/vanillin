@@ -30,7 +30,7 @@ export default function AvatarPage() {
   return (
     <>
       <h2>Avatar</h2>
-      <p>A circular image with fallback initials for user profiles.</p>
+      <p>A circular image with fallback initials for user profiles. The initials show until the image has loaded, and stay when it fails. A loaded avatar is announced by its image's alt alone.</p>
 
       <InstallSnippet slug="avatar" />
 
@@ -277,11 +277,12 @@ import "./ui/avatar/avatar.css"
       <ApiReference title="AvatarImage" props={[
         { name: "src", type: "string", description: "Image URL" },
         { name: "alt", type: "string", description: "Alt text for the image" },
+        { name: "onLoad", type: "(e: Event) => void", description: "Called when the image has loaded" },
         { name: "onError", type: "(e: Event) => void", description: "Called when the image fails to load" },
       ]} />
 
       <ApiReference title="AvatarFallback" props={[
-        { name: "children", type: "ReactNode", description: "Fallback content (typically initials)" },
+        { name: "children", type: "ReactNode", description: "Fallback content (typically initials), rendered only while no image has loaded" },
       ]} />
     </>
   )

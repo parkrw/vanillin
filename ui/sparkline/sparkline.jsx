@@ -20,16 +20,31 @@ const toTime = (t) => (t instanceof Date ? t.getTime() : t)
 
 const SCALES = { linear: linearScale, log: logScale, sqrt: sqrtScale }
 
+/* An unset end falls back to the data's, and never crosses a pinned one. */
+function fitDomain([least, most], min, max) {
+  return [min ?? Math.min(least, max ?? least), max ?? Math.max(most, min ?? most)]
+}
+
 /*
  * A log axis has no zero: each unset or non-positive end falls back to the
  * smallest or largest positive reading, then to the other end, then to 1.
  */
 function logDomain(columns, min, max) {
   const positive = columns.map((c) => c.filter((v) => isNum(v) && v > 0))
-  const [posMin, posMax] = positive.some((c) => c.length) ? extent(positive) : []
-  const lo = min > 0 ? min : posMin
-  const hi = max > 0 ? max : posMax
-  return [lo ?? hi ?? 1, hi ?? lo ?? 1]
+  const lo = min > 0 ? min : undefined
+  const hi = max > 0 ? max : undefined
+  return fitDomain(positive.some((c) => c.length) ? extent(positive) : [lo ?? hi ?? 1, hi ?? lo ?? 1], lo, hi)
+}
+
+/*
+ * Where a reading sits, 0 to 1 up the box, on a domain that is the single value
+ * `at`: past it at that edge, on it in the middle. With one end pinned there
+ * and readings past the pin, the pin is an edge, and a reading on it sits there.
+ */
+function flatShare(v, at, [least, most], min, max) {
+  if (v < at || (min === at && max !== at && least < at)) return 0
+  if (v > at || (max === at && min !== at && most > at)) return 1
+  return 0.5
 }
 
 /* `theme` mirrors a chart config item: one value, or a light-dark() pair. */
@@ -65,7 +80,7 @@ function zoneOf(v, [warn, critical]) {
 
 /*
  * One band per zone, top down, as [zone, from, to] fractions of the height.
- * A flat domain puts every value on one row, so the whole line is in one zone.
+ * A flat domain holds one value, so the whole line is in that value's zone.
  */
 function meterBands(y, height, thresholds) {
   const [warn, critical] = thresholds
@@ -127,7 +142,8 @@ function MeterDefs({ id, bands, width, height }) {
  * `min` → `max`, each defaulting to the data's end folded with 0, so a
  * positive series rises from a zero baseline and a negative one hangs from
  * it; a series of percentages wants `max={100}` to keep its scale steady as
- * it moves. A value past either end pegs to that edge, as a gauge does.
+ * it moves. A value past either end pegs to that edge, as a gauge does, and an
+ * unset end never crosses a pinned one.
  *
  * A sample that is not a finite number is a gap: the line and wash break
  * there, and the dot marks the latest reading. A reading with a gap on both
@@ -143,8 +159,8 @@ function MeterDefs({ id, bands, width, height }) {
  * root, so a spike squashes the small readings less and zero stays on the
  * floor; `"log"` plots the logarithm, so each step up the box is the same
  * ratio. A log axis has no zero: `min` and `max` must be positive, an unset
- * end is the smallest or largest positive reading, and a reading at or below
- * zero sits on the floor.
+ * end is the smallest or largest positive reading, or the pinned end where
+ * that lies past it, and a reading at or below zero sits on the floor.
  *
  * `times` places each reading on x by its timestamp (ms or `Date`), index
  * for index with `points`, instead of evenly by index, so a stretch the
@@ -223,12 +239,13 @@ export function Sparkline({
   const clock = timed && linearScale(extent(scaled.map((l) => l.at)), [inset, width - inset])
   const xOf = (line, j) => (clock ? clock(line.at[j]) : slots.center(j))
   const columns = scaled.map((l) => l.points)
-  const [dataMin, dataMax] = extent(columns, true)
-  const domain = scale === "log" ? logDomain(columns, min, max) : [min ?? dataMin, max ?? dataMax]
+  const domain = scale === "log" ? logDomain(columns, min, max) : fitDomain(extent(columns, true), min, max)
   const y = (SCALES[scale] ?? linearScale)(domain, [height - inset, inset])
   const lo = Math.min(...y.domain)
   const hi = Math.max(...y.domain)
-  const peg = (v) => Math.min(hi, Math.max(lo, v))
+  const readings = extent(columns)
+  const rowOf = (v) =>
+    lo === hi ? height - inset - flatShare(v, lo, readings, min, max) * (height - 2 * inset) : y(Math.min(hi, Math.max(lo, v)))
   // The wash fills to the zero line; with zero at or past an end, to that box edge.
   const floor = lo >= 0 ? height : hi <= 0 ? 0 : y(0)
   const bands = thresholds && count > 0 ? meterBands(y, height, thresholds) : null
@@ -251,7 +268,7 @@ export function Sparkline({
       {lines.map((line, i) => {
         const latest = line.points.findLastIndex(isNum)
         if (line.hidden || latest < 0) return null
-        const upper = line.points.map((v, j) => (isNum(v) ? [xOf(line, j), y(peg(v))] : null))
+        const upper = line.points.map((v, j) => (isNum(v) ? [xOf(line, j), rowOf(v)] : null))
         const spans = splitRuns(upper).filter((run) => run.length > 1)
         const [cx, cy] = upper[latest]
         const trace = spans.map((run) => linePath(run, type)).join(" ")

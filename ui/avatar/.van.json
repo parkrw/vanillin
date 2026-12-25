@@ -5,7 +5,7 @@
   "source": "github:parkrw/vanillin@v0.1.0",
   "requires": [],
   "files": {
-    "avatar.css": "sha256-gF2/rIsuBP2/e5SNk2NKnBdSjMhRb0h7FeiknUB1XQM=",
-    "avatar.jsx": "sha256-Xp1dQ3HdRuzs/OdcfablFlzmwd4Fzrpzr9Acndg5tnw="
+    "avatar.css": "sha256-MYIoG8QvpmITm4x955lA2U3m1PAk3sMQKgVxunUPNIE=",
+    "avatar.jsx": "sha256-8I1Sr85FJEzeqtXoGNOAcwqg+IgBqYdZr7gJQCMNzvM="
   }
 }

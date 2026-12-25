@@ -225,6 +225,30 @@ import "./ui/accordion/accordion.css"
         </p>
       </section>
 
+      <section className="pg-section">
+        <h3>Right to left</h3>
+        <ComponentPreview code={`<div dir="rtl">
+  <Accordion type="single" collapsible>
+    <AccordionItem value="one">
+      <AccordionTrigger>هل هو متاح للجميع؟</AccordionTrigger>
+      <AccordionContent>نعم.</AccordionContent>
+    </AccordionItem>
+  </Accordion>
+</div>`}>
+          <div data-pg="accordion-rtl" dir="rtl" style={{ width: "100%", maxWidth: "24rem" }}>
+            <Accordion type="single" collapsible>
+              <AccordionItem value="one">
+                <AccordionTrigger>هل هو متاح للجميع؟</AccordionTrigger>
+                <AccordionContent>نعم.</AccordionContent>
+              </AccordionItem>
+            </Accordion>
+          </div>
+        </ComponentPreview>
+        <p className="pg-desc">
+          The trigger's text starts at the right and its chevron sits at the left.
+        </p>
+      </section>
+
       <ApiReference title="Accordion" props={[
         { name: "type", type: '"single" | "multiple"', default: '"single"', description: "Single or multiple panels open at once" },
         { name: "collapsible", type: "boolean", default: "false", description: "Allow collapsing all panels (single mode only)" },

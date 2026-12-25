@@ -9,10 +9,6 @@
   flex: none;
 }
 
-.step-progress > .progress:dir(rtl) {
-  scale: -1 1;
-}
-
 .step-progress > .progress > .progress-indicator {
   transition: transform var(--motion-medium) var(--motion-ease);
 }
