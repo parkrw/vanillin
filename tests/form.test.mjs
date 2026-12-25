@@ -350,10 +350,17 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
       const errors = { as: { message: "as error" }, child: { message: "child error" } }
       return h(kit.Form, { form: { formState: { errors } } },
         h("p", { id: "hint" }, "Hint"),
+        h("p", { id: "outer" }, "Outer"),
         field("as", h(kit.FormControl, { as: kit.Input, id: "x-as", "aria-describedby": "hint" })),
-        field("child", h(kit.FormControl, null, h(kit.Input, { id: "x-child", "aria-describedby": "hint" }))))
+        field("child", h(kit.FormControl, { "aria-describedby": "outer" }, h(kit.Input, { id: "x-child", "aria-describedby": "hint" }))),
+        field("valid", h(kit.FormControl, { as: kit.Input, id: "x-valid", "aria-describedby": "hint" })))
     }, async ({ at }) => {
-      for (const [i, name] of ["as", "child"].entries()) {
+      const described = {
+        as: "Hint | as help | as error",
+        child: "Outer | Hint | child help | child error",
+        valid: "Hint | valid help",
+      }
+      for (const [i, name] of Object.keys(described).entries()) {
         const input = at("input").nth(i)
         eq(await input.evaluate((el) => el.labels.length), 1, `${name}: one label names the control`)
         await at("label").nth(i).click()
@@ -362,8 +369,8 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
           await input.evaluate((el) =>
             el.getAttribute("aria-describedby").split(" ").map((id) => document.getElementById(id)?.textContent).join(" | ")
           ),
-          `Hint | ${name} help | ${name} error`,
-          `${name}: the caller's id, the description's and the message's, in that order`
+          described[name],
+          `${name}: the caller's ids, the description's, then an error's`
         )
       }
     })

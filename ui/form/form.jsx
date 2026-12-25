@@ -143,15 +143,19 @@ export function FormControl({ as: Component, children, ...props }) {
     useFormField()
 
   const child = Component ? null : Children.only(children)
-  const given = child ? child.props : props
 
   const describedBy =
-    [given["aria-describedby"], formDescriptionId, error ? formMessageId : null]
+    [
+      props["aria-describedby"],
+      child?.props["aria-describedby"],
+      formDescriptionId,
+      error ? formMessageId : null,
+    ]
       .filter(Boolean)
       .join(" ") || undefined
 
   const ids = {
-    id: formItemId ?? given.id,
+    id: formItemId ?? (child ? child.props.id : props.id),
     "aria-describedby": describedBy,
   }
   const ariaProps = {

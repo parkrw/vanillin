@@ -170,9 +170,9 @@ function Docs() {
           <code>control</code> and the field reads it from a{" "}
           <code>&lt;FormProvider&gt;</code> ancestor; with neither it throws by
           name. Everything else is forwarded to the underlying control, except{" "}
-          <code>id</code>: the control keeps the field's own, which its label
-          points at. An <code>aria-describedby</code> you pass joins the
-          description and the error.
+          <code>id</code>: the control keeps the field's own, so its label stays
+          wired. An <code>aria-describedby</code> you pass joins the description
+          and the error.
         </p>
 
         <h4>Which layer to reach for</h4>

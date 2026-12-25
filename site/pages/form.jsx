@@ -864,7 +864,7 @@ const { register, handleSubmit, formState } = useForm({
 
       <ApiReference title="FormControl" props={[
         { name: "as", type: "ElementType", description: "Render as a specific component (e.g. Input)" },
-        { name: "id", type: "string", description: "Not applied inside a FormItem: the control keeps the item's own, which FormLabel points at" },
+        { name: "id", type: "string", description: "Not applied inside a FormItem: the control keeps the item's own" },
         { name: "aria-describedby", type: "string", description: "Your ids, read before the description and the error" },
       ]} />
 
