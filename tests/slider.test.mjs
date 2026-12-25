@@ -399,7 +399,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     eq(thumb.x > track.x, true, "the thumb at min is on the same side")
   })
 
-  await test("a click on a mark sets the mark's value and centers the thumb over it", async () => {
+  await test("a click on the track at a mark sets the mark's value and centers the thumb over it", async () => {
     await renderProbe("tick-click-ltr", [["Marked", [10], { tickStep: 25 }]])
     await renderProbe("tick-click-rtl", [["Marked RTL", [10], { tickStep: 25 }]], { provider: { dir: "rtl" } })
     await renderProbe("tick-click-tall", [["Marked tall", [10], { tickStep: 25, orientation: "vertical" }]], { hostStyle: "display: flex; height: 200px" })
@@ -820,9 +820,14 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     await type(field("kept"), "70")
     await root("kept").scrollIntoViewIfNeeded()
     const { thumb: knob } = await geometry("kept")
-    await page.mouse.click(knob.x, knob.y)
+    await page.mouse.move(knob.x, knob.y)
+    await page.mouse.down()
     eq(await now(thumb("kept")), 70)
     eq(await calls(), "[[70]]", "the press adds no change")
+    await page.mouse.move(knob.x + 28.4, knob.y)
+    await page.waitForFunction(() => document.querySelector("#kept .slider-thumb").getAttribute("aria-valuenow") === "80")
+    await page.mouse.up()
+    eq(await calls(), "[[70],[80]]", "a drag goes on from the typed number")
   })
 
   await test("a press picks the thumb nearest once the typed number lands", async () => {
@@ -1137,6 +1142,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       ["high-pair", [100, 100]],
       ["overlap", [50, 53]],
       ["off", [50], { disabled: true }],
+      ["flat", [5], { min: 5, max: 5 }],
       ["tall", [100], { orientation: "vertical" }],
     ]
     await committing(sliders, async ({ at, log }) => {
@@ -1169,6 +1175,53 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
         await page.mouse.up()
       }
       eq(await log(), '[["ltr",75],["rtl",25],["tall",75]]', "one commit each")
+    })
+  })
+
+  await test("an off-grid value holds until the drag reaches another step", async () => {
+    await committing([["off-grid", [33], { step: 10 }]], async ({ at, log }) => {
+      const handle = at("#off-grid [role=slider]")
+      const { x, y } = await middle(handle)
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      await page.mouse.move(x + 1, y)
+      await page.mouse.up()
+      eq(await handle.getAttribute("aria-valuenow"), "33", "a pixel of jitter")
+      eq(await log(), "[]")
+      await page.mouse.down()
+      await page.mouse.move(x + 9, y)
+      await at('#off-grid [aria-valuenow="40"]').waitFor()
+      await page.mouse.up()
+      eq(await log(), '[["off-grid",40]]')
+    })
+  })
+
+  await test("a press commits neither the owner's own change nor one the owner refuses", async () => {
+    await mount(["ui/slider/slider.jsx"], ({ React, h, kit, log, probe }) => () => {
+      const [value, setValue] = React.useState([20])
+      probe.set = setValue
+      return h("div", { style: { width: 300, padding: 20 } }, h(kit.Slider, { value, "aria-label": "Owned", onValueChange: (next) => log.push(["asked", ...next]), onValueCommit: (next) => log.push(["commit", ...next]) }))
+    }, async ({ at, log }) => {
+      const handle = at("[role=slider]")
+      const { x, y } = await middle(handle)
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      await page.evaluate(() => window.__probe.set([60]))
+      await at('[aria-valuenow="60"]').waitFor()
+      await page.mouse.up()
+      eq(await log(), "[]", "the owner's change")
+      await page.mouse.click(x, y)
+      eq(await handle.getAttribute("aria-valuenow"), "60", "precondition: the owner keeps its value")
+      eq(await log(), '[["asked",20]]', "the refused one")
+    })
+  })
+
+  await test("a slider with no thumb takes a press on its track", async () => {
+    await committing([["none", []]], async ({ at, log }) => {
+      const { x, y } = await middle(at("#none"))
+      await page.mouse.click(x, y)
+      eq(await at("#none [role=slider]").getAttribute("aria-valuenow"), "50")
+      eq(await log(), '[["none",50]]')
     })
   })
 

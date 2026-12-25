@@ -102,7 +102,7 @@ export function Slider({
   const [dragging, setDragging] = useState(false)
   const valuesRef = useRef(values)
   valuesRef.current = values
-  const committedRef = useRef(values)
+  const startRef = useRef(null)
   const formOwnerRef = useRef(null)
   useImperativeHandle(formOwnerRef, () => ({
     get form() {
@@ -128,6 +128,7 @@ export function Slider({
     if (resolved === prev[index]) return prev
     const updated = [...prev]
     updated[index] = resolved
+    startRef.current ??= prev
     valuesRef.current = updated
     setValues(updated)
     return updated
@@ -170,7 +171,6 @@ export function Slider({
     const pick = () => (pressed < 0 ? thumbNear(next) : pressed)
     flushSync(() => thumbRefs.current[pick()]?.focus())
     const index = pick()
-    if (dragIndexRef.current < 0) committedRef.current = valuesRef.current
     dragIndexRef.current = index
     grabRef.current = pressed < 0 ? 0 : valuesRef.current[index] - at
     setDragging(true)
@@ -183,6 +183,7 @@ export function Slider({
     if (dragIndexRef.current < 0) return
     const next = snapToStep(pointerValue(event) + grabRef.current, min, max, step)
     let index = dragIndexRef.current
+    if (next === snapToStep(valuesRef.current[index], min, max, step)) return
     setThumbValue(index, next)
     for (let to = unstack(index, next); to !== index; to = unstack(index, next)) {
       index = to
@@ -200,7 +201,9 @@ export function Slider({
     if (rootRef.current.hasPointerCapture(event.pointerId)) {
       rootRef.current.releasePointerCapture(event.pointerId)
     }
-    if (valuesRef.current.join() !== committedRef.current.join()) onValueCommit?.(valuesRef.current)
+    const start = startRef.current
+    startRef.current = null
+    if (start && start.join() !== valuesRef.current.join()) onValueCommit?.(valuesRef.current)
   }
 
   function handleThumbKeyDown(event, index) {
@@ -225,7 +228,7 @@ export function Slider({
     const before = valuesRef.current
     const updated = setThumbValue(index, next)
     if (updated === before) return
-    committedRef.current = updated
+    startRef.current = null
     onValueCommit?.(updated)
   }
 
@@ -240,7 +243,7 @@ export function Slider({
     : { bottom: `${rangeStart}%`, top: `${rangeEnd}%` }
   // Keep the thumb inside the track: shift by half its size at 0%, −half at
   // 100% (Radix's in-bounds offset), on top of the -50% centering. A tick
-  // shifts with it, so a click on a mark lands on the mark's value.
+  // shifts with it, so a press on the track at a mark sets the mark's value.
   const placeAt = (current) => {
     const percent = horizontal && dir === "rtl" ? 100 - percentOf(current) : percentOf(current)
     return {
