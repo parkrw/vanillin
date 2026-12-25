@@ -1,10 +1,10 @@
 # vanillin
 
-**Zero-dependency** React components — vanilla JS, JSX, and plain CSS. No Tailwind, no Radix, no Floating UI. Only React is required — **React 19 or newer**, and Node 18.17+ for the CLI.
+Only React 19 is required, and Node 18.17+ for the CLI.
 
 ## Using it in a project
 
-This is not a package — the files land in your project and are yours to edit. The CLI is a faster hand for the copying:
+This is not a package, the files land in your project and are yours to edit. The CLI is a faster hand for the copying:
 
 ```sh
 git clone https://github.com/parkrw/vanillin ~/vanillin && npm i -g ~/vanillin
@@ -14,7 +14,7 @@ van add button dialog
 van add --all
 ```
 
-`init` reads your `package.json` and any `components.json` to work out where components belong (its `ui` or `components` alias, `./components/ui` otherwise), writes `van.config.json`, and copies the stylesheets — into a `van/` folder beside your own `globals.css` if you already have one. `add` brings each component's dependencies with it — other components it imports, and the `lib/` primitives it needs. In a Next App Router project the copied components get a `"use client"` directive; elsewhere they don't.
+`init` reads your `package.json` and any `components.json` to work out where components belong (its `ui` or `components` alias, `./components/ui` otherwise), writes `van.config.json`, and copies the stylesheets into `van/` beside your own `globals.css` if you already have one. `add` brings each component's dependencies with it, other components it imports, and the `lib/` primitives it needs. In a Next App Router project the copied components get a `"use client"` directive; elsewhere they don't.
 
 Then import the stylesheets once, in this order, plus the components you use:
 
@@ -27,11 +27,11 @@ import { Button } from "./components/ui/button/button.jsx"
 import "./components/ui/button/button.css"
 ```
 
-**React 19 or newer is required**, and `van init` warns when your `package.json` asks for React 18 or older by a plain version or range, such as `18.3.1` or `^18.3.0`. The components use React 19 APIs that have no React 18 equivalent: they take `ref` as a plain prop (on 18 the ref silently never attaches), and `ui/form` imports `useActionState` and `useFormStatus`. Everything in `lib/` is React-18-clean, so the coupling is `ui/` alone. The CLI itself is Node-stdlib only and needs Node 18.17 or newer.
+`van init` warns when your `package.json` asks for React 18 or older by a plain version or range, such as `18.3.1` or `^18.3.0`. The components use React 19 APIs that have no React 18 equivalent: they take `ref` as a plain prop (on 18 the ref silently never attaches), and `ui/form` imports `useActionState` and `useFormStatus`. Everything in `lib/` is React-18-clean, so the coupling is `ui/` alone. The CLI itself is Node-stdlib only and needs Node 18.17 or newer.
 
-There is nothing to install at runtime — your bundler (Vite, Next, …) compiles the JSX. Copying the folders by hand works exactly as well: `styles/globals.css`, then `lib/`, then the `ui/<component>/` directories you want, keeping `lib/` and `ui/` as siblings.
+There is nothing to install at runtime, your bundler (Vite, Next, …) compiles the JSX. Copying the folders by hand works exactly as well: `styles/globals.css`, then `lib/`, then the `ui/<component>/` directories you want, keeping `lib/` and `ui/` as siblings.
 
-`van build` writes any `theme.typeset.presets` you configure into `styles/van.css` as `.typeset-<name>` classes. Those classes set the three rhythm variables and nothing else, so they do nothing until `styles/typeset.css` is imported — which is why `init` copies it.
+`van build` writes any `theme.typeset.presets` you configure into `styles/van.css` as `.typeset-<name>` classes. Those classes set the three rhythm variables and nothing else, so they do nothing until `styles/typeset.css`.
 
 The other commands:
 
@@ -42,9 +42,9 @@ The other commands:
 | `van diff` | which files you edited, and which the kit has changed since you copied them |
 | `van update` | merge the kit's changes into the components you have |
 
-`van add` with no names opens a picker — arrow keys move, space toggles, `a` selects everything, enter confirms. `van add --all` is the same choice without the picker: every component you don't have yet, dependencies included. Add `--overwrite` to it and installed components come down again too.
+`van add` with no names opens a picker, arrow keys move, space toggles, `a` selects everything, enter confirms. `van add --all` is the same choice without the picker: every component you don't have yet, dependencies included. Add `--overwrite` to it and installed components come down again too.
 
-`add` never overwrites a file you edited — it tells you and skips that component. `van add --overwrite` replaces it deliberately. That distinction comes from the `.van.json` sidecar written next to each component, which records what you were given.
+`add` never overwrites a file you edited, it tells you and skips that component. `van add --overwrite` replaces it deliberately. That distinction comes from the `.van.json` sidecar written next to each component, which records what you were given.
 
 On Windows, run every command here that has a `~` in Git Bash: `cmd` and PowerShell 5 pass the `~` on unexpanded.
 
@@ -70,7 +70,7 @@ The components are files in your project, so an AI agent reads and edits them li
 
 ### Component API conventions
 
-- **Controlled or uncontrolled** — stateful components accept `value`/`defaultValue` (or `checked`/`defaultChecked`) plus an `onValueChange`/`onCheckedChange` callback:
+- **Controlled or uncontrolled** stateful components accept `value`/`defaultValue` (or `checked`/`defaultChecked`) plus an `onValueChange`/`onCheckedChange` callback:
 
   ```jsx
   <Switch defaultChecked />                          // uncontrolled
@@ -105,7 +105,7 @@ Every animation and transition is driven by motion tokens. `--motion-scale` mult
 
 ## Browser support
 
-Baseline: **Chrome 123, Edge 123, Safari 17.5, Firefox 129** — roughly mid-2024. Firefox ESR 115 fails hard.
+Baseline: **Chrome 123, Edge 123, Safari 17.5, Firefox 129**. Roughly mid-2024. Firefox ESR 115 fails hard.
 
 Two features are load-bearing; the rest degrade to something usable.
 
@@ -113,9 +113,9 @@ Two features are load-bearing; the rest degrade to something usable.
 |---|---|---|---|---|---|
 | `light-dark()` | every colour token, in `styles/defaults.css` | 123 | 17.5 | 120 | **Hard fail** — every colour is invalid and components render unstyled |
 | Popover API | select, combobox, dropdown, context menu, hover card, tooltip, navigation menu | 114 | 17 | 125 | **Hard fail** — those overlays never open |
-| `@property` | typed, animatable tokens | 85 | 16.4 | 128 | Degrades — values still apply, transitions between them snap |
-| `oklch(from …)` | the five `--*-hover` shades, the shadow ramp | 119 | 16.4 | 128 | Degrades — hover falls back to each token's registered default; shadows keep the kit's defaults and ignore `theme.shadow` |
-| `@starting-style` + `transition-behavior: allow-discrete` | overlay enter/exit transitions | 117 | 17.5 | 129 | Degrades — overlays appear and vanish instantly |
+| `@property` | typed, animatable tokens | 85 | 16.4 | 128 | Degrades: values still apply, transitions between them snap |
+| `oklch(from …)` | the five `--*-hover` shades, the shadow ramp | 119 | 16.4 | 128 | Degrades: hover falls back to each token's registered default; shadows keep the kit's defaults and ignore `theme.shadow` |
+| `@starting-style` + `transition-behavior: allow-discrete` | overlay enter/exit transitions | 117 | 17.5 | 129 | Degrades: overlays appear and vanish instantly |
 
 Firefox 125–128 renders and behaves correctly; it just loses overlay transitions, and 125–127 also lose token interpolation. Firefox 129 is the floor for full fidelity. Nothing here is polyfillable in CSS, so treat the baseline as a hard requirement rather than a target.
 
@@ -125,15 +125,15 @@ Firefox 125–128 renders and behaves correctly; it just loses overlay transitio
 
 **Nothing in the kit uses `@layer`, deliberately, and class names carry no prefix.** Both choices matter the moment you mix vanillin with another stylesheet.
 
-Layered rules lose to unlayered ones at equal specificity, whatever the order. So next to **Tailwind v4** — whose utilities live in `@layer utilities` — a vanillin block class beats a utility class. `<Button className="p-8">` keeps `.btn`'s padding. This surprises people, so it is worth stating plainly: it is not a bug, and it is not something the kit works around for you.
+Layered rules lose to unlayered ones at equal specificity, whatever the order. So next to **Tailwind v4**, whose utilities live in `@layer utilities`, a vanillin block class beats a utility class. `<Button className="p-8">` keeps `.btn`'s padding. This surprises people, so it is worth stating plainly: it is not a bug, and it is not something the kit works around for you.
 
 `styles/globals.css` explains why. Token *values* are generated into `styles/defaults.css`; token *machinery* is hand-written in `globals.css` and has to be able to override them. Putting the generated `:root` in a layer would make it lose to every rule in the file it is meant to feed.
 
 Three consequences:
 
-1. **Class names are unprefixed** — `.btn`, `.card`, `.input`, `.badge`. They can collide with your own or another kit's. Rename the block class in the copied CSS if they do; the files are yours.
-2. **Token names match shadcn/ui exactly** — `--background`, `--primary`, `--radius`, and the rest. Any shadcn-compatible theme generator drops straight in, and the two kits' tokens will fight if you load both.
-3. **To override, raise specificity or reach for `!important`.** A rule of your own at `.btn.p-8` wins on specificity, and Tailwind v4's important modifier (`className="p-8!"`) wins outright, because `!important` beats any unlayered normal declaration. Wrapping *your* rules in `@layer` does not work — that puts them below vanillin, not above.
+1. **Class names are unprefixed**: `.btn`, `.card`, `.input`, `.badge`. They can collide with your own or another kit's. Rename the block class in the copied CSS if they do; the files are yours.
+2. **Token names**: `--background`, `--primary`, `--radius`, and the rest. Any compatible theme generator drops straight in, and the two kits' tokens will fight if you load both.
+3. **To override, raise specificity or reach for `!important`.** A rule of your own at `.btn.p-8` wins on specificity, and Tailwind v4's important modifier (`className="p-8!"`) wins outright, because `!important` beats any unlayered normal declaration. Wrapping *your* rules in `@layer` does not work. That puts them below vanillin, not above.
 
 The import order in "Using it in a project" is therefore load-bearing: `globals.css`, then component CSS, then your `van.css` last.
 
@@ -157,7 +157,7 @@ npm test      # smoke tests (needs Google Chrome installed)
 | `tests/` | Playwright smoke tests driving the docs site |
 
 The docs site's own CSS classes are prefixed `pg-` and its test hooks are
-`data-pg="..."` — `pg` is short for "playground", the former name of `site/`.
+`data-pg="..."`. `pg` is short for "playground", the former name of `site/`.
 The prefix keeps site chrome from colliding with component classes; it is
 internal and never ships to consumers. Read it as "docs site".
 
