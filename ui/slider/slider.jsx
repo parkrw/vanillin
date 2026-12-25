@@ -65,7 +65,8 @@ function thumbName(props, id, index, count) {
  * Controlled via `value` + `onValueChange`, uncontrolled via `defaultValue`;
  * both accept a number or an array (one thumb per entry). Thumbs move by
  * pointer drag and Arrow/PageUp/PageDown/Home/End keys (Shift = 10× step);
- * `onValueCommit` fires when a drag ends and after each key change.
+ * `onValueCommit` fires at the end of a drag and after a key, when the value
+ * is no longer the one the drag or key started with.
  */
 export function Slider({
   value,
@@ -97,9 +98,11 @@ export function Slider({
   const refs = useComposedRefs(rootRef, props.ref)
   const thumbRefs = useRef([])
   const dragIndexRef = useRef(-1)
+  const grabRef = useRef(0)
   const [dragging, setDragging] = useState(false)
   const valuesRef = useRef(values)
   valuesRef.current = values
+  const committedRef = useRef(values)
   const formOwnerRef = useRef(null)
   useImperativeHandle(formOwnerRef, () => ({
     get form() {
@@ -130,13 +133,16 @@ export function Slider({
     return updated
   }
 
-  function valueFromPointer(event) {
+  /** The unsnapped value whose thumb would be centered on the pointer. */
+  function pointerValue(event) {
     const rect = rootRef.current.getBoundingClientRect()
-    let ratio = horizontal
-      ? (event.clientX - rect.left) / rect.width
-      : 1 - (event.clientY - rect.top) / rect.height
+    const thumb = thumbRefs.current[0]?.getBoundingClientRect()
+    const [along, length, size = 0] = horizontal
+      ? [event.clientX - rect.left, rect.width, thumb?.width]
+      : [rect.bottom - event.clientY, rect.height, thumb?.height]
+    let ratio = (along - size / 2) / Math.max(1, length - size)
     if (horizontal && dir === "rtl") ratio = 1 - ratio
-    return snapToStep(min + ratio * (max - min), min, max, step)
+    return min + ratio * (max - min)
   }
 
   function unstack(index, next) {
@@ -158,19 +164,24 @@ export function Slider({
   function handlePointerDown(event) {
     if (disabled || event.button !== 0) return
     event.preventDefault()
-    const next = valueFromPointer(event)
-    flushSync(() => thumbRefs.current[thumbNear(next)]?.focus())
-    const index = thumbNear(next)
+    const at = pointerValue(event)
+    const next = snapToStep(at, min, max, step)
+    const pressed = thumbRefs.current.indexOf(event.target)
+    const pick = () => (pressed < 0 ? thumbNear(next) : pressed)
+    flushSync(() => thumbRefs.current[pick()]?.focus())
+    const index = pick()
+    if (dragIndexRef.current < 0) committedRef.current = valuesRef.current
     dragIndexRef.current = index
+    grabRef.current = pressed < 0 ? 0 : valuesRef.current[index] - at
     setDragging(true)
     rootRef.current.setPointerCapture(event.pointerId)
     thumbRefs.current[index]?.focus()
-    setThumbValue(index, next)
+    if (pressed < 0) setThumbValue(index, next)
   }
 
   function handlePointerMove(event) {
     if (dragIndexRef.current < 0) return
-    const next = valueFromPointer(event)
+    const next = snapToStep(pointerValue(event) + grabRef.current, min, max, step)
     let index = dragIndexRef.current
     setThumbValue(index, next)
     for (let to = unstack(index, next); to !== index; to = unstack(index, next)) {
@@ -189,7 +200,7 @@ export function Slider({
     if (rootRef.current.hasPointerCapture(event.pointerId)) {
       rootRef.current.releasePointerCapture(event.pointerId)
     }
-    onValueCommit?.(valuesRef.current)
+    if (valuesRef.current.join() !== committedRef.current.join()) onValueCommit?.(valuesRef.current)
   }
 
   function handleThumbKeyDown(event, index) {
@@ -211,7 +222,10 @@ export function Slider({
       next = snapToStep(values[index] + stepsByKey[event.key] * multiplier * step, min, max, step)
     } else return
     event.preventDefault()
+    const before = valuesRef.current
     const updated = setThumbValue(index, next)
+    if (updated === before) return
+    committedRef.current = updated
     onValueCommit?.(updated)
   }
 
@@ -224,6 +238,15 @@ export function Slider({
       ? { right: `${rangeStart}%`, left: `${rangeEnd}%` }
       : { left: `${rangeStart}%`, right: `${rangeEnd}%` }
     : { bottom: `${rangeStart}%`, top: `${rangeEnd}%` }
+  // Keep the thumb inside the track: shift by half its size at 0%, −half at
+  // 100% (Radix's in-bounds offset), on top of the -50% centering. A tick
+  // shifts with it, so a click on a mark lands on the mark's value.
+  const placeAt = (current) => {
+    const percent = horizontal && dir === "rtl" ? 100 - percentOf(current) : percentOf(current)
+    return {
+      [horizontal ? "left" : "bottom"]: `calc(${percent}% + ${0.5 - percent / 100} * var(--slider-thumb-size, 1rem))`,
+    }
+  }
   const ticks = tickValues(min, max, tickStep, tickCount)
   const tickText = tickLabels ? tickTexts(ticks, locale) : []
 
@@ -246,26 +269,14 @@ export function Slider({
       </span>
       {ticks.length > 0 && (
         <span className="slider-ticks" data-orientation={orientation} aria-hidden="true">
-          {ticks.map((mark, index) => {
-            const percent = horizontal && dir === "rtl" ? 100 - percentOf(mark) : percentOf(mark)
-            return (
-              <span
-                key={mark}
-                className="slider-tick"
-                data-orientation={orientation}
-                style={horizontal ? { left: `${percent}%` } : { bottom: `${percent}%` }}
-              >
-                {tickLabels && <span className="slider-tick-label">{tickText[index]}</span>}
-              </span>
-            )
-          })}
+          {ticks.map((mark, index) => (
+            <span key={mark} className="slider-tick" data-orientation={orientation} style={placeAt(mark)}>
+              {tickLabels && <span className="slider-tick-label">{tickText[index]}</span>}
+            </span>
+          ))}
         </span>
       )}
       {values.map((current, index) => {
-        // Keep the thumb inside the track: shift by half its size at 0%,
-        // −half at 100% (Radix's in-bounds offset), on top of the -50% centering.
-        const percent = horizontal && dir === "rtl" ? 100 - percents[index] : percents[index]
-        const offset = `${0.5 - percent / 100} * var(--slider-thumb-size, 1rem)`
         const thumbId = `${thumbIdBase}-${index}`
         return (
           <span
@@ -287,7 +298,7 @@ export function Slider({
             data-orientation={orientation}
             {...disabledAttrs}
             className="slider-thumb"
-            style={horizontal ? { left: `calc(${percent}% + ${offset})` } : { bottom: `calc(${percent}% + ${offset})` }}
+            style={placeAt(current)}
             onKeyDown={(event) => handleThumbKeyDown(event, index)}
           />
         )

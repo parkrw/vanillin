@@ -7,10 +7,12 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
 
   const thumb = (label) => page.locator(`.slider[aria-label="${label}"] .slider-thumb`)
   const now = async (loc) => Number(await loc.getAttribute("aria-valuenow"))
+  // Where a 16px thumb's center sits at a ratio of its travel, which ends half a thumb inside the track.
+  const spot = (start, length, ratio) => start + 8 + (length - 16) * ratio
   const clickAt = async (label, ratioX, ratioY = 0.5) => {
     await page.locator(`.slider[aria-label="${label}"]`).scrollIntoViewIfNeeded()
     const box = await page.locator(`.slider[aria-label="${label}"]`).boundingBox()
-    await page.mouse.click(box.x + box.width * ratioX, box.y + box.height * ratioY)
+    await page.mouse.click(spot(box.x, box.width, ratioX), spot(box.y, box.height, ratioY))
   }
 
   await test("thumb aria", async () => {
@@ -147,9 +149,9 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     await page.locator(`.slider[aria-label="${label}"]`).scrollIntoViewIfNeeded()
     const box = await page.locator(`.slider[aria-label="${label}"]`).boundingBox()
     const y = box.y + box.height / 2
-    await page.mouse.move(box.x + box.width * fromX, y)
+    await page.mouse.move(spot(box.x, box.width, fromX), y)
     await page.mouse.down()
-    await page.mouse.move(box.x + box.width * toX, y, { steps: 8 })
+    await page.mouse.move(spot(box.x, box.width, toX), y, { steps: 8 })
     // React renders a pointermove in a task after the event; wait for the last move's value.
     await page
       .waitForFunction(
@@ -205,9 +207,9 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     await page.locator('.slider[aria-label="Flick"]').scrollIntoViewIfNeeded()
     const box = await page.locator('.slider[aria-label="Flick"]').boundingBox()
     const y = box.y + box.height / 2
-    await page.mouse.move(box.x + box.width * 0.25, y)
+    await page.mouse.move(spot(box.x, box.width, 0.25), y)
     await page.mouse.down()
-    await page.mouse.move(box.x + box.width * 0.9, y)
+    await page.mouse.move(spot(box.x, box.width, 0.9), y)
     await page.waitForTimeout(100)
     await page.mouse.up()
     eq(await now(min), 75, "minimum stops at the maximum")
@@ -222,9 +224,9 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     await page.locator('.slider[aria-label="Flick three"]').scrollIntoViewIfNeeded()
     const box = await page.locator('.slider[aria-label="Flick three"]').boundingBox()
     const y = box.y + box.height / 2
-    await page.mouse.move(box.x + box.width * 0.25, y)
+    await page.mouse.move(spot(box.x, box.width, 0.25), y)
     await page.mouse.down()
-    await page.mouse.move(box.x + box.width * 0.9, y)
+    await page.mouse.move(spot(box.x, box.width, 0.9), y)
     await page.waitForTimeout(100)
     await page.mouse.up()
     eq(await now(thumbs[0]), 50, "first stops at the second")
@@ -277,9 +279,9 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     eq(await labels("Half a spacing"), "0 50 100 125", "exactly half a spacing stays")
     eq(await labels("Both given"), "0 50 100", "tickStep wins")
     const { track, ticks } = await geometry("From 4")
-    near(ticks[0].x, track.left, 1, "min at the track's start")
-    near(ticks[1].x, track.left + (track.width * 46) / 96, 1, "50 at its own fraction")
-    near(ticks[2].x, track.right, 1, "max at the track's end")
+    near(ticks[0].x, spot(track.left, track.width, 0), 1, "min where the thumb starts")
+    near(ticks[1].x, spot(track.left, track.width, 46 / 96), 1, "50 at its own fraction")
+    near(ticks[2].x, spot(track.left, track.width, 1), 1, "max where the thumb ends")
   })
 
   await test("tickCount spaces that many marks evenly, ends included", async () => {
@@ -296,7 +298,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     eq(await labels("Thirds"), "0 33.3 66.7 100")
     eq(await labels("Through zero"), "-0.3 -0.2 -0.1 0 0.1 0.2 0.3", "no -0 from float noise")
     const { track, ticks } = await geometry("Count 5")
-    ticks.forEach((tick, i) => near(tick.x, track.left + (track.width * i) / 4, 1, `mark ${i}`))
+    ticks.forEach((tick, i) => near(tick.x, spot(track.left, track.width, i / 4), 1, `mark ${i}`))
   })
 
   await test("fractional marks carry no float noise and keep their own decimals", async () => {
@@ -391,10 +393,25 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     await renderProbe("tick-rtl-probe", [["RTL ticks", [0], { tickStep: 25, tickLabels: true }]], { provider: { dir: "rtl" } })
     eq(await labels("RTL ticks"), "0 25 50 75 100")
     const { track, thumb, ticks } = await geometry("RTL ticks")
-    near(ticks[0].x, track.right, 1, "min at the right")
-    near(ticks[1].x, track.right - track.width / 4, 1, "25 a quarter in from the right")
-    near(ticks[4].x, track.left, 1, "max at the left")
+    near(ticks[0].x, spot(track.left, track.width, 1), 1, "min at the right")
+    near(ticks[1].x, spot(track.left, track.width, 0.75), 1, "25 a quarter in from the right")
+    near(ticks[4].x, spot(track.left, track.width, 0), 1, "max at the left")
     eq(thumb.x > track.x, true, "the thumb at min is on the same side")
+  })
+
+  await test("a click on a mark sets the mark's value and centers the thumb over it", async () => {
+    await renderProbe("tick-click-ltr", [["Marked", [10], { tickStep: 25 }]])
+    await renderProbe("tick-click-rtl", [["Marked RTL", [10], { tickStep: 25 }]], { provider: { dir: "rtl" } })
+    await renderProbe("tick-click-tall", [["Marked tall", [10], { tickStep: 25, orientation: "vertical" }]], { hostStyle: "display: flex; height: 200px" })
+    for (const [label, axis] of [["Marked", "x"], ["Marked RTL", "x"], ["Marked tall", "y"]]) {
+      await root(label).scrollIntoViewIfNeeded()
+      for (const [i, value] of [0, 25, 50, 75, 100].entries()) {
+        const { track, ticks } = await geometry(label)
+        await page.mouse.click(axis === "x" ? ticks[i].x : track.x, axis === "x" ? track.y : ticks[i].y)
+        eq(await now(thumb(label)), value, `${label}: a click on ${value}`)
+        near((await geometry(label)).thumb[axis], ticks[i][axis], 0.5, `${label}: the thumb over ${value}`)
+      }
+    }
   })
 
   await test("vertical marks run bottom to top beside the track, and a click still lands on its value", async () => {
@@ -403,9 +420,9 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       ["Tall wide", [0], { max: 50000, tickStep: 12500, tickLabels: true, orientation: "vertical" }],
     ], { hostStyle: "display: flex; height: 200px" })
     const { track, thumb: knob, ticks, labels: tall } = await geometry("Tall")
-    near(ticks[0].y, track.bottom, 1, "min at the bottom")
-    near(ticks[1].y, track.bottom - track.height / 4, 1, "25 a quarter up")
-    near(ticks[4].y, track.top, 1, "max at the top")
+    near(ticks[0].y, spot(track.top, track.height, 1), 1, "min at the bottom")
+    near(ticks[1].y, spot(track.top, track.height, 0.75), 1, "25 a quarter up")
+    near(ticks[4].y, spot(track.top, track.height, 0), 1, "max at the top")
     eq(tall.every((label) => label.left > knob.right), true, "labels clear the thumb")
     eq(await labels("Tall wide"), "0 12.5K 25K 37.5K 50K")
     const { room, far } = await root("Tall wide").evaluate((el) => ({
@@ -798,6 +815,16 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     eq(await field("pressed", 0).inputValue(), "40")
   })
 
+  await test("a press on the thumb keeps the number just typed for it", async () => {
+    await renderBound("kept", { value: [30] })
+    await type(field("kept"), "70")
+    await root("kept").scrollIntoViewIfNeeded()
+    const { thumb: knob } = await geometry("kept")
+    await page.mouse.click(knob.x, knob.y)
+    eq(await now(thumb("kept")), 70)
+    eq(await calls(), "[[70]]", "the press adds no change")
+  })
+
   await test("a press picks the thumb nearest once the typed number lands", async () => {
     await renderBound("nearest", { value: [20, 80], inputs: [{ index: 0 }, { index: 1 }] })
     await type(field("nearest", 0), "50")
@@ -1070,8 +1097,9 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       await page.mouse.move(box.x + 20, y)
       await page.mouse.down()
       await page.mouse.move(box.x + box.width / 2, y, { steps: 3 })
+      // WebKit delivers the steps after mouse.move resolves; the last one is the slider's middle.
+      await at('[aria-valuenow="50"]').waitFor()
       const held = await handle.getAttribute("aria-valuenow")
-      eq(Number(held) > 20, true, "precondition: the drag moved the thumb")
       eq(await slider.getAttribute("data-dragging"), "", "precondition: mid-drag")
       eq(await log(), "[]", "precondition: nothing committed yet")
       // A canceled pointer is no longer active, so releasing its capture throws.
@@ -1082,6 +1110,144 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       eq(await slider.getAttribute("data-dragging"), null)
       await page.mouse.up()
       eq(await log(), `[${held}]`, "one commit, of the value shown")
+    })
+  })
+
+  const middle = async (locator) => {
+    const box = await locator.boundingBox()
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  }
+  const committing = (sliders, use) =>
+    mount(["ui/slider/slider.jsx", "lib/direction.jsx"], `({ h, kit, log }) => () =>
+      h("div", { style: { display: "grid", gap: 24, padding: 12 } }, ${JSON.stringify(sliders)}.map(([id, defaultValue, { dir = "ltr", width = 300, ...props } = {}]) =>
+        h(kit.DirectionProvider, { key: id, dir },
+          h("div", { dir, style: props.orientation ? { height: 200, display: "flex" } : { width } },
+            h(kit.Slider, { id, defaultValue, "aria-label": id, onValueCommit: (value) => log.push([id, ...value]), ...props })))))`, use)
+
+  await test("a press anywhere on a thumb leaves its value and commits nothing", async () => {
+    const sliders = [
+      ["start", [0]],
+      ["half", [50]],
+      ["end", [100]],
+      ["tens", [40], { step: 10 }],
+      ["off-grid", [33], { step: 10 }],
+      ["fine", [5001], { max: 10000 }],
+      ["rtl", [100], { dir: "rtl" }],
+      ["low-pair", [0, 0]],
+      ["high-pair", [100, 100]],
+      ["overlap", [50, 53]],
+      ["off", [50], { disabled: true }],
+      ["tall", [100], { orientation: "vertical" }],
+    ]
+    await committing(sliders, async ({ at, log }) => {
+      for (const [id, values, props] of sliders) {
+        for (const nth of values.keys()) {
+          const { x, y } = await middle(at(`#${id} [role=slider]`).nth(nth))
+          for (const away of [0, -6, 6]) {
+            await page.mouse.click(props?.orientation ? x : x + away, props?.orientation ? y + away : y)
+            const shown = await at(`#${id} [role=slider]`).evaluateAll((thumbs) => thumbs.map((thumb) => thumb.getAttribute("aria-valuenow")).join())
+            eq(shown, values.join(), `${id}, thumb ${nth}, ${away}px off its center`)
+          }
+        }
+      }
+      eq(await log(), "[]", "no commit")
+      const { x, y } = await middle(at("#start [role=slider]"))
+      await page.mouse.click(x + 71, y)
+      eq(await at("#start [role=slider]").getAttribute("aria-valuenow"), "25", "a press on the track moves the thumb there")
+      eq(await log(), '[["start",25]]', "and commits once")
+    })
+  })
+
+  await test("a drag from off a thumb's center moves it by the pointer's distance", async () => {
+    await committing([["ltr", [50]], ["rtl", [50], { dir: "rtl" }], ["tall", [50], { orientation: "vertical" }]], async ({ at, log }) => {
+      for (const [id, dx, dy, landing] of [["ltr", 71, 0, 75], ["rtl", 71, 0, 25], ["tall", 0, -46, 75]]) {
+        const { x, y } = await middle(at(`#${id} [role=slider]`))
+        await page.mouse.move(x + 5, y + 5)
+        await page.mouse.down()
+        await page.mouse.move(x + 5 + dx, y + 5 + dy, { steps: 3 })
+        await at(`#${id} [aria-valuenow="${landing}"]`).waitFor()
+        await page.mouse.up()
+      }
+      eq(await log(), '[["ltr",75],["rtl",25],["tall",75]]', "one commit each")
+    })
+  })
+
+  await test("a drag that returns to its starting value commits nothing", async () => {
+    await committing([["thumb", [50]], ["track", [50]]], async ({ at, log }) => {
+      for (const [id, from] of [["thumb", 0], ["track", 71]]) {
+        const { x, y } = await middle(at(`#${id} [role=slider]`))
+        await page.mouse.move(x + from, y)
+        await page.mouse.down()
+        await page.mouse.move(x + 71, y + 1, { steps: 3 })
+        await at(`#${id} [aria-valuenow="75"]`).waitFor()
+        await page.mouse.move(x, y, { steps: 3 })
+        await at(`#${id} [aria-valuenow="50"]`).waitFor()
+        await page.mouse.up()
+      }
+      eq(await log(), "[]")
+    })
+  })
+
+  await test("a second press or a key during a drag loses no commit", async () => {
+    await committing([["pressed", [50]], ["keyed", [50]]], async ({ at, log }) => {
+      const pull = async (id) => {
+        const { x, y } = await middle(at(`#${id} [role=slider]`))
+        await page.mouse.move(x, y)
+        await page.mouse.down()
+        await page.mouse.move(x + 71, y, { steps: 3 })
+        await at(`#${id} [aria-valuenow="75"]`).waitFor()
+        return { x, y }
+      }
+      const { x, y } = await pull("pressed")
+      // The mouse's own pointer id: capturing one that is not active throws.
+      await at("#pressed [role=slider]").dispatchEvent("pointerdown", { pointerId: 1, button: 0, clientX: x + 71, clientY: y, bubbles: true })
+      await page.mouse.up()
+      eq(await log(), '[["pressed",75]]', "the first press's change")
+      const back = await pull("keyed")
+      await page.keyboard.press("Home")
+      eq(await log(), '[["pressed",75],["keyed",0]]', "precondition: the key commits")
+      await page.mouse.move(back.x, back.y, { steps: 3 })
+      await at('#keyed [aria-valuenow="50"]').waitFor()
+      await page.mouse.up()
+      eq(await log(), '[["pressed",75],["keyed",0],["keyed",50]]', "the drag back from the key's value")
+    })
+  })
+
+  await test("a key that changes nothing commits nothing, held or not", async () => {
+    await committing([["top", [100]], ["bottom", [0]], ["rtl", [100], { dir: "rtl" }], ["met", [40, 40]], ["near", [99]]], async ({ at, log }) => {
+      const hold = async (id, key) => {
+        await at(`#${id} [role=slider]`).first().focus()
+        for (let press = 0; press < 3; press++) await page.keyboard.down(key)
+        await page.keyboard.up(key)
+      }
+      for (const [id, keys] of [
+        ["top", ["ArrowRight", "ArrowUp", "End", "PageUp"]],
+        ["bottom", ["ArrowLeft", "ArrowDown", "Home", "PageDown"]],
+        ["rtl", ["ArrowLeft", "End"]],
+        ["met", ["ArrowRight", "End"]],
+      ]) {
+        for (const key of keys) {
+          await hold(id, key)
+          eq(await log(), "[]", `${id}: ${key}`)
+        }
+      }
+      await hold("near", "PageUp")
+      eq(await log(), '[["near",100]]', "one step below the maximum, a held PageUp commits once")
+      await hold("top", "ArrowLeft")
+      eq(await log(), '[["near",100],["top",99],["top",98],["top",97]]', "each repeat that moves commits")
+    })
+  })
+
+  await test("a track no longer than its thumb still gives a number", async () => {
+    await committing([["tight", [50], { width: 16 }]], async ({ at }) => {
+      const handle = at("#tight [role=slider]")
+      const { x, y } = await middle(handle)
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      eq(await handle.getAttribute("aria-valuenow"), "50", "the press")
+      await page.mouse.move(x + 40, y)
+      await at('#tight [aria-valuenow="100"]').waitFor()
+      await page.mouse.up()
     })
   })
 

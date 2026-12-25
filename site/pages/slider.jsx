@@ -206,9 +206,10 @@ const [budget, setBudget] = useState([100, 400])
         <h3>onValueCommit</h3>
         <p>
           <code>onValueChange</code> fires on every move (drag, click,
-          key). <code>onValueCommit</code> fires only when the interaction
-          ends (pointer release, a touch the browser cancels, after each
-          keypress). Use it for expensive operations like network requests.
+          key). <code>onValueCommit</code> fires when the interaction ends
+          (pointer release, a touch the browser cancels, after each keypress)
+          with a value other than the one it started from. Use it for expensive
+          operations like network requests.
         </p>
         <ComponentPreview code={`<Slider
   defaultValue={[50]}
@@ -236,7 +237,7 @@ const [budget, setBudget] = useState([100, 400])
         { name: "value", type: "number[]", description: "Controlled value. One entry per thumb." },
         { name: "defaultValue", type: "number[]", description: "Initial value (uncontrolled)" },
         { name: "onValueChange", type: "(value: number[]) => void", description: "Called on every value change (drag, click, key)" },
-        { name: "onValueCommit", type: "(value: number[]) => void", description: "Called when a drag ends and after each key change" },
+        { name: "onValueCommit", type: "(value: number[]) => void", description: "Called when a drag or click ends, and after a key, if it changed the value" },
         { name: "min", type: "number", default: "0", description: "Minimum value" },
         { name: "max", type: "number", default: "100", description: "Maximum value" },
         { name: "step", type: "number", default: "1", description: "Step increment" },
@@ -268,7 +269,8 @@ const [budget, setBudget] = useState([100, 400])
         <h3>Keyboard</h3>
         <p>
           Arrow keys move by one step, Shift+Arrow by 10, and Home/End jump to the
-          extremes. Clicking the track jumps the nearest thumb to that position.
+          extremes. Clicking the track jumps the nearest thumb to that position;
+          pressing a thumb keeps its value until you drag it.
         </p>
       </section>
     </>
