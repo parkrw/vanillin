@@ -112,8 +112,8 @@ function notify() {
 function addToast(opts) {
   const key = String(++nextId)
   const id = opts.id == null ? `toast-${key}` : String(opts.id)
-  const live = toasts.find((t) => t.id === id && !t.dismissed)
-  const next = { createdAt: Date.now(), ...opts, id, key: live?.key ?? key }
+  const live = opts.id != null && toasts.find((t) => t.id === id && !t.dismissed)
+  const next = { createdAt: Date.now(), ...opts, id, key: live ? live.key : key }
   toasts = live ? toasts.map((t) => (t === live ? next : t)) : capped([next, ...toasts], currentLimit())
   notify()
   return id
@@ -526,6 +526,13 @@ function ToastItem({
   const announcedByRegion = fullyAnnounceable(t) && announceText(t) !== ""
   const Icon = TYPE_ICONS[t.type]
 
+  // A handler that updates this toast replaces `t` in the store, so matching on
+  // it keeps the new message up.
+  const act = (button) => {
+    button.onClick?.()
+    dismissWhere((other) => other === t)
+  }
+
   // Measure height
   useEffect(() => {
     if (!ref.current) return
@@ -631,10 +638,7 @@ function ToastItem({
               <button
                 type="button"
                 className="toast-action"
-                onClick={() => {
-                  t.action.onClick?.()
-                  onDismiss()
-                }}
+                onClick={() => act(t.action)}
               >
                 {t.action.label}
               </button>
@@ -643,10 +647,7 @@ function ToastItem({
               <button
                 type="button"
                 className="toast-cancel"
-                onClick={() => {
-                  t.cancel.onClick?.()
-                  onDismiss()
-                }}
+                onClick={() => act(t.cancel)}
               >
                 {t.cancel.label}
               </button>

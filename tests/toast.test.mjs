@@ -1044,8 +1044,58 @@ export default async function run({ page, baseUrl, test, eq }) {
       await page.evaluate((id) => window.__toast.dismiss(id), number)
       await waitFor(async () => (await allToasts().count()) === 1, "one dismissed")
       eq(await firstToast().textContent(), "Unnamed", "the unnamed one stays")
+      await clearAll()
+
+      await page.evaluate(() => {
+        const number = Number(window.__toast("First", { duration: Infinity }).match(/\d+/)[0])
+        window.__toast("Mine", { id: `toast-${number + 2}`, duration: Infinity })
+        window.__toast("Second", { duration: Infinity })
+        window.__toast("Zero", { id: 0, duration: Infinity })
+        window.__toast.dismiss(0)
+      })
+      await waitFor(async () => (await allToasts().count()) === 3, "only the toast named 0 is dismissed")
+      eq((await page.locator(".toast-title").allTextContents()).join(), "Second,Mine,First", "a toast given no id takes no other's place")
     })
     await clearAll()
+  })
+
+  await test("an update leaves a full queue as it is", async () => {
+    await clearAll()
+    await page.evaluate(() => {
+      for (let i = 1; i <= 6; i++) window.__toast(`Job ${i}`, { id: i, duration: Infinity })
+      window.__toast("Job 1 done", { id: 1, duration: Infinity })
+    })
+    await page.waitForSelector(".toast")
+    eq((await page.locator(".toast-title").allTextContents()).join(), "Job 6,Job 5,Job 4,Job 3,Job 2,Job 1 done", "same six, same order")
+    await clearAll()
+  })
+
+  await test("an action or cancel that updates its own toast leaves the new message up", async () => {
+    for (const kind of ["action", "cancel"]) {
+      await clearAll()
+      await page.evaluate((kind) => {
+        const onClick = () => window.__toast.success("Restored", { id: "undo", duration: Infinity })
+        window.__toast("Deleted", { id: "undo", duration: Infinity, [kind]: { label: "Undo", onClick } })
+      }, kind)
+      await page.waitForSelector(".toast--mounted")
+      await page.locator(`.toast-${kind}`).click()
+      await page.waitForSelector('.toast[data-type="success"]')
+      await page.waitForTimeout(500)
+      eq((await page.locator(".toast:not([data-dismissed])").allTextContents()).join(), "Restored", `${kind}: still up`)
+    }
+    await clearAll()
+  })
+
+  await test("an update that removes the focused button lets the timer run", async () => {
+    await clearAll()
+    await page.evaluate(() => window.__toast("Deleted", { id: "focus", duration: Infinity, action: { label: "Undo", onClick() {} } }))
+    const undo = page.locator(".toast-action")
+    await undo.waitFor()
+    await page.keyboard.press("Tab")
+    await undo.focus()
+    await page.evaluate(() => window.__toast("Too late", { id: "focus", duration: 500 }))
+    await page.waitForFunction(() => document.querySelector(".toast-title")?.textContent === "Too late")
+    await page.waitForFunction(() => !document.querySelector(".toast"), null, { timeout: 4000 })
   })
 
   await test("two Toasters both update the toast an id names", async () => {
@@ -1104,6 +1154,29 @@ export default async function run({ page, baseUrl, test, eq }) {
     await page.waitForSelector('.toast[data-type="error"]')
     eq((await page.locator(".toast-title").allTextContents()).join(), "Disk full", "one toast, with the message")
     await clearAll()
+  })
+
+  await test("a promise settles the toast its id names, updated meanwhile or not, and never brings back a dismissed one", async () => {
+    const start = () => page.evaluate(() => {
+      const work = new Promise((resolve) => { window.__toastResolve = resolve })
+      window.__toast.promise(work, { loading: { title: "Uploading", id: "upload" }, success: "Uploaded" })
+    })
+    await clearAll()
+    await start()
+    await page.evaluate(() => window.__toast.loading("Uploading 50%", { id: "upload" }))
+    await page.waitForFunction(() => document.querySelector(".toast-title")?.textContent === "Uploading 50%")
+    await page.evaluate(() => window.__toastResolve())
+    await page.waitForSelector('.toast[data-type="success"]')
+    eq((await page.locator(".toast-title").allTextContents()).join(), "Uploaded", "one toast, resolved")
+    await clearAll()
+
+    await start()
+    await page.waitForSelector(".toast--mounted")
+    await clearAll()
+    eq(await allToasts().count(), 0, "precondition: dismissed while pending")
+    await page.evaluate(() => window.__toastResolve())
+    await page.waitForTimeout(200)
+    eq(await allToasts().count(), 0, "stays gone")
   })
 
   await test("the close button shows while focus is on it or on another control in its toast", async () => {
