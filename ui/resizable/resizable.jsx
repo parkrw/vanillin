@@ -64,6 +64,9 @@ function resolveDelta(idx, raw, sizes, cs) {
   return nA - a
 }
 
+const isShut = (size, c) =>
+  Boolean(c.collapsible) && size <= (c.collapsedSize ?? 0) + 0.01
+
 const total = (values) => values.reduce((sum, value) => sum + value, 0)
 
 function reachableLimits(sizes, cs) {
@@ -75,7 +78,7 @@ function reachableLimits(sizes, cs) {
   return cs.map((c, i) => {
     const size = sizes[i]
     const min = c.minSize ?? 0
-    const collapsed = c.collapsible && size <= (c.collapsedSize ?? 0) + 0.01
+    const collapsed = isShut(size, c)
     return {
       ...c,
       minSize: least > sum + 1e-6 ? 0 : collapsed ? min : Math.min(min, size),
@@ -113,9 +116,7 @@ function fitLayout(known, cs) {
   if (known.every((size) => size == null)) return defaultLayout(cs)
   const equal = 100 / cs.length
   const wanted = cs.map((c, i) => known[i] ?? c.defaultSize ?? equal)
-  const collapsed = cs.map(
-    (c, i) => c.collapsible && wanted[i] <= (c.collapsedSize ?? 0) + 0.01
-  )
+  const collapsed = cs.map((c, i) => isShut(wanted[i], c))
   const shut = collapsed.every(Boolean) ? cs.map(() => false) : collapsed
   const sizes = cs.map((c, i) => {
     if (shut[i]) return c.collapsedSize ?? 0
@@ -203,6 +204,7 @@ export function ResizablePanelGroup({
   const groupRef = useRef(null)
   /** Percentage per panel in DOM order. */
   const sizesRef = useRef(null)
+  const reportedRef = useRef(new Map())
   /** Panel elements in DOM order. */
   const orderRef = useRef([])
   const onLayoutRef = useRef(onLayout)
@@ -276,44 +278,38 @@ export function ResizablePanelGroup({
   // Commit sizes to React state and fire callbacks.
   const commitSizes = useCallback(
     (sizes, { save = true } = {}) => {
-      const prevSizes = sizesRef.current
+      const reported = reportedRef.current
+      const order = orderRef.current
+      const cs = getConstraints()
+      reportedRef.current = new Map(order.map((el, i) => [el, sizes[i]]))
       sizesRef.current = sizes
       writeSizes(sizes)
       setVersion((v) => v + 1)
       onLayoutRef.current?.(sizes)
 
       // Fire per-panel callbacks (onResize, onCollapse, onExpand) but not on mount.
-      if (prevSizes) {
-        const order = orderRef.current
-        const cs = order.map((el) => panelsRef.current.get(el) || {})
-        for (let i = 0; i < order.length; i++) {
-          const info = cs[i]
-          const prev = prevSizes[i]
-          const cur = sizes[i]
-          if (prev == null || cur == null) continue
+      for (let i = 0; i < order.length; i++) {
+        const info = cs[i]
+        const prev = reported.get(order[i])
+        const cur = sizes[i]
+        if (prev == null || cur == null) continue
 
-          // onResize: fire when size actually changed
-          if (Math.abs(cur - prev) > 0.001) {
-            info._onResize?.(cur)
-          }
+        // onResize: fire when size actually changed
+        if (Math.abs(cur - prev) > 0.001) {
+          info._onResize?.(cur)
+        }
 
-          // onCollapse / onExpand: fire on transition across the collapsed boundary
-          if (info.collapsible) {
-            const col = info.collapsedSize ?? 0
-            const wasCollapsed = prev <= col + 0.01
-            const isCollapsed = cur <= col + 0.01
-            if (!wasCollapsed && isCollapsed) {
-              info._onCollapse?.()
-            } else if (wasCollapsed && !isCollapsed) {
-              info._onExpand?.()
-            }
-          }
+        // onCollapse / onExpand: fire on transition across the collapsed boundary
+        const wasShut = isShut(prev, info)
+        if (wasShut !== isShut(cur, info)) {
+          if (wasShut) info._onExpand?.()
+          else info._onCollapse?.()
         }
       }
 
       if (save) persistLayout(sizes)
     },
-    [persistLayout, writeSizes]
+    [getConstraints, persistLayout, writeSizes]
   )
 
   // Keyboard / committed resize.
@@ -329,6 +325,36 @@ export function ResizablePanelGroup({
       commitSizes(next)
     },
     [getConstraints, commitSizes]
+  )
+
+  const resizePanel = useCallback(
+    (el, target) => {
+      const sizes = sizesRef.current
+      const idx = orderRef.current.indexOf(el)
+      if (!sizes || idx < 0) return
+      const cs = getConstraints()
+      const change = target - sizes[idx]
+      let best
+      for (const [handleIndex, neighbor, sign] of [
+        [idx - 1, idx - 1, -1],
+        [idx, idx + 1, 1],
+      ]) {
+        if (!cs[neighbor]) continue
+        const delta = sign * change
+        const miss = Math.abs(
+          delta - resolveDelta(handleIndex, delta, sizes, cs)
+        )
+        const opens = isShut(sizes[neighbor], cs[neighbor])
+        if (
+          !best ||
+          miss < best.miss - 0.01 ||
+          (miss < best.miss + 0.01 && best.opens && !opens)
+        )
+          best = { handleIndex, delta, miss, opens }
+      }
+      if (best) adjustLayout(best.handleIndex, best.delta)
+    },
+    [getConstraints, adjustLayout]
   )
 
   // Imperative resize for pointer drag — writes to DOM, skips React commit.
@@ -409,9 +435,8 @@ export function ResizablePanelGroup({
     const saved =
       pendingSavesRef.current[key]?.sizes ??
       (storage && readStorage(storage, key))
-    const sizes = saved?.length === order.length ? saved : fitLayout(known, cs)
+    const sizes = fitLayout(saved?.length === order.length ? saved : known, cs)
 
-    if (prevSizes) sizesRef.current = known
     commitSizes(sizes, { save: false })
   })
 
@@ -439,6 +464,7 @@ export function ResizablePanelGroup({
       getConstraints,
       adjustLayout,
       adjustImperative,
+      resizePanel,
       commitSizes,
       version,
     }),
@@ -451,6 +477,7 @@ export function ResizablePanelGroup({
       getConstraints,
       adjustLayout,
       adjustImperative,
+      resizePanel,
       commitSizes,
       version,
     ]
@@ -534,7 +561,7 @@ export function ResizablePanel({
   void ctx?.version // subscribe to layout commits
 
   const isCollapsed =
-    collapsible && size != null && size <= collapsedSize + 0.01
+    size != null && isShut(size, { collapsible, collapsedSize })
 
   // Imperative handle for panel.
   useImperativeHandle(
@@ -552,11 +579,7 @@ export function ResizablePanel({
         // Save expanded size for restore.
         const info = ctx.panelsRef.current.get(elRef.current)
         if (info) ctx.expandedRef.current[info.id] = cur
-        // Find the handle index — the panel could be on either side.
-        // Collapse by adjusting the handle to the panel's side.
-        const hIdx = idx > 0 ? idx - 1 : 0
-        const delta = idx === hIdx ? col - cur : cur - col
-        ctx.adjustLayout(hIdx, idx === hIdx ? delta : -delta)
+        ctx.resizePanel(elRef.current, col)
       },
       expand: () => {
         if (!ctx || !collapsible) return
@@ -564,27 +587,13 @@ export function ResizablePanel({
         if (idx < 0) return
         const sizes = ctx.sizesRef.current
         if (!sizes) return
-        const cur = sizes[idx]
-        const col = collapsedSize ?? 0
-        if (cur > col + 0.01) return // already expanded
+        if (!isShut(sizes[idx], { collapsible, collapsedSize })) return // already expanded
         const info = ctx.panelsRef.current.get(elRef.current)
         const target =
           (info && ctx.expandedRef.current[info.id]) ?? minSize ?? STEP
-        const hIdx = idx > 0 ? idx - 1 : 0
-        const delta = target - col
-        ctx.adjustLayout(hIdx, idx === hIdx ? delta : -delta)
+        ctx.resizePanel(elRef.current, target)
       },
-      resize: (pct) => {
-        if (!ctx) return
-        const idx = ctx.orderRef.current.indexOf(elRef.current)
-        if (idx < 0) return
-        const sizes = ctx.sizesRef.current
-        if (!sizes) return
-        const cur = sizes[idx]
-        const delta = pct - cur
-        const hIdx = idx > 0 ? idx - 1 : 0
-        ctx.adjustLayout(hIdx, idx === hIdx ? delta : -delta)
-      },
+      resize: (pct) => ctx?.resizePanel(elRef.current, pct),
       getSize: () => {
         if (!ctx) return 0
         const idx = ctx.orderRef.current.indexOf(elRef.current)
@@ -595,8 +604,7 @@ export function ResizablePanel({
         if (!ctx || !collapsible) return false
         const idx = ctx.orderRef.current.indexOf(elRef.current)
         if (idx < 0 || !ctx.sizesRef.current) return false
-        const col = collapsedSize ?? 0
-        return ctx.sizesRef.current[idx] <= col + 0.01
+        return isShut(ctx.sizesRef.current[idx], { collapsible, collapsedSize })
       },
     }),
     [ctx, collapsible, collapsedSize, minSize]
@@ -652,13 +660,9 @@ export function ResizableHandle({
   )
 
   // Track pointer type for hit area margin selection.
-  const [isCoarse, setIsCoarse] = useState(() => {
-    if (typeof window === "undefined") return false
-    return window.matchMedia?.("(pointer: coarse)")?.matches ?? false
-  })
+  const [isCoarse, setIsCoarse] = useState(false)
 
   useEffect(() => {
-    if (typeof window === "undefined") return
     const mql = window.matchMedia?.("(pointer: coarse)")
     if (!mql) return
     setIsCoarse(mql.matches)
@@ -766,18 +770,22 @@ export function ResizableHandle({
       dragRef.current = null
 
       const el = elRef.current
-      if (el?.hasPointerCapture(event.pointerId))
+      if (event && el?.hasPointerCapture(event.pointerId))
         el.releasePointerCapture(event.pointerId)
 
-      if (ctx?.sizesRef.current)
-        ctx.commitSizes([...ctx.sizesRef.current], { save: false })
-
-      setDragState("inactive")
       document.body.style.cursor = ""
       document.body.style.userSelect = ""
+      setDragState("inactive")
+
+      if (ctx.groupRef.current && drag.order === ctx.orderRef.current)
+        ctx.commitSizes([...ctx.sizesRef.current], { save: false })
     },
     [ctx]
   )
+
+  const endDragRef = useRef(endDrag)
+  endDragRef.current = endDrag
+  useEffect(() => () => endDragRef.current(), [])
 
   // ——— Keyboard ———
 

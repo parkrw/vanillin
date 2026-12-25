@@ -265,7 +265,7 @@ const [sidebarState, setSidebarState] = useState("expanded")
           </div>
         </ComponentPreview>
         <p className="pg-desc">
-          <code>onCollapse</code> and <code>onExpand</code> fire on real transitions only, never on mount, so a parent can drive persistence from them without a spurious first write.
+          <code>onCollapse</code> and <code>onExpand</code> fire on real transitions only, never on mount, so a parent can drive persistence from them without a spurious first write. A drag reports once, when it ends, and <code>onResize</code> does the same.
         </p>
       </section>
 
@@ -300,7 +300,7 @@ const [sidebarState, setSidebarState] = useState("expanded")
           </div>
         </ComponentPreview>
         <p className="pg-desc">
-          Writes are debounced, so dragging does not hammer localStorage. A group that mounts with no layout saved for its panels starts from <code>defaultSize</code> rather than restoring something wrong. Where the browser blocks storage, the group works and saves nothing.
+          Writes are debounced, so dragging does not hammer localStorage. A group that mounts with no layout saved for its panels starts from <code>defaultSize</code> rather than restoring something wrong. A saved layout that breaks today's limits is fitted to them. Where the browser blocks storage, the group works and saves nothing.
         </p>
       </section>
 

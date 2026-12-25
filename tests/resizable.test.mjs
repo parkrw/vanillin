@@ -214,22 +214,23 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     await resetPage()
 
     const h = handle("r-horizontal")
+    const reaches = (state) => page.locator(`[data-pg="r-horizontal"] [data-separator="${state}"]`).waitFor()
     eq(await h.getAttribute("data-separator"), "inactive", "starts inactive")
 
     // Hover
     const box = await h.boundingBox()
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
-    eq(await h.getAttribute("data-separator"), "hover", "hover state")
+    await reaches("hover")
 
     // Drag
     await page.mouse.down()
-    eq(await h.getAttribute("data-separator"), "active", "active during drag")
+    await reaches("active")
     await page.mouse.up()
 
     // Focus
     await page.mouse.move(0, 0)
     await h.focus()
-    eq(await h.getAttribute("data-separator"), "focus", "focus state")
+    await reaches("focus")
     await h.blur()
   })
 
@@ -512,18 +513,21 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     const panelOf = (id) =>
       h(kit.ResizablePanel, {
         key: id, id, ...panels[id],
+        ref: (api) => { (probe.panels ??= {})[id] = api },
         onResize: (size) => log.push([id, "resize", Math.round(size)]),
         onCollapse: () => log.push([id, "collapse"]),
         onExpand: () => log.push([id, "expand"]),
       }, id)
     return () => {
       const [ids, show] = React.useState(first)
+      const [handles, setHandles] = React.useState(true)
       probe.show = show
+      probe.handles = setHandles
       const vertical = group.direction === "vertical"
       const tree = h("div", { dir, style: { width: 400, height: vertical ? 400 : 60 } },
         h(kit.ResizablePanelGroup, { ...group, ref: (api) => { probe.group = api } },
           ids.flatMap((id, i) => [
-            i > 0 && h(kit.ResizableHandle, { key: `${id}-handle`, id: `${id}-handle` }),
+            i > 0 && handles && h(kit.ResizableHandle, { key: `${id}-handle`, id: `${id}-handle` }),
             panelOf(id),
           ]),
           nested && h(Late, null, h(kit.ResizableHandle, { id: `${nested}-handle` }), panelOf(nested))))
@@ -1067,6 +1071,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
 
   await test("a group with autoSaveId works unsaved where storage is blocked", async () => {
     await page.evaluate(() => {
+      window.__storage = Object.getOwnPropertyDescriptor(window, "localStorage")
       Object.defineProperty(window, "localStorage", {
         configurable: true,
         get() { throw new DOMException("blocked", "SecurityError") },
@@ -1080,7 +1085,221 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
         eq(JSON.stringify(await layout()), "[55,45]")
       })
     } finally {
-      await page.evaluate(() => { delete window.localStorage })
+      await page.evaluate(() => {
+        Object.defineProperty(window, "localStorage", window.__storage)
+        delete window.__storage
+      })
+    }
+  })
+
+  // ——— Collapsing, drags, saved layouts and cleanup ———
+
+  const ask = (id, method, ...args) =>
+    page.evaluate(([id, method, args]) => {
+      window.__probe.log.length = 0
+      window.__probe.panels[id][method](...args)
+    }, [id, method, args])
+  const drag = async (handle, by, { vertical = false, release = true } = {}) => {
+    const box = await handle.boundingBox()
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
+    await page.evaluate(() => { window.__probe.log.length = 0 })
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    for (const step of by) await page.mouse.move(...(vertical ? [x, y + step] : [x + step, y]), { steps: 4 })
+    if (release) await page.mouse.up()
+  }
+
+  for (const [name, group, dir] of [
+    ["horizontal", {}, "ltr"],
+    ["rtl", {}, "rtl"],
+    ["vertical", { direction: "vertical" }, "ltr"],
+  ]) {
+    await test(`${name}: collapse() and expand() work on the first, middle and last panel`, async () => {
+      const panels = {
+        a: { defaultSize: 30, minSize: 10, collapsible: true },
+        b: { defaultSize: 40, minSize: 10, collapsible: true, collapsedSize: 4 },
+        c: { defaultSize: 30, minSize: 10, collapsible: true },
+      }
+      await withPanels({ panels, first: ["a", "b", "c"], group, dir }, async ({ at, log }) => {
+        for (const [id, shut, resized] of [
+          ["a", [0, 70, 30], [["a", "resize", 0], ["a", "collapse"], ["b", "resize", 70]]],
+          ["b", [66, 4, 30], [["a", "resize", 66], ["b", "resize", 4], ["b", "collapse"]]],
+          ["c", [30, 70, 0], [["b", "resize", 70], ["c", "resize", 0], ["c", "collapse"]]],
+        ]) {
+          await ask(id, "collapse")
+          await at(`#${id}[data-state="collapsed"]`).waitFor({ state: "attached" })
+          eq(JSON.stringify(await layout()), JSON.stringify(shut), `${id} collapsed`)
+          eq(await log(), JSON.stringify(resized), `${id}: one callback each`)
+          await ask(id, "collapse")
+          eq(await log(), "[]", `${id}: collapsing a collapsed panel does nothing`)
+          await ask(id, "expand")
+          await at(`#${id}[data-state="expanded"]`).waitFor({ state: "attached" })
+          eq(JSON.stringify(await layout()), "[30,40,30]", `${id} is back`)
+          eq(JSON.parse(await log()).filter(([, kind]) => kind !== "resize").join(), `${id},expand`)
+        }
+      })
+    })
+  }
+
+  await test("a middle panel collapses into the neighbor with room, and leaves a collapsed one shut", async () => {
+    const b = { defaultSize: 30, minSize: 15, collapsible: true }
+    await withPanels({
+      panels: { a: { defaultSize: 40, maxSize: 40 }, b, c: { defaultSize: 30 } },
+      first: ["a", "b", "c"],
+    }, async () => {
+      await ask("b", "collapse")
+      eq(JSON.stringify(await layout()), "[40,0,60]", "a is at its maxSize")
+    })
+    await withPanels({
+      panels: { a: { defaultSize: 0, minSize: 15, collapsible: true }, b, c: { defaultSize: 70 } },
+      first: ["a", "b", "c"],
+    }, async ({ at }) => {
+      eq(await at("#a").getAttribute("data-state"), "collapsed", "precondition")
+      await ask("b", "collapse")
+      eq(JSON.stringify(await layout()), "[0,0,100]")
+      await ask("b", "expand")
+      eq(JSON.stringify(await layout()), "[0,30,70]")
+      await ask("b", "resize", 50)
+      eq(JSON.stringify(await layout()), "[0,50,50]")
+    })
+  })
+
+  for (const [name, group, dir] of [
+    ["horizontal", {}, "ltr"],
+    ["rtl", {}, "rtl"],
+    ["vertical", { direction: "vertical" }, "ltr"],
+  ]) {
+    await test(`${name}: a drag reports each changed panel once, when it ends`, async () => {
+      await withPanels({
+        panels: { a: { defaultSize: 50, minSize: 10 }, b: { defaultSize: 30, minSize: 15, collapsible: true }, c: { defaultSize: 20 } },
+        first: ["c", "a", "b"],
+        group,
+        dir,
+      }, async ({ at, log }) => {
+        const vertical = name === "vertical"
+        const sign = dir === "rtl" ? -1 : 1
+        const heard = async () => JSON.stringify(JSON.parse(await log()).filter(([id]) => id !== "a"))
+
+        await drag(at("#b-handle"), [sign * 20], { vertical, release: false })
+        eq(await log(), "[]", "nothing while the pointer is down")
+        await page.mouse.up()
+        const [, a, b] = await layout()
+        near(a, 55.2, 0.5, "precondition: the drag resized")
+        eq(await log(), JSON.stringify([["a", "resize", Math.round(a)], ["b", "resize", Math.round(b)]]))
+
+        await drag(at("#b-handle"), [sign * 90], { vertical })
+        await at('#b[data-state="collapsed"]').waitFor({ state: "attached" })
+        eq(await heard(), '[["b","resize",0],["b","collapse"]]')
+
+        await drag(at("#b-handle"), [sign * -100], { vertical })
+        await at('#b[data-state="expanded"]').waitFor({ state: "attached" })
+        eq(await heard(), JSON.stringify([["b", "resize", Math.round((await layout())[2])], ["b", "expand"]]))
+
+        const before = JSON.stringify(await layout())
+        await drag(at("#b-handle"), [sign * 120, 0], { vertical })
+        eq(JSON.stringify(await layout()), before, "precondition: the drag ended where it began")
+        eq(await log(), "[]", "a drag that ends where it began reports nothing")
+      })
+    })
+  }
+
+  await test("a saved layout outside today's limits is fitted to them", async () => {
+    const key = "vanillin:resizable:probe-fit:a,b"
+    const limits = { minSize: 15, maxSize: 85 }
+    const shuts = { ...limits, collapsible: true, collapsedSize: 4 }
+    try {
+      for (const [sizes, a, want, why] of [
+        [[2, 98], limits, "[15,85]", "below a minimum"],
+        [[80, 20], { minSize: 15, maxSize: 40 }, "[40,60]", "above a maximum"],
+        [[-20, 120], limits, "[15,85]", "negative"],
+        [[150, 150], { minSize: 15 }, "[50,50]", "totals 300"],
+        [[10, 90], shuts, "[15,85]", "between collapsed and the minimum"],
+        [[4, 96], shuts, "[4,96]", "collapsed"],
+        [[25, 75], limits, "[25,75]", "within them"],
+      ]) {
+        await page.evaluate(([key, sizes]) => localStorage.setItem(key, JSON.stringify({ v: 1, sizes })), [key, sizes])
+        await withPanels({
+          panels: { a: { defaultSize: 50, ...a }, b: { defaultSize: 50, minSize: 15 } },
+          first: ["a", "b"],
+          group: { autoSaveId: "probe-fit" },
+        }, async ({ at }) => {
+          eq(JSON.stringify(await layout()), want, why)
+          near(await total(), 100, 0.001, why)
+          await paintsLayout("width", why)
+          eq(await at("#b-handle").getAttribute("aria-valuenow"), String(JSON.parse(want)[0]), why)
+        })
+      }
+    } finally {
+      await page.evaluate((key) => localStorage.removeItem(key), key)
+    }
+  })
+
+  await test("a handle that unmounts mid-drag gives the body its cursor and selection back", async () => {
+    const styles = () => page.evaluate(() => [document.body.style.cursor, document.body.style.userSelect].join())
+    await withPanels({ panels: ABC, first: ["a", "b"] }, async ({ at, log }) => {
+      await drag(at("#b-handle"), [40], { release: false })
+      eq(await styles(), "col-resize,none", "precondition: the drag holds both")
+      await page.evaluate(() => window.__probe.handles(false))
+      await at("#b-handle").waitFor({ state: "detached" })
+      await page.waitForFunction(() => window.__probe.log.length > 0)
+      eq(await styles(), ",")
+      await page.mouse.up()
+      eq(await log(), '[["a","resize",60],["b","resize",40]]', "the panels that stay hear the sizes it left")
+    })
+    await withPanels({ panels: ABC, first: ["a", "b"] }, async ({ at }) => {
+      await drag(at("#b-handle"), [40], { release: false })
+      eq(await styles(), "col-resize,none", "precondition: the drag holds both")
+      await show()
+      await page.waitForFunction(() => document.body.style.cursor === "")
+      eq(await styles(), ",", "its panels left with it")
+      await page.mouse.up()
+    })
+  })
+
+  await test("server HTML hydrates without a mismatch, then takes the pointer's hit margin", async () => {
+    const { createServer } = await import("vite")
+    const { default: react } = await import("@vitejs/plugin-react")
+    const { renderToString } = await import("react-dom/server")
+    const { createElement } = await import("react")
+    const vite = await createServer({ root: repoRoot, configFile: false, plugins: [react()], appType: "custom", logLevel: "silent", server: { middlewareMode: true, hmr: false } })
+    let html
+    try {
+      const { ResizableHandle } = await vite.ssrLoadModule("/ui/resizable/resizable.jsx")
+      html = renderToString(createElement(ResizableHandle))
+    } finally {
+      await vite.close()
+    }
+    const root = `/@fs/${repoRoot.replace(/^\//, "")}`
+    for (const [coarse, margin] of [[true, "15px"], [false, "5px"]]) {
+      const context = await page.context().browser().newContext({ hasTouch: coarse })
+      try {
+        const visitor = await context.newPage()
+        const errors = []
+        visitor.on("console", (message) => { if (message.type() === "error") errors.push(message.text()) })
+        await visitor.goto(`${baseUrl}/#resizable`)
+        await visitor.locator('[data-pg="r-horizontal"] [data-panel]').first().waitFor()
+        eq(await visitor.evaluate(() => matchMedia("(pointer: coarse)").matches), coarse, "precondition: the pointer")
+        errors.length = 0
+        await visitor.evaluate(async ({ html, root }) => {
+          const react = await import("/@id/react")
+          const { createElement } = react.createElement ? react : react.default
+          const dom = await import("/@id/react-dom/client")
+          const { hydrateRoot } = dom.hydrateRoot ? dom : dom.default
+          const { ResizableHandle } = await import(`${root}ui/resizable/resizable.jsx`)
+          const host = document.createElement("div")
+          host.id = "hydrated"
+          host.innerHTML = html
+          document.body.append(host)
+          hydrateRoot(host, createElement(ResizableHandle), { onRecoverableError: (e) => console.error(e.message) })
+          const frame = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+          await frame()
+          await frame()
+        }, { html, root })
+        eq(errors.join("\n"), "")
+        eq(await visitor.locator("#hydrated [role=separator]").evaluate((el) => el.style.getPropertyValue("--hit-margin")), margin)
+      } finally {
+        await context.close()
+      }
     }
   })
 }
