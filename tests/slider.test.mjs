@@ -399,21 +399,6 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     eq(thumb.x > track.x, true, "the thumb at min is on the same side")
   })
 
-  await test("a click on the track at a mark sets the mark's value and centers the thumb over it", async () => {
-    await renderProbe("tick-click-ltr", [["Marked", [10], { tickStep: 25 }]])
-    await renderProbe("tick-click-rtl", [["Marked RTL", [10], { tickStep: 25 }]], { provider: { dir: "rtl" } })
-    await renderProbe("tick-click-tall", [["Marked tall", [10], { tickStep: 25, orientation: "vertical" }]], { hostStyle: "display: flex; height: 200px" })
-    for (const [label, axis] of [["Marked", "x"], ["Marked RTL", "x"], ["Marked tall", "y"]]) {
-      await root(label).scrollIntoViewIfNeeded()
-      for (const [i, value] of [0, 25, 50, 75, 100].entries()) {
-        const { track, ticks } = await geometry(label)
-        await page.mouse.click(axis === "x" ? ticks[i].x : track.x, axis === "x" ? track.y : ticks[i].y)
-        eq(await now(thumb(label)), value, `${label}: a click on ${value}`)
-        near((await geometry(label)).thumb[axis], ticks[i][axis], 0.5, `${label}: the thumb over ${value}`)
-      }
-    }
-  })
-
   await test("vertical marks run bottom to top beside the track, and a click still lands on its value", async () => {
     await renderProbe("tick-vertical-probe", [
       ["Tall", [0], { tickStep: 25, tickLabels: true, orientation: "vertical" }],
@@ -1128,6 +1113,22 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
         h(kit.DirectionProvider, { key: id, dir },
           h("div", { dir, style: props.orientation ? { height: 200, display: "flex" } : { width } },
             h(kit.Slider, { id, defaultValue, "aria-label": id, onValueCommit: (value) => log.push([id, ...value]), ...props })))))`, use)
+
+  await test("a click on the track at a mark sets the mark's value and centers the thumb over it", async () => {
+    // The mount sits on whole pixels: WebKit floors pointer coordinates, and on the vertical track a pixel is over half a step.
+    const sliders = [["ltr", [10], { tickStep: 25 }], ["rtl", [10], { tickStep: 25, dir: "rtl" }], ["tall", [10], { tickStep: 25, orientation: "vertical" }]]
+    await committing(sliders, async () => {
+      for (const [id, , { orientation }] of sliders) {
+        const axis = orientation ? "y" : "x"
+        for (const [i, value] of [0, 25, 50, 75, 100].entries()) {
+          const { track, ticks } = await geometry(id)
+          await page.mouse.click(axis === "x" ? ticks[i].x : track.x, axis === "x" ? track.y : ticks[i].y)
+          eq(await now(thumb(id)), value, `${id}: a click on ${value}`)
+          near((await geometry(id)).thumb[axis], ticks[i][axis], 0.5, `${id}: the thumb over ${value}`)
+        }
+      }
+    })
+  })
 
   await test("a press anywhere on a thumb leaves its value and commits nothing", async () => {
     const sliders = [
