@@ -1022,6 +1022,24 @@ export default async function run({ page, baseUrl, repoRoot, engine, test, eq, n
     })
   }
 
+  await test("plain: two appends in a row both land, and one made through a kept handle while the box is hidden joins the draft", async () => {
+    await withComposer({ formatting: false, draftKey: "k" }, async () => {
+      await page.evaluate(() => {
+        window.__cp.handle = window.__cp.ref.current
+        window.__cp.handle.append("one")
+        window.__cp.handle.append("two")
+        window.__cp.show("hidden")
+      })
+      await settle()
+      eq(await page.evaluate(() => window.__cp.ref.current), null, "precondition: the hidden box let its handle go")
+      await page.evaluate(() => window.__cp.handle.append("three"))
+      eq((await held()).text, "one\n\ntwo\n\nthree")
+      await page.evaluate(() => window.__cp.show("visible"))
+      await settle()
+      eq(await box.inputValue(), "one\n\ntwo\n\nthree", "and shows once the box does")
+    })
+  })
+
   await test("a box with no draft key holds nothing, and an emptied one lets its draft go", async () => {
     await withComposer({}, async () => {
       await box.click()

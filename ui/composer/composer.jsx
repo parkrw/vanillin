@@ -363,8 +363,9 @@ export function Composer({
         return
       }
       const held = latest.current.text.trimEnd()
-      box.value = held ? `${held}\n\n${text}` : text
-      changed()
+      const next = held ? `${held}\n\n${text}` : text
+      if (box) box.value = next
+      write(plainMessage(next))
     },
   }))
 
