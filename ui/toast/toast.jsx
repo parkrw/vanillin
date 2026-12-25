@@ -113,14 +113,15 @@ function addToast(opts) {
   const key = String(++nextId)
   const id = opts.id == null ? `toast-${key}` : String(opts.id)
   const live = opts.id != null && toasts.find((t) => t.id === id && !t.dismissed)
-  const next = { createdAt: Date.now(), ...opts, id, key: live ? live.key : key }
+  const next = { createdAt: Date.now(), promise: live?.promise, ...opts, id, key: live ? live.key : key }
   toasts = live ? toasts.map((t) => (t === live ? next : t)) : capped([next, ...toasts], currentLimit())
   notify()
-  return id
+  return opts.id ?? id
 }
 
-function updateToast(id, opts) {
-  toasts = toasts.map((t) => (t.id === id && !t.dismissed ? { ...t, ...opts } : t))
+function settleToast(id, promise, opts) {
+  const pending = (t) => t.id === String(id) && t.promise === promise && !t.dismissed
+  toasts = toasts.map((t) => (pending(t) ? { ...t, ...opts } : t))
   notify()
 }
 
@@ -177,10 +178,10 @@ toast.info = (message, opts) => create(message, opts, { type: "info" })
 toast.loading = (message, opts) => create(message, opts, { type: "loading", duration: Infinity })
 
 toast.promise = (promise, opts) => {
-  const id = toast.loading(opts.loading)
+  const id = create(opts.loading, undefined, { type: "loading", duration: Infinity, promise })
   const settle = (state, value, type) => {
     const { title, description } = toOptions(typeof state === "function" ? state(value) : state)
-    updateToast(id, { title, description, type, duration: undefined })
+    settleToast(id, promise, { title, description, type, duration: undefined })
   }
   promise
     .then((result) => settle(opts.success, result, "success"))

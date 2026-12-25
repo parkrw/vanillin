@@ -1179,6 +1179,51 @@ export default async function run({ page, baseUrl, test, eq }) {
     eq(await allToasts().count(), 0, "stays gone")
   })
 
+  await test("a second promise under the same id still shows its error", async () => {
+    await clearAll()
+    await page.evaluate(() => {
+      const states = { loading: { title: "Saving", id: "save" }, success: "Saved", error: "Could not save" }
+      const first = new Promise((resolve) => { window.__firstResolve = resolve })
+      const second = new Promise((_, reject) => { window.__secondReject = reject })
+      window.__toast.promise(first, states)
+      window.__toast.promise(second, states)
+      window.__firstResolve()
+    })
+    await page.waitForTimeout(5000)
+    await page.evaluate(() => window.__secondReject(new Error("offline")))
+    await page.waitForSelector('.toast[data-type="error"]', { timeout: 2000 })
+    eq(await firstToast().locator(".toast-title").textContent(), "Could not save", "the second save's failure shows")
+    await clearAll()
+  })
+
+  await test("toast() returns a number id as given", async () => {
+    await clearAll()
+    eq(await page.evaluate(() => window.__toast("Row", { id: 7 }) === 7), true, "returns the id it was given")
+    await clearAll()
+  })
+
+  await test("an update that changes only the custom body moves the toasts behind it", async () => {
+    await clearAll()
+    await page.evaluate(() => {
+      window.__toast("Behind", { duration: Infinity })
+      window.__toast.custom("Short", { id: "grow", duration: Infinity })
+    })
+    const measured = () => page.evaluate(() => {
+      const [front, behind] = document.querySelectorAll(".toast")
+      return { height: front.offsetHeight, offset: parseFloat(behind.style.getPropertyValue("--toast-offset")) }
+    })
+    const placed = () => waitFor(async () => {
+      const { height, offset } = await measured()
+      return offset === height + 8 && height
+    }, "the toast behind sits past the front one's height")
+    await page.waitForFunction(() => document.querySelectorAll(".toast").length === 2)
+    const before = await placed()
+    await page.evaluate(() => window.__toast.custom("Taller ".repeat(60), { id: "grow", duration: Infinity }))
+    await page.waitForFunction((before) => document.querySelector(".toast").offsetHeight > before, before)
+    await placed()
+    await clearAll()
+  })
+
   await test("the close button shows while focus is on it or on another control in its toast", async () => {
     await clearAll()
     const close = page.locator(".toast-close")

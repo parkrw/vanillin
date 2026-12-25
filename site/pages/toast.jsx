@@ -176,7 +176,7 @@ toast.success("Draft saved", { id: "draft" })`}>
           </Button>
         </ComponentPreview>
         <p className="pg-desc">
-          An <code>id</code> that names a toast on screen or in the queue updates it in place and restarts its timer. The new call replaces the old type, message and options, so a description or action it leaves out is gone. Once that toast is dismissed or dropped, the same <code>id</code> creates a new one.
+          An <code>id</code> that names a toast on screen or in the queue updates it in place and restarts its timer. The new call replaces the old type, message and options, so a description or action it leaves out is gone. Once that toast is dismissed or dropped, the same <code>id</code> creates a new one. When two promises share an <code>id</code>, the later one settles the toast.
         </p>
       </section>
 
