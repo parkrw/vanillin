@@ -29,7 +29,7 @@ export default function DirectionPage() {
     <>
       <h2>Direction</h2>
       <p>
-        <code>DirectionProvider</code> sets <code>dir="rtl"</code> on a subtree so the components inside it mirror their layout, keyboard navigation, and pointer mapping. There is no per-component prop: wrap once. An edge you name yourself, such as a <code>Sheet</code>'s <code>side="right"</code> or a <code>Drawer</code>'s <code>swipeDirection</code>, stays physical.
+        <code>DirectionProvider</code> sets <code>dir="rtl"</code> on a subtree so the components inside it mirror their layout, keyboard navigation, and pointer mapping. There is no per-component prop: wrap once. <code>side</code> on a <code>Sheet</code> and <code>swipeDirection</code> on a <code>Drawer</code> name physical edges and do not mirror.
       </p>
 
       <section className="pg-section">

@@ -680,6 +680,66 @@ export default async function run({ page, baseUrl, test, eq, repoRoot, engine })
     })
   }
 
+  await test("a refused close of a lower dialog leaves the upper one on top, unasked", async () => {
+    for (const nested of [false, true]) {
+      const define = `({ h, kit, log }) => () => {
+        const over = h(kit.Dialog, { open: true, onOpenChange: (open) => log.push(open) }, h(kit.DialogContent, { id: "over", "aria-label": "Over", onClose: () => log.push("close") }, "Discard?"))
+        return h("div", null,
+          h(kit.Dialog, { open: true }, h(kit.DialogContent, { id: "under", "aria-label": "Under", style: { height: 400 } }, "Saving", ${nested} && over)),
+          !${nested} && over)
+      }`
+      await mount(["ui/dialog/dialog.jsx"], { toString: () => define }, async ({ log }) => {
+        const top = () =>
+          page.evaluate(() => {
+            const rect = document.querySelector("#over").getBoundingClientRect()
+            const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)
+            return [document.querySelectorAll("#probe dialog:modal").length, hit?.closest("dialog")?.id].join(" ")
+          })
+        eq(await top(), "2 over", "precondition: the upper one is on top")
+        await forceClose("#under")
+        await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 60)))
+        eq(await top(), "2 over", nested ? "nested" : "side by side")
+        eq(await log(), "[]", "the upper dialog heard no close")
+        await forceClose("#over")
+        eq(await log(), '["close",false]', "and still hears its own")
+      })
+    }
+  })
+
+  await test("a dialog opens after another root's open dialog left the document", async () => {
+    await mount(["ui/dialog/dialog.jsx"], held("Dialog", "DialogContent"), async () => {
+      await page.evaluate(async (url) => {
+        const pick = (module) => (module.createElement || module.createRoot ? module : module.default)
+        const React = pick(await import("/@id/react"))
+        const { createRoot } = pick(await import("/@id/react-dom/client"))
+        const kit = await import(url)
+        const host = document.createElement("div")
+        document.body.append(host)
+        const root = createRoot(host, { identifierPrefix: "gone-" })
+        root.render(React.createElement(kit.Dialog, { defaultOpen: true }, React.createElement(kit.DialogContent, { id: "gone", "aria-label": "Gone" })))
+        while (!document.querySelector("#gone")?.matches(":modal")) await new Promise((resolve) => setTimeout(resolve, 10))
+        host.remove()
+        window.__probe.gone = root
+      }, `/@fs/${repoRoot.replace(/^\//, "")}ui/dialog/dialog.jsx`)
+      try {
+        await page.locator("#go").evaluate((button) => button.click())
+        await page.waitForFunction(() => document.querySelector("#held")?.matches(":modal"), null, { timeout: 3000 }).catch(() => {})
+        eq(await page.locator("#held:modal").count(), 1)
+      } finally {
+        await page.evaluate(() => window.__probe.gone.unmount())
+      }
+    })
+  })
+
+  await test("a dialog inside the consumer's own non-modal dialog is modal", async () => {
+    await mount(["ui/dialog/dialog.jsx"], ({ h, kit }) => () =>
+      h("dialog", { open: true, className: "dialog", "data-state": "open" },
+        h(kit.Dialog, { defaultOpen: true }, h(kit.DialogContent, { id: "outer", "aria-label": "Outer" }, "Body"))),
+    async () => {
+      eq(await page.locator("#outer:modal").count(), 1)
+    })
+  })
+
   await test("a dialog element that is not open is not rendered, and a closing one plays its exit", async () => {
     await mount(["ui/dialog/dialog.jsx"], held("Dialog", "DialogContent"), async () => {
       const display = await page.evaluate(() => {

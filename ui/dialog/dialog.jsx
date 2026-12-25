@@ -17,13 +17,17 @@ import { usePartIds } from "../../lib/use-part-ids.js"
 
 const DialogContext = createContext(null)
 const DialogContentContext = createContext(null)
-const UNSHOWN = 'dialog.dialog[data-state="open"]:not(:modal)'
 const stack = []
 
 function showStack() {
-  const unshown = stack.filter((dialog) => !dialog.matches(":modal"))
-  if (unshown[0]?.parentElement?.closest(UNSHOWN)) return
-  for (const dialog of unshown) {
+  const dialogs = stack.filter((dialog) => dialog.isConnected)
+  const lowest = dialogs.findIndex((dialog) => !dialog.matches(":modal"))
+  if (lowest < 0) return
+  for (const dialog of dialogs.slice(lowest)) {
+    if (dialog.matches(":modal")) {
+      dialog.addEventListener("close", (event) => event.stopImmediatePropagation(), { capture: true, once: true })
+      dialog.close()
+    }
     dialog.removeAttribute("open")
     dialog.showModal()
   }
@@ -97,6 +101,7 @@ export function DialogContent({
   ...props
 }) {
   const { open, setOpen, openerRef } = useContext(DialogContext)
+  const outer = useContext(DialogContentContext)
   const baseId = useId()
   const titleId = `${baseId}-title`
   const descriptionId = `${baseId}-description`
@@ -122,7 +127,7 @@ export function DialogContent({
     }
   }, [open, present])
   useEffect(() => {
-    if (open) showStack()
+    if (open && (!outer || stack.includes(outer.ref.current))) showStack()
   }, [open, present, nativeCloses])
 
   if (!present) return null
@@ -148,7 +153,7 @@ export function DialogContent({
         if (dismissible && isBackdropPress(event)) setOpen(false)
       })}
     >
-      <DialogContentContext.Provider value={{ titleId, descriptionId }}>
+      <DialogContentContext.Provider value={{ ref, titleId, descriptionId }}>
         {children}
         {showCloseButton && (
           <button
