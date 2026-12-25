@@ -3872,9 +3872,6 @@
   color: var(--muted-foreground);
 }
 
-/* The grid is declared for the open state only: at two classes it would
-   tie with the kit's `.hover-card:not(:popover-open) { display: none }`
-   exit rule and leave every closed card painted. */
 .hover-card.ck-spec-card {
   gap: 0.5rem;
   width: 15rem;
