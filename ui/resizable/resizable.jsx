@@ -47,25 +47,35 @@ function clampSize(size, c, prev) {
   return size
 }
 
+const isShut = (size, c) =>
+  Boolean(c.collapsible) && size <= (c.collapsedSize ?? 0) + 0.01
+
+const fits = (size, c) => {
+  const held = isShut(size, c) ? c.collapsedSize ?? 0 : clampSize(size, c, size)
+  return Math.abs(held - size) <= 0.01
+}
+
 /**
  * Compute the effective delta for a resize at `handleIndex`. Two-pass clamp:
- * clamp A, then B, then re-clamp A so both panels stay valid.
+ * clamp A, then B, then re-clamp A. A collapse the other panel has no room for
+ * stops at the shrinking panel's minimum instead, or moves nothing.
  */
 function resolveDelta(idx, raw, sizes, cs) {
   const a = sizes[idx]
   const b = sizes[idx + 1]
   if (cs[idx] == null || cs[idx + 1] == null) return 0
   const [cA, cB] = reachableLimits([a, b], [cs[idx], cs[idx + 1]])
-  let nA = clampSize(a + raw, cA, a)
-  let d = nA - a
-  const nB = clampSize(b - d, cB, b)
-  d = b - nB
-  nA = clampSize(a + d, cA, a)
-  return nA - a
+  const open = (c) => ({ ...c, collapsible: false })
+  for (const [limA, limB] of [
+    [cA, cB],
+    raw < 0 ? [open(cA), cB] : [cA, open(cB)],
+  ]) {
+    const nB = clampSize(b - (clampSize(a + raw, limA, a) - a), limB, b)
+    const d = clampSize(a + (b - nB), limA, a) - a
+    if (fits(a + d, cA) && fits(b - d, cB)) return d
+  }
+  return 0
 }
-
-const isShut = (size, c) =>
-  Boolean(c.collapsible) && size <= (c.collapsedSize ?? 0) + 0.01
 
 const total = (values) => values.reduce((sum, value) => sum + value, 0)
 
@@ -777,7 +787,10 @@ export function ResizableHandle({
       document.body.style.userSelect = ""
       setDragState("inactive")
 
-      if (ctx.groupRef.current && drag.order === ctx.orderRef.current)
+      if (
+        drag.order === ctx.orderRef.current &&
+        drag.order.every((el) => ctx.panelsRef.current.has(el))
+      )
         ctx.commitSizes([...ctx.sizesRef.current], { save: false })
     },
     [ctx]

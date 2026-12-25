@@ -525,7 +525,11 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       probe.handles = setHandles
       const vertical = group.direction === "vertical"
       const tree = h("div", { dir, style: { width: 400, height: vertical ? 400 : 60 } },
-        h(kit.ResizablePanelGroup, { ...group, ref: (api) => { probe.group = api } },
+        h(kit.ResizablePanelGroup, {
+          ...group,
+          ref: (api) => { probe.group = api },
+          onLayout: (sizes) => (probe.layouts ??= []).push(sizes.length),
+        },
           ids.flatMap((id, i) => [
             i > 0 && handles && h(kit.ResizableHandle, { key: `${id}-handle`, id: `${id}-handle` }),
             panelOf(id),
@@ -1164,6 +1168,38 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     })
   })
 
+  await test("a collapse or expand its neighbors have no room for breaks no limit", async () => {
+    const b = { defaultSize: 30, minSize: 15, collapsible: true }
+    for (const [a, c, key, want] of [
+      [{ defaultSize: 40, maxSize: 40 }, { defaultSize: 30, maxSize: 50 }, null, "[40,15,45]"],
+      [{ defaultSize: 40, maxSize: 60 }, { defaultSize: 30, maxSize: 30 }, null, "[55,15,30]"],
+      [{ defaultSize: 40, maxSize: 60 }, { defaultSize: 30 }, "End", "[55,15,30]"],
+    ]) {
+      await withPanels({ panels: { a, b, c }, first: ["a", "b", "c"] }, async ({ at, log }) => {
+        if (key) {
+          await at("#b-handle").focus()
+          await page.keyboard.press(key)
+        } else await ask("b", "collapse")
+        eq(JSON.stringify(await layout()), want)
+        eq((await log()).includes("collapse"), false, "b is open, at its minimum")
+      })
+    }
+    await withPanels({
+      panels: { a: { defaultSize: 45, minSize: 40 }, b: { ...b, defaultSize: 0 }, c: { defaultSize: 55, minSize: 45 } },
+      first: ["a", "b", "c"],
+    }, async () => {
+      await ask("b", "resize", 30)
+      eq(JSON.stringify(await layout()), "[45,0,55]", "neither neighbor can give b its minimum")
+    })
+    await withPanels({
+      panels: { a: { defaultSize: 0, minSize: 10, maxSize: 20, collapsible: true }, b, c: { defaultSize: 70 } },
+      first: ["a", "b", "c"],
+    }, async () => {
+      await ask("a", "resize", 30)
+      eq(JSON.stringify(await layout()), "[15,15,70]", "a opens as far as b's minimum")
+    })
+  })
+
   for (const [name, group, dir] of [
     ["horizontal", {}, "ltr"],
     ["rtl", {}, "rtl"],
@@ -1253,6 +1289,24 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       await page.waitForFunction(() => document.body.style.cursor === "")
       eq(await styles(), ",", "its panels left with it")
       await page.mouse.up()
+    })
+  })
+
+  await test("a handle that leaves mid-drag with its panel reports only the panels that stay", async () => {
+    await withPanels({ panels: ABC, first: ["a", "b"], nested: "c" }, async ({ at, log }) => {
+      await page.evaluate(() => window.__probe.late(true))
+      await at("#c").waitFor()
+      await drag(at("#c-handle"), [-40], { release: false })
+      await page.evaluate(() => {
+        window.__probe.layouts.length = 0
+        window.__probe.late(false)
+      })
+      await at("#c").waitFor({ state: "detached" })
+      await page.waitForFunction(() => document.body.style.cursor === "")
+      await page.mouse.up()
+      eq(await page.evaluate(() => JSON.stringify(window.__probe.layouts)), "[2]", "onLayout never carries the removed panel")
+      const [a, b] = await layout()
+      eq(await log(), JSON.stringify([["a", "resize", Math.round(a)], ["b", "resize", Math.round(b)]]))
     })
   })
 
