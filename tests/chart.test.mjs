@@ -2350,7 +2350,7 @@ export default async function run({ page, baseUrl, test, eq, near, repoRoot }) {
     await mount(chartPath, ({ h, kit, log }) => () => {
       const chart = (Root, props) => h("div", { key: Root.name, id: Root.name, onKeyDown: (event) => log.push(event.defaultPrevented) },
         h(kit.ChartContainer, { config: {}, style: { width: 400, height: 120 } }, h(Root, { data: [], accessibilityLayer: true, ...props })))
-      return [chart(kit.FunnelChart), chart(kit.BoxPlot, { layout: "horizontal" }), chart(kit.CandlestickChart)]
+      return [chart(kit.FunnelChart), chart(kit.BoxPlot, { orientation: "horizontal" }), chart(kit.CandlestickChart)]
     }, async ({ at, log }) => {
       const roots = ["#FunnelChart", "#BoxPlot", "#CandlestickChart"]
       for (const root of roots) {
