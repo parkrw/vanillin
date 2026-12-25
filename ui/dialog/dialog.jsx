@@ -18,6 +18,16 @@ import { usePartIds } from "../../lib/use-part-ids.js"
 const DialogContext = createContext(null)
 const DialogContentContext = createContext(null)
 const UNSHOWN = 'dialog.dialog[data-state="open"]:not(:modal)'
+const stack = []
+
+function showStack() {
+  const unshown = stack.filter((dialog) => !dialog.matches(":modal"))
+  if (unshown[0]?.parentElement?.closest(UNSHOWN)) return
+  for (const dialog of unshown) {
+    dialog.removeAttribute("open")
+    dialog.showModal()
+  }
+}
 
 /** Internal hook for dialog-recipe reuses that must close through state so
  * the exit animation plays (e.g. drawer swipe-dismiss). */
@@ -104,12 +114,15 @@ export function DialogContent({
   // first, while the trigger still has focus, before showModal() moves it.
   useEffect(() => {
     const node = ref.current
-    if (!open || !node || node.parentElement?.closest(UNSHOWN)) return
-    for (const dialog of [node, ...node.querySelectorAll(UNSHOWN)]) {
-      if (dialog.matches(":modal")) continue
-      dialog.removeAttribute("open")
-      dialog.showModal()
+    if (!open || !node) return
+    const nested = stack.findIndex((dialog) => node.contains(dialog))
+    stack.splice(nested < 0 ? stack.length : nested, 0, node)
+    return () => {
+      stack.splice(stack.indexOf(node), 1)
     }
+  }, [open, present])
+  useEffect(() => {
+    if (open) showStack()
   }, [open, present, nativeCloses])
 
   if (!present) return null

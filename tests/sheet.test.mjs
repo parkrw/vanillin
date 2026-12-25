@@ -115,7 +115,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
   for (const dir of ["rtl", "ltr"]) {
     await test(`${dir}: each side names a physical edge, and the sheet enters from beyond it`, async () => {
       for (const side of ["right", "left", "top", "bottom"]) {
-        const define = `({ h, kit }) => () => h("div", { dir: "${dir}" },
+        const define = `({ h, kit }) => () => h("div", { dir: "${dir}", style: { "--motion-fast": "30s" } },
           h(kit.Sheet, { defaultOpen: true }, h(kit.SheetContent, { id: "edge", side: "${side}", "aria-label": "Edge" }, "Body")))`
         await mount(["ui/sheet/sheet.jsx"], { toString: () => define }, async () => {
           await page.waitForSelector("#edge:modal")

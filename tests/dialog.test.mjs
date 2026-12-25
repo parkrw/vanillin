@@ -606,6 +606,20 @@ export default async function run({ page, baseUrl, test, eq, repoRoot, engine })
     })
   })
 
+  await test("nested dialogs that mount open stack the inner one on top", async () => {
+    await mount(["ui/dialog/dialog.jsx"], ({ h, kit }) => () =>
+      h(kit.Dialog, { defaultOpen: true },
+        h(kit.DialogContent, { id: "outer", "aria-label": "Outer", style: { height: 400 } },
+          h(kit.Dialog, { defaultOpen: true }, h(kit.DialogContent, { id: "inner", "aria-label": "Inner" }, "Discard?")))),
+    async () => {
+      eq(await page.evaluate(() => {
+        const rect = document.querySelector("#inner").getBoundingClientRect()
+        const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)
+        return [document.querySelectorAll("#probe dialog:modal").length, hit?.closest("dialog")?.id].join(" ")
+      }), "2 inner")
+    })
+  })
+
   await test("a nested dialog closed along with the one around it comes back on top of it", async () => {
     await mount(["ui/dialog/dialog.jsx"], ({ React, h, kit }) => () => {
       const [inner, setInner] = React.useState(false)
@@ -632,6 +646,39 @@ export default async function run({ page, baseUrl, test, eq, repoRoot, engine })
       eq(await top(), "2 inner", "both are modal again, in the same order")
     })
   })
+
+  for (const [where, first] of [["after", false], ["before", true]]) {
+    await test(`a dialog rendered ${where} the one it covers comes back on top when both are closed`, async () => {
+      const define = `({ React, h, kit }) => () => {
+        const [over, setOver] = React.useState(false)
+        const dialogs = [
+          h(kit.Dialog, { key: "under", open: true },
+            h(kit.DialogContent, { id: "under", "aria-label": "Under", style: { height: 400 } },
+              h("button", { id: "ask", onClick: () => setOver(true) }, "Ask"))),
+          h(kit.Dialog, { key: "over", open: over }, h(kit.DialogContent, { id: "over", "aria-label": "Over" }, "Discard?")),
+        ]
+        return h("div", null, ${first} ? dialogs.reverse() : dialogs)
+      }`
+      await mount(["ui/dialog/dialog.jsx"], { toString: () => define }, async () => {
+        await page.locator("#ask").click()
+        await page.waitForSelector("#over:modal")
+        const top = () =>
+          page.evaluate(() => {
+            const rect = document.querySelector("#over").getBoundingClientRect()
+            const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)
+            return [document.querySelectorAll("#probe dialog:modal").length, hit?.closest("dialog")?.id].join(" ")
+          })
+        eq(await top(), "2 over", "precondition: the second one is on top")
+        await page.evaluate(() => new Promise((resolve) => {
+          const under = document.querySelector("#under")
+          under.addEventListener("close", () => setTimeout(resolve), { once: true })
+          document.querySelector("#over").close()
+          under.close()
+        }))
+        eq(await top(), "2 over", "same order after both are shown again")
+      })
+    })
+  }
 
   await test("a dialog element that is not open is not rendered, and a closing one plays its exit", async () => {
     await mount(["ui/dialog/dialog.jsx"], held("Dialog", "DialogContent"), async () => {
