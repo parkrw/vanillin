@@ -185,7 +185,7 @@ export function DropdownMenuContent({
 
   // anchorRef overrides the trigger as the positioning anchor (context-menu
   // passes a virtual pointer-coord anchor); focus still returns to the trigger,
-  // except on Escape in the root menu, which hands it back to what held it at open.
+  // except on Escape, which hands it back to what held it at open.
   useAnchorPosition(open, anchorRef ?? triggerRef, contentRef, { side, align, sideOffset, alignOffset })
 
   const handleKeyDown = (event) => {
@@ -194,18 +194,20 @@ export function DropdownMenuContent({
     const menu = contentRef.current
     if (!menu) return
 
-    // Defense (b): if the event originated inside a nested submenu,
-    // bail — that submenu's own handler will take care of it.
-    if (event.target.closest('[role="menu"]') !== menu) return
+    const inSubmenu = event.target.closest('[role="menu"]') !== menu
 
-    if (event.key === "Escape") {
+    if (event.key === "Escape" && menu.contains(event.target)) {
       if (event.nativeEvent.isComposing || event.keyCode === 229) return
       if (menu.querySelector(':popover-open:not([popover="manual"], [role="menu"]), dialog[open]')) return
       event.preventDefault()
+      if (inSubmenu) event.stopPropagation()
       if (!anchorRef) triggerRef.current?.focus({ preventScroll: true })
       menu.hidePopover()
       return
     }
+
+    // Defense (b): a submenu's own handler takes its other keys.
+    if (inSubmenu) return
 
     const items = getMenuItems(menu)
     if (items.length === 0) return
@@ -707,14 +709,6 @@ export function DropdownMenuSubContent({
         event.stopPropagation()
         closeNow()
         subTriggerRef.current?.focus()
-        break
-      }
-      case "Escape": {
-        // Close the entire menu stack and return focus to root trigger.
-        event.preventDefault()
-        event.stopPropagation()
-        rootCtx.setOpen(false)
-        rootCtx.triggerRef.current?.focus()
         break
       }
       case "Tab": {

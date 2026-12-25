@@ -625,4 +625,38 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
       eq(await page.evaluate(() => document.activeElement.id), "row")
     })
   })
+
+  await test("Escape in a submenu closes every menu and hands focus back to what held it, never to the surface", async () => {
+    await mount(["ui/context-menu/context-menu.jsx"], ({ React, h, kit, probe }) => () => {
+      const [open, setOpen] = React.useState(false)
+      probe.open = () => setOpen(true)
+      const sub = (id, more) =>
+        h(kit.ContextMenuSub, { key: id }, h(kit.ContextMenuSubTrigger, { id }, id),
+          h(kit.ContextMenuSubContent, { id: `${id}-menu` }, h(kit.ContextMenuItem, { id: `${id}-item` }, "Item"), more))
+      return [
+        h("input", { key: 1, id: "field" }),
+        h(kit.ContextMenu, { key: 2, open, onOpenChange: setOpen },
+          h(kit.ContextMenuTrigger, { id: "surface", tabIndex: 0 }, "Surface"),
+          h(kit.ContextMenuContent, { id: "menu" }, h(kit.ContextMenuItem, { id: "item" }, "Item"), sub("on", sub("deep")))),
+      ]
+    }, async ({ at }) => {
+      const holds = (id) => page.waitForFunction((id) => document.activeElement.id === id, id)
+      for (const [from, path] of [["field", ["on"]], ["field", ["on", "deep"]], ["", ["on"]]]) {
+        await page.evaluate(() => document.activeElement.blur())
+        if (from) await at(`#${from}`).focus()
+        await page.evaluate(() => window.__probe.open())
+        await holds("item")
+        for (const id of path) {
+          await at(`#${id}`).focus()
+          await page.keyboard.press("Enter")
+          await holds(`${id}-item`)
+        }
+        await page.keyboard.press("Escape")
+        await page.waitForFunction(() => document.getElementById("menu").dataset.state === "closed")
+        eq(await page.locator('#probe [role="menu"]:popover-open').count(), 0, "every menu is closed")
+        await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+        eq(await page.evaluate(() => document.activeElement.id), from, `from "${from}", ${path.length} deep`)
+      }
+    })
+  })
 }

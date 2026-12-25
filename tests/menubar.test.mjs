@@ -473,4 +473,18 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
       eq(await page.evaluate(() => document.activeElement.id), "outside")
     })
   })
+
+  await test("Escape in a submenu closes every menu and focuses the menubar trigger", async () => {
+    await mount(["ui/menubar/menubar.jsx"], subs, async ({ at }) => {
+      await at("#open").click()
+      await page.waitForSelector('#probe [role="menu"]:popover-open')
+      await at("#on").focus()
+      await page.keyboard.press("Enter")
+      await page.waitForFunction(() => document.activeElement.id === "on-item")
+      await page.keyboard.press("Escape")
+      await page.waitForFunction(() => document.getElementById("open").dataset.state === "closed")
+      eq(await page.locator('#probe [role="menu"]:popover-open').count(), 0)
+      eq(await page.evaluate(() => document.activeElement.id), "open")
+    })
+  })
 }
