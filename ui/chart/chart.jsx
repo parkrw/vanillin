@@ -2431,7 +2431,7 @@ export function Pie({
   // pointer reaches only the pie it is over.
   const active = activeIndex !== undefined ? activeIndex : layout.activeSeries === entry.index ? hovered : null
   const isActive = (i) => (Array.isArray(active) ? active.includes(i) : active === i)
-  const hasActive = Array.isArray(active) ? active.length > 0 : active != null && active >= 0
+  const hasActive = entry.slices.some((_, i) => isActive(i))
   const shapeProps = (slice, i) => ({
     cx,
     cy,
@@ -2886,6 +2886,7 @@ export function ChartDataTable({ open = false, caption = "Chart data", formatter
   const cell = ({ text, head, item, value }, index) => {
     if (text !== undefined) return text
     if (head) {
+      if (head.label == null) return null
       // The heading is the category: resolved by its own value, never through a series' config entry
       // (a numeric or index category would otherwise read as the first series' label).
       const configLabel = config?.[String(head.label)]?.label
