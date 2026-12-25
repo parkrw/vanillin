@@ -354,8 +354,8 @@ import "./ui/command/command.css"
           authored earlier.
         </p>
         <p>
-          A custom <code>filter</code> prop returning only 0 or 1 preserves
-          DOM (authored) order, which is the back-compat story for anyone
+          A custom <code>filter</code> prop returning only 0 or 1 keeps
+          matches in DOM (authored) order, which is the back-compat story for anyone
           who wrote a binary filter before scoring existed.
         </p>
         <ComponentPreview code={`{/* Default filtering: no props needed. */}
@@ -402,7 +402,7 @@ import "./ui/command/command.css"
         </Command>
         </ComponentPreview>
         <p className="pg-desc">
-          Re-sorting happens through CSS <code>order</code>, so the DOM never reshuffles and focus survives every keystroke.
+          Groups sort by their best match and items by score inside their group, the order the arrow keys walk. During a search a group's rows sit right under its heading, above anything else in the group. Re-sorting happens through CSS <code>order</code>, so the DOM never reshuffles and focus survives every keystroke.
         </p>
       </section>
 
