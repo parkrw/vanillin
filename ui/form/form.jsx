@@ -142,25 +142,26 @@ export function FormControl({ as: Component, children, ...props }) {
   const { formItemId, formDescriptionId, formMessageId, labelId, grouped, error } =
     useFormField()
 
+  const child = Component ? null : Children.only(children)
+  const given = child ? child.props : props
+
   const describedBy =
-    [formDescriptionId, error ? formMessageId : null]
+    [given["aria-describedby"], formDescriptionId, error ? formMessageId : null]
       .filter(Boolean)
       .join(" ") || undefined
 
-  const ariaProps = {
-    id: formItemId,
+  const ids = {
+    id: formItemId ?? given.id,
     "aria-describedby": describedBy,
+  }
+  const ariaProps = {
     "aria-invalid": error ? true : undefined,
     // A grouped control gets no `<label for>`, so name it from the label.
     "aria-labelledby": grouped ? labelId : undefined,
   }
 
-  if (Component) {
-    return createElement(Component, { ...ariaProps, ...props }, children)
-  }
-
-  const child = Children.only(children)
-  return cloneElement(child, ariaProps)
+  if (child) return cloneElement(child, { ...ariaProps, ...ids })
+  return createElement(Component, { ...ariaProps, ...props, ...ids }, children)
 }
 
 /* ── FormDescription ──────────────────────────────────────────────── */

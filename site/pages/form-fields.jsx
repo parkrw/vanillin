@@ -169,7 +169,10 @@ function Docs() {
           <code>control</code> (the object from <code>useForm</code>). Omit{" "}
           <code>control</code> and the field reads it from a{" "}
           <code>&lt;FormProvider&gt;</code> ancestor; with neither it throws by
-          name. Everything else is forwarded to the underlying control.
+          name. Everything else is forwarded to the underlying control, except{" "}
+          <code>id</code>: the control keeps the field's own, which its label
+          points at. An <code>aria-describedby</code> you pass joins the
+          description and the error.
         </p>
 
         <h4>Which layer to reach for</h4>
@@ -857,7 +860,7 @@ const { handleSubmit, control, formState } = useForm({
         { name: "label", type: "string", description: "Field label text" },
         { name: "description", type: "string", description: "Help text below the control" },
         { name: "rules", type: "RegisterOptions", description: "Validation rules (passed to register or Controller)" },
-        { name: "…rest", type: "", description: "Forwarded to the underlying control (placeholder, rows, items, etc.)" },
+        { name: "…rest", type: "", description: "Forwarded to the underlying control (placeholder, rows, items, etc.), except id: the control keeps the field's own" },
       ]} />
 
       <ApiReference title="FormFieldBinding" props={[
