@@ -26,17 +26,20 @@ const LAST = 999999
 
 const orderOf = (el) => parseInt(getComputedStyle(el).order, 10) || 0
 
-/** Visible options as they paint. CSS `order` counts only among the children
- * of a flex or grid box, so each level sorts by its own display. */
+/** The boxes `el` lays out: a `display: contents` child hands over its own. */
+const boxesOf = (el) =>
+  [...el.children].flatMap((child) => {
+    if (child.hidden) return []
+    return getComputedStyle(child).display === "contents" ? boxesOf(child) : child
+  })
+
+/** Visible options as they paint. CSS `order` counts only among the boxes of a
+ * flex or grid container, so each level sorts by its own display. */
 function getRows(el) {
   if (!el) return []
-  const { display } = getComputedStyle(el)
-  if (display === "none") return []
-  const children = [...el.children]
-  if (/flex|grid/.test(display)) children.sort((a, b) => orderOf(a) - orderOf(b))
-  return children.flatMap((child) =>
-    child.matches('[role="option"]') ? (child.hidden ? [] : child) : getRows(child)
-  )
+  const boxes = boxesOf(el)
+  if (/flex|grid/.test(getComputedStyle(el).display)) boxes.sort((a, b) => orderOf(a) - orderOf(b))
+  return boxes.flatMap((box) => (box.matches('[role="option"]') ? box : getRows(box)))
 }
 
 const isEnabled = (el) => !el.hasAttribute("aria-disabled")

@@ -365,6 +365,42 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
     })
   })
 
+  await test("a list that CSS reveals on focus shows no empty message", async () => {
+    await mount(["ui/command/command.jsx"], ({ h, kit }) => () =>
+      h(kit.Command, { id: "palette" },
+        h("style", null, "#palette:not(:focus-within) #cl { display: none }"),
+        h(kit.CommandInput, { id: "ci" }),
+        h(kit.CommandList, { id: "cl" },
+          h(kit.CommandEmpty, null, "No results found."),
+          h(kit.CommandItem, { value: "one" }, "One"))),
+    async ({ at }) => {
+      eq(await at("#cl").evaluate((el) => getComputedStyle(el).display), "none", "hidden before focus")
+      await at("#ci").focus()
+      eq((await painted("#cl")).join(","), "one", "the row shows")
+      eq(await at(".command-empty").count(), 0, "no empty message beside it")
+      eq(await highlighted(), "one", "the first row is highlighted")
+    })
+  })
+
+  await test("items in a display: contents wrapper walk as they paint", async () => {
+    await mount(["ui/command/command.jsx"], ({ h, kit }) => () => {
+      const items = (...values) =>
+        h("div", { style: { display: "contents" } }, values.map((value) => h(kit.CommandItem, { key: value, value }, value)))
+      return h(kit.Command, null,
+        h(kit.CommandInput, { id: "ci" }),
+        h(kit.CommandList, { id: "cl" },
+          items("Grep", "Generate Report"),
+          h(kit.CommandGroup, { heading: "Git" }, items("Merge", "Get"))))
+    },
+    async ({ at }) => {
+      await at("#ci").fill("ge")
+      const rows = "Generate Report,Get,Merge,Grep"
+      eq((await painted("#cl")).join(","), rows, "best match paints first")
+      eq(await highlighted(), "Generate Report", "and is highlighted")
+      eq((await walk()).join(","), rows, "ArrowDown moves down")
+    })
+  })
+
   await test("Enter that confirms an IME composition runs no command", async () => {
     await mount(["ui/command/command.jsx"], ({ h, kit, log }) => () =>
       h(kit.Command, null, h(kit.CommandInput, { id: "ci" }), h(kit.CommandList, null, h(kit.CommandItem, { value: "deploy", onSelect: () => log.push("ran") }, "Deploy"))),
