@@ -213,6 +213,29 @@ export default async function run({ page, baseUrl, repoRoot, test, eq: strictEq,
     eq(drawn.map((c) => [c.down, c.along]), [[false, true], [true, false]])
   })
 
+  await test("box plot: turning a mounted chart redraws it and moves its keys", async () => {
+    await mount(["ui/chart/chart.jsx"], `({ React, h, kit }) => () => {
+      const [orientation, setOrientation] = React.useState("vertical")
+      return h("div", null, h("button", { onClick: () => setOrientation("horizontal") }, "turn"),
+        h(kit.ChartContainer, { config: {}, style: { width: 400, height: 160 } },
+          h(kit.BoxPlot, { orientation, accessibilityLayer: true, data: [{ name: "A", values: [1, 2, 3] }, { name: "B", values: [2, 3, 4] }] })))
+    }`, async ({ at }) => {
+      const active = () => at(".chart-boxplot-box-group[data-active]").evaluateAll((els) => els.map((el) => el.dataset.index))
+      const down = async () => {
+        await at(".chart-surface").focus()
+        await page.keyboard.press("ArrowDown")
+        const index = await active()
+        await page.keyboard.press("Escape")
+        await at(".chart-surface").evaluate((el) => el.blur())
+        return index
+      }
+      const wide = () => at(".chart-boxplot-median").first().evaluate((el) => el.getBoundingClientRect().width > 1)
+      eq([await wide(), await down()], [true, ["0"]], "precondition: upright, and Down does not step")
+      await at("button").click()
+      eq([await wide(), await down()], [false, ["1"]], "the median stands and Down steps")
+    })
+  })
+
   await test("box plot: an axis size of 0 leaves that axis's labels out", async () => {
     eq(await page.locator(`${pg("boxplot-bare")} [data-axis] text`).count(), 0, "no tick text")
     eq(await page.locator(`${pg("boxplot-default")} [data-axis] text`).count() > 0, true, "the default has labels")
