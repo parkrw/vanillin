@@ -111,7 +111,7 @@ function funnelModel({ data, nameKey, valueKey, formatter, stageGap, margin, lab
     indexAt,
     anchorAt: (i) => [centre, (stages[i]?.y ?? plot.y) + rowHeight / 2],
     payloadAt,
-    category: { count: stages.length, labels: stages.map((s) => s.name) },
+    category: { count: stages.length, labels: data.map((datum) => datum?.[nameKey]) },
     labelLines: step >= TWO_LINES ? 2 : step >= ONE_LINE ? 1 : 0,
   }
 }

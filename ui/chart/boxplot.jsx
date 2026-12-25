@@ -99,7 +99,7 @@ function boxModel({ data, categoryKey, valuesKey, whiskers, range, horizontal, d
     indexAt,
     anchorAt,
     payloadAt,
-    category: { count: boxes.length, labels: boxes.map((b) => b.label) },
+    category: { count: boxes.length, labels: data.map((datum) => datum?.[categoryKey]) },
   }
 }
 

@@ -2510,6 +2510,8 @@ export default async function run({ page, baseUrl, test, eq, near, repoRoot }) {
       return [
         chart("radar", h(kit.RadarChart, { data: rows(2022) }, h(kit.PolarAngleAxis, { dataKey: "n" }), h(kit.Radar, { dataKey: "v" }), tip)),
         chart("radial", h(kit.RadialBarChart, { data: rows(2022) }, h(kit.PolarRadiusAxis, { dataKey: "n" }), h(kit.RadialBar, { dataKey: "v" }), tip)),
+        chart("radar, no axis", h(kit.RadarChart, { data: rows(2022) }, h(kit.Radar, { dataKey: "v" }), tip)),
+        chart("radial, no axis", h(kit.RadialBarChart, { data: rows(2022) }, h(kit.RadialBar, { dataKey: "v" }), tip)),
         chart("pie", h(kit.PieChart, null, h(kit.Pie, { data: rows(2022), dataKey: "v", nameKey: "n" }), tip)),
         chart("pie, no nameKey", h(kit.PieChart, null, h(kit.Pie, { data: rows(2022), dataKey: "v" }), tip)),
         chart("pie of dates", h(kit.PieChart, null, h(kit.Pie, { data: rows(day), dataKey: "v", nameKey: "n" }), tip, h(kit.ChartDataTable))),
@@ -2517,9 +2519,27 @@ export default async function run({ page, baseUrl, test, eq, near, repoRoot }) {
       ]
     })
     const dayText = await page.evaluate((day) => String(new Date(day)), Date.UTC(2024, 0, 2))
-    const expected = { radar: "2022", radial: "2022", pie: "2022", "pie, no nameKey": "Sales", "pie of dates": dayText, "bars of dates": dayText }
+    const expected = { radar: "2022", radial: "2022", "radar, no axis": "Sales", "radial, no axis": "Sales", pie: "2022", "pie, no nameKey": "Sales", "pie of dates": dayText, "bars of dates": dayText }
     for (const name of Object.keys(expected)) eq(read[name], expected[name], name)
     eq(rowHeads.join(), `2021,${dayText},2021,${dayText}`, "both tables name the date")
+  })
+
+  await test("tooltip: a funnel stage, box or candle is headed by its own category, and by nothing when that is null", async () => {
+    const { read } = await headings(({ h, kit }) => () => {
+      const seen = (value) => `${typeof value} ${value}`
+      const prices = { open: 1, high: 4, low: 0, close: 3, volume: 5 }
+      const roots = { FunnelChart: ["name", { value: 3 }], BoxPlot: ["name", { min: 1, q1: 2, median: 3, q3: 4, max: 5 }], CandlestickChart: ["date", prices], CandlestickVolume: ["date", prices] }
+      return Object.entries(roots).flatMap(([root, [key, row]]) => [2022, 0, null].flatMap((value) => [{}, { labelFormatter: seen }].map((content) => {
+        const name = `${root} ${value}${content.labelFormatter ? " formatted" : ""}`
+        return h("div", { key: name, "data-case": name }, h(kit.ChartContainer, { config: {}, style: { width: 320, height: 160 } },
+          h(kit[root], { data: [{ ...row, [key]: "first" }, { ...row, [key]: value }] }, h(kit.ChartTooltip, { defaultIndex: 1, content: h(kit.ChartTooltipContent, content) }))))
+      })))
+    })
+    eq(Object.keys(read).length, 24, "precondition: four roots, three categories, with and without a formatter")
+    for (const [name, heading] of Object.entries(read)) {
+      const value = name.split(" ")[1]
+      eq(heading, value === "null" ? "none" : name.endsWith("formatted") ? `number ${value}` : value, name)
+    }
   })
 
   await test("pies on one dataKey each draw their own ring, paint and slices, and log no warning", async () => {
@@ -2569,7 +2589,7 @@ export default async function run({ page, baseUrl, test, eq, near, repoRoot }) {
       try {
         await mount(chartPath, ({ h, kit }) => () => {
           const names = ["North America", "v1.2", "Süd", "2021", "plain"]
-          const config = Object.fromEntries(names.map((name) => [name, { label: name, color: "rgb(1, 2, 3)" }]))
+          const config = Object.fromEntries(names.map((name) => [name, name === "v1.2" ? { label: name, theme: { light: "rgb(1, 2, 3)", dark: "rgb(4, 5, 6)" } } : { label: name, color: "rgb(1, 2, 3)" }]))
           return h("div", null, ...names.map((_, i) => h("div", { key: i, "data-case": i },
             h(kit.ChartContainer, { config, style: { width: 260, height: 260 } },
               h(kit.PieChart, null, h(kit.Pie, { data: names.map((region) => ({ region, value: 1 })), dataKey: "value", nameKey: "region" }), h(kit.ChartTooltip, { defaultIndex: i }), h(kit.ChartLegend, { content: h(kit.ChartLegendContent, { nameKey: "region" }) }))))))

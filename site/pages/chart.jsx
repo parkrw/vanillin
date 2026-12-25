@@ -3170,7 +3170,7 @@ const activeIndex = chartData.findIndex((row) => row.browser === browser)
         { name: "verticalAlign", type: '"top" | "bottom"', default: '"bottom"', description: "Legend placement" },
         { name: "indicator", type: '"dot" | "line" | "dashed"', default: '"dot"', description: "ChartTooltipContent swatch shape" },
         { name: "hideLabel / hideIndicator", type: "boolean", default: "false", description: "Tooltip content switches; hideIcon for the legend" },
-        { name: "labelFormatter", type: "(value, payload) => node", description: "Tooltip heading, from the category as the data holds it (a number, a Date) or its config label; not called for a null category" },
+        { name: "labelFormatter", type: "(value, payload) => node", description: "Tooltip heading, from the category as the data holds it (a number, a Date) or its config label; the series' label when no axis or nameKey names one, the series name on a ScatterChart; not called for a null category" },
         { name: "formatter", type: "fn", description: "(value, name, item, index, payload) => node; replaces the row" },
         { name: "nameKey / labelKey", type: "string", description: "Look up config by another field of the payload" },
         { name: "toggle", type: "boolean", default: "false", description: "ChartLegendContent: each entry a button (aria-pressed) that hides or shows its series; cartesian charts" },

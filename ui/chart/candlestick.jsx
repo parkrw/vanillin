@@ -62,7 +62,7 @@ function categoryModel(data, categoryKey, plot, categoryGap, width, height) {
     if (!band.step || along < 0 || along >= plot.width || p.y < plot.y || p.y > plot.y + plot.height) return -1
     return Math.min(data.length - 1, Math.floor(along / band.step))
   }
-  return { labels, band, indexAt, category: { count: data.length, labels }, width, height, plot }
+  return { labels, band, indexAt, category: { count: data.length, labels: data.map((datum) => datum?.[categoryKey]) }, width, height, plot }
 }
 
 function candleModel({ data, keys, categoryKey, variant, domain, tickCount, categoryGap, margin, valueAxisSize, categoryAxisSize, width, height }) {

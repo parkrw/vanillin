@@ -2419,7 +2419,8 @@ export function Pie({
   const layout = useContext(LayoutContext)
   const hovered = useContext(ActiveIndexContext)
   const chartId = useContext(ChartContext)?.id
-  const entry = layout?.byKey.get(`pie:${useContext(SeriesIndexContext)}`)
+  const seriesIndex = useContext(SeriesIndexContext)
+  const entry = layout?.byKey.get(`pie:${seriesIndex}`)
   if (!layout || !entry) return null
   const patterns = createPatterns(chartId)
   const { cx, cy } = layout.viewBox
@@ -2887,8 +2888,8 @@ export function ChartDataTable({ open = false, caption = "Chart data", formatter
     if (head) {
       // The heading is the category: resolved by its own value, never through a series' config entry
       // (a numeric or index category would otherwise read as the first series' label).
-      const resolved = config?.[String(head.label)]?.label ?? head.label
-      return labelFormatter ? labelFormatter(resolved, head.items) : resolved === head.label ? labelNode(resolved) : resolved
+      const configLabel = config?.[String(head.label)]?.label
+      return labelFormatter ? labelFormatter(configLabel ?? head.label, head.items) : (configLabel ?? labelNode(head.label))
     }
     if (value == null) return null
     return formatter && item.name ? formatter(value, item.name, item, index, item.payload) : formatChartValue(value)
