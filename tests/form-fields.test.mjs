@@ -468,6 +468,23 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
     })
   })
 
+  await test("a RadioGroupField's id leaves another control's id and label alone", async () => {
+    await mount(FORM_MODULES, ({ h, kit }) => () => {
+      const { control } = kit.useForm({ defaultValues: { contact: "phone" } })
+      const items = [{ value: "email", label: "Email" }, { value: "phone", label: "Phone" }]
+      return h(kit.Form, null,
+        h(kit.RadioGroupField, { control, name: "contact", label: "Contact by", id: "contact", items }),
+        h("label", { htmlFor: "contact-email", "data-own": "" }, "Email address"),
+        h("input", { id: "contact-email" }))
+    }, async ({ at }) => {
+      eq(await at("[role=radio]").nth(1).getAttribute("aria-checked"), "true", "precondition: phone is picked")
+      eq(await at("input").evaluate((el) => el.labels.length), 1, "the input keeps its label")
+      await at("label[data-own]").click()
+      eq(await at("input").evaluate((el) => el === document.activeElement), true, "the label focuses the input")
+      eq(await at("[role=radio]").nth(1).getAttribute("aria-checked"), "true", "the radio is unchanged")
+    })
+  })
+
   await test("a label that targets the caller's id names the control", async () => {
     await mount(FORM_MODULES, ({ h, kit }) => () => {
       const { control } = kit.useForm({ defaultValues: { q: "" } })

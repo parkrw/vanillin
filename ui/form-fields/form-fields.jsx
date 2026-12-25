@@ -346,7 +346,7 @@ export function RadioGroupField({
       description={description}
       rules={rules}
       defaultValue={defaultValue}
-      render={({ field, formItemId, labelId }) => (
+      render={({ field, labelId }) => (
         <FormControl
           as={RadioGroup}
           value={field.value ?? ""}
@@ -356,7 +356,7 @@ export function RadioGroupField({
           onBlur={composeHandlers(props.onBlur, field.onBlur)}
         >
           {items.map((item) => {
-            const itemId = `${formItemId}-${item.value}`
+            const itemId = `${labelId}-${item.value}`
             return (
               <div className="form-field-option" key={item.value}>
                 <RadioGroupItem
