@@ -378,4 +378,46 @@ export default async function run({ page, baseUrl, test, eq, near, repoRoot }) {
       }
     })
   })
+
+  // The composer page loads dialog.css after sidebar.css, which undoes the
+  // sheet's rules, so these run on the sidebar page loaded afresh.
+  await page.goto("about:blank")
+  await openRoute(page, baseUrl, "sidebar")
+  for (const [dir, side, edge] of [["rtl", "left", "right"], ["rtl", "right", "left"], ["ltr", "left", "left"]]) {
+    await test(`${dir}: a phone sidebar with side="${side}" sits on the ${edge} edge, as the desktop one does`, async () => {
+      const size = page.viewportSize()
+      const define = `({ h, kit }) => () => h("div", { dir: "${dir}", style: { "--motion-fast": "30s" } },
+        h(kit.SidebarProvider, null, h(kit.Sidebar, { side: "${side}" }, "Nav"), h(kit.SidebarTrigger)))`
+      const gap = (selector, frame) =>
+        page.locator(selector).evaluate((el, { edge, frame }) => {
+          const slide = el.getAnimations().find((animation) => animation.animationName?.startsWith("sheet-"))
+          if (slide) {
+            slide.pause()
+            if (frame === "first") slide.currentTime = 0
+            else slide.finish()
+          }
+          const rect = el.getBoundingClientRect()
+          return edge === "left" ? rect.left : document.documentElement.clientWidth - rect.right
+        }, { edge, frame })
+      try {
+        await page.setViewportSize({ width: 1280, height: 800 })
+        await mount(["ui/sidebar/sidebar.jsx"], { toString: () => define }, async ({ at }) => {
+          near(await gap("#probe .sidebar-wrapper > .sidebar"), 0, 1, "precondition: the desktop panel")
+          await page.setViewportSize({ width: 375, height: 667 })
+          await at(".sidebar-wrapper").waitFor({ state: "detached" })
+          await at(".sidebar-trigger").evaluate((button) => button.click())
+          await page.waitForSelector("#probe .sidebar--mobile:modal")
+          const width = await at(".sidebar--mobile").evaluate((el) => el.getBoundingClientRect().width)
+          near(await gap("#probe .sidebar--mobile", "first"), -width, 1, "the first frame is past its edge")
+          near(await gap("#probe .sidebar--mobile", "last"), 0, 1, "and it rests on it")
+          await page.keyboard.press("Escape")
+          await page.waitForSelector('#probe .sidebar--mobile[data-state="closed"]')
+          near(await gap("#probe .sidebar--mobile", "first"), 0, 1, "the exit starts at rest")
+          eq(await at(".sidebar--mobile").evaluate((el) => getComputedStyle(el).animationName), `sheet-out-${edge}`, "and leaves by the same edge")
+        })
+      } finally {
+        await page.setViewportSize(size)
+      }
+    })
+  }
 }

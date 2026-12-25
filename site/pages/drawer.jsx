@@ -390,7 +390,7 @@ import "./ui/drawer/drawer.css"
       ]} />
 
       <ApiReference title="DrawerContent" props={[
-        { name: "dismissible", type: "boolean", default: "true", description: "Allow closing via a press outside the drawer; Escape and a swipe always close" },
+        { name: "dismissible", type: "boolean", default: "true", description: "Allow closing via a press outside the drawer; Escape and a swipe ask to close either way" },
       ]} />
     </>
   )

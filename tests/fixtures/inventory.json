@@ -2396,6 +2396,8 @@
   "sidebar": {
     "classes": [
       "dialog-close",
+      "sheet--left",
+      "sheet--right",
       "sidebar",
       "sidebar--bordered",
       "sidebar--inset",
