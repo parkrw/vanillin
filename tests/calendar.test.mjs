@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
 import { mounter } from "./helpers/mount.mjs"
 import { openRoute } from "./route.mjs"
 
@@ -392,6 +394,173 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
     async ({ at }) => {
       await at('select[aria-label="Year"]').first().selectOption("2026")
       eq((await at('select[aria-label="Month"]').evaluateAll((els) => els.map((el) => el.value))).join(), "4,5", "May and June")
+    })
+  })
+
+  const selectedDays = (at, root = "") =>
+    at(`${root} [aria-selected="true"]`).evaluateAll((days) => days.map((day) => day.dataset.dayKey).join())
+
+  for (const [mode, picked] of [
+    ["single", "2026-01-20"],
+    ["multiple", "2026-01-15,2026-01-20"],
+    ["range", "2026-01-15,2026-01-16,2026-01-17,2026-01-18,2026-01-19,2026-01-20"],
+  ]) {
+    await test(`${mode}: an owner that starts and ends with undefined shows no day at the end`, async () => {
+      const warnings = []
+      const onConsole = (message) => message.type() === "warning" && warnings.push(message.text())
+      page.on("console", onConsole)
+      try {
+        await mount(["ui/calendar/calendar.jsx"], ({ React, h, kit, probe }) => () => {
+          const [selected, setSelected] = React.useState()
+          const [mode, setMode] = React.useState(null)
+          probe.setMode = setMode
+          return mode && h("div", null,
+            h(kit.Calendar, { mode, selected, onSelect: setSelected, defaultMonth: new Date(2026, 0, 1), locale: "en-US" }),
+            h("button", { id: "clear", onClick: () => setSelected(undefined) }, "Clear"),
+            h("b", null, selected === undefined ? "none" : "some"))
+        }, async ({ at }) => {
+          await page.evaluate((mode) => window.__probe.setMode(mode), mode)
+          await at('[data-day-key="2026-01-15"]').click()
+          await at('[data-day-key="2026-01-20"]').click()
+          eq(await selectedDays(at), picked, "precondition: the clicks selected")
+          await at(mode === "single" ? '[data-day-key="2026-01-20"]' : "#clear").click()
+          eq(await at("b").textContent(), "none", "precondition: the owner holds nothing")
+          eq(await selectedDays(at), "", "no day is selected")
+        })
+      } finally {
+        page.off("console", onConsole)
+      }
+      eq(warnings.join("\n"), "", "no controlled-mode warning")
+    })
+  }
+
+  await test("the selected prop decides who holds the selection: absent the calendar does, null the owner", async () => {
+    await mount(["ui/calendar/calendar.jsx"], ({ h, kit, log }) => () => {
+      const props = { defaultMonth: new Date(2026, 0, 1), onSelect: (date) => log.push(date?.getDate() ?? null) }
+      return [
+        h(kit.Calendar, { key: 1, className: "own", ...props }),
+        h(kit.Calendar, { key: 2, className: "owned", selected: null, ...props }),
+      ]
+    }, async ({ at, log }) => {
+      await at('.own [data-day-key="2026-01-15"]').click()
+      eq(await selectedDays(at, ".own"), "2026-01-15", "absent: the click selects")
+      await at('.own [data-day-key="2026-01-15"]').click()
+      eq(await selectedDays(at, ".own"), "", "and a second click clears")
+      await at('.owned [data-day-key="2026-01-15"]').click()
+      eq(await selectedDays(at, ".owned"), "", "null: nothing until the owner says so")
+      eq(await log(), "[15,null,15]", "every click is reported")
+    })
+  })
+
+  await test("an Invalid Date in any date prop is no date", async () => {
+    await mount(["ui/calendar/calendar.jsx"], ({ h, kit }) => () => {
+      const bad = new Date("")
+      const cases = {
+        single: { mode: "single", value: bad },
+        multiple: { mode: "multiple", value: [bad] },
+        range: { mode: "range", value: { from: bad, to: bad } },
+      }
+      return [
+        ...Object.entries(cases).flatMap(([name, { mode, value }]) => [
+          h(kit.Calendar, { key: name, className: `${name}-selected`, mode, selected: value, locale: "en-US" }),
+          h(kit.Calendar, { key: `${name}-default`, className: `${name}-default`, mode, defaultSelected: value, locale: "en-US" }),
+        ]),
+        h(kit.Calendar, { key: "months", className: "months", month: bad, defaultMonth: bad, locale: "en-US" }),
+        h(kit.Calendar, { key: "bounds", className: "bounds", startMonth: bad, endMonth: bad, captionLayout: "dropdown" }),
+      ]
+    }, async ({ at }) => {
+      const now = await page.evaluate(() => new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" }).format(new Date()))
+      for (const name of ["single-selected", "single-default", "multiple-selected", "multiple-default", "range-selected", "range-default", "months"]) {
+        eq(await at(`.${name} .calendar-caption-label`).textContent(), now, `${name} opens this month`)
+        eq(await selectedDays(at, `.${name}`), "", `${name} selects nothing`)
+      }
+      eq(await at('.bounds [aria-label="Year"] option').count(), 21, "ten years either side of this one")
+    })
+  })
+
+  await test("a pick beside an Invalid Date reports only real dates", async () => {
+    await mount(["ui/calendar/calendar.jsx"], ({ h, kit, log }) => () => {
+      const bad = new Date("")
+      const day = (date) => date?.getDate() ?? null
+      const props = { defaultMonth: new Date(2026, 0, 1) }
+      return [
+        h(kit.Calendar, { key: 1, className: "multiple", mode: "multiple", selected: [bad, new Date(2026, 0, 9)], onSelect: (dates) => log.push(dates.map(day)), ...props }),
+        h(kit.Calendar, { key: 2, className: "range", mode: "range", selected: { from: bad, to: new Date(2026, 0, 9) }, onSelect: ({ from, to }) => log.push([day(from), day(to)]), ...props }),
+        h(kit.Calendar, { key: 3, className: "open", mode: "range", selected: { from: new Date(2026, 0, 9), to: bad }, onSelect: ({ from, to }) => log.push([day(from), day(to)]), ...props }),
+      ]
+    }, async ({ at, log }) => {
+      eq(await selectedDays(at, ".multiple"), "2026-01-09", "the real date shows")
+      eq(await selectedDays(at, ".open"), "2026-01-09", "a range with a bad end is still open")
+      // The tall probe is fixed, so a day below the fold cannot be scrolled to.
+      for (const name of ["multiple", "range", "open"]) await at(`.${name} [data-day-key="2026-01-05"]`).dispatchEvent("click")
+      eq(await log(), "[[5,9],[5,null],[5,9]]")
+    })
+  })
+
+  await test("the selected day is a gridcell that says so, and axe finds a whole grid", async () => {
+    await mount(["ui/calendar/calendar.jsx"], ({ h, kit }) => () =>
+      h(kit.Calendar, { selected: new Date(2026, 0, 15), locale: "en-US", showWeekNumber: true, showOutsideDays: false }),
+    async ({ at }) => {
+      const cells = at("[role=grid]").getByRole("gridcell", { selected: true })
+      eq(await cells.count(), 1, "one selected cell")
+      eq(await cells.getAttribute("aria-label"), "January 15, 2026", "named by its date")
+      eq(await at("[role=grid]").getByRole("gridcell", { name: /2026/ }).count(), 31, "one named cell a day")
+      await page.evaluate(readFileSync(join(repoRoot, "node_modules/axe-core/axe.min.js"), "utf-8"))
+      const { ran, violations } = await page.evaluate(async () => {
+        const rules = ["aria-allowed-attr", "aria-allowed-role", "aria-required-children", "aria-required-parent"]
+        const result = await window.axe.run(document.querySelector("#probe .calendar"), { runOnly: rules })
+        return {
+          ran: result.passes.map((rule) => rule.id).sort().join(),
+          violations: result.violations.map((rule) => `${rule.id}: ${rule.nodes[0].html}`).join("\n"),
+        }
+      })
+      eq(violations, "")
+      eq(ran, "aria-allowed-attr,aria-allowed-role,aria-required-children,aria-required-parent", "precondition: each rule found something to judge")
+    })
+  })
+
+  await test("the caption, weekdays and week start follow DirectionProvider's locale until the prop names one", async () => {
+    await mount(["ui/calendar/calendar.jsx", "lib/direction.jsx"], ({ h, kit }) => () =>
+      h(kit.DirectionProvider, { dir: "rtl", locale: "ar-EG" },
+        ["provider", "prop"].map((name) =>
+          h(kit.Calendar, { key: name, className: name, defaultMonth: new Date(2026, 0, 1), ...(name === "prop" && { locale: "en-US" }) }))),
+    async ({ at }) => {
+      const heading = async (name) => [
+        await at(`.${name} .calendar-caption-label`).textContent(),
+        await at(`.${name} .calendar-weekday`).first().getAttribute("abbr"),
+      ]
+      const arabic = await page.evaluate(() => new Intl.DateTimeFormat("ar-EG", { month: "long", year: "numeric" }).format(new Date(2026, 0, 1)))
+      eq(/^\p{Script=Arabic}/u.test(arabic), true, "precondition: the engine writes Arabic")
+      eq((await heading("provider")).join(), `${arabic},السبت`, "Saturday starts the Egyptian week")
+      eq((await heading("prop")).join(), "January 2026,Sunday", "the prop wins")
+    })
+  })
+
+  await test("a locale whose calendar has other months still names the grid's own", async () => {
+    await mount(["ui/calendar/calendar.jsx", "lib/direction.jsx"], ({ h, kit }) => () =>
+      ["fa-IR", "th-TH"].map((locale) =>
+        h(kit.DirectionProvider, { key: locale, locale },
+          h(kit.Calendar, { className: `${locale} label`, selected: new Date(2026, 0, 15), defaultMonth: new Date(2026, 0, 1) }),
+          h(kit.Calendar, { className: `${locale} menu`, captionLayout: "dropdown", defaultMonth: new Date(2026, 0, 1) }))),
+    async ({ at }) => {
+      const engine = await page.evaluate(() => {
+        const format = (locale, options) => new Intl.DateTimeFormat(locale, options).format(new Date(2026, 0, 1))
+        return {
+          calendar: new Intl.DateTimeFormat("fa-IR").resolvedOptions().calendar,
+          persian: format("fa-IR", { month: "long", year: "numeric" }),
+          january: format("fa-IR", { calendar: "gregory", month: "long", year: "numeric" }),
+          short: format("fa-IR", { calendar: "gregory", month: "short" }),
+          thai: format("th-TH", { month: "long", year: "numeric" }),
+        }
+      })
+      eq(engine.calendar, "persian", "precondition: the locale's own calendar is not Gregorian")
+      const caption = (locale) => at(`.${locale}.label .calendar-caption-label`).textContent()
+      eq(await caption("fa-IR"), engine.january, "January, not the Persian month it starts in")
+      eq((await caption("fa-IR")) === engine.persian, false)
+      eq(await at('.fa-IR.menu [aria-label="Month"] option').first().textContent(), engine.short, "the menu agrees")
+      const label = await at('.fa-IR.label [aria-selected="true"]').getAttribute("aria-label")
+      eq(label.startsWith("۱۵"), true, `the 15th is read as the 15th: ${label}`)
+      eq(await caption("th-TH"), engine.thai, "Thai keeps its Buddhist year over the same months")
     })
   })
 

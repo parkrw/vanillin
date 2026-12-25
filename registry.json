@@ -432,7 +432,8 @@
         "compose-refs.js",
         "direction.jsx",
         "parse-date.js",
-        "use-controllable-state.js"
+        "use-controllable-state.js",
+        "use-form-reset.js"
       ]
     },
     "date-picker": {

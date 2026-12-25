@@ -191,7 +191,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
       function Host() {
         const [d, setD] = React.useState(null)
         return React.createElement(React.Fragment, null,
-          React.createElement(DateInput, { locale: "pt-BR", value: d, onChange: setD, "data-pg": "dp-ptbr-ctl" }),
+          React.createElement(DateInput, { locale: "pt-BR", value: d, onValueChange: setD, "data-pg": "dp-ptbr-ctl" }),
           React.createElement("button", { "data-pg": "dp-ptbr-clear", onClick: () => setD(null) }, "Clear"))
       }
       const host = document.createElement("div")
@@ -221,7 +221,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
       function Host() {
         const [d, setD] = React.useState(null)
         return React.createElement(React.Fragment, null,
-          React.createElement(DateInput, { value: d, onChange: (x) => setTimeout(() => setD(x), 0), "data-pg": "dp-async" }),
+          React.createElement(DateInput, { value: d, onValueChange: (x) => setTimeout(() => setD(x), 0), "data-pg": "dp-async" }),
           React.createElement("span", { "data-pg": "dp-async-state" }, d ? "set" : "none"))
       }
       const host = document.createElement("div")
@@ -251,7 +251,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
       function Host() {
         const [d, setD] = React.useState(new Date(2026, 0, 15))
         return React.createElement(React.Fragment, null,
-          React.createElement(DateInput, { value: d, onChange: (x) => setTimeout(() => setD(x), 0), "data-pg": "dp-async-bad" }),
+          React.createElement(DateInput, { value: d, onValueChange: (x) => setTimeout(() => setD(x), 0), "data-pg": "dp-async-bad" }),
           React.createElement("span", { "data-pg": "dp-async-bad-state" }, d ? "set" : "none"))
       }
       const host = document.createElement("div")
@@ -283,7 +283,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
       function Host() {
         const [d, setD] = React.useState(new Date(2026, 0, 15))
         return React.createElement(React.Fragment, null,
-          React.createElement(DateInput, { locale: "pt-BR", value: d, onChange: setD, "data-pg": "dp-ptbr-same" }),
+          React.createElement(DateInput, { locale: "pt-BR", value: d, onValueChange: setD, "data-pg": "dp-ptbr-same" }),
           React.createElement("button", { "data-pg": "dp-ptbr-same-set", onClick: () => setD(new Date(2026, 0, 15)) }, "Set"))
       }
       const host = document.createElement("div")
@@ -319,8 +319,8 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
 
   await test("a field left without an edit reports no change", async () => {
     await mount(["ui/date-input/date-input.jsx"], ({ h, kit, log }) => () => [
-      h(kit.DateInput, { key: 1, className: "set", defaultValue: new Date(2026, 0, 15, 14, 30), onChange: (date) => log.push(date) }),
-      h(kit.DateInput, { key: 2, className: "bare", value: null, onChange: (date) => log.push(date) }),
+      h(kit.DateInput, { key: 1, className: "set", defaultValue: new Date(2026, 0, 15, 14, 30), onValueChange: (date) => log.push(date) }),
+      h(kit.DateInput, { key: 2, className: "bare", value: null, onValueChange: (date) => log.push(date) }),
     ], async ({ at, log }) => {
       for (const field of [".set input", ".bare input"]) {
         await at(field).focus()
@@ -334,7 +334,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
   })
 
   await test("Enter that confirms an IME composition commits no date", async () => {
-    await mount(["ui/date-input/date-input.jsx"], ({ h, kit, log }) => () => h(kit.DateInput, { onChange: (date) => log.push(date?.getFullYear()) }), async ({ at, log }) => {
+    await mount(["ui/date-input/date-input.jsx"], ({ h, kit, log }) => () => h(kit.DateInput, { onValueChange: (date) => log.push(date?.getFullYear()) }), async ({ at, log }) => {
       const enter = (init) => at("input").evaluate((el, init) => el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true, ...init })), init)
       await at("input").fill("2026-03-04")
       await enter({ isComposing: true })
@@ -349,8 +349,8 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     await mount(["ui/date-input/date-input.jsx"], ({ React, h, kit, log }) => () => {
       const [date, setDate] = React.useState(() => new Date(2026, 0, 15))
       return [
-        h(kit.DateInput, { key: 1, className: "empty", value: null, onChange: () => log.push("empty") }),
-        h(kit.DateInput, { key: 2, className: "set", value: date, onChange: (next) => { log.push(next); setDate(next) } }),
+        h(kit.DateInput, { key: 1, className: "empty", value: null, onValueChange: () => log.push("empty") }),
+        h(kit.DateInput, { key: 2, className: "set", value: date, onValueChange: (next) => { log.push(next); setDate(next) } }),
       ]
     }, async ({ at, log }) => {
       await at(".empty input").fill("soonish")
@@ -380,7 +380,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
       return [
         h(kit.Controller, {
           key: 1, name: "due", control: form.control, rules: { required: "Pick a date" },
-          render: ({ field }) => h(kit.DateInput, { ...field, value: field.value ?? null }),
+          render: ({ field: { onChange, ...field } }) => h(kit.DateInput, { ...field, value: field.value ?? null, onValueChange: onChange }),
         }),
         h("b", { key: 2 }, form.formState.errors.due?.message ?? ""),
       ]
@@ -400,7 +400,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
 
   await test("dates are read and shown in the locale prop's order, then DirectionProvider's, then en-US", async () => {
     await mount(["ui/date-input/date-input.jsx", "lib/direction.jsx"], ({ h, kit, log }) => () => {
-      const field = (className, props) => h(kit.DateInput, { className, onChange: (date) => log.push([date.getMonth() + 1, date.getDate()].join("/")), ...props })
+      const field = (className, props) => h(kit.DateInput, { className, onValueChange: (date) => log.push([date.getMonth() + 1, date.getDate()].join("/")), ...props })
       return h("div", null,
         h(kit.DirectionProvider, { locale: "de-DE" }, field("german"), field("prop", { locale: "en-US" })),
         h(kit.DirectionProvider, null, field("unset")),
@@ -436,6 +436,185 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     })
   })
 
+  await test("an Invalid Date is an empty field that still takes a date", async () => {
+    await mount(["ui/date-input/date-input.jsx"], ({ React, h, kit, log }) => () => {
+      const [date, setDate] = React.useState(() => new Date(""))
+      const report = (next) => log.push(next && [next.getMonth() + 1, next.getDate()].join("/"))
+      return [
+        h(kit.DateInput, { key: 1, className: "value", value: date, onValueChange: (next) => { report(next); setDate(next) } }),
+        h(kit.DateInput, { key: 2, className: "default", defaultValue: new Date(""), onValueChange: report }),
+      ]
+    }, async ({ at, log }) => {
+      for (const name of ["value", "default"]) {
+        const field = at(`.${name} input`)
+        eq(await field.inputValue(), "", `${name}: empty`)
+        await field.focus()
+        await field.blur()
+        eq(await field.getAttribute("aria-invalid"), null, `${name}: and not an error`)
+        await field.fill("3/4/2026")
+        await field.blur()
+        eq(await field.inputValue(), "Mar 4, 2026", `${name}: takes a date`)
+      }
+      eq(await log(), '["3/4","3/4"]', "only the typed dates are reported")
+    })
+  })
+
+  // useFormReset acts in a timer it sets on the event, so one set after it runs later.
+  const afterReset = () => page.evaluate(() => new Promise((resolve) => setTimeout(() => requestAnimationFrame(resolve))))
+
+  await test("a form reset returns an uncontrolled field to its default, unless it is canceled or the value is owned", async () => {
+    await mount(["ui/date-input/date-input.jsx"], ({ React, h, kit, log, probe }) => () => {
+      const [owned, setOwned] = React.useState(null)
+      const [cleared, setCleared] = React.useState(null)
+      probe.cancel ??= true
+      return h("form", { onReset: (event) => { if (probe.cancel) event.preventDefault(); else setCleared(null) } },
+        h(kit.DateInput, { name: "due", onValueChange: (date) => log.push(date?.getDate() ?? null) }),
+        h(kit.DateInput, { name: "start", defaultValue: new Date(2026, 0, 15) }),
+        h(kit.DateInput, { name: "still", defaultValue: new Date(2026, 0, 15), onValueChange: () => log.push("still") }),
+        h(kit.DateInput, { name: "junk" }),
+        h(kit.DateInput, { name: "owned", value: owned, onValueChange: setOwned }),
+        h(kit.DateInput, { name: "cleared", value: cleared, onValueChange: setCleared }),
+        h("button", { type: "reset" }, "Reset"))
+    }, async ({ at, log }) => {
+      const sent = () => at("form").evaluate((form) => JSON.stringify(Object.fromEntries(new FormData(form))))
+      for (const name of ["due", "start", "owned", "cleared"]) {
+        await at(`[name=${name}]`).fill("3/4/2026")
+        await at(`[name=${name}]`).blur()
+      }
+      await at("[name=junk]").fill("soonish")
+      await at("[name=junk]").blur()
+      eq(await at("[name=junk]").getAttribute("aria-invalid"), "true", "precondition: the junk is rejected")
+      const typed = '{"due":"Mar 4, 2026","start":"Mar 4, 2026","still":"Jan 15, 2026","junk":"soonish","owned":"Mar 4, 2026","cleared":"Mar 4, 2026"}'
+      eq(await sent(), typed, "precondition: the typed values submit")
+      await at("[type=reset]").click()
+      await afterReset()
+      eq(await sent(), typed, "a canceled reset changes nothing")
+      await page.evaluate(() => (window.__probe.cancel = false))
+      await at("[type=reset]").click()
+      await afterReset()
+      eq(await sent(), '{"due":"","start":"Jan 15, 2026","still":"Jan 15, 2026","junk":"","owned":"Mar 4, 2026","cleared":""}')
+      eq(await at("[name=junk]").getAttribute("aria-invalid"), null, "the error goes with its text")
+      eq(await log(), "[4,null]", "the emptied field reports it, one already at its default does not")
+    })
+  })
+
+  await test("Enter commits the date, keeps focus in the field and submits the form once", async () => {
+    await mount(["ui/date-input/date-input.jsx"], ({ React, h, kit, log }) => () => {
+      const [date, setDate] = React.useState(null)
+      return h("form", { onSubmit: (event) => { event.preventDefault(); log.push([new FormData(event.currentTarget).get("due"), date && date.getDate()]) } },
+        h(kit.DateInput, { name: "due", value: date, onValueChange: setDate }))
+    }, async ({ at, log }) => {
+      await at("input").fill("3/4/2026")
+      await at("input").press("Enter")
+      eq(await log(), '[["Mar 4, 2026",4]]', "one submit, holding the parsed date")
+      eq(await at("input").evaluate((el) => el === document.activeElement), true, "focus stays")
+      await at("input").press("Enter")
+      eq(await log(), '[["Mar 4, 2026",4],["Mar 4, 2026",4]]', "an untouched date submits again")
+    })
+  })
+
+  await test("a parent that takes the date late hears each entry once and never replaces newer typing", async () => {
+    await mount(["ui/date-input/date-input.jsx"], ({ React, h, kit, log, probe }) => () => {
+      const [date, setDate] = React.useState(() => new Date(2026, 0, 15))
+      probe.set = (day) => setDate(day && new Date(2026, 2, day))
+      return h("div", null,
+        h(kit.DateInput, { value: date, onValueChange: (next) => log.push(next && next.getDate()) }),
+        h("b", null, date ? String(date.getDate()) : "none"))
+    }, async ({ at, log }) => {
+      const field = at("input")
+      const land = async (day) => {
+        await page.evaluate((day) => window.__probe.set(day), day)
+        await page.waitForFunction((day) => document.querySelector("#probe b").textContent === String(day ?? "none"), day)
+      }
+      await field.fill("soonish")
+      await field.press("Enter")
+      await field.blur()
+      eq(await log(), "[null]", "Enter then blur is one report of a lost date")
+      await field.fill("3/4/2026")
+      await land(null)
+      eq(await field.inputValue(), "3/4/2026", "the correction being typed stays")
+      await field.press("Enter")
+      await field.blur()
+      eq(await log(), "[null,4]", "and one report of a new one")
+      await field.fill("3/5/2026")
+      await land(4)
+      eq(await field.inputValue(), "3/5/2026", "typing past a date that lands stays too")
+      await field.blur()
+      eq(await log(), "[null,4,5]")
+      await land(20)
+      eq(await field.inputValue(), "Mar 20, 2026", "a date the field never asked for replaces the text")
+      await land(5)
+      eq(await field.inputValue(), "Mar 5, 2026", "even one it asked for before")
+    })
+  })
+
+  await test("text put back to the held date while another is pending ends on the date that lands", async () => {
+    await mount(["ui/date-input/date-input.jsx"], ({ React, h, kit, probe }) => () => {
+      const [date, setDate] = React.useState(() => new Date(2026, 0, 15))
+      probe.set = () => setDate(new Date(2026, 2, 4))
+      return h(kit.DateInput, { value: date, onValueChange: () => {} })
+    }, async ({ at }) => {
+      await at("input").fill("3/4/2026")
+      await at("input").press("Enter")
+      await at("input").fill("Jan 15, 2026")
+      await at("input").press("Enter")
+      await page.evaluate(() => window.__probe.set())
+      await page.waitForFunction(() => document.querySelector("#probe input").value === "Mar 4, 2026")
+    })
+  })
+
+  await test("junk retyped after an edit is marked invalid again", async () => {
+    await mount(["ui/date-input/date-input.jsx"], ({ h, kit }) => () => h(kit.DateInput, {}), async ({ at }) => {
+      await at("input").fill("soonish")
+      await at("input").blur()
+      await at("input").fill("soon")
+      eq(await at("input").getAttribute("aria-invalid"), null, "precondition: typing clears the error")
+      await at("input").fill("soonish")
+      await at("input").blur()
+      eq(await at("input").getAttribute("aria-invalid"), "true")
+    })
+  })
+
+  await test("Enter on text that is no date submits nothing and keeps the text", async () => {
+    await mount(["ui/date-input/date-input.jsx"], ({ h, kit, log }) => () =>
+      h("form", { onSubmit: (event) => { event.preventDefault(); log.push("submitted") } },
+        h(kit.DateInput, { name: "due", defaultValue: new Date(2026, 0, 15), onValueChange: (date) => log.push(date) }),
+        h("button", null, "Save")),
+    async ({ at, log }) => {
+      await at("input").press("Enter")
+      eq(await log(), '["submitted"]', "precondition: Enter submits this form")
+      await at("input").fill("soonish")
+      await at("input").press("Enter")
+      eq(await log(), '["submitted",null]', "the old date is dropped and nothing is sent")
+      eq(await at("input").inputValue(), "soonish")
+      eq(await at("input").getAttribute("aria-invalid"), "true")
+      eq(await at("input").evaluate((el) => el === document.activeElement), true, "focus stays")
+    })
+  })
+
+  await test("a form action gets the entered date, and React's reset after it empties the field", async () => {
+    await mount(["ui/date-input/date-input.jsx"], ({ h, kit, log }) => () =>
+      h("form", { action: (data) => { log.push(data.get("due")) } }, h(kit.DateInput, { name: "due" })),
+    async ({ at, log }) => {
+      await at("input").fill("3/4/2026")
+      await at("input").press("Enter")
+      await page.waitForFunction(() => document.querySelector("#probe input").value === "")
+      eq(await log(), '["Mar 4, 2026"]')
+    })
+  })
+
+  await test("onChange is the input's own: it hears each edit, and the field still commits", async () => {
+    await mount(["ui/date-input/date-input.jsx"], ({ h, kit, log }) => () =>
+      h(kit.DateInput, { onChange: (event) => log.push(event.target.value), onValueChange: (date) => log.push(date.getDate()) }),
+    async ({ at, log }) => {
+      await at("input").fill("3/4/2026")
+      eq(await log(), '["3/4/2026"]', "the text, before any date")
+      await at("input").blur()
+      eq(await log(), '["3/4/2026",4]')
+      eq(await at("input").inputValue(), "Mar 4, 2026")
+    })
+  })
+
   for (const timezoneId of ["Europe/Berlin", "America/Los_Angeles"]) {
     await test(`in ${timezoneId} a typed date and a picked day print as entered`, async () => {
       const context = await page.context().browser().newContext({ timezoneId })
@@ -459,10 +638,29 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     })
   }
 
-  await test("each DateInput sample sets the value through onChange, the prop the component has", async () => {
+  await test("each DateInput sample sets the value through onValueChange, the prop the component has", async () => {
     await openRoute(page, baseUrl, "date-input")
     const usage = await page.locator(".pg-section", { has: page.locator('h3:text-is("Usage")') }).locator("code[data-language]").textContent()
-    eq(usage.includes("<DateInput value={date} onChange={setDate}"), true, usage)
-    eq(usage.includes("onValueChange"), false, usage)
+    eq(usage.includes("<DateInput value={date} onValueChange={setDate}"), true, usage)
+    const props = await page.locator(".pg-api-prop").allTextContents()
+    eq(props.includes("onValueChange") && !props.includes("onChange"), true, props.join())
+  })
+
+  await test("the demo's calendar clears the field when its selected day is clicked again", async () => {
+    await openRoute(page, baseUrl, "date-input")
+    const warnings = []
+    const onConsole = (message) => message.type() === "warning" && warnings.push(message.text())
+    page.on("console", onConsole)
+    try {
+      await input().fill("1/15/2026")
+      await input().blur()
+      await page.locator('[data-pg="dp-typed-trigger"]').click()
+      await page.locator('[data-pg="dp-typed-calendar"] [data-day-key="2026-01-15"]').click()
+      eq(await state().textContent(), "none", "the value is cleared")
+      eq(await input().inputValue(), "", "and the field with it")
+    } finally {
+      page.off("console", onConsole)
+    }
+    eq(warnings.join("\n"), "", "the field stays controlled")
   })
 }

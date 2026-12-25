@@ -49,7 +49,7 @@ export default function DateInputPage() {
   return (
     <>
       <h2>Date Input</h2>
-      <p>A text field that parses natural-language and numeric dates on blur, using a zero-dependency parser over <code>Intl</code>. Pairs with <code>Calendar</code> in a popover, or with <code>TimePicker</code> for a full datetime.</p>
+      <p>A text field that parses natural-language and numeric dates on blur or Enter, using a zero-dependency parser over <code>Intl</code>. Pairs with <code>Calendar</code> in a popover, or with <code>TimePicker</code> for a full datetime.</p>
 
       <InstallSnippet slug="date-input" />
 
@@ -62,7 +62,7 @@ const [date, setDate] = useState(null)
 
 <DateInput
   value={date}
-  onChange={setDate}
+  onValueChange={setDate}
   placeholder="Type a date…"
 />
 <Button variant="outline" onClick={() => setDate(new Date())}>
@@ -76,7 +76,7 @@ const [date, setDate] = useState(null)
             <div style={{ display: "flex", gap: "0.5rem", alignItems: "start", flexWrap: "wrap" }}>
               <DateInput
                 value={typedDate}
-                onChange={(d) => {
+                onValueChange={(d) => {
                   setTypedDate(d)
                   if (d) setTypedOpen(false)
                 }}
@@ -98,7 +98,7 @@ const [date, setDate] = useState(null)
                     mode="single"
                     selected={typedDate}
                     onSelect={(d) => {
-                      setTypedDate(d)
+                      setTypedDate(d ?? null)
                       setTypedOpen(false)
                     }}
                     defaultMonth={typedDate ?? new Date(2026, 0, 1)}
@@ -135,20 +135,20 @@ import "./ui/date-input/date-input.css"
 
 const [date, setDate] = useState(null)
 
-<DateInput value={date} onChange={setDate} placeholder="Tomorrow, next friday, 12/25..." />`}>
+<DateInput value={date} onValueChange={setDate} placeholder="Tomorrow, next friday, 12/25..." />`}>
           <p style={{ fontSize: "0.875rem", color: "var(--muted-foreground)" }}>See the live demos below.</p>
         </ComponentPreview>
       </section>
 
       <section className="pg-section">
         <h3>Datetime (date input + time picker)</h3>
-        <ComponentPreview code={`<DateInput value={dtDate} onChange={setDtDate} placeholder="Date…" />
+        <ComponentPreview code={`<DateInput value={dtDate} onValueChange={setDtDate} placeholder="Date…" />
 <TimePicker value={dtTime} onChange={setDtTime} />`}>
           <div>
             <div style={{ display: "flex", gap: "0.5rem", alignItems: "start", flexWrap: "wrap" }}>
               <DateInput
                 value={dtDate}
-                onChange={setDtDate}
+                onValueChange={setDtDate}
                 placeholder="Date…"
                 data-pg="dp-dt-date"
                 style={{ minInlineSize: "12rem" }}
@@ -161,7 +161,7 @@ const [date, setDate] = useState(null)
                   <Calendar
                     mode="single"
                     selected={dtDate}
-                    onSelect={(d) => { setDtDate(d); setDtOpen(false) }}
+                    onSelect={(d) => { setDtDate(d ?? null); setDtOpen(false) }}
                     defaultMonth={dtDate ?? new Date(2026, 0, 1)}
                     locale="en-US"
                   />
@@ -199,7 +199,7 @@ const [date, setDate] = useState(null)
 
           <p><strong>Two-digit years</strong> use a sliding window: current year −80 to +20. In 2026, <code>46</code> resolves to 2046 and <code>47</code> to 1947.</p>
 
-          <p><strong>Blur canonicalisation:</strong> on blur, the field reformats to the locale's medium date style (e.g. "Mar 4, 2025" in en-US). Unparseable text stays as typed, the field shows <code>aria-invalid</code>, and a live region announces "Unrecognised date format".</p>
+          <p><strong>Canonical form:</strong> on blur or Enter, the field reformats to the locale's medium date style (e.g. "Mar 4, 2025" in en-US). Unparseable text stays as typed, the field shows <code>aria-invalid</code>, and a live region announces "Unrecognised date format". Enter then submits the form around the field, unless the text is unparseable.</p>
 
           <p style={{ marginBlockStart: "0.5rem" }}><strong>Deliberately out of scope:</strong></p>
           <ul style={{ paddingInlineStart: "1.25rem", marginBlock: "0.25rem" }}>
@@ -214,9 +214,9 @@ const [date, setDate] = useState(null)
       </section>
 
       <ApiReference props={[
-        { name: "value", type: "Date | null", description: "Controlled date value" },
-        { name: "defaultValue", type: "Date | null", description: "Initial value (uncontrolled)" },
-        { name: "onChange", type: "(date: Date | null) => void", description: "Called when the parsed date changes" },
+        { name: "value", type: "Date | null", description: "Controlled date value; null or an invalid Date is an empty field" },
+        { name: "defaultValue", type: "Date | null", description: "Initial value (uncontrolled), which a form reset brings back" },
+        { name: "onValueChange", type: "(date: Date | null) => void", description: "Called when the parsed date changes" },
         { name: "locale", type: "string", default: '"en-US"', description: "BCP 47 locale for parsing and formatting; unset, it follows the nearest DirectionProvider's" },
         { name: "placeholder", type: "string", default: '"Type a date…"', description: "Input placeholder" },
         { name: "disabled", type: "boolean", description: "Disables the input" },
