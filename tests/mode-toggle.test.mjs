@@ -1,4 +1,6 @@
-export default async function run({ page, baseUrl, test, eq, near }) {
+import { mounter } from "./helpers/mount.mjs"
+
+export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
   await page.goto(`${baseUrl}/#mode-toggle`)
   await page.waitForSelector(".pg-main .mode-toggle")
 
@@ -219,6 +221,34 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     await page.emulateMedia({ reducedMotion: null })
     await toggle.click()
     await settle()
+  })
+
+  await test("a label left out keeps its default, so the button is named in both states", async () => {
+    const mount = mounter({ page, repoRoot })
+    const toDark = "Switch to dark mode"
+    const toLight = "Switch to light mode"
+    await mount(["ui/mode-toggle/mode-toggle.jsx"], ({ h, kit }) => () =>
+      Object.entries({
+        absent: undefined,
+        dark: { toDark: "Go dark" },
+        light: { toLight: "Go light" },
+        unset: { toDark: undefined, toLight: "Go light" },
+        whole: { toDark: "Go dark", toLight: "Go light" },
+      }).map(([id, labels]) => h(kit.ModeToggle, { key: id, id, labels })),
+    async ({ at }) => {
+      for (const [id, light, dark] of [
+        ["absent", toDark, toLight],
+        ["dark", "Go dark", toLight],
+        ["light", toDark, "Go light"],
+        ["unset", toDark, "Go light"],
+        ["whole", "Go dark", "Go light"],
+      ]) {
+        eq(await at(`#${id}`).getAttribute("aria-label"), light, `${id}: while light`)
+        await at(`#${id}`).click()
+        await at(`#${id}[aria-pressed="true"]`).waitFor()
+        eq(await at(`#${id}`).getAttribute("aria-label"), dark, `${id}: while dark`)
+      }
+    })
   })
 
   await test("page has exactly one h2", async () => {

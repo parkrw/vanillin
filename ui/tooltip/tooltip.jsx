@@ -94,6 +94,7 @@ export function TooltipTrigger({
   as: Comp = "button",
   onPointerEnter: onPointerEnterProp,
   onPointerLeave: onPointerLeaveProp,
+  onPointerDown: onPointerDownProp,
   onFocus: onFocusProp,
   onBlur: onBlurProp,
   ...props
@@ -101,6 +102,10 @@ export function TooltipTrigger({
   const { open, setOpen, triggerRef, contentId, provider } = useContext(TooltipContext)
   const refs = useComposedRefs(triggerRef, props.ref)
   const delayRef = useRef(null)
+  const touchedRef = useRef(false)
+  const forgetTouch = useCallback(() => {
+    touchedRef.current = false
+  }, [])
 
   const scheduleOpen = useCallback(
     (pointerType) => {
@@ -123,7 +128,10 @@ export function TooltipTrigger({
   }, [setOpen])
 
   // Clean up timer on unmount
-  useEffect(() => () => clearTimeout(delayRef.current), [])
+  useEffect(() => () => {
+    clearTimeout(delayRef.current)
+    document.removeEventListener("keydown", forgetTouch, true)
+  }, [forgetTouch])
 
   return (
     <Comp
@@ -138,10 +146,17 @@ export function TooltipTrigger({
         onPointerLeaveProp?.(e)
         if (!e.defaultPrevented) cancelOpen()
       }}
+      onPointerDown={(e) => {
+        onPointerDownProp?.(e)
+        touchedRef.current = e.pointerType === "touch"
+        if (touchedRef.current) document.addEventListener("keydown", forgetTouch, { capture: true, once: true })
+      }}
       onFocus={(e) => {
         onFocusProp?.(e)
+        const touched = touchedRef.current
+        forgetTouch()
         // Keyboard focus opens immediately — the hover delay never applies.
-        if (!e.defaultPrevented) {
+        if (!e.defaultPrevented && !touched) {
           clearTimeout(delayRef.current)
           setOpen(true)
         }

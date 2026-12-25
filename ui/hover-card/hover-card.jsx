@@ -102,17 +102,25 @@ export function HoverCardTrigger({
   as: Comp = "a",
   onPointerEnter: onPointerEnterProp,
   onPointerLeave: onPointerLeaveProp,
+  onPointerDown: onPointerDownProp,
   onFocus: onFocusProp,
   onBlur: onBlurProp,
+  className,
   ...props
 }) {
   const { open, triggerRef, scheduleOpen, scheduleClose, openNow, closeNow } =
     useContext(HoverCardContext)
   const refs = useComposedRefs(triggerRef, props.ref)
+  const touchedRef = useRef(false)
+  const forgetTouch = useCallback(() => {
+    touchedRef.current = false
+  }, [])
+
+  useEffect(() => () => document.removeEventListener("keydown", forgetTouch, true), [forgetTouch])
 
   return (
     <Comp
-      className="hover-card-trigger"
+      className={cn("hover-card-trigger", className)}
       data-state={open ? "open" : "closed"}
       onPointerEnter={(e) => {
         onPointerEnterProp?.(e)
@@ -123,10 +131,17 @@ export function HoverCardTrigger({
         onPointerLeaveProp?.(e)
         if (!e.defaultPrevented) scheduleClose()
       }}
+      onPointerDown={(e) => {
+        onPointerDownProp?.(e)
+        touchedRef.current = e.pointerType === "touch"
+        if (touchedRef.current) document.addEventListener("keydown", forgetTouch, { capture: true, once: true })
+      }}
       onFocus={(e) => {
         onFocusProp?.(e)
+        const touched = touchedRef.current
+        forgetTouch()
         // Keyboard focus opens instantly — the hover delay never applies.
-        if (!e.defaultPrevented) openNow()
+        if (!e.defaultPrevented && !touched) openNow()
       }}
       onBlur={(e) => {
         onBlurProp?.(e)

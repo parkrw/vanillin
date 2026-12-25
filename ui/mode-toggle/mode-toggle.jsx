@@ -25,7 +25,7 @@ export function ModeToggle({
   isDark,
   defaultIsDark = false,
   onIsDarkChange,
-  labels = { toDark: "Switch to dark mode", toLight: "Switch to light mode" },
+  labels: { toDark = "Switch to dark mode", toLight = "Switch to light mode" } = {},
   className,
   onClick,
   children,
@@ -41,7 +41,7 @@ export function ModeToggle({
     <button
       type="button"
       aria-pressed={dark}
-      aria-label={dark ? labels.toLight : labels.toDark}
+      aria-label={dark ? toLight : toDark}
       data-state={dark ? "dark" : "light"}
       className={cn("mode-toggle", className)}
       onClick={(event) => {
