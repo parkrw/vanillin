@@ -279,7 +279,10 @@ export function Composer({
     savedRange.current = null
     setFormats([])
     unvisited.current = document.activeElement !== box
-    if (!formatting) return show(plainMessage(plainText(text, format)))
+    if (!formatting) {
+      box.value = plainText(text, format)
+      return show(plainMessage(box.value))
+    }
     box.replaceChildren(buildLines(format === RICH_TEXT_FORMAT ? text : literalText(text)))
     describeItems()
     show(readBox())
@@ -360,7 +363,8 @@ export function Composer({
         return
       }
       const held = latest.current.text.trimEnd()
-      write(plainMessage(held ? `${held}\n\n${text}` : text))
+      box.value = held ? `${held}\n\n${text}` : text
+      changed()
     },
   }))
 

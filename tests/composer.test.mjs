@@ -980,6 +980,32 @@ export default async function run({ page, baseUrl, repoRoot, engine, test, eq, n
       })
     })
 
+    // One evaluate, so nothing renders between the call and the key.
+    await test(`${kind}: a key pressed right after append() lands after the appended text`, async () => {
+      await withComposer({ formatting, draftKey: "k", draft: { key: "k", value: { owner: null, text: "one" } } }, async () => {
+        await page.evaluate(() => {
+          window.__cp.ref.current.focus()
+          window.__cp.ref.current.append("two")
+          document.execCommand("insertText", false, "!")
+        })
+        eq((await held()).text, formatting ? "one!\n\ntwo" : "one\n\ntwo!")
+      })
+    })
+
+    await test(`${kind}: a key pressed right after a send is accepted starts the next message`, async () => {
+      await withComposer({ formatting, answer: "wait", draftKey: "k" }, async () => {
+        await box.click()
+        await type("first")
+        await box.press(`${chord}+Enter`)
+        await page.evaluate(async () => {
+          window.__cp.answers.shift().resolve(true)
+          for (let i = 0; i < 50 && sessionStorage.getItem("k"); i++) await null
+          document.execCommand("insertText", false, "next")
+        })
+        eq((await held()).text, "next")
+      })
+    })
+
     await test(`${kind}: keys pressed while an IME is composing are its own`, async () => {
       await withComposer({ formatting }, async () => {
         await box.click()
