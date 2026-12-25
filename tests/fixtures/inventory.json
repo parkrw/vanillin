@@ -672,6 +672,7 @@
       "YAxis",
       "ZAxis",
       "collect",
+      "rowsOf",
       "surfaceA11y",
       "useActiveIndex",
       "useChart",
