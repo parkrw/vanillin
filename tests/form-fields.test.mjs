@@ -500,22 +500,6 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
     })
   })
 
-  await test("a control id derived from formItemId mounts once and takes the label", async () => {
-    await mount(FORM_MODULES, ({ h, kit }) => () => {
-      const { control } = kit.useForm({ defaultValues: { q: "" } })
-      return h(kit.Form, null,
-        h(kit.FormFieldBinding, {
-          control,
-          name: "q",
-          label: "Q",
-          render: ({ field, formItemId }) => h(kit.FormControl, { as: "input", id: `${formItemId}-input`, ...field }),
-        }))
-    }, async ({ at }) => {
-      eq(await at("input").evaluate((el) => /-form-item-input$/.test(el.id)), true)
-      eq(await at("input").evaluate((el) => el.labels.length), 1)
-    })
-  })
-
   await test("a bound field's id that changes or goes away keeps the label wired", async () => {
     await mount(FORM_MODULES, ({ React, h, kit, probe }) => () => {
       const { control } = kit.useForm({ defaultValues: { text: "", check: false } })

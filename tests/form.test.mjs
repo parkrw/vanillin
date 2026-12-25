@@ -334,12 +334,43 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
   })
 
   /* ────────────────────────────────────────────────────────────────── */
-  /*  A caller's id and aria-describedby                               */
+  /*  FormItem's controlId and a caller's aria-describedby             */
   /* ────────────────────────────────────────────────────────────────── */
 
   const mount = mounter({ page, repoRoot })
 
-  await test("a caller's id and aria-describedby leave the control wired, through `as` and as a child", async () => {
+  await test("a FormItem's controlId is the control's id and its label's, as it changes and goes away", async () => {
+    await mount(["ui/form/form.jsx", "ui/input/input.jsx"], ({ React, h, kit, probe }) => () => {
+      const [id, setId] = React.useState("one")
+      probe.setId = setId
+      const field = (name, control) =>
+        h(kit.FormField, { key: name, name },
+          h(kit.FormItem, { controlId: id && `${name}-${id}` }, h(kit.FormLabel, null, name), control))
+      return [
+        field("as", h(kit.FormControl, { as: kit.Input })),
+        field("child", h(kit.FormControl, null, h(kit.Input))),
+      ]
+    }, async ({ at }) => {
+      for (const id of ["one", "two", undefined, "three"]) {
+        await page.evaluate(async (id) => {
+          window.__probe.setId(id)
+          await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+        }, id)
+        for (const [i, name] of ["as", "child"].entries()) {
+          const input = at("input").nth(i)
+          const given = await input.getAttribute("id")
+          if (id) eq(given, `${name}-${id}`)
+          else eq(/-form-item$/.test(given), true, `${name}: the generated id is back`)
+          eq(await input.evaluate((el) => document.getElementById(el.id) === el), true, `${name}: the id finds the control`)
+          eq(await input.evaluate((el) => el.labels.length), 1, `${name}: one label names the control`)
+          await at("label").nth(i).click()
+          eq(await input.evaluate((el) => el === document.activeElement), true, `${name}: a click on the label focuses it`)
+        }
+      }
+    })
+  })
+
+  await test("a caller's aria-describedby joins the description and the error, through `as` and around a child", async () => {
     await mount(["ui/form/form.jsx", "ui/input/input.jsx"], ({ h, kit }) => () => {
       const field = (name, control) =>
         h(kit.FormField, { name }, h(kit.FormItem, null,
@@ -351,149 +382,26 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
       return h(kit.Form, { form: { formState: { errors } } },
         h("p", { id: "hint" }, "Hint"),
         h("p", { id: "outer" }, "Outer"),
-        field("as", h(kit.FormControl, { as: kit.Input, id: "x-as", "aria-describedby": "hint" })),
-        field("child", h(kit.FormControl, { "aria-describedby": "outer" }, h(kit.Input, { id: "x-child", "aria-describedby": "hint" }))),
-        field("wrap", h(kit.FormControl, { id: "x-wrap", "aria-describedby": "hint" }, h(kit.Input))),
-        field("valid", h(kit.FormControl, { as: kit.Input, id: "x-valid", "aria-describedby": "hint" })))
+        field("as", h(kit.FormControl, { as: kit.Input, "aria-describedby": "hint" })),
+        field("child", h(kit.FormControl, { "aria-describedby": "outer" }, h(kit.Input, { "aria-describedby": "hint" }))),
+        field("valid", h(kit.FormControl, { as: kit.Input, "aria-describedby": "hint" })))
     }, async ({ at }) => {
-      const described = {
-        as: "Hint | as help | as error",
-        child: "Outer | Hint | child help | child error",
-        wrap: "Hint | wrap help",
-        valid: "Hint | valid help",
-      }
-      for (const [i, name] of Object.keys(described).entries()) {
-        const input = at("input").nth(i)
-        eq(await input.evaluate((el, id) => document.getElementById(id) === el, `x-${name}`), true, `${name}: the caller's id finds the control`)
-        eq(await input.evaluate((el) => el.labels.length), 1, `${name}: one label names the control`)
-        await at("label").nth(i).click()
-        eq(await input.evaluate((el) => el === document.activeElement), true, `${name}: a click on the label focuses it`)
-        eq(
-          await input.evaluate((el) =>
-            el.getAttribute("aria-describedby").split(" ").map((id) => document.getElementById(id)?.textContent).join(" | ")
-          ),
-          described[name],
-          `${name}: the caller's ids, the description's, then an error's`
-        )
-      }
+      eq(
+        await at("input").evaluateAll((inputs) =>
+          inputs
+            .map((el) => el.getAttribute("aria-describedby").split(" ").map((id) => document.getElementById(id)?.textContent).join(" | "))
+            .join("; ")
+        ),
+        "Hint | as help | as error; Outer | Hint | child help | child error; Hint | valid help"
+      )
     })
-  })
-
-  await test("a FormControl's id that changes or goes away keeps the label wired", async () => {
-    await mount(["ui/form/form.jsx", "ui/input/input.jsx"], ({ React, h, kit, probe }) => () => {
-      const [id, setId] = React.useState("one")
-      probe.setId = setId
-      const field = (name, control) =>
-        h(kit.FormField, { key: name, name }, h(kit.FormItem, null, h(kit.FormLabel, null, name), control))
-      return [
-        field("as", h(kit.FormControl, { as: kit.Input, id: id && `as-${id}` })),
-        field("child", h(kit.FormControl, null, h(kit.Input, { id: id && `child-${id}` }))),
-      ]
-    }, async ({ at }) => {
-      const wired = () =>
-        at("input").evaluateAll((inputs) =>
-          inputs.map((el) => `${/-form-item$/.test(el.id) ? "generated" : el.id} ${[...el.labels].map((label) => label.textContent)}`).join()
-        )
-      const setId = (id) => page.evaluate(async (id) => {
-        window.__probe.setId(id)
-        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-      }, id)
-      eq(await wired(), "as-one as,child-one child")
-      await setId("two")
-      eq(await wired(), "as-two as,child-two child")
-      await setId(undefined)
-      eq(await wired(), "generated as,generated child")
-      await setId("three")
-      eq(await wired(), "as-three as,child-three child")
-    })
-  })
-
-  await test("a second control in a FormItem leaves the label on the first", async () => {
-    await mount(["ui/form/form.jsx"], ({ React, h, kit, probe }) => () => {
-      const [first, setFirst] = React.useState("first")
-      probe.setFirst = setFirst
-      const item = (name, id) =>
-        h(kit.FormField, { key: name, name }, h(kit.FormItem, null,
-          h(kit.FormLabel, null, name),
-          h(kit.FormControl, { as: "input", id }),
-          h(kit.FormControl, { as: "input", id: `${name}-second`, "aria-label": "Extension" })))
-      return [item("generated"), item("given", first)]
-    }, async ({ at }) => {
-      const labels = () => at("input").evaluateAll((inputs) => inputs.map((el) => el.labels.length).join())
-      eq(await labels(), "1,0,1,0")
-      await page.evaluate(async () => {
-        window.__probe.setFirst("renamed")
-        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-      })
-      eq(await at("#renamed").count(), 1, "precondition: the first control took its new id")
-      eq(await labels(), "1,0,1,0")
-    })
-  })
-
-  await test("the label goes to the first control in the item, whichever has an id and whenever it mounts", async () => {
-    await mount(["ui/form/form.jsx"], ({ React, h, kit, probe }) => () => {
-      const [state, setState] = React.useState({ shown: true })
-      probe.setState = setState
-      const control = (key, id) => h(kit.FormControl, { key }, h("input", { id, "data-key": key }))
-      const item = (name, second) => {
-        const phone = state.shown && control("phone", `${name}-phone`)
-        return h(kit.FormField, { key: name, name }, h(kit.FormItem, null,
-          h(kit.FormLabel, null, name),
-          state.swapped ? [second, phone] : [phone, second]))
-      }
-      return [item("bare", control("ext")), item("given", control("ext", "own-ext"))]
-    }, async ({ at }) => {
-      const labeled = async (state) => {
-        await page.evaluate(async (state) => {
-          window.__probe.setState(state)
-          await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-        }, state)
-        return at("input").evaluateAll((inputs) => inputs.map((el) => `${el.dataset.key} ${el.labels.length}`).join())
-      }
-      eq(await labeled({ shown: true }), "phone 1,ext 0,phone 1,ext 0")
-      eq(await labeled({ shown: false }), "ext 1,ext 1")
-      eq(await labeled({ shown: true }), "phone 1,ext 0,phone 1,ext 0", "a first control that mounts late takes the label")
-      eq(await labeled({ shown: true, swapped: true }), "ext 1,phone 0,ext 1,phone 0", "so does one moved ahead")
-    })
-  })
-
-  await test("the label names the first of two controls in a shadow root", async () => {
-    const labels = await page.evaluate(async (formUrl) => {
-      const pick = (module) => (module.createElement || module.createRoot ? module : module.default)
-      const { createElement: h } = pick(await import("/@id/react"))
-      const { createRoot } = pick(await import("/@id/react-dom/client"))
-      const kit = await import(formUrl)
-      const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
-      const host = document.body.appendChild(document.createElement("div"))
-      const container = host.attachShadow({ mode: "open" }).appendChild(document.createElement("div"))
-      const root = createRoot(container)
-      root.render(
-        h(kit.FormField, { name: "range" }, h(kit.FormItem, null,
-          h(kit.FormLabel, null, "Dates"),
-          h(kit.FormControl, null, h("input", { id: "own-from" })),
-          h(kit.FormControl, null, h("input", { id: "own-to" })))))
-      while (!container.querySelector("input")) await frame()
-      await frame()
-      await frame()
-      const counts = [...container.querySelectorAll("input")].map((el) => el.labels.length).join()
-      root.unmount()
-      host.remove()
-      return counts
-    }, `/@fs/${repoRoot.replace(/^\//, "")}ui/form/form.jsx`)
-    eq(labels, "1,0")
   })
 
   await test("a FormControl outside a FormItem keeps the caller's id and aria-describedby", async () => {
-    await mount(["ui/form/form.jsx", "ui/input/input.jsx"], ({ h, kit }) => () => {
-      const own = (id) => ({ id, "aria-describedby": "hint" })
-      return h(kit.FormField, { name: "bare" },
-        h(kit.FormControl, { as: kit.Input, ...own("x-as") }),
-        h(kit.FormControl, null, h(kit.Input, own("x-child"))))
-    }, async ({ at }) => {
-      eq(
-        await at("input").evaluateAll((inputs) => inputs.map((el) => `${el.id} ${el.getAttribute("aria-describedby")}`).join()),
-        "x-as hint,x-child hint"
-      )
+    await mount(["ui/form/form.jsx", "ui/input/input.jsx"], ({ h, kit }) => () =>
+      h(kit.FormField, { name: "bare" }, h(kit.FormControl, { as: kit.Input, id: "own", "aria-describedby": "hint" })),
+    async ({ at }) => {
+      eq(await at("input").evaluate((el) => `${el.id} ${el.getAttribute("aria-describedby")}`), "own hint")
     })
   })
 }

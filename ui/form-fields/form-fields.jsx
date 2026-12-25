@@ -69,13 +69,12 @@ function useBoundControl(control, name) {
  *
  * `render` receives `{ field, fieldState, formItemId, labelId }`. Wrap the
  * control in `<FormControl>` yourself — that is what stamps `id`,
- * `aria-describedby` and `aria-invalid` onto it. `id` is the control's id,
- * which the label follows.
+ * `aria-describedby` and `aria-invalid` onto it.
  */
 export function FormFieldBinding({ name, id, className, grouped, ...props }) {
   return (
     <FormField name={name}>
-      <FormItem className={cn("form-field", className)} grouped={grouped} controlId={id}>
+      <FormItem className={cn("form-field", className)} controlId={id} grouped={grouped}>
         <BoundField name={name} {...props} />
       </FormItem>
     </FormField>
@@ -142,6 +141,7 @@ function BoundField({
 
 export function TextField({
   name,
+  id,
   control,
   label,
   description,
@@ -151,7 +151,7 @@ export function TextField({
   return (
     <FormFieldBinding
       name={name}
-      id={props.id}
+      id={id}
       control={control}
       label={label}
       description={description}
@@ -163,6 +163,7 @@ export function TextField({
 
 export function TextareaField({
   name,
+  id,
   control,
   label,
   description,
@@ -172,7 +173,7 @@ export function TextareaField({
   return (
     <FormFieldBinding
       name={name}
-      id={props.id}
+      id={id}
       control={control}
       label={label}
       description={description}
@@ -199,6 +200,7 @@ export function TextareaField({
  */
 export function SelectField({
   name,
+  id,
   control,
   label,
   description,
@@ -214,7 +216,7 @@ export function SelectField({
     <FormFieldBinding
       controlled
       name={name}
-      id={props.id}
+      id={id}
       control={control}
       label={label}
       description={description}
@@ -254,6 +256,7 @@ export function SelectField({
 
 export function CheckboxField({
   name,
+  id,
   control,
   label,
   description,
@@ -266,7 +269,7 @@ export function CheckboxField({
       controlled
       layout="inline"
       name={name}
-      id={props.id}
+      id={id}
       control={control}
       label={label}
       description={description}
@@ -287,6 +290,7 @@ export function CheckboxField({
 
 export function SwitchField({
   name,
+  id,
   control,
   label,
   description,
@@ -299,7 +303,7 @@ export function SwitchField({
       controlled
       layout="inline"
       name={name}
-      id={props.id}
+      id={id}
       control={control}
       label={label}
       description={description}
@@ -327,6 +331,7 @@ export function SwitchField({
  */
 export function RadioGroupField({
   name,
+  id,
   control,
   label,
   description,
@@ -340,7 +345,7 @@ export function RadioGroupField({
       controlled
       grouped
       name={name}
-      id={props.id}
+      id={id}
       control={control}
       label={label}
       description={description}

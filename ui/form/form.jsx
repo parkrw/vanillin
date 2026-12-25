@@ -4,11 +4,8 @@ import {
   createContext,
   createElement,
   useActionState,
-  useCallback,
   useContext,
   useId,
-  useLayoutEffect,
-  useState,
 } from "react"
 import { useFormStatus } from "react-dom"
 import { cn } from "../../lib/cn.js"
@@ -40,10 +37,12 @@ export function useFormField() {
   }
 
   const { name } = field
-  const { id, formItemId, grouped = false } = item || {}
+  const { id, controlId, grouped = false } = item || {}
   const raw = getByPath(form?.formState?.errors, name)
   const error =
     raw && typeof raw === "object" && "message" in raw ? raw : undefined
+
+  const formItemId = controlId || (id ? `${id}-form-item` : undefined)
 
   return {
     name,
@@ -111,28 +110,13 @@ export function FormField({ name, children }) {
  * labelable one — `<div role="radiogroup">`, a fieldset-alike. `<label for>`
  * cannot bind to those, so the wiring switches to `aria-labelledby`. It has to
  * be declared here: only an ancestor can tell `FormLabel` what the control
- * will turn out to be.
- *
- * `controlId` is the control's id, known here so that the label's `for` is
- * right in server HTML. An `id` on the control itself arrives in an effect.
+ * will turn out to be. So does `controlId`, the control's id: an `id` on the
+ * control itself comes too late for the label.
  */
 export function FormItem({ className, grouped = false, controlId, ...props }) {
   const id = useId()
-  const formItemId = controlId || `${id}-form-item`
-  const [controlIds] = useState(() => new Map())
-  const [labelFor, setLabelFor] = useState()
-  const trackControl = useCallback((key, id) => {
-    if (id) controlIds.set(key, id)
-    else controlIds.delete(key)
-    const ids = [...controlIds.values()]
-    // querySelector answers in document order, so the label takes the first.
-    // It finds nothing in a shadow root, where the first to mount stands in.
-    const selector = ids.map((id) => `#${CSS.escape(id)}`).join()
-    const first = (ids.length > 1 && document.querySelector(selector)?.id) || ids[0]
-    setLabelFor(first === formItemId ? undefined : first)
-  }, [controlIds, formItemId])
   return (
-    <FormItemContext.Provider value={{ id, grouped, formItemId, labelFor, trackControl }}>
+    <FormItemContext.Provider value={{ id, controlId, grouped }}>
       <div className={cn("form-item", className)} {...props} />
     </FormItemContext.Provider>
   )
@@ -142,10 +126,9 @@ export function FormItem({ className, grouped = false, controlId, ...props }) {
 
 export function FormLabel({ className, ...props }) {
   const { formItemId, labelId, grouped, error } = useFormField()
-  const { labelFor } = useContext(FormItemContext) || {}
   return (
     <Label
-      htmlFor={grouped ? undefined : labelFor || formItemId}
+      htmlFor={grouped ? undefined : formItemId}
       id={grouped ? labelId : undefined}
       className={cn("form-label", error && "form-label--error", className)}
       data-error={error ? "" : undefined}
@@ -159,15 +142,8 @@ export function FormLabel({ className, ...props }) {
 export function FormControl({ as: Component, children, ...props }) {
   const { formItemId, formDescriptionId, formMessageId, labelId, grouped, error } =
     useFormField()
-  const { trackControl } = useContext(FormItemContext) || {}
-  const key = useId()
 
   const child = Component ? null : Children.only(children)
-  const id = child?.props.id || props.id || formItemId
-
-  // No deps: a control moved among its siblings changes no value of its own.
-  useLayoutEffect(() => trackControl?.(key, id))
-  useLayoutEffect(() => () => trackControl?.(key), [trackControl, key])
 
   const describedBy =
     [
@@ -179,15 +155,20 @@ export function FormControl({ as: Component, children, ...props }) {
       .filter(Boolean)
       .join(" ") || undefined
 
-  const ids = { id, "aria-describedby": describedBy }
   const ariaProps = {
+    id: formItemId,
+    "aria-describedby": describedBy,
     "aria-invalid": error ? true : undefined,
     // A grouped control gets no `<label for>`, so name it from the label.
     "aria-labelledby": grouped ? labelId : undefined,
   }
 
-  if (child) return cloneElement(child, { ...ariaProps, ...ids })
-  return createElement(Component, { ...ariaProps, ...props, ...ids }, children)
+  if (child) return cloneElement(child, ariaProps)
+  return createElement(
+    Component,
+    { ...ariaProps, ...props, "aria-describedby": describedBy },
+    children
+  )
 }
 
 /* ── FormDescription ──────────────────────────────────────────────── */
