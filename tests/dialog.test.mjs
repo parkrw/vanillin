@@ -724,6 +724,23 @@ export default async function run({ page, baseUrl, test, eq, repoRoot, engine })
     })
   }
 
+  await test("focus stays put in a nested dialog when the one around it is shown again", async () => {
+    await mount(["ui/dialog/dialog.jsx"], ({ h, kit }) => () =>
+      h(kit.Dialog, { open: true },
+        h(kit.DialogContent, { id: "outer", "aria-label": "Outer" },
+          h(kit.Dialog, { open: true },
+            h(kit.DialogContent, { id: "inner", "aria-label": "Inner" },
+              h("input", { id: "first" }), h("input", { id: "second" }))))),
+    async () => {
+      await page.locator("#second").focus()
+      eq(await page.evaluate(() => document.activeElement.id), "second", "precondition: the second field holds focus")
+      await forceClose("#outer")
+      await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 60)))
+      eq(await page.locator("#probe dialog:modal").count(), 2, "precondition: both are modal")
+      eq(await page.evaluate(() => document.activeElement.id), "second")
+    })
+  })
+
   await test("a nested dialog's close is heard while a lower dialog is shown again", async () => {
     await mount(["ui/dialog/dialog.jsx"], ({ h, kit, log }) => () =>
       h("div", null,
@@ -764,9 +781,13 @@ export default async function run({ page, baseUrl, test, eq, repoRoot, engine })
           return el.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2))
         })
       eq(await onTop(), true, "precondition: the callout is on top")
+      const holdsFocus = () => page.evaluate(() => document.activeElement.matches(".tour-callout button:last-of-type"))
+      await page.locator("#outer .tour-callout button:last-of-type").last().focus()
+      eq(await holdsFocus(), true, "precondition: a button in the callout holds focus")
       await forceClose("#outer")
       eq(await page.locator("#outer:modal").count(), 1, "precondition: the dialog is shown again")
       eq(await onTop(), true, "the callout is still on top")
+      eq(await holdsFocus(), true, "and keeps focus")
     })
   })
 

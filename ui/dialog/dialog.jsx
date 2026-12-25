@@ -24,8 +24,8 @@ function showStack() {
   const dialogs = stack.filter((dialog) => dialog.isConnected && dialog.dataset.state === "open")
   const lowest = dialogs.findIndex((dialog) => !dialog.matches(":modal"))
   if (lowest < 0) return
-  for (const dialog of dialogs.slice(lowest)) {
-    const focused = lastFocused.get(dialog)
+  const raised = dialogs.slice(lowest).map((dialog) => [dialog, lastFocused.get(dialog)])
+  for (const [dialog, focused] of raised) {
     if (dialog.matches(":modal")) {
       const swallow = (event) => {
         if (event.target !== dialog) return
@@ -37,11 +37,11 @@ function showStack() {
     }
     dialog.removeAttribute("open")
     dialog.showModal()
-    focused?.focus({ preventScroll: true })
     for (const layer of dialog.querySelectorAll('[popover="manual"]:popover-open')) {
       layer.hidePopover()
       layer.showPopover()
     }
+    focused?.focus({ preventScroll: true })
   }
 }
 
