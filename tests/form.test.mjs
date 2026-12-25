@@ -430,6 +430,33 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
     })
   })
 
+  await test("the label goes to the first control in the item, whichever has an id and whenever it mounts", async () => {
+    await mount(["ui/form/form.jsx"], ({ React, h, kit, probe }) => () => {
+      const [state, setState] = React.useState({ shown: true })
+      probe.setState = setState
+      const control = (key, id) => h(kit.FormControl, { key }, h("input", { id, "data-key": key }))
+      const item = (name, second) => {
+        const phone = state.shown && control("phone", `${name}-phone`)
+        return h(kit.FormField, { key: name, name }, h(kit.FormItem, null,
+          h(kit.FormLabel, null, name),
+          state.swapped ? [second, phone] : [phone, second]))
+      }
+      return [item("bare", control("ext")), item("given", control("ext", "own-ext"))]
+    }, async ({ at }) => {
+      const labeled = async (state) => {
+        await page.evaluate(async (state) => {
+          window.__probe.setState(state)
+          await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+        }, state)
+        return at("input").evaluateAll((inputs) => inputs.map((el) => `${el.dataset.key} ${el.labels.length}`).join())
+      }
+      eq(await labeled({ shown: true }), "phone 1,ext 0,phone 1,ext 0")
+      eq(await labeled({ shown: false }), "ext 1,ext 1")
+      eq(await labeled({ shown: true }), "phone 1,ext 0,phone 1,ext 0", "a first control that mounts late takes the label")
+      eq(await labeled({ shown: true, swapped: true }), "ext 1,phone 0,ext 1,phone 0", "so does one moved ahead")
+    })
+  })
+
   await test("a FormControl outside a FormItem keeps the caller's id and aria-describedby", async () => {
     await mount(["ui/form/form.jsx", "ui/input/input.jsx"], ({ h, kit }) => () => {
       const own = (id) => ({ id, "aria-describedby": "hint" })

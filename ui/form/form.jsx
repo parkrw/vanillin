@@ -119,16 +119,21 @@ export function FormField({ name, children }) {
 export function FormItem({ className, grouped = false, controlId, ...props }) {
   const id = useId()
   const formItemId = controlId || `${id}-form-item`
-  // Each FormControl's own id, undefined for one that takes formItemId.
-  const [controls] = useState(() => new Map())
+  const [controlIds] = useState(() => new Map())
   const [labelFor, setLabelFor] = useState()
-  const trackControls = useCallback((change) => {
-    change(controls)
-    const ids = [...controls.values()]
-    setLabelFor(ids.every(Boolean) ? ids[0] : undefined)
-  }, [controls])
+  const trackControl = useCallback((key, id) => {
+    if (id) controlIds.set(key, id)
+    else controlIds.delete(key)
+    const ids = [...controlIds.values()]
+    // querySelector answers in document order, so the label takes the first.
+    const first =
+      ids.length > 1
+        ? document.querySelector(ids.map((id) => `#${CSS.escape(id)}`).join())?.id
+        : ids[0]
+    setLabelFor(first === formItemId ? undefined : first)
+  }, [controlIds, formItemId])
   return (
-    <FormItemContext.Provider value={{ id, grouped, formItemId, labelFor, trackControls }}>
+    <FormItemContext.Provider value={{ id, grouped, formItemId, labelFor, trackControl }}>
       <div className={cn("form-item", className)} {...props} />
     </FormItemContext.Provider>
   )
@@ -155,21 +160,15 @@ export function FormLabel({ className, ...props }) {
 export function FormControl({ as: Component, children, ...props }) {
   const { formItemId, formDescriptionId, formMessageId, labelId, grouped, error } =
     useFormField()
-  const { trackControls } = useContext(FormItemContext) || {}
+  const { trackControl } = useContext(FormItemContext) || {}
   const key = useId()
 
   const child = Component ? null : Children.only(children)
   const id = child?.props.id || props.id || formItemId
-  const ownId = id === formItemId ? undefined : id
 
-  useLayoutEffect(() => {
-    trackControls?.((controls) => controls.set(key, ownId))
-  }, [trackControls, key, ownId])
-  // Apart from the effect above: a control whose id changes keeps its place.
-  useLayoutEffect(
-    () => () => trackControls?.((controls) => controls.delete(key)),
-    [trackControls, key]
-  )
+  // No deps: a control moved among its siblings changes no value of its own.
+  useLayoutEffect(() => trackControl?.(key, id))
+  useLayoutEffect(() => () => trackControl?.(key), [trackControl, key])
 
   const describedBy =
     [
