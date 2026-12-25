@@ -32,6 +32,7 @@ const TONES = {
   success: "var(--success)",
   warning: "var(--tile-chart-warning)",
   destructive: "var(--destructive)",
+  error: "var(--destructive)",
   info: "var(--info)",
   muted: "var(--muted-foreground)",
 }
@@ -318,15 +319,14 @@ function trendDomain(columns, max) {
 
 export function TileChartTrend({ points, series, labels, title, unit = "", max, thresholds, type = "monotone", className, "aria-label": ariaLabel, ...props }) {
   const id = `tile-chart-${useId().replace(/[^\w-]/g, "")}`
-  const drawn = series ?? [{ pts: points }]
-  const length = Math.max(0, ...drawn.map((item) => item.pts?.length ?? 0))
+  const drawn = (series ?? [{ points }]).map(({ name, points, pts }) => ({ name, pts: points ?? pts ?? [] }))
+  const length = Math.max(0, ...drawn.map(({ pts }) => pts.length))
   const banded = thresholds?.length === 2 && thresholds.every(isNum)
-  const lines = drawn.map((item, i) => {
-    const pts = item.pts ?? []
+  const lines = drawn.map(({ name, pts }, i) => {
     const readings = [...Array(length - pts.length).fill(null), ...pts].map((v) => (isNum(v) ? v : null))
     const own = `var(--chart-${(i % PALETTE_SIZE) + 1})`
     return {
-      name: item.name,
+      name,
       readings,
       latest: readings.findLastIndex(isNum),
       colorOf: (v) => (banded ? TONES[bandOf(v, thresholds)] : own),

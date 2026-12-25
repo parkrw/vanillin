@@ -66,7 +66,8 @@ import "./ui/progress/progress.css"
         <h3>Indeterminate</h3>
         <p>
           Omit <code>value</code> (or pass <code>null</code>) for an
-          indeterminate bar. The component sets{" "}
+          indeterminate bar. A value that is not a finite number, such as the{" "}
+          <code>NaN</code> of 0 / 0, reads the same way. The component sets{" "}
           <code>data-state=&quot;indeterminate&quot;</code> and drops{" "}
           <code>aria-valuenow</code>, signalling that progress cannot be
           determined.
@@ -243,8 +244,21 @@ import "./ui/progress/progress.css"
         </ComponentPreview>
       </section>
 
+      <section className="pg-section">
+        <h3>Right to left</h3>
+        <p>The fill grows from the right in right-to-left text, and the indeterminate sweep runs leftward.</p>
+        <ComponentPreview code={`<div dir="rtl"><Progress value={25} aria-label="Quota" /></div>`}>
+          <div data-pg="progress-rtl" dir="rtl" style={{ width: "60%", display: "flex", flexDirection: "column", gap: "1rem" }}>
+            <Progress value={25} aria-label="Right to left, a quarter" />
+            <Progress value={0} aria-label="Right to left, empty" />
+            <Progress value={100} aria-label="Right to left, complete" />
+            <Progress aria-label="Right to left, indeterminate" />
+          </div>
+        </ComponentPreview>
+      </section>
+
       <ApiReference props={[
-        { name: "value", type: "number | null", description: "Current progress value. Omit or pass null for indeterminate." },
+        { name: "value", type: "number | null", description: "Current progress value. Omitted, null or not a finite number is indeterminate." },
         { name: "max", type: "number", default: "100", description: "Maximum value" },
         { name: "glow", type: "boolean", default: "false", description: "Breathing halo in the bar's own colour (static under reduced motion)" },
         { name: "tone", type: '"success" | "warning" | "error"', description: "Paints the bar, its track and its glow in the matching status colour, through a progress--<tone> class. Unset keeps the default colour" },

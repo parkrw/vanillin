@@ -1,7 +1,7 @@
 import { cn } from "../../lib/cn.js"
 
 /**
- * Determinate when `value` is a number, indeterminate when null/undefined.
+ * Determinate when `value` is a finite number, indeterminate otherwise.
  *
  * `glow` breathes a halo in the bar's own colour on a fixed 2s loop, for the
  * one bar on a page that means "live". Reduced motion leaves it static.
@@ -16,7 +16,7 @@ import { cn } from "../../lib/cn.js"
  * indicator off the track.
  */
 export function Progress({ value, max = 100, glow = false, tone, className, ...props }) {
-  const isDeterminate = typeof value === "number"
+  const isDeterminate = Number.isFinite(value)
   const percent = isDeterminate ? Math.min(100, Math.max(0, (value / max) * 100 || 0)) : 0
   const state = !isDeterminate ? "indeterminate" : value >= max ? "complete" : "loading"
   return (

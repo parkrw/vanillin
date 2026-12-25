@@ -107,7 +107,8 @@
       ],
       "requires": [],
       "lib": [
-        "cn.js"
+        "cn.js",
+        "compose-refs.js"
       ]
     },
     "badge": {

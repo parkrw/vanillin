@@ -36,8 +36,8 @@ const spend = [980, 1050, 1120, 1210, 1180, 1240]
 const dollars = (v) => (v < 0 ? "-" : "") + "$" + Math.abs(v).toLocaleString("en-US")
 const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 const traffic = [
-  { name: "Out", pts: [12, 14, 11, 16, 15, 18, 10] },
-  { name: "In", pts: [5, 6, 4, 7, 6, 8, 5] },
+  { name: "Out", points: [12, 14, 11, 16, 15, 18, 10] },
+  { name: "In", points: [5, 6, 4, 7, 6, 8, 5] },
 ]
 const load = [24, 32, 28, 45, 70, 68, 94, 72]
 const free = [85, 80, 72, 60, 45, 30, 25, 15]
@@ -179,16 +179,16 @@ import "./ui/tile-chart/tile-chart.css"
   unit=" GB"
   labels={["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]}
   series={[
-    { name: "Out", pts: [12, 14, 11, 16, 15, 18, 10] },
-    { name: "In", pts: [5, 6, 4, 7, 6, 8, 5] },
+    { name: "Out", points: [12, 14, 11, 16, 15, 18, 10] },
+    { name: "In", points: [5, 6, 4, 7, 6, 8, 5] },
   ]}
 />
 <TileChartTrend title="Copies" type="linear" points={[1, 3, null, 4, 2, null]} />
-<TileChartTrend title="Restores" series={[{ name: "web", pts: [1, 2, 3] }, { name: "db", pts: [2, 1] }]} />`}>
+<TileChartTrend title="Restores" series={[{ name: "web", points: [1, 2, 3] }, { name: "db", points: [2, 1] }]} />`}>
           <div data-pg="tile-trend" style={row}>
             <TileChartTrend title="GB a day" unit=" GB" labels={days} series={traffic} />
             <TileChartTrend title="Copies" type="linear" points={[1, 3, null, 4, 2, null]} />
-            <TileChartTrend title="Restores" series={[{ name: "web", pts: [1, 2, 3] }, { name: "db", pts: [2, 1] }]} />
+            <TileChartTrend title="Restores" series={[{ name: "web", points: [1, 2, 3] }, { name: "db", points: [2, 1] }]} />
           </div>
         </ComponentPreview>
       </section>
@@ -338,7 +338,7 @@ const diskConfig = {
         { name: "className, style", type: "string, object", description: "On the chart's box. --tile-chart-size sizes a ring or gauge; --tile-chart-width and --tile-chart-height size a trend or runs, and --tile-chart-height the bars" },
       ]} />
       <ApiReference title="Ring and Legend" props={[
-        { name: "parts", type: "[count, tone, label, text?][]", description: "tone is success, warning, destructive, info or muted; any other reads as muted. text stands in for the count wherever it is read. A count that is not a positive number counts as 0" },
+        { name: "parts", type: "[count, tone, label, text?][]", description: "tone is success, warning, error, info or muted, and destructive is the same red as error; any other reads as muted. text stands in for the count wherever it is read. A count that is not a positive number counts as 0" },
         { name: "lead", type: "boolean", default: "false", description: "Ring only. The center reads the first part's count" },
         { name: "of", type: "boolean", default: "false", description: "Ring only. With lead, the total follows the count" },
         { name: "mixed", type: "boolean", default: "false", description: "Ring only. Leaves the center empty" },
@@ -355,7 +355,7 @@ const diskConfig = {
       ]} />
       <ApiReference title="Trend" props={[
         { name: "points", type: "(number | null)[]", description: "One series, oldest first. Ignored when series is given" },
-        { name: "series", type: "{ name?, pts }[]", description: "Several series, colored from the chart palette in order" },
+        { name: "series", type: "{ name?, points }[]", description: "Several series, colored from the chart palette in order. An item's readings may also come as pts; points wins" },
         { name: "labels", type: "string[]", description: "Heads the tooltip of each point" },
         { name: "unit", type: "string", default: '""', description: "Follows each figure, with its own leading space" },
         { name: "max", type: "number", description: "Runs the scale from zero to max; a reading past either end extends it" },

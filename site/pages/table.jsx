@@ -239,6 +239,44 @@ import "./ui/table/table.css"
         </ComponentPreview>
       </section>
 
+      <section className="pg-section">
+        <h3>Right to left</h3>
+        <p>Headers and cells align to the start edge, so they line up on the right in right-to-left text.</p>
+        <ComponentPreview code={`<div dir="rtl">
+  <Table>
+    <TableHeader>
+      <TableRow>
+        <TableHead>الاسم</TableHead>
+        <TableHead>الحالة</TableHead>
+      </TableRow>
+    </TableHeader>
+    <TableBody>
+      <TableRow>
+        <TableCell>ليلى</TableCell>
+        <TableCell>نشطة</TableCell>
+      </TableRow>
+    </TableBody>
+  </Table>
+</div>`}>
+          <div data-pg="table-rtl" dir="rtl" style={{ width: "100%" }}>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>الاسم</TableHead>
+                  <TableHead>الحالة</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                <TableRow>
+                  <TableCell>ليلى</TableCell>
+                  <TableCell>نشطة</TableCell>
+                </TableRow>
+              </TableBody>
+            </Table>
+          </div>
+        </ComponentPreview>
+      </section>
+
       <ApiReference title="Table" props={[
         { name: "className", type: "string", description: "Additional CSS classes" },
       ]} />

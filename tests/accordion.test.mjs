@@ -206,4 +206,24 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     const trigger = disabled.locator('.accordion-trigger:has-text("Disabled")')
     eq(await trigger.isDisabled(), true)
   })
+
+  await test("a trigger's text aligns to the start edge in either direction", async () => {
+    const read = (trigger) =>
+      trigger.evaluate((el) => {
+        const range = document.createRange()
+        range.selectNode(el.firstChild)
+        const text = range.getBoundingClientRect()
+        const box = el.getBoundingClientRect()
+        const { direction, textAlign } = getComputedStyle(el)
+        return { direction, textAlign, leftGap: text.left - box.left, rightGap: box.right - text.right }
+      })
+    const ltr = await read(single.locator(".accordion-trigger").first())
+    eq(ltr.direction, "ltr", "counter-precondition")
+    eq(["start", "left"].includes(ltr.textAlign), true, ltr.textAlign)
+    eq(ltr.leftGap < 10 && ltr.rightGap > 50, true, JSON.stringify(ltr))
+    const rtl = await read(page.locator('[data-pg="accordion-rtl"] .accordion-trigger'))
+    eq(rtl.direction, "rtl", "precondition")
+    eq(["start", "right"].includes(rtl.textAlign), true, rtl.textAlign)
+    eq(rtl.rightGap < 10 && rtl.leftGap > 50, true, JSON.stringify(rtl))
+  })
 }

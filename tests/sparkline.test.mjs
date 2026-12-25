@@ -6,7 +6,9 @@
 // the svg is always hidden from the accessibility tree, and the colour props
 // reach the part each one names.
 
-export default async function run({ page, baseUrl, test, eq, near }) {
+import { mounter } from "./helpers/mount.mjs"
+
+export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
   await page.goto(`${baseUrl}/#sparkline`)
   const spark = page.locator('[data-pg="spark-default"] .sparkline')
   await spark.waitFor()
@@ -689,5 +691,57 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     } finally {
       await page.emulateMedia({ colorScheme: "light" })
     }
+  })
+
+  const mount = mounter({ page, repoRoot })
+  // The y of the line's vertices, then of the dot, for each set of props.
+  const drawnAt = async (list) => {
+    let out
+    await mount(
+      ["ui/sparkline/sparkline.jsx"],
+      new Function(`return ({ h, kit }) => () => ${JSON.stringify(list)}.map((props, i) => h(kit.Sparkline, { key: i, ...props }))`)(),
+      async () => {
+        out = await page.locator("#probe .sparkline").evaluateAll((svgs) =>
+          svgs.map((svg) => {
+            const d = svg.querySelector(".sparkline-line")?.getAttribute("d") ?? ""
+            const dot = svg.querySelector(".sparkline-dot")
+            return [...[...d.matchAll(/[ML] (-?[\d.]+) (-?[\d.]+)/g)].map((m) => Number(m[2])), ...(dot ? [Number(dot.getAttribute("cy"))] : [])]
+          }),
+        )
+      },
+    )
+    return out
+  }
+  const [TOP, MIDDLE, BOTTOM] = [2, 12, 22]
+  const rows = (got, want, message) => eq(JSON.stringify(got), JSON.stringify(want), message)
+
+  await test("readings below a pinned min run along the bottom, and above a pinned max along the top, on every scale", async () => {
+    for (const scale of ["linear", "sqrt", "log"]) {
+      const [below, above, touching, reached] = await drawnAt([
+        { scale, points: [80, 85, 90], min: 95 },
+        { scale, points: [80, 85, 90], max: 50 },
+        { scale, points: [80, 95], min: 95 },
+        { scale, points: [80, 100], min: 95 },
+      ])
+      rows(below, [BOTTOM, BOTTOM, BOTTOM, BOTTOM], `${scale}: below min`)
+      rows(above, [TOP, TOP, TOP, TOP], `${scale}: above max`)
+      rows(touching, [BOTTOM, BOTTOM, BOTTOM], `${scale}: one reading on min`)
+      rows(reached, [BOTTOM, TOP, TOP], `${scale}: counter-precondition, a reading past min sets the top`)
+    }
+    const [negative] = await drawnAt([{ points: [3, 4], max: -5 }])
+    rows(negative, [TOP, TOP, TOP], "a max below zero")
+  })
+
+  await test("min equal to max puts a reading below it at the bottom, above it at the top and on it in the middle", async () => {
+    const [around, idle, one, none] = await drawnAt([
+      { points: [3, 5, 8], min: 5, max: 5 },
+      { points: [0, 0], min: 0 },
+      { points: [80], min: 95 },
+      { points: [], min: 95 },
+    ])
+    rows(around, [BOTTOM, MIDDLE, TOP, TOP])
+    rows(idle, [MIDDLE, MIDDLE, MIDDLE], "an all-zero series stays level")
+    rows(one, [BOTTOM], "one point is its dot")
+    rows(none, [], "no points draw nothing")
   })
 }

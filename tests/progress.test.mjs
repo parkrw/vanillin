@@ -456,4 +456,61 @@ export default async function run({ page, baseUrl, test, eq, near, repoRoot }) {
       eq(await at(".progress").getAttribute("aria-valuetext"), "0%")
     })
   })
+
+  await test("the fill starts at the right in right-to-left text, and at the left otherwise", async () => {
+    const read = (label) => page.locator(`.progress[aria-label="${label}"]`).evaluate((el) => {
+      const track = el.getBoundingClientRect()
+      const fill = el.firstElementChild.getBoundingClientRect()
+      const left = Math.max(track.left, fill.left)
+      const right = Math.min(track.right, fill.right)
+      return { direction: getComputedStyle(el).direction, filled: Math.max(0, right - left) / track.width, leftGap: (left - track.left) / track.width, rightGap: (track.right - right) / track.width }
+    })
+    const ltr = await read("A third")
+    eq(ltr.direction, "ltr", "counter-precondition")
+    near(ltr.filled, 0.33, 0.01)
+    near(ltr.leftGap, 0, 0.01, "left to right starts at the left")
+    for (const [label, share] of [["Right to left, a quarter", 0.25], ["Right to left, empty", 0], ["Right to left, complete", 1]]) {
+      const rtl = await read(label)
+      eq(rtl.direction, "rtl", `precondition: ${label}`)
+      near(rtl.filled, share, 0.01, label)
+      near(rtl.rightGap, 0, 0.01, `${label}: the fill meets the right edge`)
+      near(rtl.leftGap, 1 - share, 0.01, `${label}: and leaves the left`)
+    }
+  })
+
+  await test("indeterminate: the sweep runs leftward in right-to-left text", async () => {
+    // One frame in a loop jumps back to the start, so the direction is the majority's.
+    const heading = (selector) => page.locator(selector).first().evaluate(async (el) => {
+      const left = () => el.getBoundingClientRect().left
+      let [rightward, leftward] = [0, 0]
+      for (let i = 0, last = left(); i < 40; i++) {
+        await new Promise(requestAnimationFrame)
+        const now = left()
+        if (now > last) rightward++
+        if (now < last) leftward++
+        last = now
+      }
+      return rightward > leftward ? "rightward" : leftward > rightward ? "leftward" : "still"
+    })
+    eq(await heading('[data-pg="progress-indeterminate"] .progress-indicator'), "rightward", "counter-precondition")
+    eq(await heading('.progress[aria-label="Right to left, indeterminate"] .progress-indicator'), "leftward")
+  })
+
+  await test("a value that is not a finite number is indeterminate, names no reading and logs nothing", async () => {
+    const logged = []
+    const listen = (message) => ["error", "warning"].includes(message.type()) && logged.push(message.text())
+    page.on("console", listen)
+    try {
+      await mount(["ui/progress/progress.jsx"], ({ h, kit }) => () => [0 / 0, Infinity, null, 40].map((value, i) => h(kit.Progress, { key: i, value, "aria-label": "Upload" })), async () => {
+        const bars = await page.locator("#probe .progress").evaluateAll((els) =>
+          els.map((el) => [el.dataset.state, el.getAttribute("aria-valuenow"), el.getAttribute("aria-valuetext"), el.dataset.value ?? null]),
+        )
+        const none = ["indeterminate", null, null, null]
+        eq(JSON.stringify(bars), JSON.stringify([none, none, none, ["loading", "40", "40%", "40"]]))
+      })
+    } finally {
+      page.off("console", listen)
+    }
+    eq(JSON.stringify(logged), "[]")
+  })
 }
