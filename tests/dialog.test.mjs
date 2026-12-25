@@ -519,7 +519,9 @@ export default async function run({ page, baseUrl, test, eq, repoRoot, engine })
   await openRoute(page, baseUrl, "dialog")
   await test("a dialog whose owner refuses to close stays modal through five Escapes", async () => {
     await mount(["ui/dialog/dialog.jsx"], held("Dialog", "DialogContent"), async ({ log }) => {
-      await page.locator("#go").click()
+      // Safari does not focus a clicked button, so the keyboard opens it.
+      await page.locator("#go").focus()
+      await page.keyboard.press("Enter")
       await page.waitForSelector("#held:modal")
       const before = await look()
       eq(before.behind, "held", "precondition: the backdrop covers the page")
@@ -570,6 +572,37 @@ export default async function run({ page, baseUrl, test, eq, repoRoot, engine })
       await forceClose("#outer")
       eq(await log(), '["close"]', "asked, and held")
       eq(await page.locator("#outer:modal").count(), 1, "shown again")
+    })
+  })
+
+  await test("a dialog reopened while a native close is still unmounting it is modal again", async () => {
+    await mount(["ui/dialog/dialog.jsx"], held("Dialog", "DialogContent"), async () => {
+      await page.locator("#go").click()
+      await page.waitForSelector("#held:modal")
+      const state = await page.evaluate(() => new Promise((resolve) => {
+        const el = document.querySelector("#held")
+        window.__probe.accept = true
+        new MutationObserver((_, observer) => {
+          observer.disconnect()
+          const closing = `${el.dataset.state} ${el.open}`
+          window.__probe.setOpen(true)
+          setTimeout(() => resolve(`${closing}, ${el.isConnected} ${el.dataset.state} ${el.matches(":modal")}`), 60)
+        }).observe(el, { attributeFilter: ["data-state"] })
+        el.close()
+      }))
+      eq(state, "closed false, true open true")
+    })
+  })
+
+  await test("content of the consumer's own under the class name dialog is left alone", async () => {
+    await mount(["ui/dialog/dialog.jsx"], ({ h, kit }) => () =>
+      h("div", { className: "dialog", "data-state": "open" },
+        h(kit.Dialog, { defaultOpen: true },
+          h(kit.DialogContent, { id: "outer", "aria-label": "Outer" },
+            h("div", { id: "own", className: "dialog", "data-state": "open" }, "Own")))),
+    async () => {
+      eq(await page.locator("#outer:modal").count(), 1, "the dialog inside one is modal")
+      eq(await page.locator("#own").evaluate((el) => getComputedStyle(el).display), "flex", "and one inside it still shows")
     })
   })
 

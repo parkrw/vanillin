@@ -17,7 +17,7 @@
   box-shadow: var(--shadow-lg);
 }
 
-.dialog:not([open]) {
+dialog.dialog:not([open]) {
   display: none;
 }
 

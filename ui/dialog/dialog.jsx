@@ -17,7 +17,7 @@ import { usePartIds } from "../../lib/use-part-ids.js"
 
 const DialogContext = createContext(null)
 const DialogContentContext = createContext(null)
-const UNSHOWN = '.dialog[data-state="open"]:not(:modal)'
+const UNSHOWN = 'dialog.dialog[data-state="open"]:not(:modal)'
 
 /** Internal hook for dialog-recipe reuses that must close through state so
  * the exit animation plays (e.g. drawer swipe-dismiss). */
