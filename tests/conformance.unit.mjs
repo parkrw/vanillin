@@ -1680,7 +1680,7 @@ const INTERNAL_EXPORTS = {
   "lib/format.js": { hasDurationFormat: [] },
   "lib/scroll-lock.js": { lockScroll: [], unlockScroll: [] },
   "lib/use-color-scheme.js": { systemPrefersDark: ["site/color-scheme.js"] },
-  "lib/use-form.js": { setByPath: [], unsetByPath: [] },
+  "lib/use-form.js": { createFormControl: [], setByPath: [], unsetByPath: [] },
 }
 
 // Modules internal whole: every export, and no importer outside the family.
@@ -1747,29 +1747,44 @@ test("internal exports: only their family and the importers listed here take the
   )
 })
 
-test("internal exports: each exists, docs/COMPAT.md names it, and no other module passes it on", () => {
+/** Whether `src` exports `name`, renamed or not, by a list: `export { name as other }`. */
+function passesOn(src, name) {
+  return new RegExp(`\\bexport\\s*\\{[^}]*(?<![\\w$])${name.replace("$", "\\$")}(?![\\w$])[^}]*\\}`).test(blankJsComments(src))
+}
+
+test("internal exports: each exists, docs/COMPAT.md names it, and no importer passes it on", () => {
   const compat = readFileSync(join(repoRoot, "docs", "COMPAT.md"), "utf8")
   const uncovered = /^## What is not covered\n([\s\S]*?)^## /m.exec(compat)?.[1] ?? ""
-  const inventory = buildInventory(repoRoot)
-  const exportsOf = (module) => [...exportNames(readFileSync(join(repoRoot, module), "utf8"), module)]
+  const read = (module) => readFileSync(join(repoRoot, module), "utf8")
+  for (const sample of ["export { useDialog }", "export { useDialog as useOverlay }", 'export {\n  Sheet,\n  useDialog,\n} from "../dialog/dialog.jsx"']) {
+    assert.ok(passesOn(sample, "useDialog"), sample)
+  }
+  for (const sample of ["import { useDialog } from \"../dialog/dialog.jsx\"\nexport { Sheet }", "export { useDialogs }"]) {
+    assert.ok(!passesOn(sample, "useDialog"), sample)
+  }
+
   const problems = []
-  const check = (module, names) => {
-    const home = module.startsWith("ui/") ? module.split("/")[1] : module
-    for (const name of names) {
-      if (!exportsOf(module).includes(name)) problems.push(`${module} does not export ${name}`)
-      for (const [key, entry] of Object.entries(inventory))
-        if (key !== home && entry.exports?.includes(name)) problems.push(`${key} exports ${name}, internal to ${home}`)
+  for (const [module, names] of Object.entries(INTERNAL_EXPORTS)) {
+    const exported = exportNames(read(module), module)
+    for (const [name, importers] of Object.entries(names)) {
+      if (!exported.has(name)) problems.push(`${module} does not export ${name}`)
+      if (!uncovered.includes(`\`${name}\``)) problems.push(`docs/COMPAT.md does not name ${name}`)
+      for (const file of importers) if (passesOn(read(file), name)) problems.push(`${file} exports ${name}, internal to ${module}`)
     }
   }
-  for (const [module, names] of Object.entries(INTERNAL_EXPORTS)) {
-    check(module, Object.keys(names))
-    for (const name of Object.keys(names)) if (!uncovered.includes(`\`${name}\``)) problems.push(`docs/COMPAT.md does not name ${name}`)
-  }
   for (const module of INTERNAL_MODULES) {
-    assert.ok(exportsOf(module).length, `${module} exports nothing`)
-    check(module, exportsOf(module))
+    const exported = exportNames(read(module), module)
+    assert.ok(exported.size, `${module} exports nothing`)
     if (!uncovered.includes(`\`${module}\``)) problems.push(`docs/COMPAT.md does not name ${module}`)
+    const dir = posix.dirname(module)
+    for (const file of sourceFiles(repoRoot, dir).filter((f) => f !== module)) {
+      for (const name of exportNames(read(file), file))
+        if (exported.has(name) && !Object.hasOwn(INTERNAL_EXPORTS[file] ?? {}, name)) problems.push(`${file} exports ${name}, internal to ${module}`)
+    }
   }
+  const held = Object.values(INTERNAL_EXPORTS).flatMap(Object.keys)
+  const documented = [.../^- Internal exports.*$/m.exec(uncovered)[0].matchAll(/`(\w+)`/g)].map((m) => m[1])
+  for (const name of documented) if (!held.includes(name)) problems.push(`docs/COMPAT.md calls ${name} internal and INTERNAL_EXPORTS does not hold it`)
   assert.equal(problems.length, 0, `internal exports:\n  ${problems.join("\n  ")}`)
 })
 

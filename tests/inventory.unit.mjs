@@ -51,6 +51,7 @@ await test("the scanner reads the name each export form gives", () => {
     ["export let $count = 0", ["$count"]],
     ["export { a, b as c }", ["a", "c"]],
     ["export {\n  a,\n  b as c,\n}", ["a", "c"]],
+    ["export const a = 1; export const b = 2", ["a", "b"]],
     ['export { x } from "./x.js"', ["x"]],
     ['export { default as Y } from "./y.js"', ["Y"]],
     ["const tick = /[`/]/g\nexport const a = 1", ["a"]],
