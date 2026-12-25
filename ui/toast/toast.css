@@ -440,7 +440,8 @@
   transition: opacity var(--motion-fast) var(--motion-ease);
 }
 
-.toast:hover .toast-close {
+.toast:hover .toast-close,
+.toast:focus-within .toast-close {
   opacity: 1;
 }
 
