@@ -184,7 +184,7 @@ toast.promise = (promise, opts) => {
   const id = create(opts.loading, undefined, { type: "loading", duration: Infinity, promise })
   const settle = (state, value, type) => {
     const { title, description } = toOptions(typeof state === "function" ? state(value) : state)
-    settleToast(id, promise, { title, description, type, duration: undefined })
+    settleToast(id, promise, { title, description, type, duration: undefined, custom: undefined })
   }
   promise
     .then((result) => settle(opts.success, result, "success"))

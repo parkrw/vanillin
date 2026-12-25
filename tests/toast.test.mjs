@@ -1197,6 +1197,20 @@ export default async function run({ page, baseUrl, test, eq }) {
     await clearAll()
   })
 
+  await test("a promise whose toast shows a custom body still shows its error", async () => {
+    await clearAll()
+    await page.evaluate(() => {
+      const work = new Promise((_, reject) => { window.__toastReject = reject })
+      window.__toast.promise(work, { loading: { title: "Uploading", id: "upload" }, success: "Uploaded", error: "Upload failed" })
+      window.__toast.custom("50% uploaded", { id: "upload", duration: Infinity })
+    })
+    await page.waitForFunction(() => document.querySelector(".toast")?.textContent === "50% uploaded")
+    await page.evaluate(() => window.__toastReject(new Error("offline")))
+    await page.waitForSelector('.toast[data-type="error"]')
+    eq((await page.locator(".toast-title").allTextContents()).join(), "Upload failed", "the failure shows")
+    await clearAll()
+  })
+
   await test("toast() returns a number id as given", async () => {
     await clearAll()
     eq(await page.evaluate(() => window.__toast("Row", { id: 7 }) === 7), true, "returns the id it was given")
