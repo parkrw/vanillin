@@ -22,10 +22,10 @@ There are no ranges to resolve: a project picks a tag (`git -C ~/vanillin checko
 
 | Surface | Covered | Checked by |
 |---|---|---|
-| Components | every export of `ui/**` and its name, every prop's name, accepted values and default, and the arguments each callback receives | review |
+| Components | every export of `ui/**` and its name, every prop's name, accepted values and default, and the arguments each callback receives | the inventory below for export names; review for the rest |
 | Styling hooks | every class in `ui/**/*.css` or in a literal `className` in `ui/**` source, and every `data-*` key, with each literal value, that `ui/**` or `lib/**` source writes | `tests/fixtures/inventory.json`, through `tests/conformance.unit.mjs` and `npm run contracts` |
 | Tokens | the name of every custom property in `styles/globals.css` and `styles/defaults.css`, and the `van.config.json` keys that set them | review |
-| `lib/` | every export's name, parameters, options and return shape | review |
+| `lib/` | every export's name, parameters, options and return shape | the inventory below for export names; review for the rest |
 | Formats | `van.config.json`, the `.van.json` sidecars (component, `lib/` and `styles/`), `registry.json` | `schemaVersion`, and `tests/compat.unit.mjs` against the frozen v1 project |
 | CLI | commands, flags, and exit codes, such as `van diff` exiting 1 when files differ | `tests/cli.unit.mjs` (current behaviour only) |
 
@@ -45,6 +45,7 @@ There are no ranges to resolve: a project picks a tag (`git -C ~/vanillin checko
 - `site/`, `tests/`, `docs/`, and `scripts/` beyond what the CLI imports.
 - The wording of CLI output. It is for people; scripts should read exit codes.
 - `use-form`'s `_`-prefixed members (`control._fields`, `control._values` and the rest) and `createFormControl`. `Controller` reads these members, but it lives in `lib/use-form.js` beside them, so the two always change together, and a conformance rule fails when any other file in `ui/`, `lib/` or `site/` reads one, through `control` or any alias of it. Promoting them to API was rejected: it would freeze the in-place mutation model that the use-form cost and policy work (C22) may need to change. `createFormControl` is exported for tests.
+- Internal exports, which serve the kit's own files and tests: every export of `ui/chart/seam.js` and `ui/composer/composer-dom.js`; `ActiveIndexContext`, `LayoutContext`, `PointerContext`, `collect`, `surfaceA11y`, `useActiveIndex`, `useChart` and `useElementSize`, which `ui/chart/chart.jsx` passes on from the first; `useDialog` and `isBackdropPress` in `ui/dialog`; `useDropdownMenu` in `ui/dropdown-menu`; `PanelSlot` in `ui/panel`; and in `lib/`, `curvePath`, `niceDomain`, `quantile`, `fitText`, `textWidth`, `hasDurationFormat`, `lockScroll`, `unlockScroll`, `systemPrefersDark`, `setByPath` and `unsetByPath`. Any release may rename or remove one. A conformance rule fails when a file in `ui/`, `lib/` or `site/` outside the export's own family imports it, unless the rule lists that file. The family is the component's directory, or the `lib/` file itself.
 - The docs site's `pg-` classes and `data-pg` hooks.
 - TypeScript types: none ship. A generated `.d.ts` joins the covered surface when it lands, and its first release cannot break any covered JavaScript export.
 
@@ -63,10 +64,10 @@ From v0.1.0: a project set up by v0.1.0 has no `lib/.van.json` or `styles/.van.j
 
 ## How it is enforced
 
-- **Inventory.** `npm run contracts` writes every class and `data-*` value into `tests/fixtures/inventory.json`, and the conformance suite fails on any drift from it, so a rename is always a reviewed diff. `npm run contracts` records additions but refuses to drop a name; in a major release, `node scripts/inventory.mjs --write --breaking` records the removal.
+- **Inventory.** `npm run contracts` writes every class, `data-*` value and export name into `tests/fixtures/inventory.json`, and the conformance suite fails on any drift from it, so a rename is always a reviewed diff. `npm run contracts` records additions but refuses to drop a name; in a major release, `node scripts/inventory.mjs --write --breaking` records the removal. Internal exports are recorded with the rest, so removing one takes the same command, in any release.
 - **The frozen v1 project.** `tests/fixtures/compat/v1/` is a consumer's tree as v1 writes it, byte-frozen and never regenerated. `tests/compat.unit.mjs` runs the current CLI against a copy of it: `van build` succeeds, `van diff` tells its edits from the kit's, `van update` brings it forward without clobbering an edit, a later kit's change merges into an edited file, and a format newer than the CLI knows is refused before anything is written. A format bumped without a reader for v1 fails it.
 - **Changelog.** Every pull request adds a `changelog.d/` fragment, and a version bump without its `CHANGELOG.md` section fails CI; `changelog.d/README.md` has the rules.
-- **Gaps.** Component exports and props, token names, `lib/` signatures and CLI flags have no machine check yet. Review holds them, and a generated `.d.ts` would cover the first and third.
+- **Gaps.** Component props, `lib/` signatures, which of a component's files an export is imported from, token names and CLI flags have no machine check yet. Review holds them, and a generated `.d.ts` would cover the first three.
 
 ## Releasing
 

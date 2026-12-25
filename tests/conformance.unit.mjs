@@ -9,7 +9,7 @@
 
 import assert from "node:assert/strict"
 import { readdirSync, readFileSync, existsSync } from "node:fs"
-import { dirname, join } from "node:path"
+import { dirname, join, posix } from "node:path"
 import { fileURLToPath } from "node:url"
 import {
   readManifest,
@@ -19,7 +19,9 @@ import {
   STYLESHEETS,
 } from "../scripts/manifest.mjs"
 import {
+  blankJsComments,
   buildInventory,
+  exportNames,
   readInventory,
   diffInventory,
   inventoryEntries,
@@ -1571,12 +1573,14 @@ test("props-rest: a consumer's ref or handler joins the component's own", () => 
 
 // ── Rule 8: The covered surface (docs/COMPAT.md) ────────────────────
 
-test("inventory: every class and data-* value ui/ ships is in the snapshot, and none has left it", () => {
+test("inventory: every class, data-* value and export the kit ships is in the snapshot, and none has left it", () => {
   const snapshot = readInventory(repoRoot)
   const fresh = buildInventory(repoRoot)
   // Precondition: an empty walk or an unreadable snapshot would diff as clean.
   assert.ok(inventoryEntries(fresh).size > 500, `the inventory walk found ${inventoryEntries(fresh).size} names — is ui/ where it should be?`)
   assert.ok(inventoryEntries(snapshot).size > 500, `${INVENTORY_FILE} holds ${inventoryEntries(snapshot).size} names`)
+  const exported = Object.values(fresh).flatMap((entry) => entry.exports ?? [])
+  assert.ok(exported.length > 500, `the inventory walk found ${exported.length} exports`)
 
   const { added, removed } = diffInventory(snapshot, fresh)
   const problems = []
@@ -1646,6 +1650,127 @@ test("use-form internals: only lib/use-form.js reads control's _ members", () =>
     `use-form's _ internals are private (docs/COMPAT.md); read them only inside ${USE_FORM}, ` +
       `or add a public API there:\n  ${readers.join("\n  ")}`,
   )
+})
+
+// Exports docs/COMPAT.md leaves out of the promise, by the module that gives
+// them, each with the files outside its family that may import it. A ui/
+// module's family is its directory; a lib/ module's is itself.
+const INTERNAL_EXPORTS = {
+  "ui/chart/chart.jsx": {
+    ActiveIndexContext: ["ui/tile-chart/tile-chart.jsx"],
+    LayoutContext: ["ui/tile-chart/tile-chart.jsx"],
+    PointerContext: [],
+    collect: [],
+    surfaceA11y: [],
+    useActiveIndex: [],
+    useChart: [],
+    useElementSize: ["site/pages/home/showcase-data.jsx"],
+  },
+  "ui/dialog/dialog.jsx": {
+    isBackdropPress: ["ui/drawer/drawer.jsx"],
+    useDialog: ["site/demo-video.jsx", "ui/confirm/confirm.jsx", "ui/drawer/drawer.jsx"],
+  },
+  "ui/dropdown-menu/dropdown-menu.jsx": {
+    useDropdownMenu: ["ui/context-menu/context-menu.jsx", "ui/menubar/menubar.jsx"],
+  },
+  "ui/panel/panel.jsx": { PanelSlot: ["ui/glance-row/glance-row.jsx"] },
+  "lib/chart-math.js": { curvePath: [], niceDomain: [] },
+  "lib/chart-stats.js": { quantile: [] },
+  "lib/chart-topology.js": { fitText: [], textWidth: [] },
+  "lib/format.js": { hasDurationFormat: [] },
+  "lib/scroll-lock.js": { lockScroll: [], unlockScroll: [] },
+  "lib/use-color-scheme.js": { systemPrefersDark: ["site/color-scheme.js"] },
+  "lib/use-form.js": { setByPath: [], unsetByPath: [] },
+}
+
+// Modules internal whole: every export, and no importer outside the family.
+const INTERNAL_MODULES = ["ui/chart/seam.js", "ui/composer/composer-dom.js"]
+
+/**
+ * `module name` for each internal export `file` imports from outside its
+ * family, by import, re-export or a dynamic import. An import that takes the
+ * whole module reads as `*`, since any name can be read off it.
+ */
+function internalImports(src, file) {
+  const code = blankJsComments(src)
+  const found = []
+  const read = (specifier, names) => {
+    if (!/^(?:\.\.?|@)\//.test(specifier)) return
+    const path = specifier.startsWith("@/") ? specifier.slice(2) : posix.join(posix.dirname(file), specifier)
+    const module = [...INTERNAL_MODULES, ...Object.keys(INTERNAL_EXPORTS)].find((m) => m === path || m.startsWith(`${path}.`))
+    if (!module || file === module || (module.startsWith("ui/") && posix.dirname(module) === posix.dirname(file))) return
+    for (const name of names) {
+      if (name === "*" || INTERNAL_MODULES.includes(module) || Object.hasOwn(INTERNAL_EXPORTS[module], name)) found.push(`${module} ${name}`)
+    }
+  }
+  for (const [, taken, specifier] of code.matchAll(/\b(?:import|export)\s*(?:[\w$]+\s*,\s*)?(\{[^}]*\}|\*(?:\s*as\s+[\w$]+)?)\s*from\s*["']([^"']+)["']/g)) {
+    read(specifier, taken.startsWith("*") ? ["*"] : taken.slice(1, -1).split(",").map((item) => item.trim().split(/\s+as\s+/)[0]).filter(Boolean))
+  }
+  for (const [, specifier] of code.matchAll(/\bimport\(\s*["'`]([^"'`]+)["'`]/g)) read(specifier, ["*"])
+  return found
+}
+
+test("internal exports: only their family and the importers listed here take them", () => {
+  for (const [src, file, hits] of [
+    ['import { Dialog, useDialog } from "../dialog/dialog.jsx"', "ui/popover/popover.jsx", ["ui/dialog/dialog.jsx useDialog"]],
+    ['import {\n  useDialog as d,\n} from "../dialog/dialog"', "ui/popover/popover.jsx", ["ui/dialog/dialog.jsx useDialog"]],
+    ['export { useDialog } from "../dialog/dialog.jsx"', "ui/popover/popover.jsx", ["ui/dialog/dialog.jsx useDialog"]],
+    ['import * as dialog from "../dialog/dialog.jsx"', "ui/popover/popover.jsx", ["ui/dialog/dialog.jsx *"]],
+    ['export * from "../dialog/dialog.jsx"', "ui/popover/popover.jsx", ["ui/dialog/dialog.jsx *"]],
+    ['const m = await import("@/ui/dialog/dialog.jsx")', "site/app.jsx", ["ui/dialog/dialog.jsx *"]],
+    ['import { ChartContext } from "../chart/seam.js"', "ui/tile-chart/tile-chart.jsx", ["ui/chart/seam.js ChartContext"]],
+    ['import { quantile } from "./chart-stats.js"', "lib/chart-math.js", ["lib/chart-stats.js quantile"]],
+    ['import { Dialog } from "../dialog/dialog.jsx"', "ui/popover/popover.jsx", []],
+    ['// import { useDialog } from "../dialog/dialog.jsx"', "ui/popover/popover.jsx", []],
+    ['import { useDialog } from "./other.jsx"', "ui/popover/popover.jsx", []],
+    ['import { useChart } from "./seam.js"', "ui/chart/funnel.jsx", []],
+  ]) {
+    assert.deepEqual(internalImports(src, file), hits, `${file}: ${src}`)
+  }
+
+  const taken = []
+  for (const top of ["ui", "lib", "site"]) {
+    for (const file of sourceFiles(repoRoot, top)) {
+      for (const hit of internalImports(readFileSync(join(repoRoot, file), "utf8"), file)) taken.push(`${file}: ${hit}`)
+    }
+  }
+  const allowed = Object.entries(INTERNAL_EXPORTS).flatMap(([module, names]) =>
+    Object.entries(names).flatMap(([name, files]) => files.map((file) => `${file}: ${module} ${name}`)),
+  )
+  const unseen = allowed.filter((line) => !taken.includes(line))
+  assert.equal(unseen.length, 0, `listed importers that import nothing internal; drop them from INTERNAL_EXPORTS:\n  ${unseen.join("\n  ")}`)
+  const outside = taken.filter((line) => !allowed.includes(line))
+  assert.equal(
+    outside.length,
+    0,
+    `internal exports (docs/COMPAT.md) taken outside their family; use a covered export, and import it by name:\n  ${outside.join("\n  ")}`,
+  )
+})
+
+test("internal exports: each exists, docs/COMPAT.md names it, and no other module passes it on", () => {
+  const compat = readFileSync(join(repoRoot, "docs", "COMPAT.md"), "utf8")
+  const uncovered = /^## What is not covered\n([\s\S]*?)^## /m.exec(compat)?.[1] ?? ""
+  const inventory = buildInventory(repoRoot)
+  const exportsOf = (module) => [...exportNames(readFileSync(join(repoRoot, module), "utf8"), module)]
+  const problems = []
+  const check = (module, names) => {
+    const home = module.startsWith("ui/") ? module.split("/")[1] : module
+    for (const name of names) {
+      if (!exportsOf(module).includes(name)) problems.push(`${module} does not export ${name}`)
+      for (const [key, entry] of Object.entries(inventory))
+        if (key !== home && entry.exports?.includes(name)) problems.push(`${key} exports ${name}, internal to ${home}`)
+    }
+  }
+  for (const [module, names] of Object.entries(INTERNAL_EXPORTS)) {
+    check(module, Object.keys(names))
+    for (const name of Object.keys(names)) if (!uncovered.includes(`\`${name}\``)) problems.push(`docs/COMPAT.md does not name ${name}`)
+  }
+  for (const module of INTERNAL_MODULES) {
+    assert.ok(exportsOf(module).length, `${module} exports nothing`)
+    check(module, exportsOf(module))
+    if (!uncovered.includes(`\`${module}\``)) problems.push(`docs/COMPAT.md does not name ${module}`)
+  }
+  assert.equal(problems.length, 0, `internal exports:\n  ${problems.join("\n  ")}`)
 })
 
 // ── Run ─────────────────────────────────────────────────────────────
