@@ -163,14 +163,14 @@ export function BulletChart({
   max,
   target,
   bands,
-  layout = "horizontal",
+  orientation = "horizontal",
   axisSize,
   formatter = plain,
   margin,
   ...props
 }) {
   const scale = normalizeScale({ value, min, max })
-  const vertical = layout === "vertical"
+  const vertical = orientation === "vertical"
   const tick = finite(axisSize) ?? (vertical ? 40 : 24)
   const m = { ...DEFAULT_MARGIN, ...margin }
   const given = finite(target)

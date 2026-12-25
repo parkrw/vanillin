@@ -110,15 +110,15 @@ export default function ChartBoxPlotPage() {
       <section className="pg-section">
         <h3>Horizontal</h3>
         <p>
-          <code>layout="horizontal"</code> lists the groups down the left and runs the value axis along the bottom;{" "}
+          <code>orientation="horizontal"</code> lists the groups down the left and runs the value axis along the bottom;{" "}
           <code>whiskerRange</code> moves the fences (at 6 box lengths Alpha's 45 is inside, so it ends the whisker),{" "}
           <code>domain</code> pins the value axis, and an axis size of 0 leaves that axis's labels out.
         </p>
-        <ComponentPreview code={`<BoxPlot data={samples.slice(0, 2)} layout="horizontal" whiskerRange={6} domain={[0, 60]} />
+        <ComponentPreview code={`<BoxPlot data={samples.slice(0, 2)} orientation="horizontal" whiskerRange={6} domain={[0, 60]} />
 <BoxPlot data={samples.slice(0, 2)} valueAxisSize={0} categoryAxisSize={0} />`}>
           <Frame pg="boxplot-horizontal">
             <ChartContainer config={config}>
-              <BoxPlot data={samples.slice(0, 2)} layout="horizontal" whiskerRange={6} domain={[0, 60]} accessibilityLayer aria-label="Latency, horizontal">
+              <BoxPlot data={samples.slice(0, 2)} orientation="horizontal" whiskerRange={6} domain={[0, 60]} accessibilityLayer aria-label="Latency, horizontal">
                 <ChartTooltip content={<ChartTooltipContent />} />
               </BoxPlot>
             </ChartContainer>
@@ -218,7 +218,7 @@ export default function ChartBoxPlotPage() {
           A linked chart with fewer boxes treats a shared index it has no box for as none: the next arrow forward lands on its first box, back on its last.
         </p>
         <ComponentPreview code={`<BoxPlot syncId="range" data={samples} />
-<BoxPlot syncId="range" layout="horizontal" data={samples.slice(0, 2)} />`}>
+<BoxPlot syncId="range" orientation="horizontal" data={samples.slice(0, 2)} />`}>
           <Frame pg="boxplot-sync-big">
             <ChartContainer config={config}>
               <BoxPlot data={samples} syncId="range" accessibilityLayer aria-label="Latency, four groups">
@@ -228,7 +228,7 @@ export default function ChartBoxPlotPage() {
           </Frame>
           <Frame pg="boxplot-sync-small">
             <ChartContainer config={config}>
-              <BoxPlot data={samples.slice(0, 2)} layout="horizontal" syncId="range" accessibilityLayer aria-label="Latency, two groups">
+              <BoxPlot data={samples.slice(0, 2)} orientation="horizontal" syncId="range" accessibilityLayer aria-label="Latency, two groups">
                 <ChartTooltip content={<ChartTooltipContent />} />
               </BoxPlot>
             </ChartContainer>
@@ -270,7 +270,7 @@ export default function ChartBoxPlotPage() {
         { name: "categoryKey / valuesKey", type: "string", default: '"name" / "values"', description: "Fields holding the group name and its samples" },
         { name: "whiskers", type: '"iqr" | "minmax"', default: '"iqr"', description: "Whiskers stop within whiskerRange box lengths of the box, or run to the extremes. Applies to samples only" },
         { name: "whiskerRange", type: "number", default: "1.5", description: "Fence distance in box lengths (the spread between the quartiles); values beyond it are outlier dots" },
-        { name: "layout", type: '"vertical" | "horizontal"', default: '"vertical"', description: "Groups along the bottom, or down the left" },
+        { name: "orientation", type: '"vertical" | "horizontal"', default: '"vertical"', description: "Groups along the bottom, or down the left" },
         { name: "domain / tickCount", type: "[lo, hi] / number", default: '["auto", "auto"] / 5', description: "The value axis; each end is a number or \"auto\"" },
         { name: "categoryGap", type: "number", default: "0.4", description: "Gap between boxes as a fraction of a group's slot" },
         { name: "valueAxisSize / categoryAxisSize", type: "number", default: "48 / 24 (horizontal 24 / 64)", description: "Room for the value labels and the group names, px; 0 leaves that axis's labels out" },

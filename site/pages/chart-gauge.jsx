@@ -70,14 +70,14 @@ export default function ChartGaugePage() {
       <section className="pg-section">
         <h3>Bullet, vertical</h3>
         <p>
-          <code>layout="vertical"</code> stands the scale on end, with the low end at the bottom. A summary supplied
+          <code>orientation="vertical"</code> stands the scale on end, with the low end at the bottom. A summary supplied
           by the page through <code>aria-describedby</code> replaces the generated one.
         </p>
-        <ComponentPreview code={`<BulletChart layout="vertical" value={72} target={85} bands={bands} accessibilityLayer aria-label="Revenue against target, vertical" aria-describedby="bullet-note" />
+        <ComponentPreview code={`<BulletChart orientation="vertical" value={72} target={85} bands={bands} accessibilityLayer aria-label="Revenue against target, vertical" aria-describedby="bullet-note" />
 <p id="bullet-note">Revenue is 72 against a target of 85.</p>`}>
           <Frame pg="bullet-vertical" narrow>
             <ChartContainer style={upright}>
-              <BulletChart layout="vertical" value={72} target={85} bands={bands} accessibilityLayer aria-label="Revenue against target, vertical" aria-describedby="bullet-note" />
+              <BulletChart orientation="vertical" value={72} target={85} bands={bands} accessibilityLayer aria-label="Revenue against target, vertical" aria-describedby="bullet-note" />
             </ChartContainer>
             <p id="bullet-note">Revenue is 72 against a target of 85.</p>
           </Frame>
@@ -365,7 +365,7 @@ export default function ChartGaugePage() {
         { name: "min / max", type: "number", default: "0 / 100", description: "Ends of the scale" },
         { name: "target", type: "number", description: "A tick across the bar; left out when not given" },
         { name: "bands", type: "(number | { to, label, color })[]", description: "Range upper bounds, in any order; each runs from the one before. Defaults to graded greys" },
-        { name: "layout", type: '"horizontal" | "vertical"', default: '"horizontal"', description: "Vertical puts the low end at the bottom" },
+        { name: "orientation", type: '"horizontal" | "vertical"', default: '"horizontal"', description: "Vertical puts the low end at the bottom" },
         { name: "axisSize", type: "number", default: "24 / 40", description: "Room for the scale labels, px; 0 leaves them out" },
         { name: "label / formatter", type: "node / (value) => string", description: "A caption in the printed value; the text for the value, every scale label and the summary, so it returns a string" },
         { name: "accessibilityLayer", type: "boolean", default: "false", description: "Marks the svg as an image and points it at a generated summary; an aria-describedby you pass is used instead" },

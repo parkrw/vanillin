@@ -1,4 +1,6 @@
-export default async function run({ page, baseUrl, test, eq: strictEq, near }) {
+import { mounter } from "./helpers/mount.mjs"
+
+export default async function run({ page, baseUrl, repoRoot, test, eq: strictEq, near }) {
   const eq = (actual, expected, message) =>
     strictEq(typeof actual === "object" && actual !== null ? JSON.stringify(actual) : actual, typeof expected === "object" && expected !== null ? JSON.stringify(expected) : expected, message)
   const pageErrors = []
@@ -173,6 +175,44 @@ export default async function run({ page, baseUrl, test, eq: strictEq, near }) {
     eq(names, ["Alpha", "Beta"], "group names")
   })
 
+  // One chart per case, with where each label sits against the drawn boxes.
+  const mount = mounter({ page, repoRoot })
+  const orientations = async (cases) => {
+    let drawn
+    await mount(["ui/chart/chart.jsx"], `({ h, kit }) => () => ${JSON.stringify(cases)}.map((props, i) =>
+      h("div", { key: i, className: "case" }, h(kit.ChartContainer, { config: {}, style: { width: 400, height: 160 } },
+        h(kit.BoxPlot, { data: [{ name: "A", values: [1, 2, 3] }, { name: "B", values: [2, 3, 4] }], ...props }))))`, async ({ at }) => {
+      drawn = await at(".case").evaluateAll((els) =>
+        els.map((el) => {
+          const root = el.querySelector(".chart-boxplot")
+          const rects = (selector) => [...el.querySelectorAll(selector)].map((node) => node.getBoundingClientRect())
+          const [a, b] = rects('[data-axis="category"] text')
+          const boxes = rects(".chart-boxplot-box")
+          return {
+            down: b.top >= a.bottom && [a, b].every((r) => boxes.every((box) => r.right <= box.left)),
+            along: b.left >= a.right && [a, b].every((r) => boxes.every((box) => r.top >= box.bottom)),
+            orientation: root.getAttribute("data-orientation"),
+            layout: root.getAttribute("data-layout"),
+          }
+        }),
+      )
+    })
+    return drawn
+  }
+
+  await test("box plot: orientation puts the group names down the left or along the bottom, vertical by default, and the root carries it", async () => {
+    eq(await orientations([{ orientation: "horizontal" }, { orientation: "vertical" }, {}]), [
+      { down: true, along: false, orientation: "horizontal", layout: null },
+      { down: false, along: true, orientation: "vertical", layout: null },
+      { down: false, along: true, orientation: "vertical", layout: null },
+    ])
+  })
+
+  await test("box plot: a layout prop does not turn the drawing", async () => {
+    const drawn = await orientations([{ layout: "horizontal" }, { orientation: "horizontal", layout: "vertical" }])
+    eq(drawn.map((c) => [c.down, c.along]), [[false, true], [true, false]])
+  })
+
   await test("box plot: an axis size of 0 leaves that axis's labels out", async () => {
     eq(await page.locator(`${pg("boxplot-bare")} [data-axis] text`).count(), 0, "no tick text")
     eq(await page.locator(`${pg("boxplot-default")} [data-axis] text`).count() > 0, true, "the default has labels")
@@ -297,6 +337,20 @@ export default async function run({ page, baseUrl, test, eq: strictEq, near }) {
     await page.waitForFunction(() => document.querySelector('[data-pg="boxplot-sync-b"] .chart-boxplot-box-group[data-active]'))
     eq(await activeIndex("boxplot-sync-a"), [1])
     eq(await activeIndex("boxplot-sync-b"), [1], "the second chart marks the same index")
+    await page.mouse.move(0, 0)
+    await page.waitForFunction(() => !document.querySelector('[data-pg^="boxplot-sync"] .chart-boxplot-box-group[data-active]'))
+  })
+
+  await test("box plot: a vertical and a horizontal chart on one syncId share the active box, both ways", async () => {
+    const [upright, across] = ["boxplot-sync-big", "boxplot-sync-small"]
+    const oriented = (name) => page.locator(`${pg(name)} .chart-boxplot`).getAttribute("data-orientation")
+    eq([await oriented(upright), await oriented(across)], ["vertical", "horizontal"], "precondition: the pair is mixed")
+    const shared = (name, index) =>
+      page.waitForFunction(([sel, i]) => document.querySelector(sel)?.dataset.index === i, [`${pg(name)} .chart-boxplot-box-group[data-active]`, String(index)])
+    await hoverBox(upright, 1)
+    await shared(across, 1)
+    await hoverBox(across, 0)
+    await shared(upright, 0)
     await page.mouse.move(0, 0)
     await page.waitForFunction(() => !document.querySelector('[data-pg^="boxplot-sync"] .chart-boxplot-box-group[data-active]'))
   })

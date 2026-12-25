@@ -111,7 +111,7 @@ export function BoxPlot({
   valuesKey = "values",
   whiskers = "iqr",
   whiskerRange = 1.5,
-  layout = "vertical",
+  orientation = "vertical",
   domain,
   tickCount = 5,
   categoryGap = 0.4,
@@ -132,7 +132,7 @@ export function BoxPlot({
   const plotRef = useRef(null)
   const { width, height } = useElementSize(plotRef, chart.initialDimension)
   const parts = collect(children, PARTS)
-  const horizontal = layout === "horizontal"
+  const horizontal = orientation === "horizontal"
   const options = {
     categoryKey,
     valuesKey,
@@ -184,7 +184,7 @@ export function BoxPlot({
     <LayoutContext.Provider value={model}>
       <ActiveIndexContext.Provider value={activeIndex}>
         <PointerContext.Provider value={pointer}>
-          <div className={cn("chart-layout chart-boxplot", className)} data-layout={layout} {...props} ref={refs}>
+          <div className={cn("chart-layout chart-boxplot", className)} data-orientation={orientation} {...props} ref={refs}>
             {legendTop ? legendEl : null}
             <div className="chart-plot" ref={plotRef}>
               <svg
