@@ -210,8 +210,9 @@ const [budget, setBudget] = useState([100, 400])
           (pointer release, a touch the browser cancels, after each keypress)
           with a value other than the one it started from. Use it for expensive
           operations like network requests. When <code>onValueChange</code> caps
-          or refuses a value, <code>onValueCommit</code> can still receive the
-          one asked for, so apply the same limit there.
+          or refuses a value, a drag or a key can still send{" "}
+          <code>onValueCommit</code> the one asked for, so apply the same limit
+          there.
         </p>
         <ComponentPreview code={`<Slider
   defaultValue={[50]}
@@ -239,7 +240,7 @@ const [budget, setBudget] = useState([100, 400])
         { name: "value", type: "number[]", description: "Controlled value. One entry per thumb." },
         { name: "defaultValue", type: "number[]", description: "Initial value (uncontrolled)" },
         { name: "onValueChange", type: "(value: number[]) => void", description: "Called on every value change (drag, click, key)" },
-        { name: "onValueCommit", type: "(value: number[]) => void", description: "Called when a drag or click ends, and after a key, if the value asked for differs from the one it started from. It can be one that onValueChange refused" },
+        { name: "onValueCommit", type: "(value: number[]) => void", description: "Called when a drag or click ends, and after a key, if the value is no longer the one it started from. A drag or a key can send a value that onValueChange refused" },
         { name: "min", type: "number", default: "0", description: "Minimum value" },
         { name: "max", type: "number", default: "100", description: "Maximum value" },
         { name: "step", type: "number", default: "1", description: "Step increment" },
