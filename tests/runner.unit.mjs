@@ -227,6 +227,7 @@ export default async ({ page, baseUrl, repoRoot, test }) => {
     },
     empty: () => () => null,
     throwing: () => () => { throw new Error("broken on purpose") },
+    effect: ({ React, h }) => () => { React.useEffect(() => { throw new Error("effect broken on purpose") }); return h("b", null, "drawn") },
     never: ({ React }) => { const never = new Promise(() => {}); return () => React.use(never) },
   }
   for (const [name, define] of Object.entries(cases)) {
@@ -325,6 +326,7 @@ test("mount resolves once its tree has rendered, or drawn nothing, and rejects w
   assert.match(stdout, /^PASS {2}zzprobe: late: \[<b>late<\/b>\], hosts left 0$/m, stdout + stderr)
   assert.match(stdout, /^PASS {2}zzprobe: empty: \[\], hosts left 0$/m, stdout)
   assert.match(stdout, /^PASS {2}zzprobe: throwing: rejected: .*broken on purpose, hosts left 0$/m, stdout)
+  assert.match(stdout, /^PASS {2}zzprobe: effect: rejected: .*effect broken on purpose, hosts left 0$/m, stdout)
   assert.match(stdout, /^PASS {2}zzprobe: never: rejected: .*the probe did not render within 2s, hosts left 0$/m, stdout)
 })
 

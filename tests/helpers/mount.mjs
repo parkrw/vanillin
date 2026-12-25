@@ -16,11 +16,12 @@ export function mounter({ page, repoRoot, timeout }) {
         document.body.append(host)
         const log = []
         const outer = window.__probe
-        let outcome
+        let committed = false
+        let failure
         const root = createRoot(host, {
           identifierPrefix: "probe-",
           onUncaughtError(error) {
-            outcome ??= { error }
+            failure ??= { error }
             reportError(error)
           },
         })
@@ -37,15 +38,16 @@ export function mounter({ page, repoRoot, timeout }) {
           // The effect runs once the tree commits, even one that draws nothing.
           const Probe = () => {
             React.useEffect(() => {
-              outcome ??= {}
+              committed = true
             }, [])
             return React.createElement(App)
           }
           root.render(React.createElement(Probe))
-          await until(() => outcome, "the probe", timeout)
-          if ("error" in outcome) throw outcome.error
-          // Observers, and the state they set, land in the frames after a commit.
+          await until(() => committed || failure, "the probe", timeout)
+          // Observers and the state they set land in the frames after a commit,
+          // and so does the report of an effect that threw during it.
           await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+          if (failure) throw failure.error
         } catch (error) {
           window.__probe.close()
           throw error
