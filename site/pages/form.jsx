@@ -865,7 +865,7 @@ const { register, handleSubmit, formState } = useForm({
 
       <ApiReference title="FormControl" props={[
         { name: "as", type: "ElementType", description: "Render as a specific component (e.g. Input)" },
-        { name: "id", type: "string", description: "The control's id. FormLabel points at the first control in its FormItem, and follows an id in an effect, so only after hydration; for server HTML, set controlId on FormItem" },
+        { name: "id", type: "string", description: "The control's id. When a FormControl renders, FormLabel is pointed at the first one in its FormItem, so an id is followed only after hydration (for server HTML, set controlId on FormItem) and a reorder of memoized controls is not seen" },
         { name: "aria-describedby", type: "string", description: "Your ids, read before the description and the error" },
       ]} />
 
