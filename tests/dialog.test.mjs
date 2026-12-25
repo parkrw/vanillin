@@ -741,6 +741,41 @@ export default async function run({ page, baseUrl, test, eq, repoRoot, engine })
     })
   })
 
+  await test("a dialog shown again keeps its scroll positions, and so does one lifted above it", async () => {
+    await mount(["ui/dialog/dialog.jsx"], ({ h, kit }) => () => {
+      const long = (id) => [
+        h("button", { key: 1, id: `${id}-first` }, "First"),
+        h("div", { key: 2, id: `${id}-list`, style: { height: 80, flexShrink: 0, overflow: "auto" } }, h("div", { style: { height: 900 } })),
+        h("div", { key: 3, style: { height: 2000, flexShrink: 0 } }),
+        h("button", { key: 4, id: `${id}-save` }, "Save"),
+      ]
+      const style = { height: 300, overflow: "auto" }
+      return h("div", null,
+        h(kit.Dialog, { open: true }, h(kit.DialogContent, { id: "under", "aria-label": "Under", style }, long("under"))),
+        h(kit.Dialog, { open: true }, h(kit.DialogContent, { id: "over", "aria-label": "Over", style }, long("over"))))
+    }, async () => {
+      const frames = () => page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve)))))
+      const scrolls = () =>
+        page.evaluate(() => ["under", "under-list", "over", "over-list"].map((id) => document.getElementById(id).scrollTop).join())
+      await page.evaluate(() => {
+        for (const id of ["under", "over"]) {
+          document.getElementById(`${id}-list`).scrollTop = 120
+          document.getElementById(id).scrollTop = 1500
+        }
+        document.querySelector("#over-save").focus({ preventScroll: true })
+      })
+      await frames()
+      eq(await scrolls(), "1500,120,1500,120", "precondition: scrolled")
+      for (const closed of ["over", "under"]) {
+        await forceClose(`#${closed}`)
+        await frames()
+        eq(await page.locator("#probe dialog:modal").count(), 2, "precondition: both are modal")
+        eq(await scrolls(), "1500,120,1500,120", `after ${closed} is closed`)
+        eq(await page.evaluate(() => document.activeElement.id), "over-save", "focus comes back")
+      }
+    })
+  })
+
   await test("a nested dialog's close is heard while a lower dialog is shown again", async () => {
     await mount(["ui/dialog/dialog.jsx"], ({ h, kit, log }) => () =>
       h("div", null,

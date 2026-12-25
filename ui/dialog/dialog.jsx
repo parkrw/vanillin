@@ -18,14 +18,14 @@ import { usePartIds } from "../../lib/use-part-ids.js"
 const DialogContext = createContext(null)
 const DialogContentContext = createContext(null)
 const stack = []
-const lastFocused = new WeakMap()
+const positions = new WeakMap()
 
 function showStack() {
   const dialogs = stack.filter((dialog) => dialog.isConnected && dialog.dataset.state === "open")
   const lowest = dialogs.findIndex((dialog) => !dialog.matches(":modal"))
   if (lowest < 0) return
-  const raised = dialogs.slice(lowest).map((dialog) => [dialog, lastFocused.get(dialog)])
-  for (const [dialog, focused] of raised) {
+  const raised = dialogs.slice(lowest).map((dialog) => ({ dialog, ...positions.get(dialog) }))
+  for (const { dialog, focused, scrolled } of raised) {
     if (dialog.matches(":modal")) {
       const swallow = (event) => {
         if (event.target !== dialog) return
@@ -42,6 +42,7 @@ function showStack() {
       layer.showPopover()
     }
     focused?.focus({ preventScroll: true })
+    for (const [element, [left, top]] of scrolled) element.scrollTo({ left, top, behavior: "instant" })
   }
 }
 
@@ -134,12 +135,19 @@ export function DialogContent({
     if (!node) return
     const nested = stack.findIndex((dialog) => node.contains(dialog))
     stack.splice(nested < 0 ? stack.length : nested, 0, node)
-    const onFocusIn = (event) => {
-      if (event.target.closest("dialog") === node) lastFocused.set(node, event.target)
+    const position = { focused: null, scrolled: new Map() }
+    positions.set(node, position)
+    const onFocusIn = ({ target }) => {
+      if (target.closest("dialog") === node) position.focused = target
+    }
+    const onScroll = ({ target }) => {
+      if (node.open) position.scrolled.set(target, [target.scrollLeft, target.scrollTop])
     }
     node.addEventListener("focusin", onFocusIn)
+    node.addEventListener("scroll", onScroll, { capture: true, passive: true })
     return () => {
       node.removeEventListener("focusin", onFocusIn)
+      node.removeEventListener("scroll", onScroll, true)
       stack.splice(stack.indexOf(node), 1)
     }
   }, [present])
