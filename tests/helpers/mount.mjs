@@ -1,32 +1,57 @@
 // Mounts a small React tree from the kit's own modules in the open page.
 // Imported by suites; not a suite itself.
-export function mounter({ page, repoRoot }) {
+export function mounter({ page, repoRoot, timeout }) {
+  const fsUrl = (path) => `/@fs/${repoRoot.replace(/^\//, "")}${path}`
   return async function mount(paths, define, use) {
     await page.evaluate(
-      async ({ urls, source }) => {
+      async ({ urls, source, untilUrl, timeout }) => {
         const pick = (module) => (module.createElement || module.createRoot ? module : module.default)
         const React = pick(await import("/@id/react"))
         const { createRoot } = pick(await import("/@id/react-dom/client"))
+        const { until } = await import(untilUrl)
         const kit = Object.assign({}, ...(await Promise.all(urls.map((url) => import(url)))))
         const host = document.createElement("div")
         host.id = "probe"
         host.style.cssText = "position:fixed;top:8px;left:8px;width:420px;padding:8px;z-index:9999;background:white"
         document.body.append(host)
         const log = []
-        const root = createRoot(host, { identifierPrefix: "probe-" })
+        const outer = window.__probe
+        let outcome
+        const root = createRoot(host, {
+          identifierPrefix: "probe-",
+          onUncaughtError(error) {
+            outcome ??= { error }
+            reportError(error)
+          },
+        })
         window.__probe = {
           log,
           close() {
             root.unmount()
             host.remove()
-            delete window.__probe
+            window.__probe = outer
           },
         }
-        const App = (0, eval)(`(${source})`)({ React, h: React.createElement, kit, log, probe: window.__probe })
-        root.render(React.createElement(App))
-        await new Promise((resolve) => setTimeout(resolve, 60))
+        try {
+          const App = (0, eval)(`(${source})`)({ React, h: React.createElement, kit, log, probe: window.__probe })
+          // The effect runs once the tree commits, even one that draws nothing.
+          const Probe = () => {
+            React.useEffect(() => {
+              outcome ??= {}
+            }, [])
+            return React.createElement(App)
+          }
+          root.render(React.createElement(Probe))
+          await until(() => outcome, "the probe", timeout)
+          if ("error" in outcome) throw outcome.error
+          // Observers, and the state they set, land in the frames after a commit.
+          await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+        } catch (error) {
+          window.__probe.close()
+          throw error
+        }
       },
-      { urls: paths.map((path) => `/@fs/${repoRoot.replace(/^\//, "")}${path}`), source: define.toString() }
+      { urls: paths.map(fsUrl), source: define.toString(), untilUrl: fsUrl("tests/helpers/until.mjs"), timeout },
     )
     try {
       await use({

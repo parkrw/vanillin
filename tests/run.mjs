@@ -2,6 +2,7 @@ import { spawn, spawnSync } from "node:child_process"
 import { readdirSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import { chromium, firefox, webkit } from "playwright-core"
+import { pageRendered } from "./route.mjs"
 import { parseShard, partition, readWeights, writeWeights } from "./shards.mjs"
 
 // Boots the docs site on its own port, drives it with the locally
@@ -159,7 +160,18 @@ try {
   //
   // A real navigation (not a #hash change — the site is an SPA) discards
   // injected tags and resets modality; clearing emulateMedia covers the rest.
+  //
+  // Linux WebKit fails a later goto when a page is left while it is still
+  // loading, so the page is left once it has rendered. One that never does
+  // fails the file about to start, and is left all the same, so the file after
+  // that starts clean.
+  let leftBy
   const resetPage = async () => {
+    const url = page.url()
+    const stuck = await pageRendered(page, 15_000).then(
+      () => null,
+      (err) => err,
+    )
     // Storage outlives a navigation, and a stored choice beats the emulated
     // scheme below. The runner's first page, about:blank, has none to clear.
     await page.evaluate(() => localStorage.removeItem("pg-dark")).catch(() => {})
@@ -172,12 +184,13 @@ try {
     // developer runs their OS in dark mode. Suites that want dark emulate it
     // or click the toggle themselves.
     await page.emulateMedia({ colorScheme: "light", forcedColors: null, reducedMotion: null })
+    if (stuck)
+      throw new Error(`the page ${leftBy} left at ${url} did not load and render: ${stuck.message.split("\n")[0]}`)
   }
 
   for (const file of files) {
     const label = file.replace(".test.mjs", "")
     const started = Date.now()
-    await resetPage()
     // `unsupported: { webkit: "no forced-color-adjust" }` is for a feature the
     // engine lacks, never for a flake: the test does not run there, and its
     // SKIP line carries the reason. tests/conformance.unit.mjs requires every
@@ -197,6 +210,7 @@ try {
     // A file that throws outside a test() (bad import, blank page, missing
     // default export) must not abort the remaining suites.
     try {
+      await resetPage()
       const { default: run } = await import(`./${file}`)
       if (typeof run !== "function")
         throw new Error("no default export — pure-node tests belong in *.unit.mjs")
@@ -204,6 +218,7 @@ try {
     } catch (err) {
       results.push(["FAIL", `${label}: suite aborted — ${err.message.split("\n")[0]}`])
     }
+    leftBy = label
     elapsedMs[file] = Date.now() - started
   }
 } finally {

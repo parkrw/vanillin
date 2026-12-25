@@ -5,6 +5,7 @@
  */
 
 import { resolve } from "node:path"
+import { openRoute } from "./route.mjs"
 
 const BTN = "main .btn:not(.btn--sm):not(.btn--lg):not(.btn--icon)"
 
@@ -24,8 +25,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
 
   /** Opens `route` with `sheet` appended to the head (and `.dark` on the root), runs `fn`, then takes both off. */
   const on = async (route, sheet, dark, fn) => {
-    await page.goto(`${baseUrl}/#${route}`)
-    await page.waitForSelector("main h2")
+    await openRoute(page, baseUrl, route)
     await page.evaluate(
       ({ sheet, dark }) => {
         const s = document.createElement("style")
@@ -117,6 +117,29 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     const none = await look("")
     eq(JSON.stringify(translated(none)), JSON.stringify(EXPECTED.default), "no stylesheet")
     eq(JSON.stringify(await look(css({ preset: "default" }))), JSON.stringify(none), "default preset")
+  })
+
+  await test("a page slow to render is measured once it is the one shown", async () => {
+    await openRoute(page, baseUrl, "input-group")
+    // WebKit runs this ahead of the app's own listener, so the app hears of
+    // each new hash late and the page being left is still shown when the goto
+    // resolves. Chrome runs the app's first, and nothing is held back there.
+    await page.evaluate(() => {
+      window.__late = 0
+      const later = (event) => {
+        if (!event.isTrusted) return
+        event.stopImmediatePropagation()
+        window.__late++
+        setTimeout(() => window.dispatchEvent(new HashChangeEvent("hashchange")), 200)
+      }
+      window.addEventListener("hashchange", later, true)
+    })
+    try {
+      eq(JSON.stringify(translated(await look(""))), JSON.stringify(EXPECTED.default))
+      eq(await page.evaluate(() => window.__late), 5, "precondition: every change of page passed the listener")
+    } finally {
+      await page.goto("about:blank")
+    }
   })
 
   for (const name of Object.keys(EXPECTED).filter((n) => n !== "default")) {
