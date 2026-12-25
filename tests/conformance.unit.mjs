@@ -1653,34 +1653,45 @@ test("use-form internals: only lib/use-form.js reads control's _ members", () =>
 })
 
 // Exports docs/COMPAT.md leaves out of the promise, by the module that gives
-// them, each with the files outside its family that may import it. A ui/
-// module's family is its directory; a lib/ module's is itself.
+// them, each with the files outside its family that may import it, and why. A
+// ui/ module's family is its directory; a lib/ module's is itself.
 const INTERNAL_EXPORTS = {
   "ui/chart/chart.jsx": {
-    ActiveIndexContext: ["ui/tile-chart/tile-chart.jsx"],
-    LayoutContext: ["ui/tile-chart/tile-chart.jsx"],
-    PointerContext: [],
-    collect: [],
-    surfaceA11y: [],
-    useActiveIndex: [],
-    useChart: [],
-    useElementSize: ["site/pages/home/showcase-data.jsx"],
+    ActiveIndexContext: { "ui/tile-chart/tile-chart.jsx": "its tooltip follows the chart's active point" },
+    LayoutContext: { "ui/tile-chart/tile-chart.jsx": "its tooltip and threshold bands read the chart's scales" },
+    PointerContext: {},
+    collect: {},
+    surfaceA11y: {},
+    useActiveIndex: {},
+    useChart: {},
+    useElementSize: { "site/pages/home/showcase-data.jsx": "sizes a sparkline to its cell" },
   },
   "ui/dialog/dialog.jsx": {
-    isBackdropPress: ["ui/drawer/drawer.jsx"],
-    useDialog: ["site/demo-video.jsx", "ui/confirm/confirm.jsx", "ui/drawer/drawer.jsx"],
+    isBackdropPress: { "ui/drawer/drawer.jsx": "a press on the backdrop starts no swipe" },
+    useDialog: {
+      "site/demo-video.jsx": "no DialogTrigger opens it, so it names the button focus returns to",
+      "ui/confirm/confirm.jsx": "no DialogTrigger opens it, so it names the element focus returns to",
+      "ui/drawer/drawer.jsx": "a swipe closes through the dialog's state, so the exit animation plays",
+    },
   },
   "ui/dropdown-menu/dropdown-menu.jsx": {
-    useDropdownMenu: ["ui/context-menu/context-menu.jsx", "ui/menubar/menubar.jsx"],
+    useDropdownMenu: {
+      "ui/context-menu/context-menu.jsx": "its trigger opens the menu at the pointer",
+      "ui/menubar/menubar.jsx": "its triggers share one open menu, and arrows cross from menu to menu",
+    },
   },
-  "ui/panel/panel.jsx": { PanelSlot: ["ui/glance-row/glance-row.jsx"] },
-  "lib/chart-math.js": { curvePath: [], niceDomain: [] },
-  "lib/chart-stats.js": { quantile: [] },
-  "lib/chart-topology.js": { fitText: [], textWidth: [] },
-  "lib/format.js": { hasDurationFormat: [] },
-  "lib/scroll-lock.js": { lockScroll: [], unlockScroll: [] },
-  "lib/use-color-scheme.js": { systemPrefersDark: ["site/color-scheme.js"] },
-  "lib/use-form.js": { createFormControl: [], setByPath: [], unsetByPath: [] },
+  "ui/panel/panel.jsx": {
+    PanelSlot: { "ui/glance-row/glance-row.jsx": "a panel in a view puts its tools and body in the row's" },
+  },
+  "lib/chart-math.js": { curvePath: {}, niceDomain: {} },
+  "lib/chart-stats.js": { quantile: {} },
+  "lib/chart-topology.js": { fitText: {}, textWidth: {} },
+  "lib/format.js": { hasDurationFormat: {} },
+  "lib/scroll-lock.js": { lockScroll: {}, unlockScroll: {} },
+  "lib/use-color-scheme.js": {
+    systemPrefersDark: { "site/color-scheme.js": "seeds the site's scheme when the visitor has stored none" },
+  },
+  "lib/use-form.js": { createFormControl: {}, setByPath: {}, unsetByPath: {} },
 }
 
 // Modules internal whole: every export, and no importer outside the family.
@@ -1735,7 +1746,7 @@ test("internal exports: only their family and the importers listed here take the
     }
   }
   const allowed = Object.entries(INTERNAL_EXPORTS).flatMap(([module, names]) =>
-    Object.entries(names).flatMap(([name, files]) => files.map((file) => `${file}: ${module} ${name}`)),
+    Object.entries(names).flatMap(([name, importers]) => Object.keys(importers).map((file) => `${file}: ${module} ${name}`)),
   )
   const unseen = allowed.filter((line) => !taken.includes(line))
   assert.equal(unseen.length, 0, `listed importers that import nothing internal; drop them from INTERNAL_EXPORTS:\n  ${unseen.join("\n  ")}`)
@@ -1769,7 +1780,7 @@ test("internal exports: each exists, docs/COMPAT.md names it, and no importer pa
     for (const [name, importers] of Object.entries(names)) {
       if (!exported.has(name)) problems.push(`${module} does not export ${name}`)
       if (!uncovered.includes(`\`${name}\``)) problems.push(`docs/COMPAT.md does not name ${name}`)
-      for (const file of importers) if (passesOn(read(file), name)) problems.push(`${file} exports ${name}, internal to ${module}`)
+      for (const file of Object.keys(importers)) if (passesOn(read(file), name)) problems.push(`${file} exports ${name}, internal to ${module}`)
     }
   }
   for (const module of INTERNAL_MODULES) {
