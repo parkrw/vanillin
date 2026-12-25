@@ -584,7 +584,7 @@ export function ComboboxContent({
     const highlightsFirst = autoHighlight && query !== ""
     let matched
     const sync = () => {
-      setEmpty(query !== "" && !el.querySelector('[role="option"]:not([hidden])'))
+      setEmpty(query !== "" && !el.querySelector('[role="option"]:not([hidden], .combobox-empty *)'))
       const options = getOptions(el)
       const next = JSON.stringify(options.map((opt) => [opt.id, opt.dataset.value]))
       if (next === matched) return
@@ -691,7 +691,7 @@ export function ComboboxItem({
     selectValue(itemValue)
   }
 
-  // Highlight follows the pointer; leaving clears it (no real focus moves —
+  // Highlight follows the pointer; leaving resets it (no real focus moves —
   // combobox delta vs select).
   const handlePointerMove = (event) => {
     onPointerMove?.(event)

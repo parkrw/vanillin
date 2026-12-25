@@ -674,6 +674,28 @@ export default async function run({ page, baseUrl, test, eq, near, repoRoot }) {
     await waitAllClosed()
   })
 
+  await test("an option inside ComboboxEmpty mounts once and stays", async () => {
+    await mount(boxPath, ({ React, h, kit, probe }) => {
+      probe.mounts = 0
+      const Create = () => {
+        const [stop] = React.useState(() => probe.mounts >= 20)
+        React.useLayoutEffect(() => { probe.mounts += 1 }, [])
+        return stop ? null : h(kit.ComboboxItem, { value: "new" }, 'Create "zz"')
+      }
+      return () => h(kit.Combobox, null, h(kit.ComboboxInput, { id: "cb" }),
+        h(kit.ComboboxContent, null,
+          h(kit.ComboboxEmpty, null, h(Create)),
+          h(kit.ComboboxList, null, h(kit.ComboboxItem, { value: "apple" }, "Apple"))))
+    }, async ({ at }) => {
+      await at("#cb").fill("zz")
+      await twoFrames()
+      eq(await page.evaluate(() => window.__probe.mounts), 1)
+      eq(await at('[data-value="new"]').isVisible(), true)
+      await page.keyboard.press("ArrowDown")
+      eq(await highlighted(), "new", "and the arrows reach it")
+    })
+  })
+
   await test("Backspace in an empty input clears a single value only with showClear", async () => {
     for (const [props, reported, left] of [["showClear: true,", '[""]', ""], ["", "[]", "Apple"]]) {
       await mount(boxPath, combobox(`{ ${props} defaultValue: "apple", onValueChange: (next) => log.push(next) }`), async ({ at, log }) => {
