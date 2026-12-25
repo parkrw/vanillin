@@ -4,6 +4,7 @@ const KEY = "vanillin-demo:glance"
 
 export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
   const kitUrl = `/@fs/${repoRoot.replace(/^\//, "")}ui/glance-row/glance-row.jsx`
+  const untilUrl = `/@fs/${repoRoot.replace(/^\//, "")}tests/helpers/until.mjs`
   const panelUrl = `/@fs/${repoRoot.replace(/^\//, "")}ui/panel/panel.jsx`
   await openRoute(page, baseUrl, "glance-row")
   const clear = () => page.evaluate((key) => localStorage.removeItem(key), KEY)
@@ -195,13 +196,17 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       near(rtl.left, 0, 1)
     })
     await test("one pick reports once, refocusing the shown tab reports nothing, and a stored view beats defaultValue", async () => {
-      const got = await page.evaluate(async ({ kitUrl, key }) => {
+      const got = await page.evaluate(async ({ kitUrl, untilUrl, key }) => {
         const react = await import("/@id/react")
-        const { createElement: h } = react.createElement ? react : react.default
+        const { createElement: h, use, useEffect } = react.createElement ? react : react.default
         const dom = await import("/@id/react-dom/client")
         const { createRoot } = dom.createRoot ? dom : dom.default
         const { GlanceRow } = await import(kitUrl)
+        const { until } = await import(untilUrl)
         const frames = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+        // Holds the first mount back as a slow machine does, so a read that
+        // does not wait for the row finds an empty host.
+        const slow = new Promise((done) => setTimeout(done, 200))
         const views = ["a", "b", "c"].map((value) => ({ value, label: value, render: () => `view ${value}` }))
         const shown = (host) => host.querySelector('[role="tabpanel"]')?.textContent
         const calls = []
@@ -209,7 +214,14 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
           const host = document.createElement("div")
           document.body.append(host)
           const root = createRoot(host)
-          root.render(h(GlanceRow, { views, label: "Views", ...props }))
+          let drawn = false
+          const Row = () => {
+            use(slow)
+            useEffect(() => { drawn = true }, [])
+            return h(GlanceRow, { views, label: "Views", ...props })
+          }
+          root.render(h(Row))
+          await until(() => drawn, "the row")
           await frames()
           return { host, done: () => { root.unmount(); host.remove() } }
         }
@@ -274,7 +286,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
         }
         localStorage.removeItem(key)
         return out
-      }, { kitUrl, key: KEY })
+      }, { kitUrl, untilUrl, key: KEY })
       eq(json(got.root), json(["tabs glance-row mine", "red", "own", "290px"]))
       eq(got.first, "view b")
       eq(json(got.refocus), "[]")
@@ -289,12 +301,13 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     })
 
     await test("a view's tools reach the tab line once each, and a panel inside the view keeps its own", async () => {
-      const got = await page.evaluate(async ({ kitUrl, panelUrl }) => {
+      const got = await page.evaluate(async ({ kitUrl, panelUrl, untilUrl }) => {
         const react = await import("/@id/react")
         const { createElement: h } = react.createElement ? react : react.default
         const dom = await import("/@id/react-dom/client")
         const { createRoot } = dom.createRoot ? dom : dom.default
         const { GlanceRow } = await import(kitUrl)
+        const { until } = await import(untilUrl)
         const { Panel, PanelTools } = await import(panelUrl)
         const frames = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done))))
         const tool = (name) => h(PanelTools, { key: name }, h("input", { "aria-label": name }))
@@ -306,7 +319,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
         document.body.append(host)
         const root = createRoot(host)
         root.render(h(GlanceRow, { views, label: "Views" }))
-        await frames()
+        await until(() => host.querySelector(".glance-row-tools input"), "the row's tools")
         const names = (selector) => [...host.querySelectorAll(`${selector} input`)].map((el) => el.getAttribute("aria-label"))
         const out = { line: names(".glance-row-tools"), inner: names(".panel-head"), all: names("") }
         host.querySelectorAll('[role="tab"]')[1].click()
@@ -318,7 +331,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
         root.unmount()
         host.remove()
         return out
-      }, { kitUrl, panelUrl })
+      }, { kitUrl, panelUrl, untilUrl })
       eq(json(got.line), json(["one", "two"]))
       eq(json(got.inner), json(["inner"]))
       eq(got.all.length, 3)
@@ -341,12 +354,13 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
         await vite.close()
       }
       eq(html.includes("view a"), true, "precondition: the server draws the first view")
-      const out = await page.evaluate(async ({ html, kitUrl, key }) => {
+      const out = await page.evaluate(async ({ html, kitUrl, untilUrl, key }) => {
         const react = await import("/@id/react")
         const { createElement } = react.createElement ? react : react.default
         const dom = await import("/@id/react-dom/client")
         const { hydrateRoot } = dom.hydrateRoot ? dom : dom.default
         const { GlanceRow } = await import(kitUrl)
+        const { until } = await import(untilUrl)
         const views = ["a", "b"].map((value) => ({ value, label: value, render: () => `view ${value}` }))
         localStorage.setItem(key, "b")
         const host = document.createElement("div")
@@ -354,13 +368,15 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
         document.body.append(host)
         const errors = []
         const root = hydrateRoot(host, createElement(GlanceRow, { views, label: "Views", storageKey: key }), { onRecoverableError: (e) => errors.push(e.message) })
-        await new Promise((r) => setTimeout(r, 100))
-        const text = host.querySelector('[role="tabpanel"]').textContent
+        const { textContent: text } = await until(
+          () => [...host.querySelectorAll('[role="tabpanel"]')].find((el) => el.textContent === "view b"),
+          "the stored view",
+        )
         root.unmount()
         host.remove()
         localStorage.removeItem(key)
         return { errors, text }
-      }, { html, kitUrl, key: KEY })
+      }, { html, kitUrl, untilUrl, key: KEY })
       eq(json(out.errors), "[]")
       eq(out.text, "view b")
     })
@@ -379,32 +395,34 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       } finally {
         await vite.close()
       }
-      const out = await page.evaluate(async ({ html, kitUrl, key }) => {
+      const out = await page.evaluate(async ({ html, kitUrl, untilUrl, key }) => {
         const react = await import("/@id/react")
         const { createElement } = react.createElement ? react : react.default
         const dom = await import("/@id/react-dom/client")
         const { hydrateRoot } = dom.hydrateRoot ? dom : dom.default
         const { GlanceRow } = await import(kitUrl)
+        const { until } = await import(untilUrl)
         const views = ["a", "b"].map((value) => ({ value, label: value, render: () => `view ${value}` }))
-        const wait = () => new Promise((r) => setTimeout(r, 100))
+        const frames = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
         localStorage.setItem(key, "b")
         const host = document.createElement("div")
         host.innerHTML = html
         document.body.append(host)
         const root = hydrateRoot(host, createElement(GlanceRow, { views, label: "Views", storageKey: key }))
-        await wait()
         const shown = () => host.querySelector('[role="tabpanel"]').textContent
+        await until(() => shown() === "view b", "the stored view")
+        await frames()
         const before = shown()
         const stop = host.querySelector('[role="tab"][tabindex="0"]')
         const stopOn = stop.textContent
         stop.focus()
-        await wait()
+        await frames()
         const result = { before, stopOn, after: shown(), stored: localStorage.getItem(key) }
         root.unmount()
         host.remove()
         localStorage.removeItem(key)
         return result
-      }, { html, kitUrl, key: KEY })
+      }, { html, kitUrl, untilUrl, key: KEY })
       eq(out.before, "view b", "precondition: the stored view shows after hydration")
       eq(out.stopOn, "b")
       eq(out.after, "view b")
@@ -423,12 +441,13 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     })
 
     await test("a view's actions start from their own state", async () => {
-      const got = await page.evaluate(async (kitUrl) => {
+      const got = await page.evaluate(async ({ kitUrl, untilUrl }) => {
         const react = await import("/@id/react")
         const { createElement: h, useState } = react.createElement ? react : react.default
         const dom = await import("/@id/react-dom/client")
         const { createRoot } = dom.createRoot ? dom : dom.default
         const { GlanceRow } = await import(kitUrl)
+        const { until } = await import(untilUrl)
         const frames = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
         const Metric = ({ first }) => {
           const [metric] = useState(first)
@@ -442,7 +461,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
         document.body.append(host)
         const root = createRoot(host)
         root.render(h(GlanceRow, { views, label: "Views" }))
-        await frames()
+        await until(() => host.querySelector(".glance-row-tools output"), "the view's action")
         const shown = () => host.querySelector(".glance-row-tools output").textContent
         const before = shown()
         host.querySelectorAll('[role="tab"]')[1].click()
@@ -451,19 +470,19 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
         root.unmount()
         host.remove()
         return { before, after }
-      }, kitUrl)
+      }, { kitUrl, untilUrl })
       eq(got.before, "cpu", "precondition: the first view's action")
       eq(got.after, "cost")
     })
 
     await test("a view of two elements takes the least height once", async () => {
-      const got = await page.evaluate(async (kitUrl) => {
+      const got = await page.evaluate(async ({ kitUrl, untilUrl }) => {
         const react = await import("/@id/react")
         const { createElement: h, Fragment } = react.createElement ? react : react.default
         const dom = await import("/@id/react-dom/client")
         const { createRoot } = dom.createRoot ? dom : dom.default
         const { GlanceRow } = await import(kitUrl)
-        const frames = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+        const { until } = await import(untilUrl)
         const views = [
           { value: "a", label: "A", render: () => h(Fragment, null, h("div", null, "note"), h("div", null, "body")) },
         ]
@@ -472,12 +491,12 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
         document.body.append(host)
         const root = createRoot(host)
         root.render(h(GlanceRow, { views }))
-        await frames()
-        const height = host.querySelector(".glance-row-body").getBoundingClientRect().height
+        const body = await until(() => host.querySelector(".glance-row-body"), "the view")
+        const { height } = body.getBoundingClientRect()
         root.unmount()
         host.remove()
         return height
-      }, kitUrl)
+      }, { kitUrl, untilUrl })
       near(got, 290, 1)
     })
   } finally {

@@ -6,9 +6,9 @@
  * has to mean what it says in both directions. This runs a byte-for-byte copy
  * of tests/run.mjs over a sandbox holding one probe suite.
  *
- * The sandbox links only the two packages the runner loads, so vite's
- * dependency cache lands in the sandbox rather than in the node_modules it
- * links from.
+ * The sandbox links only the packages the runner and the mount helper load, so
+ * vite's dependency cache lands in the sandbox rather than in the node_modules
+ * it links from.
  */
 
 import assert from "node:assert/strict"
@@ -57,11 +57,11 @@ const sandboxEnv = (overrides) => {
 async function runProbe(probes, overrides = {}) {
   const sandbox = mkdtempSync(join(tmpdir(), "vanillin-runner-"))
   try {
-    mkdirSync(join(sandbox, "tests"))
+    mkdirSync(join(sandbox, "tests", "helpers"), { recursive: true })
     mkdirSync(join(sandbox, "node_modules"))
-    for (const pkg of ["vite", "playwright-core"])
+    for (const pkg of ["vite", "playwright-core", "react", "react-dom"])
       symlinkSync(join(repoRoot, "node_modules", pkg), join(sandbox, "node_modules", pkg))
-    for (const file of ["run.mjs", "shards.mjs"])
+    for (const file of ["run.mjs", "route.mjs", "shards.mjs", "helpers/mount.mjs", "helpers/until.mjs"])
       copyFileSync(join(repoRoot, "tests", file), join(sandbox, "tests", file))
     writeFileSync(join(sandbox, "index.html"), "<!doctype html><title>probe</title>\n")
     for (const [file, source] of Object.entries(probes)) writeFileSync(join(sandbox, "tests", file), source)
@@ -142,6 +142,109 @@ const parked = await runProbe({
   "probe-b.test.mjs": hoverProbe(""),
 })
 
+// `held.png` keeps the document's load event back for as long as it is unanswered.
+const heldPage = { "held.html": '<!doctype html><title>held</title><img src="/held.png">\n' }
+const leaveHeld = (answer) => `export default async ({ page, baseUrl, test }) => {
+  globalThis.seen = []
+  await page.route("**/held.png", (route) => { ${answer} })
+  page.on("framenavigated", (frame) => { if (frame.url() === "about:blank") seen.push("left") })
+  await page.goto(baseUrl + "/tests/held.html", { waitUntil: "commit" })
+  await test("left while " + (await page.evaluate(() => document.readyState)), async () => {})
+}
+`
+const nextProbe = `export default async ({ page, test }) => {
+  await test("ran on " + page.url() + " after " + globalThis.seen.join(), async () => {})
+}
+`
+const released = await runProbe({
+  ...heldPage,
+  "probe-a.test.mjs": leaveHeld('setTimeout(() => { seen.push("loaded"); route.fulfill({ body: "" }) }, 1500)'),
+  "probe-b.test.mjs": nextProbe,
+})
+const neverLoads = await runProbe({
+  ...heldPage,
+  "probe-a.test.mjs": leaveHeld(""),
+  "probe-b.test.mjs": nextProbe,
+  "probe-c.test.mjs": nextProbe,
+})
+// A docs page as site/app.jsx draws one: the page being left stays in main,
+// hidden, until the lazy page for the new hash commits.
+const docsPage = (next) => `<!doctype html><div id="root"></div><script type="module">
+  setTimeout(() => {
+    root.innerHTML = '<a class="pg-nav-link" href="#old" data-active="true"></a><a class="pg-nav-link" href="#new" data-active="false"></a><main class="pg-main"><nav class="pg-breadcrumb"></nav></main>'
+    const main = document.querySelector("main")
+    setTimeout(() => {
+      main.insertAdjacentHTML("beforeend", '<h2>Old</h2>')
+      addEventListener("hashchange", () => {
+        ${next}
+      })
+    }, 300)
+  }, 300)
+</script>
+`
+const rendering = await runProbe({
+  "docs.html": docsPage(`setTimeout(() => {
+          document.querySelectorAll(".pg-nav-link").forEach((link) => { link.dataset.active = String(link.hash === location.hash.split("?")[0]) })
+          main.lastElementChild.style.setProperty("display", "none", "important")
+          setTimeout(() => { main.lastElementChild.remove(); main.insertAdjacentHTML("beforeend", "<h2>New</h2>") }, 300)
+        }, 300)`),
+  "probe-a.test.mjs": `import { pageRendered } from "./route.mjs"
+export default async ({ page, baseUrl, test }) => {
+  const shown = () => page.evaluate(() => [...document.querySelectorAll("h2")].map((el) => el.textContent + (el.style.display && " hidden")).join())
+  await page.goto(baseUrl + "/tests/docs.html#old")
+  const loaded = await shown()
+  await pageRendered(page, 5000)
+  await test("first: [" + loaded + "] then [" + (await shown()) + "]", async () => {})
+  await page.evaluate(() => { location.hash = "new?o=1" })
+  const outgoing = await shown()
+  await pageRendered(page, 5000)
+  await test("next: [" + outgoing + "] then [" + (await shown()) + "]", async () => {})
+}
+`,
+})
+
+const mounting = await runProbe({
+  "../vite.config.js": 'export default { optimizeDeps: { include: ["react", "react-dom/client"] } }\n',
+  "zzprobe.test.mjs": `import { mounter } from "./helpers/mount.mjs"
+export default async ({ page, baseUrl, repoRoot, test }) => {
+  await page.goto(baseUrl)
+  const mount = mounter({ page, repoRoot, timeout: 2000 })
+  const hosts = () => page.locator("#probe").count()
+  const html = () => page.locator("#probe").last().innerHTML()
+  const outcome = async (define) => {
+    try {
+      let seen
+      await mount([], define, async () => { seen = "[" + (await html()) + "]" })
+      return seen
+    } catch (err) {
+      return "rejected: " + err.message.split("\\n")[0].replace(/^page.evaluate: /, "")
+    }
+  }
+  const cases = {
+    late: ({ React, h }) => {
+      const ready = new Promise((resolve) => setTimeout(resolve, 500))
+      return () => { React.use(ready); return h("b", null, "late") }
+    },
+    empty: () => () => null,
+    throwing: () => () => { throw new Error("broken on purpose") },
+    effect: ({ React, h }) => () => { React.useEffect(() => { throw new Error("effect broken on purpose") }); return h("b", null, "drawn") },
+    never: ({ React }) => { const never = new Promise(() => {}); return () => React.use(never) },
+  }
+  for (const [name, define] of Object.entries(cases)) {
+    const got = await outcome(define)
+    await test(name + ": " + got + ", hosts left " + (await hosts()), async () => {})
+  }
+  await mount([], ({ h, log }) => { log.push("outer"); return () => h("b", null, "outer") }, async ({ log }) => {
+    await mount([], ({ h, log }) => { log.push("inner"); return () => h("b", null, "inner") }, async ({ log }) => {
+      await test("nested inner log " + (await log()), async () => {})
+    })
+    await test("nested outer log " + (await log()) + " " + (await html()), async () => {})
+  })
+  await test("nested: hosts left " + (await hosts()), async () => {})
+}
+`,
+})
+
 test("a failing suite makes the runner exit 1", () => {
   assert.match(failing.stdout, /^FAIL {2}zzprobe/m, `precondition: the probe ran and failed\n${failing.stdout}${failing.stderr}`)
   assert.match(failing.stdout, /^0\/1 passed$/m)
@@ -194,6 +297,43 @@ test("an installed WebKit that fails to start keeps the browser's own reason", (
 test("a pointer one file leaves on the page hovers nothing in the next", () => {
   assert.match(parked.stdout, /^PASS {2}probe-a: box hovered: 1$/m, `precondition: the first file hovered\n${parked.stdout}${parked.stderr}`)
   assert.match(parked.stdout, /^PASS {2}probe-b: box hovered: 0$/m, parked.stdout)
+})
+
+test("a page still loading when its file ends is left once it has loaded", () => {
+  assert.match(released.stdout, /^PASS {2}probe-a: left while interactive$/m, `precondition: the load was held open\n${released.stdout}${released.stderr}`)
+  assert.match(released.stdout, /^PASS {2}probe-b: ran on about:blank after loaded,left$/m, released.stdout)
+  assert.equal(released.status, 0)
+})
+
+test("a page that never loads fails the next file by name and spares the one after", () => {
+  assert.match(neverLoads.stdout, /^PASS {2}probe-a: left while interactive$/m, `precondition: the load was held open\n${neverLoads.stdout}${neverLoads.stderr}`)
+  assert.match(
+    neverLoads.stdout,
+    /^FAIL {2}probe-b: suite aborted — the page probe-a left at http:\/\/localhost:\d+\/tests\/held\.html did not load and render: .*Timeout 15000ms/m,
+    neverLoads.stdout,
+  )
+  assert.match(neverLoads.stdout, /^PASS {2}probe-c: ran on about:blank/m, neverLoads.stdout)
+  assert.equal(neverLoads.status, 1)
+})
+
+test("a docs page counts as rendered once the page its hash names is the one shown", () => {
+  assert.match(rendering.stdout, /^PASS {2}probe-a: first: \[\] then \[Old\]$/m, rendering.stdout + rendering.stderr)
+  assert.match(rendering.stdout, /^PASS {2}probe-a: next: \[Old\] then \[New\]$/m, rendering.stdout)
+})
+
+test("mount resolves once its tree has rendered, or drawn nothing, and rejects with what went wrong", () => {
+  const { stdout, stderr } = mounting
+  assert.match(stdout, /^PASS {2}zzprobe: late: \[<b>late<\/b>\], hosts left 0$/m, stdout + stderr)
+  assert.match(stdout, /^PASS {2}zzprobe: empty: \[\], hosts left 0$/m, stdout)
+  assert.match(stdout, /^PASS {2}zzprobe: throwing: rejected: .*broken on purpose, hosts left 0$/m, stdout)
+  assert.match(stdout, /^PASS {2}zzprobe: effect: rejected: .*effect broken on purpose, hosts left 0$/m, stdout)
+  assert.match(stdout, /^PASS {2}zzprobe: never: rejected: .*the probe did not render within 2s, hosts left 0$/m, stdout)
+})
+
+test("a mount inside another leaves the outer one's probe in place, and both close", () => {
+  assert.match(mounting.stdout, /^PASS {2}zzprobe: nested inner log \["inner"\]$/m, mounting.stdout + mounting.stderr)
+  assert.match(mounting.stdout, /^PASS {2}zzprobe: nested outer log \["outer"\] <b>outer<\/b>$/m, mounting.stdout)
+  assert.match(mounting.stdout, /^PASS {2}zzprobe: nested: hosts left 0$/m, mounting.stdout)
 })
 
 test("a timed run writes each file's seconds to the weights file", () => {

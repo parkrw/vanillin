@@ -24,15 +24,17 @@ export default async function run({ page, baseUrl, repoRoot, engine, test, eq, n
       return [r.left + r.width / 2, r.top + r.height / 2]
     })
   const kitUrl = `/@fs${join(repoRoot, "ui/topology-chart/topology-chart.jsx")}`
+  const untilUrl = `/@fs${join(repoRoot, "tests/helpers/until.mjs")}`
 
   const mount = (row, props) =>
     page.evaluate(
-      async ([kitUrl, row, props]) => {
+      async ([kitUrl, untilUrl, row, props]) => {
         const react = await import("/@id/react")
         const dom = await import("/@id/react-dom/client")
         const { createElement } = react.createElement ? react : react.default
         const createRoot = dom.createRoot ?? dom.default.createRoot
         const { TopologyChart } = await import(kitUrl)
+        const { until } = await import(untilUrl)
         const host = document.createElement("div")
         document.body.append(host)
         const root = createRoot(host)
@@ -41,10 +43,10 @@ export default async function run({ page, baseUrl, repoRoot, engine, test, eq, n
           root.unmount()
           host.remove()
         }
-        await new Promise((done) => setTimeout(done, 50))
+        await until(() => host.querySelector(".topology-chart-figure"), "the chart")
         host.scrollIntoView({ block: "center" })
       },
-      [kitUrl, row, props],
+      [kitUrl, untilUrl, row, props],
     )
   const unmount = () => page.evaluate(() => window.__unmount())
 
@@ -365,12 +367,13 @@ export default async function run({ page, baseUrl, repoRoot, engine, test, eq, n
   })
 
   await test("a port's detail with no room is still readable on hover", async () => {
-    const seen = await page.evaluate(async (kitUrl) => {
+    const seen = await page.evaluate(async ({ kitUrl, untilUrl }) => {
       const react = await import("/@id/react")
       const { createElement: h } = react.createElement ? react : react.default
       const dom = await import("/@id/react-dom/client")
       const createRoot = dom.createRoot ?? dom.default.createRoot
       const { TopologyChart } = await import(kitUrl)
+      const { until } = await import(untilUrl)
       const graph = { lanes: [{ nodes: [{ id: "gw", title: "Gateway", ports: [{ id: "p", label: "203.0.113.117", detail: "NAT" }] }] }] }
       const at = async (width) => {
         const host = document.createElement("div")
@@ -378,14 +381,13 @@ export default async function run({ page, baseUrl, repoRoot, engine, test, eq, n
         document.body.append(host)
         const root = createRoot(host)
         root.render(h(TopologyChart, { label: "Ports", graph }))
-        await new Promise((done) => setTimeout(done, 100))
-        const text = host.querySelector(".topology-chart-port").textContent
+        const { textContent: text } = await until(() => host.querySelector(".topology-chart-port"), "the port")
         root.unmount()
         host.remove()
         return text
       }
       return { wide: await at("600px"), narrow: await at("160px") }
-    }, kitUrl)
+    }, { kitUrl, untilUrl })
     eq(seen.wide.includes("NAT"), true, "precondition: it shows when it fits")
     eq(seen.narrow.includes("NAT"), true, `narrow port reads ${seen.narrow}`)
   })
@@ -596,21 +598,21 @@ export default async function run({ page, baseUrl, repoRoot, engine, test, eq, n
   }
 
   await test("ref, className, style and other props reach the root, and a new graph redraws", async () => {
-    const out = await page.evaluate(async (kitUrl) => {
+    const out = await page.evaluate(async ({ kitUrl, untilUrl }) => {
       const react = await import("/@id/react")
       const { createElement: h, createRef } = react.createElement ? react : react.default
       const dom = await import("/@id/react-dom/client")
       const createRoot = dom.createRoot ?? dom.default.createRoot
       const { TopologyChart } = await import(kitUrl)
+      const { until } = await import(untilUrl)
       const host = document.createElement("div")
       document.body.append(host)
       const root = createRoot(host)
       const ref = createRef()
-      const frame = () => new Promise((done) => setTimeout(done, 50))
       const draw = async (title) => {
         root.render(h(TopologyChart, { ref, label: "Mounted", className: "mine", style: { marginTop: 4 }, id: "topo", graph: { lanes: [{ nodes: [{ id: "a", title }] }] } }))
-        await frame()
-        return host.querySelector(".topology-chart-title").textContent
+        const drawn = () => [...host.querySelectorAll(".topology-chart-title")].find((el) => el.textContent === title)
+        return (await until(drawn, `"${title}"`)).textContent
       }
       const titles = [await draw("one"), await draw("two")]
       const el = host.firstElementChild
@@ -618,7 +620,7 @@ export default async function run({ page, baseUrl, repoRoot, engine, test, eq, n
       root.unmount()
       host.remove()
       return { ...seen, cleared: ref.current === null }
-    }, kitUrl)
+    }, { kitUrl, untilUrl })
     eq(
       JSON.stringify(out),
       JSON.stringify({ titles: ["one", "two"], same: true, className: "topology-chart mine", margin: "4px", id: "topo", lane: false, cleared: true }),
@@ -636,12 +638,13 @@ export default async function run({ page, baseUrl, repoRoot, engine, test, eq, n
   })
 
   await test("ports, chips and +n run the onOpen of what they open, and name wins over the visible text", async () => {
-    const seen = await page.evaluate(async (kitUrl) => {
+    const seen = await page.evaluate(async ({ kitUrl, untilUrl }) => {
       const react = await import("/@id/react")
       const { createElement: h } = react.createElement ? react : react.default
       const dom = await import("/@id/react-dom/client")
       const createRoot = dom.createRoot ?? dom.default.createRoot
       const { TopologyChart } = await import(kitUrl)
+      const { until } = await import(untilUrl)
       const host = document.createElement("div")
       document.body.append(host)
       const root = createRoot(host)
@@ -649,14 +652,14 @@ export default async function run({ page, baseUrl, repoRoot, engine, test, eq, n
       const part = (name) => ({ label: name, name: `the ${name}`, href: "#topology-chart", onOpen: (event) => opened.push(`${name} ${event.type}`) })
       const node = { ...part("node"), title: "node", ports: [part("port")], chips: Array.from({ length: 12 }, (_, i) => part(`chip${i}`)) }
       root.render(h(TopologyChart, { label: "Openers", graph: { lanes: [{ nodes: [node] }] } }))
-      await new Promise((done) => setTimeout(done, 50))
+      await until(() => host.querySelector("a"), "the links")
       const links = [...host.querySelectorAll("a")]
       const names = links.map((a) => a.getAttribute("aria-label"))
       for (const a of [links[0], links[1], links[2], links.at(-1)]) a.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }))
       root.unmount()
       host.remove()
       return { opened, names: [names[0], names[1], names[2], names.at(-1).replace(/\d+/, "n")] }
-    }, kitUrl)
+    }, { kitUrl, untilUrl })
     eq(JSON.stringify(seen), JSON.stringify({
       opened: ["node click", "port click", "chip0 click", "node click"],
       names: ["the node", "the port", "the chip0", "n more in node"],
@@ -664,23 +667,31 @@ export default async function run({ page, baseUrl, repoRoot, engine, test, eq, n
   })
 
   await test("the card works inside a modal dialog", async () => {
-    const out = await page.evaluate(async (kitUrl) => {
+    const out = await page.evaluate(async ({ kitUrl, untilUrl }) => {
       const react = await import("/@id/react")
-      const { createElement: h } = react.createElement ? react : react.default
+      const { createElement: h, use } = react.createElement ? react : react.default
       const dom = await import("/@id/react-dom/client")
       const createRoot = dom.createRoot ?? dom.default.createRoot
       const { TopologyChart } = await import(kitUrl)
+      const { until } = await import(untilUrl)
       const dialog = document.createElement("dialog")
       dialog.style.inlineSize = "30rem"
       document.body.append(dialog)
       dialog.showModal()
       const root = createRoot(dialog)
       const chips = Array.from({ length: 30 }, (_, i) => ({ id: i, label: `vm-${i}` }))
-      root.render(h(TopologyChart, { label: "In a dialog", dir: "rtl", graph: { lanes: [{ nodes: [{ id: "n", title: "net", chips, card: h("button", null, "Act") }] }] } }))
-      await new Promise((done) => setTimeout(done, 50))
-      dialog.querySelector(".topology-chart-node").focus({ focusVisible: true })
-      await new Promise((done) => setTimeout(done, 400))
-      const button = dialog.querySelector(".hover-card button")
+      // Holds the mount back as a slow machine does, so a read that does not
+      // wait for the chart finds an empty dialog.
+      const slow = new Promise((done) => setTimeout(done, 200))
+      const Chart = () => {
+        use(slow)
+        return h(TopologyChart, { label: "In a dialog", dir: "rtl", graph: { lanes: [{ nodes: [{ id: "n", title: "net", chips, card: h("button", null, "Act") }] }] } })
+      }
+      root.render(h(Chart))
+      const node = await until(() => dialog.querySelector(".topology-chart-node"), "the chart")
+      node.focus({ focusVisible: true })
+      const button = await until(() => dialog.querySelector(".hover-card:popover-open button"), "the card")
+      await Promise.allSettled(button.closest(".hover-card").getAnimations().map((animation) => animation.finished))
       const r = button.getBoundingClientRect()
       const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
       const seen = { reachable: hit === button, dir: getComputedStyle(button).direction }
@@ -688,7 +699,7 @@ export default async function run({ page, baseUrl, repoRoot, engine, test, eq, n
       dialog.close()
       dialog.remove()
       return seen
-    }, kitUrl)
+    }, { kitUrl, untilUrl })
     eq(JSON.stringify(out), JSON.stringify({ reachable: true, dir: "rtl" }))
   })
 }
