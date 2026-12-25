@@ -126,10 +126,9 @@ export function FormItem({ className, grouped = false, controlId, ...props }) {
     else controlIds.delete(key)
     const ids = [...controlIds.values()]
     // querySelector answers in document order, so the label takes the first.
-    const first =
-      ids.length > 1
-        ? document.querySelector(ids.map((id) => `#${CSS.escape(id)}`).join())?.id
-        : ids[0]
+    // It finds nothing in a shadow root, where the first to mount stands in.
+    const selector = ids.map((id) => `#${CSS.escape(id)}`).join()
+    const first = (ids.length > 1 && document.querySelector(selector)?.id) || ids[0]
     setLabelFor(first === formItemId ? undefined : first)
   }, [controlIds, formItemId])
   return (

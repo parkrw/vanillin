@@ -457,6 +457,32 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
     })
   })
 
+  await test("the label names the first of two controls in a shadow root", async () => {
+    const labels = await page.evaluate(async (formUrl) => {
+      const pick = (module) => (module.createElement || module.createRoot ? module : module.default)
+      const { createElement: h } = pick(await import("/@id/react"))
+      const { createRoot } = pick(await import("/@id/react-dom/client"))
+      const kit = await import(formUrl)
+      const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
+      const host = document.body.appendChild(document.createElement("div"))
+      const container = host.attachShadow({ mode: "open" }).appendChild(document.createElement("div"))
+      const root = createRoot(container)
+      root.render(
+        h(kit.FormField, { name: "range" }, h(kit.FormItem, null,
+          h(kit.FormLabel, null, "Dates"),
+          h(kit.FormControl, null, h("input", { id: "own-from" })),
+          h(kit.FormControl, null, h("input", { id: "own-to" })))))
+      while (!container.querySelector("input")) await frame()
+      await frame()
+      await frame()
+      const counts = [...container.querySelectorAll("input")].map((el) => el.labels.length).join()
+      root.unmount()
+      host.remove()
+      return counts
+    }, `/@fs/${repoRoot.replace(/^\//, "")}ui/form/form.jsx`)
+    eq(labels, "1,0")
+  })
+
   await test("a FormControl outside a FormItem keeps the caller's id and aria-describedby", async () => {
     await mount(["ui/form/form.jsx", "ui/input/input.jsx"], ({ h, kit }) => () => {
       const own = (id) => ({ id, "aria-describedby": "hint" })
