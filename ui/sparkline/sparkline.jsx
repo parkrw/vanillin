@@ -159,8 +159,8 @@ function MeterDefs({ id, bands, width, height }) {
  * root, so a spike squashes the small readings less and zero stays on the
  * floor; `"log"` plots the logarithm, so each step up the box is the same
  * ratio. A log axis has no zero: `min` and `max` must be positive, an unset
- * end is the smallest or largest positive reading, and a reading at or below
- * zero sits on the floor.
+ * end is the smallest or largest positive reading, or the pinned end where
+ * that lies past it, and a reading at or below zero sits on the floor.
  *
  * `times` places each reading on x by its timestamp (ms or `Date`), index
  * for index with `points`, instead of evenly by index, so a stretch the

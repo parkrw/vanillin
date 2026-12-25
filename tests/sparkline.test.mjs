@@ -743,5 +743,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     rows(idle, [MIDDLE, MIDDLE, MIDDLE], "an all-zero series stays level")
     rows(one, [BOTTOM], "one point is its dot")
     rows(none, [], "no points draw nothing")
+    const [log] = await drawnAt([{ scale: "log", points: [0, 5, 5] }])
+    rows(log, [BOTTOM, MIDDLE, MIDDLE, MIDDLE], "a zero under one positive value is on the floor")
   })
 }

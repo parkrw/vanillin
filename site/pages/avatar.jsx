@@ -30,7 +30,7 @@ export default function AvatarPage() {
   return (
     <>
       <h2>Avatar</h2>
-      <p>A circular image with fallback initials for user profiles. The initials show until the image has loaded, and stay when it fails, so a screen reader hears the name once.</p>
+      <p>A circular image with fallback initials for user profiles. The initials show until the image has loaded, and stay when it fails. A loaded avatar is announced by its image's alt alone.</p>
 
       <InstallSnippet slug="avatar" />
 

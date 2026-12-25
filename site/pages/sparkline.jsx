@@ -580,8 +580,8 @@ const { points, times } = useRequests(range) // your query, ~48 readings across 
         </ComponentPreview>
         <p className="pg-desc">
           A log scale has no zero. <code>min</code> and <code>max</code> must be positive, an unset
-          end is the smallest or largest positive reading, and a reading of zero or below sits on the
-          floor, as the quiet minute does here.
+          end is the smallest or largest positive reading, or the pinned end where that lies past it,
+          and a reading of zero or below sits on the floor, as the quiet minute does here.
         </p>
       </section>
 
