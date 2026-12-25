@@ -10,6 +10,14 @@
   flex-shrink: 0;
 }
 
+/* The image is out of flow: with the initials gone, this keeps their baseline,
+   so the avatar does not shift on its line when the image loads. */
+.avatar::after {
+  content: "\200b";
+  width: 0;
+  font-size: var(--text-md);
+}
+
 .avatar-image {
   position: absolute;
   inset: 0;

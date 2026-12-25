@@ -33,6 +33,23 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     eq(await settle("fallback"), "fallback")
   })
 
+  await test("a status dot stays on the avatar's corner once its image has loaded", async () => {
+    const avatar = page.locator('.pg-section:has(h3:text-is("Status Indicator")) .avatar:has(.avatar-image)').first()
+    const read = () => avatar.evaluate((el) => {
+      const img = el.querySelector(".avatar-image")
+      return {
+        loaded: img.complete && img.naturalWidth > 0,
+        initials: el.querySelectorAll(".avatar-fallback").length,
+        gap: el.nextElementSibling.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom,
+      }
+    })
+    let state = await read()
+    for (const deadline = Date.now() + 5000; !(state.loaded && state.initials === 0) && Date.now() < deadline; state = await read()) await page.waitForTimeout(50)
+    eq(state.loaded, true, "precondition: the image loaded")
+    eq(state.initials, 0, "precondition: the initials left")
+    eq(Math.abs(state.gap) < 1, true, `the dot sits ${state.gap}px below the avatar`)
+  })
+
   const mount = mounter({ page, repoRoot })
   const DOT = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
 
@@ -42,6 +59,8 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
       await page.waitForFunction(() => document.querySelector("#probe .avatar-image")?.naturalWidth > 0 && document.querySelectorAll("#probe .avatar-image").length === 1)
       await page.waitForFunction(() => document.querySelectorAll("#probe .avatar-fallback").length === 2, null, { timeout: 5000 })
       eq(JSON.stringify(await at(".avatar").evaluateAll((els) => els.map((el) => el.textContent))), JSON.stringify(["", "CN", "CN"]))
+      const tops = await at(".avatar").evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top))
+      eq(Math.max(...tops) - Math.min(...tops) < 0.5, true, `on one line, loaded or not: ${tops}`)
     })
   })
 
