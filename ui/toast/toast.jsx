@@ -105,23 +105,26 @@ function notify() {
   listeners.forEach((fn) => fn())
 }
 
+function isLive(t, id) {
+  return !t.dismissed && String(t.id) === String(id)
+}
+
 // Drop-oldest, so the newest toast always wins the slot. An id handed back by
 // toast() may already name a dropped toast; dismissing it is a no-op. A leaving
 // toast keeps its place until its exit ends, so its id can be live again beside
 // it: `key` is what tells the two apart.
 function addToast(opts) {
   const key = String(++nextId)
-  const id = opts.id == null ? `toast-${key}` : String(opts.id)
-  const live = opts.id != null && toasts.find((t) => t.id === id && !t.dismissed)
+  const id = opts.id ?? `toast-${key}`
+  const live = opts.id != null && toasts.find((t) => isLive(t, id))
   const next = { createdAt: Date.now(), promise: live?.promise, ...opts, id, key: live ? live.key : key }
   toasts = live ? toasts.map((t) => (t === live ? next : t)) : capped([next, ...toasts], currentLimit())
   notify()
-  return opts.id ?? id
+  return id
 }
 
 function settleToast(id, promise, opts) {
-  const pending = (t) => t.id === String(id) && t.promise === promise && !t.dismissed
-  toasts = toasts.map((t) => (pending(t) ? { ...t, ...opts } : t))
+  toasts = toasts.map((t) => (isLive(t, id) && t.promise === promise ? { ...t, ...opts } : t))
   notify()
 }
 
@@ -189,7 +192,7 @@ toast.promise = (promise, opts) => {
   return id
 }
 
-toast.dismiss = (id) => dismissWhere((t) => id == null || t.id === String(id))
+toast.dismiss = (id) => dismissWhere((t) => id == null || isLive(t, id))
 
 toast.custom = (jsx, opts) => {
   return addToast({ ...opts, custom: jsx })

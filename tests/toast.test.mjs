@@ -1138,6 +1138,7 @@ export default async function run({ page, baseUrl, test, eq }) {
     eq(await show(() => window.__toast(new Error("boom"))), expected(["boom"], null, ["boom", ""]), "toast(err)")
     eq(await show(() => window.__toast.error(new TypeError())), expected(["TypeError"], "error", ["", "TypeError"]), "an Error without a message shows its name")
     eq(await show(() => window.__toast.info(0)), expected(["0"], "info", ["0", ""]), "a number")
+    eq(await show(() => window.__toast(5n)), expected(["5"], null, ["5", ""]), "a bigint")
     eq(await show(() => window.__toast(["Row ", 2])), expected(["Row 2"], null, ["", ""]), "an array of nodes")
     eq(await show(() => window.__toast({ title: "Plain", type: "info" })), expected(["Plain"], "info", ["Plain", ""]), "an options object")
     eq(await show(() => window.__toast(undefined)), expected([], null, ["", ""]), "undefined throws nothing")
@@ -1199,6 +1200,16 @@ export default async function run({ page, baseUrl, test, eq }) {
   await test("toast() returns a number id as given", async () => {
     await clearAll()
     eq(await page.evaluate(() => window.__toast("Row", { id: 7 }) === 7), true, "returns the id it was given")
+    await clearAll()
+  })
+
+  await test("a custom body receives a number id as given", async () => {
+    await clearAll()
+    await page.evaluate(() => {
+      window.__toast.custom(({ id }) => `${typeof id} ${id}`, { id: 7, duration: Infinity })
+    })
+    await page.waitForSelector(".toast")
+    eq(await firstToast().textContent(), "number 7", "the callback gets the id the caller gave")
     await clearAll()
   })
 
