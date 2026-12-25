@@ -504,6 +504,9 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
         await nav(name, "Next").dispatchEvent("click")
         await nav(name, "Next").dispatchEvent("click")
         eq(await caption(name), "May 2026", `${name}: and past where it opened`)
+        await at(`.${name} [data-day-key="2026-05-31"]`).focus()
+        await page.keyboard.press("ArrowRight")
+        eq(await focusedKey(), "2026-06-01", `${name}: the arrow keys cross the month`)
       }
       eq(await disabledDays("until"), "2026-05-01,2026-05-02", "endMonth alone limits")
       eq(await nav("until", "Next").isDisabled(), true)
