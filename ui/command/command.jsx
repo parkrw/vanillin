@@ -24,13 +24,15 @@ const CommandContext = createContext(null)
 
 const RANKS = 1000000
 
+const isOption = (el) => el.matches('[role="option"]')
 const orderOf = (el) => parseInt(getComputedStyle(el).order, 10) || 0
 
-/** The boxes `el` lays out: a `display: contents` child hands over its own. */
+/** The boxes `el` lays out: a `display: contents` wrapper hands over its own. */
 const boxesOf = (el) =>
   [...el.children].flatMap((child) => {
     if (child.hidden) return []
-    return getComputedStyle(child).display === "contents" ? boxesOf(child) : child
+    const wrapper = !isOption(child) && getComputedStyle(child).display === "contents"
+    return wrapper ? boxesOf(child) : child
   })
 
 /** Visible options as they paint. CSS `order` counts only among the boxes of a
@@ -40,7 +42,7 @@ function getRows(el) {
   if (!el) return []
   const boxes = boxesOf(el)
   if (/flex|grid|none/.test(getComputedStyle(el).display)) boxes.sort((a, b) => orderOf(a) - orderOf(b))
-  return boxes.flatMap((box) => (box.matches('[role="option"]') ? box : getRows(box)))
+  return boxes.flatMap((box) => (isOption(box) ? box : getRows(box)))
 }
 
 const isEnabled = (el) => !el.hasAttribute("aria-disabled")

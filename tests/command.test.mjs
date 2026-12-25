@@ -418,6 +418,26 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
     })
   })
 
+  await test("items styled display: contents keep the highlight and the arrow keys", async () => {
+    await mount(["ui/command/command.jsx"], ({ h, kit }) => () =>
+      h(kit.Command, null,
+        h("style", null, "#cl .row:not([hidden]) { display: contents }"),
+        h(kit.CommandInput, { id: "ci" }),
+        h(kit.CommandList, { id: "cl" },
+          h(kit.CommandEmpty, null, "No results found."),
+          ["one", "two"].map((value) =>
+            h(kit.CommandItem, { key: value, value, className: "row" }, h("span", null, value))))),
+    async ({ at }) => {
+      eq(await at('[data-value="one"]').evaluate((el) => getComputedStyle(el).display), "contents", "the item has no box")
+      eq(await at('[data-value="one"] span').isVisible(), true, "its content paints")
+      eq(await at(".command-empty").count(), 0, "no empty message beside the rows")
+      await at("#ci").focus()
+      eq(await highlighted(), "one", "the first row is highlighted")
+      await page.keyboard.press("ArrowDown")
+      eq(await highlighted(), "two", "ArrowDown moves down")
+    })
+  })
+
   await test("bare text after a group's items stays below the ranked rows", async () => {
     await mount(["ui/command/command.jsx"], ({ h, kit }) => () =>
       h(kit.Command, null,
