@@ -1,4 +1,6 @@
-export default async function run({ page, baseUrl, test, eq: strictEq, near }) {
+import { mounter } from "./helpers/mount.mjs"
+
+export default async function run({ page, baseUrl, repoRoot, test, eq: strictEq, near }) {
   const eq = (actual, expected, message) =>
     strictEq(typeof actual === "object" && actual !== null ? JSON.stringify(actual) : actual, typeof expected === "object" && expected !== null ? JSON.stringify(expected) : expected, message)
   await page.goto(`${baseUrl}/#chart-gauge`)
@@ -128,6 +130,23 @@ export default async function run({ page, baseUrl, test, eq: strictEq, near }) {
     const horizontal = await rectOf("bullet-horizontal", ".chart-gauge-measure")
     if (horizontal.width <= horizontal.height) throw new Error("horizontal measure must be wider than tall")
     if (measure.height <= measure.width) throw new Error("vertical measure must be taller than wide")
+  })
+
+  await test("bullet: orientation stands the scale on end with the low end at the bottom, horizontal by default, and a layout prop does not turn it", async () => {
+    const cases = [{ orientation: "vertical" }, { orientation: "horizontal" }, {}, { layout: "vertical" }]
+    await mounter({ page, repoRoot })(["ui/chart/chart.jsx"], `({ h, kit }) => () => ${JSON.stringify(cases)}.map((props, i) =>
+      h("div", { key: i, className: "case" }, h(kit.ChartContainer, { config: {}, style: { width: 200, height: 120 } },
+        h(kit.BulletChart, { value: 50, ...props }))))`, async ({ at }) => {
+      const drawn = await at(".case").evaluateAll((els) =>
+        els.map((el) => {
+          const labels = [...el.querySelectorAll(".chart-gauge-axis text")].map((node) => ({ text: node.textContent, rect: node.getBoundingClientRect() }))
+          const [low, high] = [labels.find((l) => l.text === "0").rect, labels.find((l) => l.text === "100").rect]
+          return { up: low.top >= high.bottom, across: low.right <= high.left }
+        }),
+      )
+      const across = { up: false, across: true }
+      eq(drawn, [{ up: true, across: false }, across, across, across])
+    })
   })
 
   // ── Gauge ──
