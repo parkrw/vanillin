@@ -780,7 +780,8 @@ const chartConfig = {
         </ComponentPreview>
         <p className="pg-desc">
           Each <code>config</code> key becomes a <code>--color-&lt;key&gt;</code> custom property scoped to the chart,
-          which <code>fill</code> and <code>stroke</code> read back. Series, axes, grid, reference marks, tooltip and legend must be
+          which <code>fill</code> and <code>stroke</code> read back, when the key is made of ASCII letters, digits,{" "}
+          <code>-</code> and <code>_</code>; any other key gets no property. Series, axes, grid, reference marks, tooltip and legend must be
           direct children of the chart or sit in a Fragment: a wrapper component around <code>&lt;Bar&gt;</code> is
           invisible to the chart. Pie, radar and radial charts share this shell and sit on a separate polar root. No
           entrance animation, no RTL axis mirroring, no <code>Brush</code>.
@@ -2644,8 +2645,9 @@ const config = { visitors: { label: "Visitors", pattern: "cross" } }
         <p>
           A <code>Pie</code> carries its own <code>data</code>: <code>dataKey</code> sizes each slice and{" "}
           <code>nameKey</code> names it, which is how the tooltip and legend find its <code>config</code> entry. A
-          slice is coloured by a <code>Cell</code> child, else the row's <code>fill</code>, else the config entry its
-          name points at, else the palette. Slices start at 3 o'clock and run counter-clockwise, as in Recharts.
+          slice is colored by a <code>Cell</code> child, else the row's <code>fill</code>, else the <code>Pie</code>'s{" "}
+          <code>fill</code>, else the config entry its name points at, else the palette. A name such as{" "}
+          <code>North America</code>, whose key has no <code>--color-&lt;key&gt;</code>, takes the palette too. Slices start at 3 o'clock and run counter-clockwise, as in Recharts.
           Hovering a slice shows its tooltip; with <code>accessibilityLayer</code> the arrow keys step through them.
         </p>
         <ComponentPreview code={`const chartData = [
@@ -2802,7 +2804,8 @@ const activeIndex = chartData.findIndex((row) => row.browser === browser)
       <section className="pg-section">
         <h3>Two pies</h3>
         <p>
-          A second <code>Pie</code> with its own radii nests inside or around the first. The pointer picks the pie by
+          A second <code>Pie</code> with its own radii nests inside or around the first, on another{" "}
+          <code>dataKey</code> or the same one. The pointer picks the pie by
           radius, so the tooltip reads whichever slice is under it; the arrow keys follow the first. The legend lists
           every pie's slices, each name once. With <code>labelKey</code> and a <code>labelFormatter</code> the tooltip
           can name the series as well as the slice.
@@ -3027,7 +3030,7 @@ const activeIndex = chartData.findIndex((row) => row.browser === browser)
       ]} />
 
       <ApiReference title="BarChart / LineChart / AreaChart / ComposedChart" props={[
-        { name: "data", type: "object[]", description: "One row per category" },
+        { name: "data", type: "object[]", description: "One row per category; anything but an array, such as null while it loads, draws an empty chart" },
         { name: "layout", type: '"horizontal" | "vertical"', default: '"horizontal"', description: "vertical runs the bars across (Recharts naming)" },
         { name: "margin", type: "{ top, right, bottom, left }", default: "5 each", description: "Space around the plot, inside the surface" },
         { name: "barCategoryGap", type: "string | number", default: '"10%"', description: "Gap either side of a band, as a fraction of the band or in px" },
@@ -3086,7 +3089,7 @@ const activeIndex = chartData.findIndex((row) => row.browser === browser)
       ]} />
 
       <ApiReference title="PieChart / RadarChart / RadialBarChart" props={[
-        { name: "data", type: "object[]", description: "One row per spoke (radar) or ring (radial); a Pie carries its own" },
+        { name: "data", type: "object[]", description: "One row per spoke (radar) or ring (radial); a Pie carries its own. Anything but an array draws an empty chart" },
         { name: "cx / cy", type: "number | string", default: '"50%"', description: "Centre, px or a share of the plot" },
         { name: "innerRadius / outerRadius", type: "number | string", default: '0 / "80%"', description: "px or a share of half the plot's shorter side" },
         { name: "startAngle / endAngle", type: "number", default: "0 / 360 (radar 90 / -270)", description: "Degrees, 0 at 3 o'clock, counter-clockwise positive" },
@@ -3162,12 +3165,12 @@ const activeIndex = chartData.findIndex((row) => row.browser === browser)
       <ApiReference title="ChartTooltip / ChartLegend" props={[
         { name: "content", type: "ReactElement", description: "Cloned with { active, payload, label }; defaults to ChartTooltipContent / ChartLegendContent" },
         { name: "cursor", type: "boolean", default: "true", description: "Band highlight (bars) or vertical line under the pointer; polar charts draw none" },
-        { name: "defaultIndex", type: "number", description: "Category shown before any interaction" },
+        { name: "defaultIndex", type: "number", description: "Category shown before any interaction; none while the data has no such row" },
         { name: "trigger", type: '"hover" | "click"', default: '"hover"', description: "Open as the pointer passes, or on a press; a press outside dismisses" },
         { name: "verticalAlign", type: '"top" | "bottom"', default: '"bottom"', description: "Legend placement" },
         { name: "indicator", type: '"dot" | "line" | "dashed"', default: '"dot"', description: "ChartTooltipContent swatch shape" },
         { name: "hideLabel / hideIndicator", type: "boolean", default: "false", description: "Tooltip content switches; hideIcon for the legend" },
-        { name: "labelFormatter", type: "(value, payload) => node", description: "Tooltip heading" },
+        { name: "labelFormatter", type: "(value, payload) => node", description: "Tooltip heading, from the category as the data holds it (a number, a Date) or its config label; not called for a null category" },
         { name: "formatter", type: "fn", description: "(value, name, item, index, payload) => node; replaces the row" },
         { name: "nameKey / labelKey", type: "string", description: "Look up config by another field of the payload" },
         { name: "toggle", type: "boolean", default: "false", description: "ChartLegendContent: each entry a button (aria-pressed) that hides or shows its series; cartesian charts" },

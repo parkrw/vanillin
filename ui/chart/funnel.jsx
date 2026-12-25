@@ -6,6 +6,7 @@ import {
   LayoutContext,
   PointerContext,
   collect,
+  rowsOf,
   surfaceA11y,
   useActiveIndex,
   useChart,
@@ -127,7 +128,7 @@ function summarize(stages, formatter) {
 // ── Root ────────────────────────────────────────────────────────────
 
 export function FunnelChart({
-  data = [],
+  data: dataProp,
   nameKey = "name",
   valueKey = "value",
   formatter = plain,
@@ -144,6 +145,7 @@ export function FunnelChart({
   ...props
 }) {
   const chart = useChart()
+  const data = rowsOf(dataProp)
   const plotRef = useRef(null)
   const summaryId = `chart-funnel-summary-${useId().replace(/[^\w-]/g, "")}`
   const { width, height } = useElementSize(plotRef, chart.initialDimension)

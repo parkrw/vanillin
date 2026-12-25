@@ -7,6 +7,7 @@ import {
   LayoutContext,
   PointerContext,
   collect,
+  rowsOf,
   surfaceA11y,
   useActiveIndex,
   useChart,
@@ -230,7 +231,7 @@ function Pane({ model, parts, shared, className, pane, ariaLabel, ariaLabelledBy
 // ── Roots ───────────────────────────────────────────────────────────
 
 export function CandlestickChart({
-  data = [],
+  data: dataProp,
   variant = "candle",
   openKey = "open",
   highKey = "high",
@@ -253,6 +254,7 @@ export function CandlestickChart({
   ...props
 }) {
   const chart = useChart()
+  const data = rowsOf(dataProp)
   const plotRef = useRef(null)
   const { width, height } = useElementSize(plotRef, chart.initialDimension)
   const parts = collect(children, PARTS)
@@ -286,7 +288,7 @@ export function CandlestickChart({
 }
 
 export function CandlestickVolume({
-  data = [],
+  data: dataProp,
   volumeKey = "volume",
   openKey = "open",
   closeKey = "close",
@@ -306,6 +308,7 @@ export function CandlestickVolume({
   ...props
 }) {
   const chart = useChart()
+  const data = rowsOf(dataProp)
   const plotRef = useRef(null)
   const { width, height } = useElementSize(plotRef, chart.initialDimension)
   const parts = collect(children, PARTS)

@@ -43,6 +43,7 @@ import {
   LayoutContext,
   PointerContext,
   collect,
+  rowsOf,
   surfaceA11y,
   useActiveIndex,
   useChart,
@@ -72,6 +73,7 @@ const SAFE_IDENT = /^[\w-]+$/
 const ActiveSeriesContext = createContext(null)
 const SeriesContext = createContext(null)
 const VisibilityContext = createContext(null)
+const SeriesIndexContext = createContext(null)
 
 // ── Shell ───────────────────────────────────────────────────────────
 
@@ -137,6 +139,8 @@ function PatternDef({ id, kind, color }) {
   )
 }
 
+const labelNode = (v) => (v == null || isValidElement(v) ? v : String(v))
+
 const safeColor = (v) => typeof v === "string" && v.trim() && !/[<{};]/.test(v)
 
 /*
@@ -184,19 +188,23 @@ export function ChartTooltipContent({
   ...props
 }) {
   const { config } = useChart()
+  const category = useContext(LayoutContext)?.category
+  const headed = typeof label === "string" || (category ? !category.counted : label != null)
 
   const tooltipLabel = useMemo(() => {
     if (hideLabel || !payload?.length) return null
+    const ownLabel = !labelKey && headed
+    if (ownLabel && label == null) return null
     const [item] = payload
     const key = `${labelKey ?? item?.dataKey ?? item?.name ?? "value"}`
-    const itemConfig = getPayloadConfigFromPayload(config, item, key)
-    const value = !labelKey && typeof label === "string" ? (config[label]?.label ?? label) : itemConfig?.label
+    const configLabel = ownLabel ? config[String(label)]?.label : getPayloadConfigFromPayload(config, item, key)?.label
     if (labelFormatter) {
-      return <div className={cn("chart-tooltip-label", labelClassName)}>{labelFormatter(value, payload)}</div>
+      return <div className={cn("chart-tooltip-label", labelClassName)}>{labelFormatter(configLabel ?? (ownLabel ? label : undefined), payload)}</div>
     }
+    const value = configLabel ?? (ownLabel ? labelNode(label) : null)
     if (!value) return null
     return <div className={cn("chart-tooltip-label", labelClassName)}>{value}</div>
-  }, [label, labelFormatter, payload, hideLabel, labelClassName, config, labelKey])
+  }, [label, headed, labelFormatter, payload, hideLabel, labelClassName, config, labelKey])
 
   if (!active || !payload?.length) return null
 
@@ -238,7 +246,7 @@ export function ChartTooltipContent({
                     <div className="chart-tooltip-body" data-nested={nestLabel || undefined}>
                       <div className="chart-tooltip-text">
                         {nestLabel ? tooltipLabel : null}
-                        <span className="chart-tooltip-name">{itemConfig?.label ?? item.name}</span>
+                        <span className="chart-tooltip-name">{itemConfig?.label ?? labelNode(item.name)}</span>
                       </div>
                       {item.value != null && (
                         <span className="chart-tooltip-value">
@@ -392,7 +400,6 @@ const finite = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null)
 const paletteColor = (i) => `var(--chart-${(i % PALETTE_SIZE) + 1})`
 const isCell = (el) => isValidElement(el) && el.type?.chartRole === "cell"
 const cellFills = (el) => Children.toArray(el.props.children).filter(isCell).map((cell) => cell.props.fill)
-const EMPTY_DATA = []
 const SCATTER_HIT = 12
 
 // A new array each render, so compare members: a Pie's or Scatter's data is a
@@ -566,7 +573,7 @@ function computeLayout({ data, vertical, margin, width, height, barCategoryGap, 
       payload: data[i],
     }))
 
-  const category = { axis: vertical ? "y" : "x", dataKey: categoryKey, scale: categoryScale, labels, count, centers }
+  const category = { axis: vertical ? "y" : "x", dataKey: categoryKey, counted: categoryKey == null, scale: categoryScale, labels, count, centers }
   const value = { axis: vertical ? "x" : "y", domain, scale: valueScale, ticks }
 
   return {
@@ -619,7 +626,7 @@ function computeScatterLayout({ margin, width, height, series, xaxis, yaxis, zax
   const yKey = yaxis?.props.dataKey ?? "y"
   const zKey = zaxis?.props.dataKey
   const entries = series.map((el, index) => {
-    const rows = Array.isArray(el.props.data) ? el.props.data : EMPTY_DATA
+    const rows = rowsOf(el.props.data)
     const name = el.props.name ?? el.props.dataKey ?? `scatter-${index}`
     const cells = cellFills(el)
     return {
@@ -674,7 +681,7 @@ function computeScatterLayout({ margin, width, height, series, xaxis, yaxis, zax
     },
   }))
   const layout = {
-    data: EMPTY_DATA,
+    data: rowsOf(null),
     kind: "scatter",
     vertical: false,
     width,
@@ -906,7 +913,7 @@ function withTooltipFormatters(table, tooltip) {
 
 function CartesianChart({
   kind = "category",
-  data = EMPTY_DATA,
+  data: dataProp,
   layout = "horizontal",
   margin,
   barCategoryGap = "10%",
@@ -922,6 +929,7 @@ function CartesianChart({
   ...props
 }) {
   const chart = useChart()
+  const data = rowsOf(dataProp)
   const plotRef = useRef(null)
   const { width, height } = useElementSize(plotRef, chart.initialDimension)
   const vertical = layout === "vertical"
@@ -1132,7 +1140,7 @@ const PolarViewBoxContext = createContext(null)
 
 const configColor = (config, key) => {
   const item = key != null ? config?.[key] : null
-  return item && (item.color || item.theme) ? `var(--color-${key})` : null
+  return item && SAFE_IDENT.test(key) && (item.color || item.theme) ? `var(--color-${key})` : null
 }
 const round2 = (v) => Math.round(v * 100) / 100
 
@@ -1177,7 +1185,7 @@ function pieLayout(ctx, series) {
   const { cx, cy } = frame
   const entries = series.map((el, index) => {
     const { data, dataKey, nameKey, paddingAngle = 0 } = el.props
-    const rows = Array.isArray(data) ? data : EMPTY_DATA
+    const rows = rowsOf(data)
     const outer = Math.max(0, resolveLength(el.props.outerRadius, frame.maxRadius, frame.outerRadius))
     const inner = Math.min(outer, Math.max(0, resolveLength(el.props.innerRadius, frame.maxRadius, frame.innerRadius)))
     const startAngle = finite(el.props.startAngle) ?? ctx.startAngle
@@ -1187,7 +1195,7 @@ function pieLayout(ctx, series) {
     const cells = cellFills(el)
     const colors = rows.map((d, i) => cells[i] ?? d?.fill ?? el.props.fill ?? configColor(config, names[i]) ?? paletteColor(i))
     return {
-      key: `pie:${dataKey}`,
+      key: `pie:${index}`,
       role: "pie",
       dataKey,
       nameKey,
@@ -1210,7 +1218,7 @@ function pieLayout(ctx, series) {
   const slice = (pie, i) => ({ ...pie.data[i], fill: pie.colors[i] })
   const views = entries.map((pie, k) => ({
     activeSeries: k,
-    category: { labels: pie.names, count: pie.data.length },
+    category: { labels: pie.names, count: pie.data.length, counted: pie.nameKey == null },
     anchorAt: (i) => polarToCartesian(cx, cy, (pie.inner + pie.outer) / 2, pie.slices[i].mid),
     payloadAt: (i) => [
       { dataKey: pie.dataKey, name: pie.names[i], value: pie.values[i], color: pie.colors[i], fill: pie.colors[i], pattern: pie.patterns[i], payload: slice(pie, i) },
@@ -1293,7 +1301,7 @@ function radarLayout(ctx, series) {
   const radiusAt = (i) => Math.max(frame.outerRadius / 2, ...entries.map((entry) => (entry.values[i] == null ? 0 : valueScale(clamp(entry.values[i])))))
   return {
     ...ctx.base,
-    category: { labels, count, angles, dataKey: key },
+    category: { labels, count, angles, dataKey: key, counted: key == null },
     value: { domain, ticks, scale: valueScale },
     series: entries,
     ...indexEntries(entries),
@@ -1368,7 +1376,7 @@ function radialLayout(ctx, series) {
   const labels = data.map((d, i) => (key != null ? d?.[key] : i))
   return {
     ...ctx.base,
-    category: { labels, count, dataKey: key },
+    category: { labels, count, dataKey: key, counted: key == null },
     value: { domain, ticks, scale: angleScale },
     series: entries,
     ...indexEntries(entries),
@@ -1418,7 +1426,7 @@ function computePolarLayout({ kind, data, series, angleAxis, radiusAxis, config,
 
 function PolarChart({
   kind,
-  data = EMPTY_DATA,
+  data: dataProp,
   margin,
   cx = "50%",
   cy = "50%",
@@ -1437,6 +1445,7 @@ function PolarChart({
   ...props
 }) {
   const chart = useChart()
+  const data = rowsOf(dataProp)
   const plotRef = useRef(null)
   const { width, height } = useElementSize(plotRef, chart.initialDimension)
 
@@ -1549,7 +1558,11 @@ function PolarChart({
                         ))}
                       </g>
                     ) : null}
-                    {series}
+                    {series.map((el, i) => (
+                      <SeriesIndexContext.Provider key={el.key} value={i}>
+                        {el}
+                      </SeriesIndexContext.Provider>
+                    ))}
                     {angleAxis}
                     {radiusAxis}
                   </svg>
@@ -2406,7 +2419,7 @@ export function Pie({
   const layout = useContext(LayoutContext)
   const hovered = useContext(ActiveIndexContext)
   const chartId = useContext(ChartContext)?.id
-  const entry = layout?.byKey.get(`pie:${dataKey}`)
+  const entry = layout?.byKey.get(`pie:${useContext(SeriesIndexContext)}`)
   if (!layout || !entry) return null
   const patterns = createPatterns(chartId)
   const { cx, cy } = layout.viewBox
@@ -2427,7 +2440,7 @@ export function Pie({
     endAngle: slice.end,
     midAngle: slice.mid,
     cornerRadius,
-    fill: patterns.fill(entry.patterns[i], `pie-${dataKey}-${i}`, entry.colors[i]),
+    fill: patterns.fill(entry.patterns[i], `pie-${entry.index}-${dataKey}-${i}`, entry.colors[i]),
     stroke: edge,
     strokeWidth,
     index: i,
@@ -2875,7 +2888,7 @@ export function ChartDataTable({ open = false, caption = "Chart data", formatter
       // The heading is the category: resolved by its own value, never through a series' config entry
       // (a numeric or index category would otherwise read as the first series' label).
       const resolved = config?.[String(head.label)]?.label ?? head.label
-      return labelFormatter ? labelFormatter(resolved, head.items) : (resolved ?? head.label)
+      return labelFormatter ? labelFormatter(resolved, head.items) : resolved === head.label ? labelNode(resolved) : resolved
     }
     if (value == null) return null
     return formatter && item.name ? formatter(value, item.name, item, index, item.payload) : formatChartValue(value)
