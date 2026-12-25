@@ -141,12 +141,13 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
     await mount(["ui/live-value/live-value.jsx"], ({ React, h, kit, log, probe }) => () => {
       const [turn, setTurn] = React.useState(0)
       const [on, setOn] = React.useState(true)
-      Object.assign(probe, { setTurn, setOn })
+      const [unit, setUnit] = React.useState("")
+      Object.assign(probe, { setTurn, setOn, setUnit })
       const sample = () => {
         log.push(turn)
         return performance.now()
       }
-      return h("div", { "data-turn": turn }, h(kit.LiveValue, on ? { interval: 60000, sample } : { value: "off" }))
+      return h("div", { "data-turn": turn }, h(kit.LiveValue, on ? { interval: 60000, sample, format: (v) => v + unit } : { value: "off" }))
     }, async ({ at, log }) => {
       const first = await at(".live-value").textContent()
       for (let turn = 1; turn <= 10; turn++) {
@@ -154,6 +155,9 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
         await at(`[data-turn="${turn}"]`).waitFor()
       }
       eq(await at(".live-value").textContent(), first)
+      await page.evaluate(() => window.__probe.setUnit(" ms"))
+      await at(".live-value").filter({ hasText: " ms" }).waitFor()
+      eq(await at(".live-value").textContent(), first + " ms", "a new format rewords the held value")
       eq(await log(), "[0]", "one sample, from the first render")
       await page.evaluate(() => window.__probe.setOn(false))
       await at(".live-value").filter({ hasText: "off" }).waitFor()

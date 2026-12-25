@@ -13,9 +13,9 @@ import { useTicker } from "../../lib/use-ticker.js"
  * `sample(tick)` runs once per beat of a timer shared by every LiveValue with
  * the same `interval` (see `lib/use-ticker.js`), so a dashboard of gauges
  * ticks in phase instead of flickering. The value holds until the next beat
- * through any re-render, so a new `sample` function is first called then. Tick
- * 0 is the first render, so a sampler keyed on the tick paints
- * deterministically before the timer fires.
+ * through any re-render, so a new `sample` function is first called then. The
+ * tick is 0 until the timer first fires, so a sampler keyed on it paints
+ * deterministically before then.
  *
  * On each change the text flashes: `data-trend="up"` when the new number is
  * higher, `"down"` when lower, `"changed"` for non-numeric text. The colours are

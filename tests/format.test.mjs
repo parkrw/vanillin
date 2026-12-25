@@ -390,8 +390,9 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
       const [start] = React.useState(() => Date.now())
       const [date, setDate] = React.useState(start - 3600000)
       const [locale, setLocale] = React.useState("en-US")
-      Object.assign(probe, { setDate, setLocale })
-      return h(kit.DirectionProvider, { locale }, h(kit.RelativeTime, { live: true, now: start - 600000, date }))
+      const [live, setLive] = React.useState(true)
+      Object.assign(probe, { setDate, setLocale, setLive })
+      return h(kit.DirectionProvider, { locale }, h(kit.RelativeTime, { live, "data-live": live, now: start - 600000, date }))
     }, async ({ at }) => {
       const leaves = async (was) => {
         await page.waitForFunction((was) => document.querySelector("#probe time").textContent !== was, was)
@@ -402,6 +403,14 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
       eq(await leaves("1 hour ago"), "vor 1 Stunde")
       await page.evaluate(() => window.__probe.setDate(Date.now()))
       eq(await leaves("vor 1 Stunde"), "jetzt")
+      await page.evaluate(() => window.__probe.setDate(null))
+      eq(await leaves("jetzt"), "", "a live time clears when its date goes")
+      eq(await at("time").getAttribute("title"), null)
+      await page.evaluate(() => window.__probe.setDate(Date.now() - 7200000))
+      eq(await leaves(""), "vor 2 Stunden")
+      await page.evaluate(() => window.__probe.setLive(false))
+      await at('time[data-live="false"]').waitFor()
+      eq(await at("time").textContent(), "vor 2 Stunden", "a paused time keeps its last reading")
     })
   })
 
@@ -481,12 +490,12 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
   await test("Cost shows the number alone for a currency Intl rejects", async () => {
     await mount(["ui/format/format.jsx", "lib/direction.jsx"], ({ h, kit }) => () =>
       h(kit.DirectionProvider, { locale: "en-US" }, [
-        { currency: null }, { currency: "" }, { currency: "XXXX" }, { currency: undefined }, { currency: "USD" }, { currency: "JPY" },
+        { currency: null }, { currency: "" }, { currency: "XXXX" }, { currency: undefined }, { currency: "USD" }, { currency: "usd" }, { currency: "JPY" }, { currency: null, value: 0 },
         { currency: null, value: 0.0000012 }, { currency: null, value: 5, minimumFractionDigits: 2 }, { currency: null, value: 5.678, maximumFractionDigits: 1 },
         { currency: null, minimumFractionDigits: null, maximumFractionDigits: null }, { currency: null, value: 0.0000012, minimumFractionDigits: 9 },
       ].map((props, key) => h(kit.Cost, { key, value: 1234.5, ...props }))),
     async ({ at }) => {
-      eq((await at(".format-cost").allTextContents()).join(" | "), "1,234.5 | 1,234.5 | 1,234.5 | $1,234.50 | $1,234.50 | ¥1,235 | 0.0000012 | 5.00 | 5.7 | 1,234.5 | 0.000001200")
+      eq((await at(".format-cost").allTextContents()).join(" | "), "1,234.5 | 1,234.5 | 1,234.5 | $1,234.50 | $1,234.50 | $1,234.50 | ¥1,235 | 0 | 0.0000012 | 5.00 | 5.7 | 1,234.5 | 0.000001200")
     })
   })
 

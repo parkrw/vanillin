@@ -274,7 +274,7 @@ import "./ui/format/format.css"
         { name: "Compact: value", type: "number", description: "Number to shorten" },
         { name: "Compact: decimals", type: "number", default: "1", description: "Most fraction digits to show; trailing zeros are dropped" },
         { name: "Duration: value", type: "number", description: "Duration in milliseconds" },
-        { name: "Duration: unitDisplay", type: '"narrow" | "short" | "long" | "digital"', default: '"narrow"', description: 'Label width: 1m vs 1 min vs 1 minute. "digital" is a clock, 1:02:03, where engine="auto" finds Intl.DurationFormat, and narrow otherwise' },
+        { name: "Duration: unitDisplay", type: '"narrow" | "short" | "long" | "digital"', default: '"narrow"', description: 'Label width: 1m vs 1 min vs 1 minute. "digital" is a clock, 1:02:03, from one second up where engine="auto" finds Intl.DurationFormat, and narrow otherwise' },
         { name: "Duration: engine", type: '"portable" | "auto"', default: '"portable"', description: 'Composition path; "auto" uses Intl.DurationFormat where present' },
         { name: "Cost: value", type: "number", description: "Amount to format" },
         { name: "Cost: currency", type: "string", default: '"USD"', description: "ISO 4217 currency code; one Intl rejects shows the number alone" },

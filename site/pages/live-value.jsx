@@ -175,7 +175,7 @@ import "./ui/live-value/live-value.css"
 
       <ApiReference props={[
         { name: "value", type: "number | string", description: "Controlled value; the text flashes whenever it changes. Ignored when sample is set" },
-        { name: "sample", type: "(tick: number) => number | string", description: "Called once per beat of the shared timer, never for a re-render between beats; tick 0 is the first render" },
+        { name: "sample", type: "(tick: number) => number | string", description: "Called once per beat of the shared timer, never for a re-render between beats; tick counts the beats since the timer first started, from 0" },
         { name: "interval", type: "number", default: "2000", description: "Milliseconds between samples. LiveValues sharing an interval share one timer" },
         { name: "format", type: "(v) => string", default: "String", description: "Turns the current value into the rendered text" },
         { name: "as", type: "ElementType", default: '"span"', description: "Render as a different element" },
