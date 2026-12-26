@@ -973,14 +973,22 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
 
     await search("", all, "nothing selected: no separator")
     await search("pen", "pending,processing", "nothing selected: none in a search either")
-    await search("", all, "nothing selected: none after the search")
 
     await pop.locator('[role="option"][data-value="pending"]').click()
+    await pop.locator(".data-table-facet-clear").waitFor({ state: "attached" })
+    await search("pen", "pending,processing", "a pick during a search adds no line")
     await search("", `${all},---,Clear filters`, "precondition: a selection puts the line above Clear filters")
     await search("pen", "pending,processing", "a search that matches options shows them alone")
     await search("clear", "Clear filters", "a search that matches Clear filters shows it alone")
     await search("zzz", "No results found.", "a search with no match shows the message alone")
     await search("", `${all},---,Clear filters`, "clearing the search brings the line back")
+
+    await search("pen", "pending,processing", "precondition: closing on a search")
+    await page.keyboard.press("Escape")
+    await pop.waitFor({ state: "hidden" })
+    await dt.locator(".data-table-facet-trigger").click()
+    await pop.waitFor()
+    eq(await painted(), `${all},---,Clear filters`, "reopening shows the full list and its line")
 
     await pop.locator(".data-table-facet-clear").click()
     await search("", all, "clearing the filter takes the line away")
