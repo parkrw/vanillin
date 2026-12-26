@@ -711,4 +711,25 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
       }
     })
   })
+
+  await test("Escape in a context menu its owner holds closed hands focus back to what held it", async () => {
+    await mount(["ui/context-menu/context-menu.jsx"], ({ React, h, kit }) => () => {
+      const [open, setOpen] = React.useState(false)
+      const allowed = false
+      return h(kit.ContextMenu, { open, onOpenChange: (next) => setOpen(next && allowed) },
+        h(kit.ContextMenuTrigger, { id: "surface", tabIndex: 0 }, h("button", { id: "row" }, "Row")),
+        h(kit.ContextMenuContent, { id: "menu" }, h(kit.ContextMenuItem, { id: "item" }, "Item")))
+    }, async ({ at }) => {
+      await at("#row").focus()
+      await at("#row").dispatchEvent("contextmenu", { clientX: 40, clientY: 40 })
+      await page.waitForSelector("#menu:popover-open")
+      eq(await at("#menu").getAttribute("data-state"), "closed", "precondition: the owner holds it closed")
+      eq(await page.evaluate(() => document.activeElement.id), "row", "precondition: the row still has focus")
+      await at("#item").focus()
+      await page.keyboard.press("Escape")
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+      eq(await page.locator("#menu:popover-open").count(), 0, "Escape closes it")
+      eq(await page.evaluate(() => document.activeElement.id), "row")
+    })
+  })
 }

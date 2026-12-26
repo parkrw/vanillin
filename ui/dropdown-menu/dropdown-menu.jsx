@@ -142,6 +142,7 @@ export function DropdownMenuContent({
   const rootCtx = useContext(DropdownMenuContext)
   const { open, setOpen, triggerRef, contentRef, contentId, focusLastRef, skipItemFocusRef, heldFocusRef } = rootCtx
   const refs = useComposedRefs(contentRef, props.ref)
+  const anchored = Boolean(anchorRef)
 
   const setOpenRef = useRef(setOpen)
   setOpenRef.current = setOpen
@@ -153,9 +154,17 @@ export function DropdownMenuContent({
     const handler = (event) => {
       if (event.newState === "closed") setOpenRef.current(false)
     }
+    const holdFocus = (event) => {
+      if (event.newState === "open" && anchored && !el.contains(document.activeElement))
+        heldFocusRef.current = document.activeElement
+    }
     el.addEventListener("toggle", handler)
-    return () => el.removeEventListener("toggle", handler)
-  }, [contentRef])
+    el.addEventListener("beforetoggle", holdFocus)
+    return () => {
+      el.removeEventListener("toggle", handler)
+      el.removeEventListener("beforetoggle", holdFocus)
+    }
+  }, [contentRef, heldFocusRef, anchored])
 
   // Sync React state -> native popover show/hide, then focus. Gate on the
   // live :popover-open state, not a shadow flag — light dismiss and the
@@ -168,7 +177,6 @@ export function DropdownMenuContent({
     if (!el) return
     const showing = el.matches(":popover-open")
     if (open) {
-      if (!el.contains(document.activeElement)) heldFocusRef.current = anchorRef ? document.activeElement : null
       // The popover may already be shown (context-menu's re-show path shows
       // it before this effect runs) — still focus on every open transition.
       if (!showing) {
@@ -200,7 +208,7 @@ export function DropdownMenuContent({
         /* already hidden */
       }
     }
-  }, [open, contentRef, focusLastRef, skipItemFocusRef, heldFocusRef])
+  }, [open, contentRef, focusLastRef, skipItemFocusRef])
 
   // anchorRef overrides the trigger as the positioning anchor (context-menu
   // passes a virtual pointer-coord anchor); focus still returns to the trigger,
