@@ -32,11 +32,11 @@ export function DropdownMenu({ open, defaultOpen = false, onOpenChange, children
   // the pointer, not the keyboard, owns highlight there).
   const focusLastRef = useRef(false)
   const skipItemFocusRef = useRef(false)
-  const anchoredRef = useRef(false)
+  const heldFocusRef = useRef(null)
 
   return (
     <DropdownMenuContext.Provider
-      value={{ open: isOpen, setOpen, triggerRef, contentRef, contentId, focusLastRef, skipItemFocusRef, anchoredRef }}
+      value={{ open: isOpen, setOpen, triggerRef, contentRef, contentId, focusLastRef, skipItemFocusRef, heldFocusRef }}
     >
       {children}
     </DropdownMenuContext.Provider>
@@ -111,16 +111,20 @@ function getMenuItems(menuEl) {
   )
 }
 
-function handleEscape(event, menu, { anchoredRef, triggerRef }, close) {
+function handleEscape(event, menu, { heldFocusRef, triggerRef }, close) {
   if (event.nativeEvent.isComposing || event.keyCode === 229) return
   const inner = [...menu.querySelectorAll(':popover-open:not([popover="manual"], [role="menu"]), dialog[open]')].at(-1)
   if (inner?.matches("dialog")) return
   event.preventDefault()
   if (inner) {
     inner.hidePopover()
+    if (inner.contains(document.activeElement)) {
+      const triggers = menu.querySelectorAll('[aria-haspopup="dialog"][aria-expanded="true"]')
+      ;([...triggers].at(-1) ?? menu).focus({ preventScroll: true })
+    }
     return
   }
-  if (!anchoredRef.current) triggerRef.current?.focus({ preventScroll: true })
+  ;(heldFocusRef.current ?? triggerRef.current)?.focus({ preventScroll: true })
   close()
 }
 
@@ -136,9 +140,8 @@ export function DropdownMenuContent({
   ...props
 }) {
   const rootCtx = useContext(DropdownMenuContext)
-  const { open, setOpen, triggerRef, contentRef, contentId, focusLastRef, skipItemFocusRef, anchoredRef } = rootCtx
+  const { open, setOpen, triggerRef, contentRef, contentId, focusLastRef, skipItemFocusRef, heldFocusRef } = rootCtx
   const refs = useComposedRefs(contentRef, props.ref)
-  anchoredRef.current = Boolean(anchorRef)
 
   const setOpenRef = useRef(setOpen)
   setOpenRef.current = setOpen
@@ -165,6 +168,7 @@ export function DropdownMenuContent({
     if (!el) return
     const showing = el.matches(":popover-open")
     if (open) {
+      if (!el.contains(document.activeElement)) heldFocusRef.current = anchorRef ? document.activeElement : null
       // The popover may already be shown (context-menu's re-show path shows
       // it before this effect runs) — still focus on every open transition.
       if (!showing) {
@@ -196,7 +200,7 @@ export function DropdownMenuContent({
         /* already hidden */
       }
     }
-  }, [open, contentRef, focusLastRef, skipItemFocusRef])
+  }, [open, contentRef, focusLastRef, skipItemFocusRef, heldFocusRef])
 
   // anchorRef overrides the trigger as the positioning anchor (context-menu
   // passes a virtual pointer-coord anchor); focus still returns to the trigger,

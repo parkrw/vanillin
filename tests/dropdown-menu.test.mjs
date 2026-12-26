@@ -1596,4 +1596,42 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       eq([await shown("#menu"), await shown("#sub-menu"), await focused()].join(), "0,0,open")
     })
   })
+
+  await test("Escape in a field in a popover inside a menu or a submenu hands focus to the popover's trigger, or to the menu", async () => {
+    await mount(["ui/dropdown-menu/dropdown-menu.jsx", "ui/popover/popover.jsx"], ({ h, kit }) => () => {
+      const more = (id) =>
+        h(kit.Popover, { key: id }, h(kit.PopoverTrigger, { id }, "More"),
+          h(kit.PopoverContent, { id: `${id}-panel`, "aria-label": "More" }, h("input", { id: `${id}-field` })))
+      return h(kit.DropdownMenu, null, h(kit.DropdownMenuTrigger, { id: "open" }, "Open"),
+        h(kit.DropdownMenuContent, { id: "menu" }, more("near"),
+          h(kit.DropdownMenuSub, null, h(kit.DropdownMenuSubTrigger, { id: "sub" }, "Sub"),
+            h(kit.DropdownMenuSubContent, { id: "sub-menu" }, h(kit.DropdownMenuItem, { id: "item" }, "Item"), more("deep"),
+              h("div", { id: "bare-panel", popover: "" }, h("input", { id: "bare-field" }))))))
+    }, async ({ at }) => {
+      const backOut = async (id) => {
+        await at(`#${id}-field`).focus()
+        eq(await focused(), `${id}-field`, "precondition: focus is inside the popover")
+        await page.keyboard.press("Escape")
+        await page.waitForFunction((id) => !document.getElementById(id).checkVisibility(), `${id}-panel`)
+        await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+        return [await shown("#menu"), await shown("#sub-menu"), await focused()].join()
+      }
+      const press = async (id) => {
+        await at(`#${id}`).focus()
+        await page.keyboard.press("Enter")
+        await page.waitForSelector(`#${id}-panel:popover-open`)
+      }
+      await at("#open").click()
+      await page.waitForSelector("#menu:popover-open")
+      await press("near")
+      eq(await backOut("near"), "1,0,near")
+      await at("#sub").focus()
+      await page.keyboard.press("Enter")
+      await page.waitForFunction(() => document.activeElement.id === "item")
+      await press("deep")
+      eq(await backOut("deep"), "1,1,deep")
+      await at("#bare-panel").evaluate((el) => el.showPopover())
+      eq(await backOut("bare"), "1,1,sub-menu", "one no trigger names")
+    })
+  })
 }

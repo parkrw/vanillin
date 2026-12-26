@@ -677,4 +677,38 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
       eq(await page.locator("#menu:popover-open").count(), 0, "Escape closes it")
     })
   })
+
+  await test("Escape in a context menu inside a popover, or in its submenu, hands focus back to what held it", async () => {
+    await mount(["ui/context-menu/context-menu.jsx", "ui/popover/popover.jsx"], ({ React, h, kit, probe }) => () => {
+      const [open, setOpen] = React.useState(false)
+      probe.open = () => setOpen(true)
+      return h(kit.Popover, { defaultOpen: true }, h(kit.PopoverTrigger, { id: "outer-open" }, "Panel"),
+        h(kit.PopoverContent, { id: "outer", "aria-label": "Panel" },
+          h("input", { id: "field" }),
+          h(kit.ContextMenu, { open, onOpenChange: setOpen },
+            h(kit.ContextMenuTrigger, { id: "surface", tabIndex: 0 }, "Surface"),
+            h(kit.ContextMenuContent, { id: "menu" }, h(kit.ContextMenuItem, { id: "item" }, "Item"),
+              h(kit.ContextMenuSub, null, h(kit.ContextMenuSubTrigger, { id: "sub" }, "Sub"),
+                h(kit.ContextMenuSubContent, { id: "sub-menu" }, h(kit.ContextMenuItem, { id: "sub-item" }, "Item")))))))
+    }, async ({ at }) => {
+      const holds = (id) => page.waitForFunction((id) => document.activeElement.id === id, id)
+      await page.waitForSelector("#outer:popover-open")
+      for (const from of ["submenu", "root"]) {
+        await at("#field").focus()
+        await page.evaluate(() => window.__probe.open())
+        await holds("item")
+        if (from === "submenu") {
+          await at("#sub").focus()
+          await page.keyboard.press("Enter")
+          await holds("sub-item")
+        }
+        await page.keyboard.press("Escape")
+        await page.waitForFunction(() => document.getElementById("menu").dataset.state === "closed")
+        await page.waitForFunction(() => !document.getElementById("menu").checkVisibility())
+        await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+        eq(await page.locator("#outer:popover-open").count(), 1, "precondition: the popover around it stays open")
+        eq(await page.evaluate(() => document.activeElement.id), "field", from)
+      }
+    })
+  })
 }
