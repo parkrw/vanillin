@@ -2650,6 +2650,8 @@ export default async function run({ page, baseUrl, test, eq, near, repoRoot }) {
       "peak in the middle": [["Jan", 1], [null, 3], ["Mar", 2]],
       "every one": [[null, 1], [undefined, 2]],
       "beside 0 and an empty string": [[0, 2], ["", 1], [null, 3]],
+      "after a row with no value": [["Jan", null], [null, 3], ["Mar", 1]],
+      "beside the word null": [["null", 1], [null, 2]],
       "no rows": [],
     }
     await mount(chartPath, { toString: () => `({ h, kit }) => () => ${JSON.stringify(Object.values(cases).map((rows) => rows.map(([n, v]) => ({ n, v }))))}.flatMap((data, i) => {
@@ -2670,6 +2672,8 @@ export default async function run({ page, baseUrl, test, eq, near, repoRoot }) {
           "peak in the middle": "Chart with 1 series over 3 categories, Jan to Mar. v: range 1 to 3, lowest in Jan, peak in category 2, from 1 to 2 (up 1).",
           "every one": "Chart with 1 series over 2 categories, category 1 to category 2. v: range 1 to 2, lowest in category 1, peak in category 2, from 1 to 2 (up 1).",
           "beside 0 and an empty string": "Chart with 1 series over 3 categories, 0 to category 3. v: range 1 to 3, lowest in , peak in category 3, from 2 to 3 (up 1).",
+          "after a row with no value": "Chart with 1 series over 3 categories, Jan to Mar. v: range 1 to 3, lowest in Mar, peak in category 2, from 3 to 1 (down 2).",
+          "beside the word null": "Chart with 1 series over 2 categories, Nothing to category 2. v: range 1 to 2, lowest in Nothing, peak in category 2, from 1 to 2 (up 1).",
           "no rows": "Chart with 1 series over 0 categories. v: no data.",
         },
         pie: {
@@ -2678,6 +2682,8 @@ export default async function run({ page, baseUrl, test, eq, near, repoRoot }) {
           "peak in the middle": "v: 3 slices, range 1 to 3, lowest Jan, peak slice 2, total 6.",
           "every one": "v: 2 slices, range 1 to 2, lowest slice 1, peak slice 2, total 3.",
           "beside 0 and an empty string": "v: 3 slices, range 1 to 3, lowest , peak slice 3, total 6.",
+          "after a row with no value": "v: 2 slices, range 1 to 3, lowest Mar, peak slice 2, total 4.",
+          "beside the word null": "v: 2 slices, range 1 to 2, lowest Nothing, peak slice 2, total 3.",
           "no rows": "v: no slices.",
         },
       }

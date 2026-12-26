@@ -6,7 +6,7 @@ const EMAIL = "test.account+billing@example.com"
 const REPORTED = "Reporting replica EU West 1 — nightly finance exports"
 const RESIZED = "Staging West Datacenter 2 — secondary cache cluster"
 
-export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
+export default async function run({ page, baseUrl, repoRoot, engine, test, eq, near }) {
   await openRoute(page, baseUrl, "truncate")
 
   const measure = (sel) =>
@@ -130,6 +130,8 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       await button.evaluate((el) => el.addEventListener("click", () => (window.__tapped = true)))
       await button.tap()
       await phone.waitForFunction(() => window.__tapped)
+      // Safari's tap moves no focus to a button, so only Chrome proves the focus was skipped.
+      if (engine === "chrome") eq(await button.evaluate((el) => el === document.activeElement), true, "precondition: the tap focused the button")
       eq((await tip(EMAIL, phone))[0].open, false, "the tap opened nothing")
       await phone.keyboard.press("Tab")
       await button.focus()
@@ -177,6 +179,20 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       await at("#fits").focus()
       eq((await tip("db-07")).length, 0, "text that fits has nothing to open")
     })
+  })
+
+  await test("truncate: outside a control a touch press opens nothing, and an open tooltip leaves the text undescribed", async () => {
+    const clipped = page.locator('[data-pg="tr-clipped"]')
+    await clipped.dispatchEvent("pointerdown", { pointerType: "touch" })
+    await clipped.focus()
+    eq(await clipped.evaluate((el) => el === document.activeElement), true, "precondition: it took focus")
+    eq((await tip(LONG))[0].open, false, "the focus of a touch press")
+    await clipped.blur()
+    await clipped.focus()
+    await waitTip(LONG, true)
+    eq(await clipped.getAttribute("aria-describedby"), null)
+    await clipped.blur()
+    await waitTip(LONG, false)
   })
 
   await test("truncate: an empty cell renders nothing clipped", async () => {
