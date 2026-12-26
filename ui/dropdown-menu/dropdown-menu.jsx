@@ -32,10 +32,11 @@ export function DropdownMenu({ open, defaultOpen = false, onOpenChange, children
   // the pointer, not the keyboard, owns highlight there).
   const focusLastRef = useRef(false)
   const skipItemFocusRef = useRef(false)
+  const anchoredRef = useRef(false)
 
   return (
     <DropdownMenuContext.Provider
-      value={{ open: isOpen, setOpen, triggerRef, contentRef, contentId, focusLastRef, skipItemFocusRef }}
+      value={{ open: isOpen, setOpen, triggerRef, contentRef, contentId, focusLastRef, skipItemFocusRef, anchoredRef }}
     >
       {children}
     </DropdownMenuContext.Provider>
@@ -110,6 +111,19 @@ function getMenuItems(menuEl) {
   )
 }
 
+function handleEscape(event, menu, { anchoredRef, triggerRef }, close) {
+  if (event.nativeEvent.isComposing || event.keyCode === 229) return
+  const inner = [...menu.querySelectorAll(':popover-open:not([popover="manual"], [role="menu"]), dialog[open]')].at(-1)
+  if (inner?.matches("dialog")) return
+  event.preventDefault()
+  if (inner) {
+    inner.hidePopover()
+    return
+  }
+  if (!anchoredRef.current) triggerRef.current?.focus({ preventScroll: true })
+  close()
+}
+
 export function DropdownMenuContent({
   anchorRef,
   side = "bottom",
@@ -121,9 +135,10 @@ export function DropdownMenuContent({
   children,
   ...props
 }) {
-  const { open, setOpen, triggerRef, contentRef, contentId, focusLastRef, skipItemFocusRef } =
-    useContext(DropdownMenuContext)
+  const rootCtx = useContext(DropdownMenuContext)
+  const { open, setOpen, triggerRef, contentRef, contentId, focusLastRef, skipItemFocusRef, anchoredRef } = rootCtx
   const refs = useComposedRefs(contentRef, props.ref)
+  anchoredRef.current = Boolean(anchorRef)
 
   const setOpenRef = useRef(setOpen)
   setOpenRef.current = setOpen
@@ -194,22 +209,14 @@ export function DropdownMenuContent({
     const menu = contentRef.current
     if (!menu) return
 
-    const inSubmenu = event.target.closest('[role="menu"]') !== menu
+    // Defense (b): if the event originated inside a nested submenu,
+    // bail — that submenu's own handler will take care of it.
+    if (event.target.closest('[role="menu"]') !== menu) return
 
-    if (event.key === "Escape" && menu.contains(event.target)) {
-      if (event.nativeEvent.isComposing || event.keyCode === 229) return
-      if (menu.querySelector(':popover-open:not([popover="manual"], [role="menu"]), dialog[open]')) return
-      event.preventDefault()
-      if (!anchorRef) triggerRef.current?.focus({ preventScroll: true })
-      if (inSubmenu) {
-        event.stopPropagation()
-        setOpen(false)
-      } else menu.hidePopover()
+    if (event.key === "Escape") {
+      handleEscape(event, menu, rootCtx, () => menu.hidePopover())
       return
     }
-
-    // Defense (b): a submenu's own handler takes its other keys.
-    if (inSubmenu) return
 
     const items = getMenuItems(menu)
     if (items.length === 0) return
@@ -711,6 +718,11 @@ export function DropdownMenuSubContent({
         event.stopPropagation()
         closeNow()
         subTriggerRef.current?.focus()
+        break
+      }
+      case "Escape": {
+        handleEscape(event, menu, rootCtx, () => rootCtx.setOpen(false))
+        if (event.defaultPrevented) event.stopPropagation()
         break
       }
       case "Tab": {

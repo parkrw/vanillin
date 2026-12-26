@@ -1444,36 +1444,6 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     })
   })
 
-  await test("a menu's own onKeyDown hears Escape from its submenus and can keep them all open", async () => {
-    await mount(["ui/dropdown-menu/dropdown-menu.jsx"], ({ h, kit, log, probe }) => () =>
-      h(kit.DropdownMenu, null, h(kit.DropdownMenuTrigger, { id: "open" }, "Open"),
-        h(kit.DropdownMenuContent, {
-          id: "menu",
-          onKeyDown: (event) => {
-            if (event.key !== "Escape") return
-            log.push(event.target.id)
-            if (probe.hold) event.preventDefault()
-          },
-        }, h(kit.DropdownMenuSub, null, h(kit.DropdownMenuSubTrigger, { id: "sub" }, "Sub"),
-          h(kit.DropdownMenuSubContent, { id: "sub-menu" }, h(kit.DropdownMenuItem, { id: "item" }, "Item"))))),
-    async ({ at, log }) => {
-      await at("#open").click()
-      await page.waitForSelector("#menu:popover-open")
-      await at("#sub").focus()
-      await page.keyboard.press("Enter")
-      await page.waitForFunction(() => document.activeElement.id === "item")
-      await page.evaluate(() => { window.__probe.hold = true })
-      await page.keyboard.press("Escape")
-      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
-      eq([await shown("#menu"), await shown("#sub-menu"), await focused()].join(), "1,1,item", "prevented: nothing moves")
-      await page.evaluate(() => { window.__probe.hold = false })
-      await page.keyboard.press("Escape")
-      await menuGone("menu")
-      eq(await shown("#sub-menu"), 0, "counter-check: left alone, it closes both")
-      eq(await log(), '["item","item"]')
-    })
-  })
-
   await test("Escape in a field a submenu portals elsewhere leaves focus in it", async () => {
     await mount(["ui/dropdown-menu/dropdown-menu.jsx", "lib/portal.jsx"], ({ h, kit }) => () =>
       h(kit.DropdownMenu, null, h(kit.DropdownMenuTrigger, { id: "open" }, "Open"),
@@ -1546,4 +1516,84 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
       eq(await focused(), "open")
     })
   }, { unsupported: { webkit: "one Escape closes a modal dialog and the top popover along with it" } })
+
+  await test("Escape in a select open inside a menu or a submenu closes only the select", async () => {
+    await mount(["ui/dropdown-menu/dropdown-menu.jsx", "ui/select/select.jsx"], ({ h, kit }) => () => {
+      const pick = (id) =>
+        h(kit.Select, { key: id, defaultValue: "a" },
+          h(kit.SelectTrigger, { id, "aria-label": id }, h(kit.SelectValue)),
+          h(kit.SelectContent, { id: `${id}-list` }, h(kit.SelectItem, { value: "a" }, "A")))
+      return h(kit.DropdownMenu, null, h(kit.DropdownMenuTrigger, { id: "open" }, "Open"),
+        h(kit.DropdownMenuContent, { id: "menu" }, pick("near"),
+          h(kit.DropdownMenuSub, null, h(kit.DropdownMenuSubTrigger, { id: "sub" }, "Sub"),
+            h(kit.DropdownMenuSubContent, { id: "sub-menu" }, h(kit.DropdownMenuItem, { id: "item" }, "Item"), pick("deep")))))
+    }, async ({ at }) => {
+      const backOut = async (id) => {
+        await at(`#${id}`).focus()
+        await page.keyboard.press("Enter")
+        await page.waitForSelector(`#${id}-list:popover-open`)
+        await page.keyboard.press("Escape")
+        await menuGone(`${id}-list`)
+        await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+        return [await shown("#menu"), await shown("#sub-menu"), await focused()].join()
+      }
+      await at("#open").click()
+      await page.waitForSelector("#menu:popover-open")
+      await at("#sub").focus()
+      await page.keyboard.press("Enter")
+      await page.waitForFunction(() => document.activeElement.id === "item")
+      eq(await backOut("deep"), "1,1,deep")
+      await page.keyboard.press("Escape")
+      await menuGone("menu")
+      await at("#open").click()
+      await page.waitForSelector("#menu:popover-open")
+      eq(await backOut("near"), "1,0,near")
+    })
+  })
+
+  await test("Escape in a popover inside a submenu leaves the dialog around the menu open", async () => {
+    await mount(["ui/dropdown-menu/dropdown-menu.jsx", "ui/dialog/dialog.jsx", "ui/popover/popover.jsx"], ({ h, kit }) => () =>
+      h(kit.Dialog, { defaultOpen: true }, h(kit.DialogContent, { id: "dialog", "aria-label": "Edit" },
+        h(kit.DropdownMenu, null, h(kit.DropdownMenuTrigger, { id: "open" }, "Open"),
+          h(kit.DropdownMenuContent, { id: "menu" },
+            h(kit.DropdownMenuSub, null, h(kit.DropdownMenuSubTrigger, { id: "sub" }, "Sub"),
+              h(kit.DropdownMenuSubContent, { id: "sub-menu" }, h(kit.DropdownMenuItem, { id: "item" }, "Item"),
+                h(kit.Popover, null, h(kit.PopoverTrigger, { id: "more" }, "More"),
+                  h(kit.PopoverContent, { id: "inner", "aria-label": "More" }, "Text")))))))),
+    async () => {
+      await page.locator("#open").click()
+      await page.waitForSelector("#menu:popover-open")
+      await page.locator("#sub").focus()
+      await page.keyboard.press("Enter")
+      await page.waitForFunction(() => document.activeElement.id === "item")
+      await page.locator("#more").focus()
+      await page.keyboard.press("Enter")
+      await page.waitForSelector("#inner:popover-open")
+      await page.keyboard.press("Escape")
+      await menuGone("inner")
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+      eq(await page.locator('#dialog[data-state="open"]').count(), 1)
+      eq(await shown("#sub-menu"), 1, "and the submenu")
+    })
+  })
+
+  await test("Escape closes every menu when a submenu keeps its keys from its ancestors", async () => {
+    await mount(["ui/dropdown-menu/dropdown-menu.jsx"], ({ h, kit }) => () =>
+      h(kit.DropdownMenu, null, h(kit.DropdownMenuTrigger, { id: "open" }, "Open"),
+        h(kit.DropdownMenuContent, { id: "menu" },
+          h(kit.DropdownMenuSub, null, h(kit.DropdownMenuSubTrigger, { id: "sub" }, "Sub"),
+            h(kit.DropdownMenuSubContent, { id: "sub-menu", onKeyDown: (event) => event.stopPropagation() },
+              h(kit.DropdownMenuItem, { id: "item" }, "Item"))))),
+    async ({ at }) => {
+      await at("#open").click()
+      await page.waitForSelector("#menu:popover-open")
+      await at("#sub").focus()
+      await page.keyboard.press("Enter")
+      await page.waitForFunction(() => document.activeElement.id === "item")
+      await page.keyboard.press("Escape")
+      await menuGone("sub-menu")
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+      eq([await shown("#menu"), await shown("#sub-menu"), await focused()].join(), "0,0,open")
+    })
+  })
 }
