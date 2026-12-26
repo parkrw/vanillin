@@ -488,7 +488,7 @@ export function DataTableFacetedFilter({ column, title, options: optionsProp, ic
             </CommandGroup>
             {selected.size > 0 && (
               <>
-                <CommandSeparator alwaysRender />
+                <CommandSeparator />
                 <CommandGroup>
                   <CommandItem
                     onSelect={() => column.setFilterValue(undefined)}

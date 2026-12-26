@@ -950,6 +950,52 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     eq(after.painted, false, "stale highlight ranges released")
   })
 
+  await test("facet: a search shows no separator, and clearing it brings the line back above Clear filters", async () => {
+    await dt.locator(".data-table-facet-trigger").click()
+    const pop = page.locator(".data-table-facet-content:popover-open")
+    await pop.waitFor()
+    // What paints in the list, top to bottom.
+    const painted = () =>
+      pop.locator(".command-list").evaluate((list) =>
+        [...list.querySelectorAll('[role="option"], [role="separator"], .command-empty')]
+          .filter((el) => el.getClientRects().length > 0)
+          .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)
+          .map((el) => el.dataset.value ?? (el.role === "separator" ? "---" : el.textContent))
+          .join(",")
+      )
+    const search = async (query, expected, message) => {
+      await pop.locator(".command-input").fill(query)
+      const deadline = Date.now() + 2000
+      while ((await painted()) !== expected && Date.now() < deadline) await page.waitForTimeout(20)
+      eq(await painted(), expected, message)
+    }
+    const all = "failed,pending,processing,success"
+
+    await search("", all, "nothing selected: no separator")
+    await search("pen", "pending,processing", "nothing selected: none in a search either")
+
+    await pop.locator('[role="option"][data-value="pending"]').click()
+    await pop.locator(".data-table-facet-clear").waitFor({ state: "attached" })
+    await search("pen", "pending,processing", "a pick during a search adds no line")
+    await search("", `${all},---,Clear filters`, "precondition: a selection puts the line above Clear filters")
+    await search("pen", "pending,processing", "a search that matches options shows them alone")
+    await search("clear", "Clear filters", "a search that matches Clear filters shows it alone")
+    await search("zzz", "No results found.", "a search with no match shows the message alone")
+    await search("", `${all},---,Clear filters`, "clearing the search brings the line back")
+
+    await search("pen", "pending,processing", "precondition: closing on a search")
+    await page.keyboard.press("Escape")
+    await pop.waitFor({ state: "hidden" })
+    await dt.locator(".data-table-facet-trigger").click()
+    await pop.waitFor()
+    eq(await painted(), `${all},---,Clear filters`, "reopening shows the full list and its line")
+
+    await pop.locator(".data-table-facet-clear").click()
+    await search("", all, "clearing the filter takes the line away")
+    await page.keyboard.press("Escape")
+    await pop.waitFor({ state: "hidden" })
+  })
+
   // ── Multi-sort ─────────────────────────────────────────────────────
 
   await test("shift-click builds two-key sort and secondary orders ties", async () => {
