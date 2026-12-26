@@ -150,8 +150,8 @@ export function Calendar({
 
   const outOfBounds = useCallback(
     (date) =>
-      (startMonth !== undefined && monthKey(date) < monthKey(startMonth)) ||
-      (endMonth !== undefined && monthKey(date) > monthKey(endMonth)),
+      (isDate(startMonth) && monthKey(date) < monthKey(startMonth)) ||
+      (isDate(endMonth) && monthKey(date) > monthKey(endMonth)),
     [endMonth, startMonth]
   )
 
@@ -345,6 +345,7 @@ export function Calendar({
         {months.map((monthStart, index) => (
           <CalendarMonth
             key={index}
+            multiselectable={mode === "multiple" || mode === "range"}
             month={monthStart}
             captionId={`${captionId}-${index}`}
             captionLayout={captionLayout}
@@ -371,6 +372,7 @@ export function Calendar({
 }
 
 function CalendarMonth({
+  multiselectable,
   month,
   captionId,
   captionLayout,
@@ -417,7 +419,12 @@ function CalendarMonth({
         )}
       </div>
 
-      <table role="grid" aria-labelledby={captionId} className="calendar-month-grid">
+      <table
+        role="grid"
+        aria-labelledby={captionId}
+        aria-multiselectable={multiselectable ? "true" : undefined}
+        className="calendar-month-grid"
+      >
         <thead className="calendar-weekdays">
           <tr>
             {showWeekNumber ? (

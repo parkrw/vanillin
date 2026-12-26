@@ -478,6 +478,78 @@ export default async function run({ page, baseUrl, test, eq, repoRoot }) {
     })
   })
 
+  await test("a null startMonth or endMonth is no bound, each on its own", async () => {
+    await mount(["ui/calendar/calendar.jsx"], ({ h, kit }) => () => {
+      const april = new Date(2026, 3, 1)
+      const cases = {
+        start: { startMonth: null },
+        end: { endMonth: null },
+        both: { startMonth: null, endMonth: null },
+        until: { startMonth: null, endMonth: april },
+        since: { startMonth: april, endMonth: null },
+      }
+      return Object.entries(cases).map(([name, bounds]) =>
+        h(kit.Calendar, { key: name, className: name, defaultMonth: april, locale: "en-US", ...bounds }))
+    }, async ({ at }) => {
+      const nav = (name, label) => at(`.${name} [aria-label="${label} month"]`)
+      const caption = (name) => at(`.${name} .calendar-caption-label`).textContent()
+      const disabledDays = (name) =>
+        at(`.${name} .calendar-day-button:disabled`).evaluateAll((days) => days.map((day) => day.dataset.dayKey).join())
+      for (const name of ["start", "end", "both"]) {
+        eq(await at(`.${name} .calendar-day-button`).count(), 35, "precondition: five weeks, with days of March and May")
+        eq(await disabledDays(name), "", `${name}: every day is enabled`)
+        // The tall probe is fixed, so a button below the fold cannot be scrolled to.
+        await nav(name, "Previous").dispatchEvent("click")
+        eq(await caption(name), "March 2026", `${name}: back a month`)
+        await nav(name, "Next").dispatchEvent("click")
+        await nav(name, "Next").dispatchEvent("click")
+        eq(await caption(name), "May 2026", `${name}: and past where it opened`)
+        await at(`.${name} [data-day-key="2026-05-31"]`).focus()
+        await page.keyboard.press("ArrowRight")
+        eq(await focusedKey(), "2026-06-01", `${name}: the arrow keys cross the month`)
+      }
+      eq(await disabledDays("until"), "2026-05-01,2026-05-02", "endMonth alone limits")
+      eq(await nav("until", "Next").isDisabled(), true)
+      eq(await nav("until", "Previous").isDisabled(), false)
+      eq(await disabledDays("since"), "2026-03-29,2026-03-30,2026-03-31", "startMonth alone limits")
+      eq(await nav("since", "Previous").isDisabled(), true)
+      eq(await nav("since", "Next").isDisabled(), false)
+    })
+  })
+
+  await test("two months: a bound that turns null frees the nav and the year menu", async () => {
+    await mount(["ui/calendar/calendar.jsx"], ({ React, h, kit }) => () => {
+      const [endMonth, setEndMonth] = React.useState(new Date(2026, 3, 1))
+      return [
+        h("button", { key: "free", id: "free", onClick: () => setEndMonth(null) }, "Free"),
+        h(kit.Calendar, { key: "calendar", captionLayout: "dropdown", numberOfMonths: 2, defaultMonth: new Date(2026, 2, 1), startMonth: null, endMonth }),
+      ]
+    }, async ({ at }) => {
+      const next = at('[aria-label="Next month"]')
+      const years = () => at('[aria-label="Year"]').first().locator("option").count()
+      eq(await next.isDisabled(), true, "precondition: April is the last month")
+      eq(await years(), 11, "precondition: ten years back, none ahead")
+      await at("#free").click()
+      eq(await years(), 21, "ten years either side")
+      await next.click()
+      eq((await at('[aria-label="Month"]').evaluateAll((els) => els.map((el) => el.value))).join(), "3,4", "April and May")
+    })
+  })
+
+  await test("each month's grid says when several days can be selected", async () => {
+    await mount(["ui/calendar/calendar.jsx"], ({ h, kit }) => () =>
+      [undefined, "single", "multiple", "range"].map((mode) =>
+        h(kit.Calendar, { key: `${mode}`, className: `mode-${mode}`, mode, numberOfMonths: 2 })),
+    async ({ at }) => {
+      const said = (mode) =>
+        at(`.mode-${mode} [role="grid"]`).evaluateAll((grids) => grids.map((grid) => `${grid.getAttribute("aria-multiselectable")}`).join())
+      eq(await said("multiple"), "true,true")
+      eq(await said("range"), "true,true")
+      eq(await said("single"), "null,null", "single leaves it off")
+      eq(await said("undefined"), "null,null", "and so does no mode")
+    })
+  })
+
   await test("a pick beside an Invalid Date reports only real dates", async () => {
     await mount(["ui/calendar/calendar.jsx"], ({ h, kit, log }) => () => {
       const bad = new Date("")

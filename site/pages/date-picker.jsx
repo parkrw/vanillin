@@ -253,7 +253,7 @@ const [date, setDate] = useState()
         { name: "selected", type: "Date | { from, to }", description: "Current selection" },
         { name: "onSelect", type: "(value) => void", description: "Called when the user picks a day" },
         { name: "numberOfMonths", type: "number", default: "1", description: "Months to show side-by-side" },
-        { name: "captionLayout", type: '"buttons" | "dropdown"', default: '"buttons"', description: "Navigation style; dropdown suits wide year ranges" },
+        { name: "captionLayout", type: '"label" | "dropdown"', default: '"label"', description: "Month/year navigation style" },
         { name: "defaultMonth", type: "Date", description: "Initially visible month" },
         { name: "startMonth", type: "Date", description: "Earliest navigable month" },
         { name: "endMonth", type: "Date", description: "Latest navigable month" },
