@@ -202,7 +202,7 @@ export function DropdownMenuContent({
       event.preventDefault()
       if (inSubmenu) event.stopPropagation()
       if (!anchorRef) triggerRef.current?.focus({ preventScroll: true })
-      menu.hidePopover()
+      setOpen(false)
       return
     }
 
