@@ -200,9 +200,11 @@ export function DropdownMenuContent({
       if (event.nativeEvent.isComposing || event.keyCode === 229) return
       if (menu.querySelector(':popover-open:not([popover="manual"], [role="menu"]), dialog[open]')) return
       event.preventDefault()
-      if (inSubmenu) event.stopPropagation()
       if (!anchorRef) triggerRef.current?.focus({ preventScroll: true })
-      setOpen(false)
+      if (inSubmenu) {
+        event.stopPropagation()
+        setOpen(false)
+      } else menu.hidePopover()
       return
     }
 

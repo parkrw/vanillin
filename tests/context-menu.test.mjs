@@ -659,4 +659,22 @@ export default async function run({ page, baseUrl, repoRoot, test, eq }) {
       }
     })
   })
+
+  await test("Escape closes a context menu shown while its owner holds it closed", async () => {
+    await mount(["ui/context-menu/context-menu.jsx"], ({ React, h, kit }) => () => {
+      const [open, setOpen] = React.useState(false)
+      const allowed = false
+      return h(kit.ContextMenu, { open, onOpenChange: (next) => setOpen(next && allowed) },
+        h(kit.ContextMenuTrigger, { id: "surface" }, "Surface"),
+        h(kit.ContextMenuContent, { id: "menu" }, h(kit.ContextMenuItem, { id: "item" }, "Item")))
+    }, async ({ at }) => {
+      await at("#surface").dispatchEvent("contextmenu", { clientX: 40, clientY: 40 })
+      await page.waitForSelector("#menu:popover-open")
+      eq(await at("#menu").getAttribute("data-state"), "closed", "precondition: the owner holds it closed")
+      await at("#item").focus()
+      await page.keyboard.press("Escape")
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+      eq(await page.locator("#menu:popover-open").count(), 0, "Escape closes it")
+    })
+  })
 }

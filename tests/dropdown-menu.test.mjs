@@ -1494,7 +1494,7 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
     })
   })
 
-  await test("a menu whose owner refuses to close stays open through Escape, in it or in a submenu", async () => {
+  await test("a menu whose owner refuses to close stays open through Escape in a submenu", async () => {
     await mount(["ui/dropdown-menu/dropdown-menu.jsx"], ({ React, h, kit, log }) => () => {
       const [open, setOpen] = React.useState(false)
       return h(kit.DropdownMenu, { open, onOpenChange: (next) => { log.push(next); if (next) setOpen(true) } },
@@ -1503,24 +1503,17 @@ export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
           h(kit.DropdownMenuSub, null, h(kit.DropdownMenuSubTrigger, { id: "sub" }, "Sub"),
             h(kit.DropdownMenuSubContent, { id: "sub-menu" }, h(kit.DropdownMenuItem, { id: "item" }, "Item")))))
     }, async ({ at, log }) => {
-      const escape = async () => {
-        await page.keyboard.press("Escape")
-        await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
-        eq(await at("#open").getAttribute("aria-expanded"), "true", "precondition: the owner still holds it open")
-      }
       await at("#open").click()
       await page.waitForSelector("#menu:popover-open")
       await at("#sub").focus()
-      await escape()
-      eq(await shown("#menu"), 1, "so the menu is still shown")
-      eq(await log(), "[true,false]", "the owner was asked once")
-      await at("#sub").focus()
       await page.keyboard.press("Enter")
       await page.waitForFunction(() => document.activeElement.id === "item")
-      await escape()
-      eq(await shown("#menu"), 1, "from the submenu: the menu is still shown")
-      eq(await shown("#sub-menu"), 1, "and so is the submenu")
-      eq(await log(), "[true,false,false]", "asked once more")
+      await page.keyboard.press("Escape")
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+      eq(await at("#open").getAttribute("aria-expanded"), "true", "precondition: the owner still holds it open")
+      eq(await shown("#menu"), 1, "so the menu is still shown")
+      eq(await shown("#sub-menu"), 1, "and so is its submenu")
+      eq(await log(), "[true,false]", "the owner was asked once")
     })
   })
 
