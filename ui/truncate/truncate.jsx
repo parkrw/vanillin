@@ -23,6 +23,10 @@ const CONTROL = [
 export function Truncate({ text, delay, onClipChange, className, ...props }) {
   const [run, setRun] = useState(null)
   const timer = useRef(0)
+  const touched = useRef(false)
+  const forgetTouch = useCallback(() => {
+    touched.current = false
+  }, [])
   const report = useRef(onClipChange)
   report.current = onClipChange
   const [clipped, setClipped] = useState(null)
@@ -63,21 +67,33 @@ export function Truncate({ text, delay, onClipChange, className, ...props }) {
     const show = (event) => {
       if (event.pointerType === "touch") return
       clearTimeout(timer.current)
-      const wait = event.type === "focus" ? 0 : (delay ?? 0)
-      if (wait > 0) timer.current = setTimeout(() => reveal(true), wait)
+      if (delay > 0) timer.current = setTimeout(() => reveal(true), delay)
       else reveal(true)
+    }
+    const press = (event) => {
+      touched.current = event.pointerType === "touch"
+      if (touched.current) document.addEventListener("keydown", forgetTouch, { capture: true, once: true })
+    }
+    const focus = () => {
+      const tapped = touched.current
+      forgetTouch()
+      if (tapped) return
+      clearTimeout(timer.current)
+      reveal(true)
     }
     const hide = () => {
       clearTimeout(timer.current)
       setOpen(false)
     }
-    const listeners = { pointerenter: show, pointerleave: hide, focus: show, blur: hide }
+    const listeners = { pointerenter: show, pointerleave: hide, pointerdown: press, focus, blur: hide }
     for (const [type, listener] of Object.entries(listeners)) control.addEventListener(type, listener)
     return () => {
       clearTimeout(timer.current)
       for (const [type, listener] of Object.entries(listeners)) control.removeEventListener(type, listener)
     }
-  }, [control, whole, delay, reveal])
+  }, [control, whole, delay, reveal, forgetTouch])
+
+  useEffect(() => () => document.removeEventListener("keydown", forgetTouch, true), [forgetTouch])
 
   const tip = (
     <Tooltip open={open && whole} onOpenChange={reveal}>

@@ -788,6 +788,7 @@ const pieName = (pie, label) => (pie.named ? pie.name : label(pie.dataKey, pie.n
 
 function describeChart(layout, config) {
   const label = (key, fallback) => config?.[key]?.label ?? fallback
+  const place = (noun) => (value, i) => (value == null ? `${noun} ${i + 1}` : label(String(value), String(value)))
   const { series } = layout
   const fmt = formatChartValue
   if (!series.length) return "Chart with no data."
@@ -806,7 +807,7 @@ function describeChart(layout, config) {
   if (series[0].role === "pie") {
     return series
       .map((pie) => {
-        const names = pie.names.map((n) => label(n, String(n)))
+        const names = pie.names.map(place("slice"))
         const stats = seriesStats(pie.values, names)
         const name = pieName(pie, label)
         if (!stats) return `${name}: no slices.`
@@ -817,7 +818,7 @@ function describeChart(layout, config) {
   }
 
   const { category } = layout
-  const labels = category.labels.map((value) => label(String(value), String(value)))
+  const labels = category.labels.map(place("category"))
   const lead = `Chart with ${plural(series.length, "series", "series")} over ${plural(category.count, "category", "categories")}${category.count ? `, ${labels[0]} to ${labels[labels.length - 1]}` : ""}.`
   const sentences = series.map((entry) => {
     const name = label(entry.name, entry.name)

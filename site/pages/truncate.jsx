@@ -72,8 +72,9 @@ import "./ui/tooltip/tooltip.css"
       <section className="pg-section">
         <h3>Inside a control</h3>
         <p>
-          Clipped text inside a button or link takes no tab stop of its own: hovering or focusing
-          the control shows the whole text, after the same <code>delay</code> on hover.
+          Clipped text inside a button or link takes no tab stop of its own: hovering the
+          control or focusing it from the keyboard shows the whole text, after the same <code>delay</code> on hover. A tap
+          opens nothing.
         </p>
         <ComponentPreview code={`<Button variant="outline" style={{ inlineSize: "12rem" }}>
   <Truncate text="test.account+billing@example.com" delay={500} />
@@ -208,7 +209,7 @@ import "./ui/tooltip/tooltip.css"
 
       <ApiReference props={[
         { name: "text", type: "string", description: "The text shown on one line and, when clipped, in the tooltip" },
-        { name: "delay", type: "number", description: "Milliseconds before a hover shows the tooltip; focus shows it at once" },
+        { name: "delay", type: "number", description: "Milliseconds before a hover shows the tooltip; keyboard focus shows it at once" },
         { name: "onClipChange", type: "(clipped: boolean) => void", description: "Called when the clip state changes; when given, no tooltip and no tab stop are drawn" },
         { name: "className", type: "string", description: "Additional CSS classes" },
       ]} />
