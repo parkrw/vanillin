@@ -51,10 +51,10 @@ export default function ChartGaugePage() {
         <h3>Bullet</h3>
         <p>
           The bar is the measure, the tick is the target, and the bands behind them are graded greys from the lowest
-          range to the highest. A line is drawn at each boundary between ranges, because neighbouring greys are close, and
-          each range is also named in the printed value and in the summary, by its <code>label</code> or, without one,
-          by its span such as 50–80. With <code>accessibilityLayer</code> the chart gains a generated summary, read by assistive
-          technology through <code>aria-describedby</code>.
+          range to the highest. A line is drawn at each boundary between ranges, because neighbouring greys are close. The
+          printed value names the range it falls in, by its <code>label</code> or, without one, by its span such as 50–80. With{" "}
+          <code>accessibilityLayer</code> the chart gains a generated summary, which names every range and is read by
+          assistive technology through <code>aria-describedby</code>.
         </p>
         <ComponentPreview code={`<ChartContainer style={{ aspectRatio: "4 / 1" }}>
   <BulletChart value={72} target={85} bands={bands} label="Revenue" accessibilityLayer aria-label="Revenue against target" />

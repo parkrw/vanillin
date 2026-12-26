@@ -1,3 +1,4 @@
+import { mounter } from "./helpers/mount.mjs"
 import { openRoute } from "./route.mjs"
 
 const LONG = "Production East Datacenter 1 — primary database cluster"
@@ -5,7 +6,7 @@ const EMAIL = "test.account+billing@example.com"
 const REPORTED = "Reporting replica EU West 1 — nightly finance exports"
 const RESIZED = "Staging West Datacenter 2 — secondary cache cluster"
 
-export default async function run({ page, baseUrl, test, eq, near }) {
+export default async function run({ page, baseUrl, repoRoot, test, eq, near }) {
   await openRoute(page, baseUrl, "truncate")
 
   const measure = (sel) =>
@@ -16,13 +17,13 @@ export default async function run({ page, baseUrl, test, eq, near }) {
       overflow: getComputedStyle(el).textOverflow,
       space: getComputedStyle(el).whiteSpace,
     }))
-  const tip = (text) =>
-    page.evaluate((text) => {
+  const tip = (text, on = page) =>
+    on.evaluate((text) => {
       const found = [...document.querySelectorAll(".truncate-tooltip")].filter((el) => el.textContent === text)
       return found.map((el) => ({ open: el.matches(":popover-open"), hidden: el.getAttribute("aria-hidden"), parent: el.parentElement.tagName }))
     }, text)
-  const waitTip = (text, open) =>
-    page.waitForFunction(
+  const waitTip = (text, open, on = page) =>
+    on.waitForFunction(
       ([text, open]) => {
         const el = [...document.querySelectorAll(".truncate-tooltip")].find((t) => t.textContent === text)
         return open ? !!el?.matches(":popover-open") : !el?.matches(":popover-open")
@@ -117,6 +118,65 @@ export default async function run({ page, baseUrl, test, eq, near }) {
     eq(waited >= 300, true, `opened after ${waited}ms`)
     await button.evaluate((el) => el.dispatchEvent(new PointerEvent("pointerleave", { pointerType: "mouse" })))
     await waitTip(EMAIL, false)
+  })
+
+  await test("truncate: a tap on a control opens nothing, and a keyboard focus or a mouse hover after it does", async () => {
+    const context = await page.context().browser().newContext({ hasTouch: true })
+    try {
+      const phone = await context.newPage()
+      await openRoute(phone, baseUrl, "truncate")
+      const button = phone.locator('[data-pg="tr-control"] button')
+      await phone.waitForFunction((text) => [...document.querySelectorAll(".truncate-tooltip")].some((el) => el.textContent === text), EMAIL)
+      await button.evaluate((el) => el.addEventListener("click", () => (window.__tapped = true)))
+      await button.tap()
+      await phone.waitForFunction(() => window.__tapped)
+      eq((await tip(EMAIL, phone))[0].open, false, "the tap opened nothing")
+      await phone.keyboard.press("Tab")
+      await button.focus()
+      await waitTip(EMAIL, true, phone)
+      await button.blur()
+      await waitTip(EMAIL, false, phone)
+      // WebKit leaves the mouse where the tap was, and entering needs it outside.
+      await phone.mouse.move(1, 1)
+      await button.hover({ position: { x: 3, y: 3 } })
+      await waitTip(EMAIL, true, phone)
+    } finally {
+      await context.close()
+    }
+  })
+
+  await test("truncate: in a button or a link, only the focus a touch press brings opens nothing", async () => {
+    const texts = { button: "Backup vault North 1 — weekly retention copies", link: "Archive bucket South 3 — quarterly cold storage" }
+    await mounter({ page, repoRoot })(["ui/truncate/truncate.jsx"], { toString: () => `({ h, kit }) => () => h("div", null,
+      h("button", { id: "button", style: { width: 120 } }, h(kit.Truncate, { text: "${texts.button}" })),
+      h("a", { id: "link", href: "#truncate", style: { display: "block", width: 120 } }, h(kit.Truncate, { text: "${texts.link}" })),
+      h("button", { id: "fits" }, h(kit.Truncate, { text: "db-07" })))` }, async ({ at }) => {
+      const press = (id, pointerType) => at(id).dispatchEvent("pointerdown", { pointerType })
+      for (const [name, text] of Object.entries(texts)) {
+        const id = `#${name}`
+        const focusOpens = async (want, label) => {
+          await at(id).focus()
+          eq(await at(id).evaluate((el) => el === document.activeElement), true, `${name}: precondition: it took focus`)
+          eq((await tip(text))[0].open, want, `${name}: ${label}`)
+          await at(id).blur()
+          await waitTip(text, false)
+        }
+        await press(id, "touch")
+        await focusOpens(false, "the focus of a touch press")
+        await focusOpens(true, "the next focus")
+        await press(id, "touch")
+        await page.keyboard.press("Shift")
+        await focusOpens(true, "a keyboard focus after a touch press that moved none")
+        for (const pointerType of ["mouse", "pen"]) {
+          await press(id, "touch")
+          await press(id, pointerType)
+          await focusOpens(true, `the focus of a ${pointerType} press after a touch`)
+        }
+      }
+      await press("#fits", "touch")
+      await at("#fits").focus()
+      eq((await tip("db-07")).length, 0, "text that fits has nothing to open")
+    })
   })
 
   await test("truncate: an empty cell renders nothing clipped", async () => {

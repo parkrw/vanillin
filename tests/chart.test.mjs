@@ -2643,6 +2643,51 @@ export default async function run({ page, baseUrl, test, eq, near, repoRoot }) {
     })
   })
 
+  await test("summary: a null category is named by its place", async () => {
+    const cases = {
+      "first and peak": [[null, 3], ["Feb", 1], ["Mar", 2]],
+      "last and lowest": [["Jan", 2], ["Feb", 3], [undefined, 1]],
+      "peak in the middle": [["Jan", 1], [null, 3], ["Mar", 2]],
+      "every one": [[null, 1], [undefined, 2]],
+      "beside 0 and an empty string": [[0, 2], ["", 1], [null, 3]],
+      "no rows": [],
+    }
+    await mount(chartPath, { toString: () => `({ h, kit }) => () => ${JSON.stringify(Object.values(cases).map((rows) => rows.map(([n, v]) => ({ n, v }))))}.flatMap((data, i) => {
+      const chart = (kind, root) => h("div", { key: kind + i, "data-case": kind }, h(kit.ChartContainer, { config: { null: { label: "Nothing" }, undefined: { label: "Nothing" } }, style: { width: 160, height: 120 } }, root))
+      return [
+        chart("bar", h(kit.BarChart, { data, accessibilityLayer: true }, h(kit.XAxis, { dataKey: "n" }), h(kit.Bar, { dataKey: "v" }))),
+        chart("pie", h(kit.PieChart, { accessibilityLayer: true }, h(kit.Pie, { data, dataKey: "v", nameKey: "n" }))),
+      ]
+    })` }, async ({ at }) => {
+      const read = async (kind) => {
+        const texts = await at(`[data-case="${kind}"] .chart-summary`).allTextContents()
+        return Object.fromEntries(Object.keys(cases).map((name, i) => [name, texts[i]]))
+      }
+      const expected = {
+        bar: {
+          "first and peak": "Chart with 1 series over 3 categories, category 1 to Mar. v: range 1 to 3, lowest in Feb, peak in category 1, from 3 to 2 (down 1).",
+          "last and lowest": "Chart with 1 series over 3 categories, Jan to category 3. v: range 1 to 3, lowest in category 3, peak in Feb, from 2 to 1 (down 1).",
+          "peak in the middle": "Chart with 1 series over 3 categories, Jan to Mar. v: range 1 to 3, lowest in Jan, peak in category 2, from 1 to 2 (up 1).",
+          "every one": "Chart with 1 series over 2 categories, category 1 to category 2. v: range 1 to 2, lowest in category 1, peak in category 2, from 1 to 2 (up 1).",
+          "beside 0 and an empty string": "Chart with 1 series over 3 categories, 0 to category 3. v: range 1 to 3, lowest in , peak in category 3, from 2 to 3 (up 1).",
+          "no rows": "Chart with 1 series over 0 categories. v: no data.",
+        },
+        pie: {
+          "first and peak": "v: 3 slices, range 1 to 3, lowest Feb, peak slice 1, total 6.",
+          "last and lowest": "v: 3 slices, range 1 to 3, lowest slice 3, peak Feb, total 6.",
+          "peak in the middle": "v: 3 slices, range 1 to 3, lowest Jan, peak slice 2, total 6.",
+          "every one": "v: 2 slices, range 1 to 2, lowest slice 1, peak slice 2, total 3.",
+          "beside 0 and an empty string": "v: 3 slices, range 1 to 3, lowest , peak slice 3, total 6.",
+          "no rows": "v: no slices.",
+        },
+      }
+      for (const kind of ["bar", "pie"]) {
+        const got = await read(kind)
+        for (const name of Object.keys(cases)) eq(got[name], expected[kind][name], `${kind}, ${name}`)
+      }
+    })
+  })
+
   await test("series split between Fragments and the chart root have their own keys, and outlive the first one's removal", async () => {
     const cases = {
       "a root series and a Fragment": ({ h, F, a, b, show }) => [show && a(), h(F, null, b())],

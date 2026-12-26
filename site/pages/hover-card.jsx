@@ -209,8 +209,8 @@ import "./ui/hover-card/hover-card.css"
       <ApiReference props={[
         { name: "open", type: "boolean", description: "Controlled open state" },
         { name: "onOpenChange", type: "(open: boolean) => void", description: "Called when open state changes" },
-        { name: "openDelay", type: "number", default: "200", description: "Milliseconds before the card opens on hover" },
-        { name: "closeDelay", type: "number", default: "150", description: "Milliseconds grace period before closing on leave" },
+        { name: "openDelay", type: "number", default: "700", description: "Milliseconds before the card opens on hover" },
+        { name: "closeDelay", type: "number", default: "300", description: "Milliseconds grace period before closing on leave" },
         { name: "side", type: '"top" | "right" | "bottom" | "left"', default: '"bottom"', description: "Preferred side relative to the trigger" },
         { name: "align", type: '"start" | "center" | "end"', default: '"center"', description: "Alignment along the side axis" },
         { name: "as", type: "ElementType", default: '"a"', description: "On HoverCardTrigger, render as a different element" },
